@@ -67,6 +67,36 @@ data class Video(
 )
 ```
 
+## 分层实现
+
+项目模块职责与依赖方向以 `AGENTS.md` 为准，Kotlin 实现采用下列约定。
+
+| 层或用途 | 写法 |
+|---|---|
+| Model | 使用 `data class`、`enum`、`sealed` 或值对象；可实现 `Serializable` 或使用 `@Serializable`，保持纯 Kotlin 与模型边界 |
+| Repository | 流式查询返回 `Flow<T>`，状态订阅返回 `StateFlow<T>`；单次查询与写入使用 `suspend`，接口通过 Hilt `@Binds` 绑定 |
+| Use Case | 每个用例独立 class，无公共基类；以 `operator fun invoke()` 为唯一公开方法；流式返回 `Flow<T>`，一次性操作使用 `suspend` |
+| ViewModel | 使用 `@HiltViewModel` 与 `@Inject constructor`；异步任务在 `viewModelScope.launch` 中执行 |
+| UI State | 使用 `@Stable data class` 或 `sealed interface`；加载与错误使用 `DataState<T>` 的 Loading、Success、Error |
+| Event | 使用 `sealed interface`，子类为 `data class` 或 `data object`；优先通过 `onEvent(event)` 分发，播放器高频控制可用专用方法 |
+| Navigation | 路由使用 `@Serializable data class` 或 `data object`；Compose 页面提供 `NavGraphBuilder.xxxScreen()` 与 `NavController.navigateTo*()` 扩展 |
+
+- ViewModel 内部持有 `MutableStateFlow`，公开 `asStateFlow()`；需要从 Flow 派生时使用 `.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), initialValue)`。
+- Use Case 通过 `@Inject constructor` 注入 Repository、其他 Use Case 与 Dispatcher，Flow 使用 `flowOn(dispatcher)` 切换上下文。
+- `feature/player` 使用 Activity / Intent 播放入口，不强制套 Compose Navigation 扩展；feature 之间传回调，不直接引用彼此。
+
+## 依赖注入与协程
+
+- Module 使用 `@InstallIn(SingletonComponent::class)`；接口绑定采用 `@Binds` 的 interface Module，实例提供采用 `@Provides` 的 object Module。
+- Dispatcher 使用 `@Dispatcher(DispatcherType.IO/Default)` 注入，不直接在业务代码引用 `Dispatchers.*`；应用级 CoroutineScope 使用 `@ApplicationScope`。
+- Flow 操作链使用 `flowOn(dispatcher)` 控制上下文，ViewModel 任务归 `viewModelScope`；遵守实际生命周期和取消语义。
+
+## 错误处理
+
+- DataSource / Repository 在实际 IO 边界捕获错误，使用 `Logger.error()` 记录，保留调用所需上下文。
+- 展示层通过 `DataState<T>` 传递加载与错误状态，用户提示使用对应字符串资源，不直接展示异常文本。
+- 程序诊断语言与错误传播遵守 `AGENTS.md`，不使用 `exception.printStackTrace()`。
+
 ## 验证
 
 代码格式相关修改提交前按 `AGENTS.md` 的额度串行执行 `ktlintFormat`、`ktlintCheck`。重命名同时检查调用方和外部契约；只修改技能文档时检查内容与配置一致性。
