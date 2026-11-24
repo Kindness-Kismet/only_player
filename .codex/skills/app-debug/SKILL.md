@@ -69,8 +69,7 @@ python <skill_dir>/scripts/run.py page.open home --device <device_id> + settings
 ## 维护规则
 
 - 新增、变更或移除业务，或调试需求增加时，同步检查并成组维护：应用端处理器、`commands.py` 注册与帮助/示例、对应分类指南、技能索引及镜像。优先复用已有能力，业务改动完成前验证受影响命令，不把调试维护推迟到下一次任务。
-- `scripts/run.py` 只负责无缓存引导、参数/帮助、全链校验和结果编排；`scripts/commands.py` 只放标准库与无 IO 声明，处理器使用延迟加载引用；`scripts/client.py` 负责设备、adb 传输和结果解析。需要 Shell 支持时放 `scripts/shell/`，不得另建平行主入口。
-- 导入项目模块前设置 `sys.dont_write_bytecode = True` 和 `PYTHONDONTWRITEBYTECODE=1`；主源、镜像与其他工作目录执行都不能产生字节码缓存。
+- `scripts/run.py` 只负责引导、参数/帮助、全链校验和结果编排；`scripts/commands.py` 只放标准库与无 IO 声明，处理器使用延迟加载引用；`scripts/client.py` 负责设备、adb 传输和结果解析。需要 Shell 支持时放 `scripts/shell/`，不得另建平行主入口。
 - 指令表保存在 `guides/*.md`，`SKILL.md` 保留任务配置、入口、执行流程、授权边界和索引；文档只列实际实现的能力，删掉已失效的方法和示例。
 - 首次修改技能源前核对镜像与同步基线。修改后执行 `python scripts/build_support/sync_skills.py --sync`，再执行 `--check` 核对文件集合与字节一致。
 - 验证涵盖本次受影响的帮助、参数失败、JSON/退出码、链式预解析与中断、真实业务结果；应用端有改动时编译 Debug 并实机验证。继承未受影响的历史结果，默认不新增或调整 test 文件。
