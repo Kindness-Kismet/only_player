@@ -6,7 +6,6 @@ import android.provider.DocumentsContract
 import androidx.core.net.toUri
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.runBlocking
-import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.CloudQuickSettings
 import one.only.player.core.model.MediaLayoutMode
 import one.only.player.core.model.MediaLayoutTarget
@@ -15,6 +14,7 @@ import one.only.player.core.model.ServerProtocol
 import one.only.player.core.model.Sort
 import one.only.player.core.model.resolveMediaLayouts
 import one.only.player.core.model.resolveQuickSettings
+import one.only.player.core.model.sortedForCloud
 import one.only.player.core.model.withIndependentQuickSettings
 import one.only.player.core.model.withMediaLayout
 import one.only.player.core.model.withQuickSettings
@@ -78,24 +78,28 @@ private suspend fun DebugCommandEntryPoint.runCloudMediaAction(
         "open" -> extras.resolveOpenDirectoryPath(server.path)
         else -> server.path
     }
+    val normalizedDirectoryPath = remoteMediaResolver().normalizeDirectoryPath(server, directoryPath)
     val files = remoteMediaResolver()
-        .listBrowsableFiles(server, directoryPath, forceRefresh = true)
+        .listBrowsableFiles(server, normalizedDirectoryPath, forceRefresh = true)
         .getOrThrow()
         .sortedForCloud(
-            preferences = preferencesRepository().applicationPreferences.value,
-            serverId = server.id,
-            directoryPath = if (server.protocol == ServerProtocol.SMB) directoryPath.lowercase() else directoryPath,
+            settings = preferencesRepository().applicationPreferences.value.cloudQuickSettings(server.id),
+            directoryPath = if (server.protocol == ServerProtocol.SMB) normalizedDirectoryPath.lowercase() else normalizedDirectoryPath,
         )
     val videos = files.filter { !it.isDirectory }
 
     return when (action) {
-        "list" -> debugResult(
-            isOk = true,
-            message = videos.joinToString(separator = "; ") { file -> file.debugSummary() },
-            command = command,
-            target = action,
-            value = videos.size.toString(),
-        )
+        "list" -> {
+            val shouldIncludeDirectories = extras.containsKey("include_directories") && extras.requiredBoolean("include_directories")
+            val listedFiles = if (shouldIncludeDirectories) files else videos
+            debugResult(
+                isOk = true,
+                message = listedFiles.joinToString(separator = "; ") { file -> file.debugSummary() },
+                command = command,
+                target = action,
+                value = listedFiles.size.toString(),
+            )
+        }
         "open" -> {
             val file = videos.requireTargetFile(extras)
             val uri = remoteMediaResolver().buildPlayUrl(server, file).toUri()
@@ -242,17 +246,6 @@ private fun CloudQuickSettings.updated(
     return withQuickSettings(directory, updated)
 }
 
-private fun List<RemoteFile>.sortedForCloud(
-    preferences: ApplicationPreferences,
-    serverId: Long,
-    directoryPath: String,
-): List<RemoteFile> {
-    val settings = preferences.cloudQuickSettings(serverId).resolveQuickSettings(directoryPath)
-    val comparator = settings.sort.toSort().remoteFileComparator()
-    val (folders, videos) = partition(RemoteFile::isDirectory)
-    return folders.sortedWith(comparator) + videos.sortedWith(comparator)
-}
-
 private fun List<RemoteFile>.requireTargetFile(extras: Bundle): RemoteFile {
     extras.optionalInt("index")?.let { index ->
         return getOrNull(index) ?: error("Cloud media index out of range: $index")
@@ -277,7 +270,7 @@ private fun List<RemoteFile>.requireTargetFile(extras: Bundle): RemoteFile {
     error("Cloud media not found: $target")
 }
 
-private fun RemoteFile.debugSummary(): String = "name=$name path=$path size=$size"
+private fun RemoteFile.debugSummary(): String = "name=$name path=$path size=${size ?: "unknown"} last_modified_ms=${lastModifiedMs ?: "unknown"} is_directory=$isDirectory"
 
 private fun CloudQuickSettings.debugSummary(serverId: Long, directory: String?): String {
     val settings = resolveQuickSettings(directory)

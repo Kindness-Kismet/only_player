@@ -29,14 +29,20 @@
 
 ## 云端快捷设置
 
-云端快捷设置按服务器独立保存。云端排序支持 `TITLE`、`SIZE`、`PATH`；布局支持 `LIST`、`GRID`。
+云端快捷设置按服务器独立保存。云端排序支持 `TITLE`、`DATE`、`SIZE`、`PATH`；布局支持 `LIST`、`GRID`。
+
+- `DATE` 使用服务器最后修改时间；`ASCENDING` 从旧到新，`DESCENDING` 从新到旧。
+- `SIZE` 按文件字节数排序；`ASCENDING` 从小到大，`DESCENDING` 从大到小，零字节是已知大小。
+- 目录始终排在视频前；按大小排序时目录使用名称排序，按日期排序时使用目录自己的修改时间。
+- 缺失或无效的大小、日期在升降序中均排在同类已知值之后，同值或均未知时按名称自然排序。
+- 云端列表、Debug 打开及从收藏打开生成的播放队列遵循相同的有效目录设置。
 
 | method | arg | 作用 |
 |---|---|---|
 | `cloud.quick_settings.get` | 空 | 读取指定服务器的云端快捷设置 |
 | `cloud.quick_settings.set` | `layout_mode` | 同时设置指定服务器两类默认布局：`LIST`/`GRID` |
 | `cloud.quick_settings.set` | `layout_scale` | 同时设置指定服务器两类默认网格缩放，`value` 范围 `0.75..1.5` |
-| `cloud.quick_settings.set` | `sort_by` | 设置指定服务器云端排序字段：`TITLE`/`SIZE`/`PATH` |
+| `cloud.quick_settings.set` | `sort_by` | 设置指定服务器云端排序字段：`TITLE`/`DATE`/`SIZE`/`PATH` |
 | `cloud.quick_settings.set` | `sort_order` | 设置指定服务器云端排序方向：`ASCENDING`/`DESCENDING` |
 | `cloud.quick_settings.set` | `field.extension` | 设置指定服务器是否显示扩展名 |
 | `cloud.quick_settings.set` | `field.path` | 设置指定服务器目录是否显示路径 |

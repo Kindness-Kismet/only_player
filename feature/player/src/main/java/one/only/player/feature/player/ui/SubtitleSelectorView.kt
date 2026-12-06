@@ -65,6 +65,7 @@ fun SubtitleSelectorContent(
     player: Player,
     onSelectSubtitleClick: () -> Unit,
     onAddOnlineSubtitleClick: (String) -> Unit,
+    onSaveSubtitleClick: (String) -> Unit,
     onRemoveSubtitleClick: (String) -> Unit,
     onShowSubtitleSearch: () -> Unit,
     preferences: PlayerPreferences,
@@ -99,6 +100,15 @@ fun SubtitleSelectorContent(
                     )
                     if (subtitleId != null && subtitleId in subtitleTracksState.addedSubtitleIds) {
                         MiuixIconButton(
+                            modifier = Modifier.testTag("btn_save_subtitle_$index"),
+                            onClick = { onSaveSubtitleClick(subtitleId) },
+                        ) {
+                            MiuixIcon(
+                                imageVector = AppIcons.Save,
+                                contentDescription = stringResource(R.string.subtitle_save_as),
+                            )
+                        }
+                        MiuixIconButton(
                             modifier = Modifier.testTag("btn_remove_subtitle_$index"),
                             onClick = { onRemoveSubtitleClick(subtitleId) },
                         ) {
@@ -118,6 +128,14 @@ fun SubtitleSelectorContent(
                     subtitleTracksState.switchTrack(-1)
                     onDismiss()
                 },
+            )
+        }
+        if (subtitleTracksState.addedSubtitleIds.isNotEmpty()) {
+            MiuixText(
+                modifier = Modifier.padding(top = 12.dp).testTag("text_subtitle_save_hint"),
+                text = stringResource(R.string.subtitle_save_hint),
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                style = MiuixTheme.textStyles.footnote1,
             )
         }
         Spacer(modifier = Modifier.size(16.dp))

@@ -33,6 +33,7 @@
 | `player.show_speed` | 空 | 打开播放速度面板 |
 | `player.show_audio` | 空 | 打开音频轨道面板 |
 | `player.show_subtitle` | 空 | 打开字幕面板 |
+| `player.subtitle.save` | 轨道索引 | 按从 0 开始的字幕轨道索引打开“字幕另存为”系统文件选择器；也可用 `value`，仅支持已添加的外部字幕。返回成功表示请求已受理，文件选择、保存结果和文件内容须另行核对 |
 | `player.lock` | 空 | 锁定播放器控制按钮 |
 | `player.unlock` | 空 | 解锁播放器控制按钮 |
 | `player.toggle_lock` | 空 | 切换控制按钮锁定状态 |

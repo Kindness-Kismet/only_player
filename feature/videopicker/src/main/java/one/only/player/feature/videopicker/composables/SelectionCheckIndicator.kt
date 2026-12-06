@@ -10,9 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Check
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -30,8 +30,8 @@ fun SelectionCheckIndicator(
             .testTag("selection_check_indicator"),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = MiuixIcons.Basic.Check,
+        Symbol(
+            symbol = MiuixIcons.Symbol.Ok,
             contentDescription = null,
             tint = MiuixTheme.colorScheme.onPrimary,
             modifier = Modifier.size(18.dp),

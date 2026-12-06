@@ -3,6 +3,7 @@ package one.only.player.feature.player
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.runtime.Stable
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
@@ -70,6 +71,7 @@ import one.only.player.feature.player.state.OnlineSubtitleEvent
 import one.only.player.feature.player.state.OnlineSubtitleSearchUiState
 import one.only.player.feature.player.state.VideoZoomEvent
 import one.only.player.feature.player.subtitle.OnlineSubtitleRepository
+import one.only.player.feature.player.subtitle.SubtitleExportRepository
 
 private fun Float.normalizeVideoFilter(
     minimumValue: Float,
@@ -96,10 +98,13 @@ class PlayerViewModel @Inject constructor(
     private val searchOnlineSubtitlesUseCase: SearchOnlineSubtitlesUseCase,
     private val downloadOnlineSubtitleUseCase: DownloadOnlineSubtitleUseCase,
     private val getSortedPlaylistUseCase: GetSortedPlaylistUseCase,
+    private val subtitleExportRepository: SubtitleExportRepository,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
     private companion object {
         const val TAG = "PlayerViewModel"
+        const val PENDING_SUBTITLE_EXPORT = "pending_subtitle_export"
     }
 
     var shouldPlayWhenReady: Boolean = true
@@ -122,6 +127,14 @@ class PlayerViewModel @Inject constructor(
     // 下载与挂载分居数据层与播放服务，只推送一次性事件，避免重复挂载
     private val internalOnlineSubtitleEvents = Channel<OnlineSubtitleEvent>(Channel.BUFFERED)
     val onlineSubtitleEvents = internalOnlineSubtitleEvents.receiveAsFlow()
+    private val internalSubtitleExportResults = Channel<Boolean>(Channel.BUFFERED)
+    val subtitleExportResults = internalSubtitleExportResults.receiveAsFlow()
+    private var isPreparingSubtitleExport = false
+    private var subtitleExportJob: Job? = null
+    val pendingSubtitleExportUri = savedStateHandle.getStateFlow<String?>(PENDING_SUBTITLE_EXPORT, null)
+    val isChoosingSubtitleDestination: Boolean
+        get() = pendingSubtitleExportUri.value != null
+
     private var subtitleSearchJob: Job? = null
     private var subtitleDownloadJob: Job? = null
     private var subtitleTrackSyncJob: Job? = null
@@ -562,6 +575,35 @@ class PlayerViewModel @Inject constructor(
         if (internalOnlineSubtitleSearch.value.downloadingKey == null) return
         subtitleDownloadJob?.cancel()
         internalOnlineSubtitleSearch.update { it.copy(downloadingKey = null) }
+    }
+
+    suspend fun prepareSubtitleExport(subtitleId: String): String? {
+        if (isPreparingSubtitleExport || isChoosingSubtitleDestination || subtitleExportJob?.isActive == true) return null
+        isPreparingSubtitleExport = true
+        return try {
+            val source = subtitleExportRepository.prepareExport(Uri.parse(subtitleId))
+            savedStateHandle[PENDING_SUBTITLE_EXPORT] = source.uri.toString()
+            source.filename
+        } finally {
+            isPreparingSubtitleExport = false
+        }
+    }
+
+    fun finishSubtitleExport(destination: Uri?) {
+        val source = pendingSubtitleExportUri.value ?: return
+        savedStateHandle[PENDING_SUBTITLE_EXPORT] = null
+        if (destination == null) return
+        subtitleExportJob = viewModelScope.launch {
+            val isSaved = try {
+                subtitleExportRepository.exportSubtitle(Uri.parse(source), destination)
+                true
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                false
+            }
+            internalSubtitleExportResults.send(isSaved)
+        }
     }
 
     private suspend fun MediaItem.toPlaybackMarkMediaUri(): String = buildRemotePlaybackStateKey(

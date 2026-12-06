@@ -331,6 +331,10 @@
     <string name="online_subtitle_default_language">Default search language</string>
     <string name="online_subtitle_default_sources">Subtitle sources</string>
     <string name="remove_subtitle">Remove subtitle</string>
+    <string name="subtitle_save_as">Save subtitle as…</string>
+    <string name="subtitle_save_hint">Use the save button beside a subtitle to choose your video folder or another folder.</string>
+    <string name="subtitle_saved">Subtitle saved</string>
+    <string name="subtitle_save_failed">Couldn’t save the subtitle</string>
     <string name="subtitle_removed">Subtitle removed</string>
     <string name="subtitle_remove_failed">Failed to remove subtitle</string>
     <string name="online_subtitle_search">Search subtitles online</string>

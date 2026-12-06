@@ -1,8 +1,5 @@
 package one.only.player.navigation
 
-import androidx.compose.animation.core.EaseInOut
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
@@ -13,11 +10,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.utils.springAnimateToPage
 
 @Stable
 class RootNavigationState(
@@ -45,22 +42,10 @@ class RootNavigationState(
         selectedPage = targetPage
         isNavigating = true
 
-        val pageDistance = abs(targetPage - pagerState.currentPage).coerceAtLeast(2)
-        val durationMillis = 100 * pageDistance + 100
-        val layoutInfo = pagerState.layoutInfo
-        val pageSize = layoutInfo.pageSize + layoutInfo.pageSpacing
-        val distanceInPages = targetPage - pagerState.currentPage - pagerState.currentPageOffsetFraction
-
         navigationJob = coroutineScope.launch {
             val currentJob = coroutineContext.job
             try {
-                pagerState.animateScrollBy(
-                    value = distanceInPages * pageSize,
-                    animationSpec = tween(
-                        durationMillis = durationMillis,
-                        easing = EaseInOut,
-                    ),
-                )
+                pagerState.springAnimateToPage(targetPage)
             } finally {
                 if (navigationJob == currentJob) {
                     isNavigating = false

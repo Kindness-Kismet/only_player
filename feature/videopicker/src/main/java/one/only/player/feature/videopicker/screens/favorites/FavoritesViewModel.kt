@@ -26,7 +26,9 @@ import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.FavoriteItem
 import one.only.player.core.model.FavoriteTargetType
 import one.only.player.core.model.RemoteFile
+import one.only.player.core.model.ServerProtocol
 import one.only.player.core.model.Video
+import one.only.player.core.model.sortedForCloud
 
 @HiltViewModel
 class FavoritesViewModel @Inject constructor(
@@ -34,7 +36,7 @@ class FavoritesViewModel @Inject constructor(
     private val mediaRepository: MediaRepository,
     private val remoteServerRepository: RemoteServerRepository,
     private val remoteMediaResolver: RemoteMediaResolver,
-    preferencesRepository: PreferencesRepository,
+    private val preferencesRepository: PreferencesRepository,
     @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
@@ -169,7 +171,10 @@ class FavoritesViewModel @Inject constructor(
                         isDirectory = false,
                     )
                     val parentPath = file.path.trimEnd('/').substringBeforeLast("/", missingDelimiterValue = "").ifBlank { "/" }
-                    val files = remoteMediaResolver.listBrowsableFiles(server, parentPath).getOrNull()
+                    val files = remoteMediaResolver.listBrowsableFiles(server, parentPath).getOrNull()?.sortedForCloud(
+                        settings = preferencesRepository.applicationPreferences.value.cloudQuickSettings(server.id),
+                        directoryPath = if (server.protocol == ServerProtocol.SMB) parentPath.lowercase() else parentPath,
+                    )
                     val playlist = files
                         ?.let { remoteFiles -> remoteMediaResolver.buildVideoPlaylist(server, remoteFiles) }
                         ?: listOf(Uri.parse(remoteMediaResolver.buildPlayUrl(server, file)))

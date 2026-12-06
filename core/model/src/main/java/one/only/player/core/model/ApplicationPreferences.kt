@@ -140,7 +140,7 @@ data class CloudQuickSettings(
     )
 
     companion object {
-        val SUPPORTED_SORT_OPTIONS = listOf(Sort.By.TITLE, Sort.By.SIZE, Sort.By.PATH)
+        val SUPPORTED_SORT_OPTIONS = listOf(Sort.By.TITLE, Sort.By.DATE, Sort.By.SIZE, Sort.By.PATH)
     }
 }
 

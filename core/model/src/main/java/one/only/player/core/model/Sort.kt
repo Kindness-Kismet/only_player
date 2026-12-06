@@ -118,33 +118,37 @@ data class Sort(
     }
 
     fun remoteFileComparator(): Comparator<RemoteFile> {
-        val fileNameComparator: Comparator<RemoteFile> = Comparator { file1, file2 ->
-            return@Comparator stringComparator.compare(
-                file1.name.lowercase(),
-                file2.name.lowercase(),
-            )
+        val filePathComparator = Comparator<RemoteFile> { file1, file2 ->
+            stringComparator.compare(file1.path.lowercase(), file2.path.lowercase())
+        }.thenBy { it.path }
+        val fileNameComparator = Comparator<RemoteFile> { file1, file2 ->
+            stringComparator.compare(file1.name.lowercase(), file2.name.lowercase())
+        }.then(filePathComparator)
+        val orderedNameComparator = when (order) {
+            Order.ASCENDING -> fileNameComparator
+            Order.DESCENDING -> fileNameComparator.reversedCompat()
         }
-
-        val filePathComparator: Comparator<RemoteFile> = Comparator { file1, file2 ->
-            return@Comparator stringComparator.compare(
-                file1.path.lowercase(),
-                file2.path.lowercase(),
-            )
-        }
-
+        val metadataComparator = nullsLast(
+            when (order) {
+                Order.ASCENDING -> naturalOrder<Long>()
+                Order.DESCENDING -> reverseOrder<Long>()
+            },
+        )
         val comparator = when (by) {
-            By.TITLE -> fileNameComparator
-            By.PATH -> filePathComparator
-            By.SIZE -> compareBy<RemoteFile> { it.size }.then(fileNameComparator)
+            By.TITLE,
             By.LENGTH,
-            By.DATE,
-            -> fileNameComparator
+            -> orderedNameComparator
+            By.PATH -> when (order) {
+                Order.ASCENDING -> filePathComparator
+                Order.DESCENDING -> filePathComparator.reversedCompat()
+            }
+            // 目录大小不代表媒体总大小；未知元数据在两个方向都排在同类末尾。
+            By.SIZE -> compareBy<RemoteFile, Long?>(metadataComparator) { if (it.isDirectory) null else it.size }
+                .then(orderedNameComparator)
+            By.DATE -> compareBy<RemoteFile, Long?>(metadataComparator) { it.lastModifiedMs }
+                .then(orderedNameComparator)
         }
-
-        return when (order) {
-            Order.ASCENDING -> comparator
-            Order.DESCENDING -> comparator.reversedCompat()
-        }
+        return compareByDescending<RemoteFile> { it.isDirectory }.then(comparator)
     }
 
     private fun getChunk(string: String, length: Int, marker: Int): String {

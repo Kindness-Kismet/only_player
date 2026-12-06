@@ -1,6 +1,6 @@
 ---
 name: code-style
-description: 编写、重命名或审查 Only Player 代码标识符、语法和格式时使用，覆盖 Kotlin、Compose 与 Python 支持脚本。
+description: 编写、修改、重构或审查 Only Player 代码时使用，覆盖 Kotlin、Compose 与 Python 的命名、语法、分层写法、协程、错误处理和格式。
 ---
 
 # 代码风格
@@ -11,7 +11,7 @@ description: 编写、重命名或审查 Only Player 代码标识符、语法和
 
 | 任务 | 指南 |
 |---|---|
-| Kotlin、Compose、Gradle Kotlin DSL 的命名、语法和格式 | [Kotlin 风格](guides/kotlin.md) |
+| Kotlin、Compose、Gradle Kotlin DSL 的命名、语法、分层写法、协程和格式 | [Kotlin 风格](guides/kotlin.md) |
 | Python 支持脚本的命名、结构和导入 | [Python 风格](guides/python.md) |
 
 ## 执行流程
@@ -26,8 +26,7 @@ description: 编写、重命名或审查 Only Player 代码标识符、语法和
 - 函数入口先检查真实前置条件，不满足时立即返回或抛出明确错误；主路径保持扁平。
 - 最大嵌套深度不超过 3 层，不计类和函数自身。超过 3 个分支的 `if-else` 链改用语言适用的分支结构。
 - 不为每一步重复防御；添加兜底前确认存在真实可达的失败路径。清理本次改动中失效、重复或无人使用的代码。
-- 注释使用简体中文，中英文之间留一个空格；用目标语言原生单行注释语法，同段最多 2 行。只说明意图、约束和边界，不记录修改流水账。
-- 架构、依赖、协程调度和错误传播继续遵守 `AGENTS.md` 的项目约束。
+- 注释语言、篇幅与项目架构、依赖、错误传播边界遵守 `AGENTS.md`；具体语言写法按对应指南执行。
 
 ## 完成与维护
 

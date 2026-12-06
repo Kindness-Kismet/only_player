@@ -5,32 +5,32 @@ android-compileSdkMinor = "2"
 android-jvm = "25"
 android-minSdk = "30"
 android-targetSdk = "37"
-androidGradlePlugin = "9.6.0-alpha05"
+androidGradlePlugin = "9.6.0-alpha08"
 androidMaterial = "1.14.0"
 androidxActivity = "1.13.0"
 androidxAppCompat = "1.8.0"
-androidxComposeBom = "2026.11.01"
+androidxComposeBom = "2026.12.00"
 androidxConstraintLayout = "2.2.2"
 androidxCore = "1.19.1"
 androidxCoreSplashscreen = "1.2.0"
 androidxDataStore = "1.3.0"
 androidxHiltNavigationCompose = "1.4.0"
 androidxLifecycle = "2.11.1"
-androidxMaterial3 = "1.6.0-alpha01"
+androidxMaterial3 = "1.6.0-alpha02"
 androidxMedia3 = "1.11.1"
 androidxNavigation = "2.10.2"
 androidxNavigationEvent = "1.2.0"
 coil = "3.6.3"
 commonsNet = "3.13.0"
 hiddenapibypass = "6.2"
-hilt = "2.60.1"
+hilt = "2.61"
 junit4 = "4.13.2"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 kotlinxCoroutines = "1.11.0"
 kotlinxSerializationJson = "1.13.0"
-ksp = "2.3.14"
+ksp = "2.3.15"
 ktlint = "14.2.0"
-miuix = "0.9.5-beta03"
+miuix = "0.9.5-rc04"
 nextlib = "1.11.1-0.19.0"
 okhttp = "5.5.1"
 reorderable = "3.1.0"
@@ -94,7 +94,7 @@ kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-t
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
 miuix-blur = { module = "top.yukonga.miuix.kmp:miuix-blur-android", version.ref = "miuix" }
 miuix-glass = { module = "top.yukonga.miuix.kmp:miuix-glass-android", version.ref = "miuix" }
-miuix-icons = { module = "top.yukonga.miuix.kmp:miuix-icons-android", version.ref = "miuix" }
+miuix-icons-symbol = { module = "top.yukonga.miuix.kmp:miuix-icons-symbol-android", version.ref = "miuix" }
 miuix-material = { module = "top.yukonga.miuix.kmp:miuix-material-android", version.ref = "miuix" }
 miuix-nav = { module = "top.yukonga.miuix.kmp:miuix-nav-android", version.ref = "miuix" }
 miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference-android", version.ref = "miuix" }
