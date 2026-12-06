@@ -53,7 +53,7 @@ dependencies {
 
     // miuix UI 与主题，api 暴露给依赖方
     api(libs.miuix.ui)
-    api(libs.miuix.icons)
+    api(libs.miuix.icons.symbol)
     api(libs.miuix.preference)
     api(libs.miuix.blur)
     api(libs.miuix.glass)

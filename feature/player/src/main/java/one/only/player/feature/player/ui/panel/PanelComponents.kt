@@ -23,13 +23,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import one.only.player.core.ui.components.AppSwitch
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.Slider as MiuixSlider
 import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Check
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.symbol.Symbol as MiuixSymbol
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -106,8 +106,8 @@ fun PanelOptionRow(
             }
         }
         if (isSelected) {
-            MiuixIcon(
-                imageVector = MiuixIcons.Basic.Check,
+            MiuixSymbol(
+                symbol = MiuixIcons.Symbol.Ok,
                 contentDescription = null,
                 tint = checkTint,
                 modifier = Modifier.size(20.dp),
