@@ -1,9 +1,11 @@
-- Choose the HyperOS 4 glass style independently for the top and bottom bars
-- Adjust the HyperOS 4 bottom bar width from 70% to 100% and minimum height from 54 to 88 dp, with your dimensions preserved when switching styles
-- Keep glass toolbar buttons visible before scrolling and list content clear of the bottom bar
+- Keep home toolbar buttons in place when opening menus in the HyperOS 4 style
+- Sort cloud videos by modification date or size, with the same order used for playback from the cloud browser and favorites
+- Save downloaded subtitles to your video folder or a separate subtitle folder using readable filenames and their original formats
+- Add spring animations when switching between the main tabs
 
 ---
 
-- 支持为顶栏和底栏分别选择 HyperOS 4 玻璃风格
-- 支持将 HyperOS 4 底栏宽度调整为 70%～100%、最小高度调整为 54～88 dp，切换样式后保留尺寸设置
-- 保持玻璃顶栏按钮在未滚动时可见，并为列表内容留足底栏空间
+- 修复 HyperOS 4 样式下主页展开菜单时按钮位置变化的问题
+- 支持云端视频按修改日期或大小排序，并让云端列表和收藏入口的播放顺序保持一致
+- 支持将下载的字幕另存到视频文件夹或独立字幕文件夹，保留可读文件名和原格式
+- 为主页标签页切换加入弹簧动画，让过渡更自然
