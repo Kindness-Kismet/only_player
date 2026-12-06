@@ -234,6 +234,7 @@ internal fun MediaPlayerScreen(
     modifier: Modifier = Modifier,
     onSelectSubtitleClick: () -> Unit,
     onAddOnlineSubtitleClick: (String) -> Unit,
+    onSaveSubtitleClick: (String) -> Unit,
     onRemoveSubtitleClick: (String) -> Unit,
     onBackClick: () -> Unit,
     onPlayInBackgroundClick: () -> Unit,
@@ -250,6 +251,7 @@ internal fun MediaPlayerScreen(
     val isAmbienceModeEnabled = playerPreferences.isAmbienceModeEnabled
     val playbackMarks by viewModel.playbackMarks.collectAsStateWithLifecycle()
     val onlineSubtitleSearch by viewModel.onlineSubtitleSearch.collectAsStateWithLifecycle()
+    val pendingSubtitleExportUri by viewModel.pendingSubtitleExportUri.collectAsStateWithLifecycle()
     val metadataState = rememberMetadataState(player)
     val subtitleTracksState = rememberTracksState(player, C.TRACK_TYPE_TEXT)
     val selectedSubtitleId = subtitleTracksState.tracks
@@ -277,7 +279,9 @@ internal fun MediaPlayerScreen(
     )
     val pictureInPictureState = rememberPictureInPictureState(
         player = player,
-        shouldAutoEnter = playerPreferences.shouldAutoEnterPip && playerPreferences.pictureInPictureMode == PictureInPictureMode.NATIVE,
+        shouldAutoEnter = playerPreferences.shouldAutoEnterPip &&
+            playerPreferences.pictureInPictureMode == PictureInPictureMode.NATIVE &&
+            pendingSubtitleExportUri == null,
     )
     val videoZoomAndContentScaleState = rememberVideoZoomAndContentScaleState(
         player = player,
@@ -741,6 +745,14 @@ internal fun MediaPlayerScreen(
             PlayerDebugCommandBridge.ACTION_SHOW_AUDIO -> openOverlayPanel(MenuRoute.Audio)
 
             PlayerDebugCommandBridge.ACTION_SHOW_SUBTITLE -> openOverlayPanel(MenuRoute.Subtitle)
+
+            PlayerDebugCommandBridge.ACTION_SUBTITLE_SAVE -> {
+                val index = extras?.getString("value")?.toIntOrNull() ?: return false
+                val track = subtitleTracksState.tracks.getOrNull(index) ?: return false
+                val subtitleId = track.externalSubtitleId(subtitleTracksState.addedSubtitleIds) ?: return false
+                if (subtitleId !in subtitleTracksState.addedSubtitleIds) return false
+                onSaveSubtitleClick(subtitleId)
+            }
 
             PlayerDebugCommandBridge.ACTION_LOCK -> {
                 controlsVisibilityState.showControls()
@@ -1208,6 +1220,7 @@ internal fun MediaPlayerScreen(
                         player = player,
                         onSelectSubtitleClick = onSelectSubtitleClick,
                         onAddOnlineSubtitleClick = onAddOnlineSubtitleClick,
+                        onSaveSubtitleClick = onSaveSubtitleClick,
                         onRemoveSubtitleClick = onRemoveSubtitleClick,
                         onShowSubtitleSearch = { navigateToMenuRoute(MenuRoute.SubtitleSearch) },
                         preferences = activePlayerPreferences,

@@ -19,10 +19,12 @@ import android.view.SurfaceView
 import android.view.TextureView
 import android.view.View
 import android.view.WindowManager
+import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -268,6 +270,16 @@ open class PlayerActivity : AppCompatActivity() {
     private val playbackStateListener: Player.Listener = playbackStateListener()
 
     private val subtitleFileSuspendLauncher = registerForSuspendActivityResult(OpenDocumentWithInitialUri())
+    private val subtitleExportLauncher = registerForActivityResult(
+        object : CreateDocument("application/octet-stream") {
+            override fun createIntent(context: Context, input: String): Intent = super.createIntent(context, input).apply {
+                type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(input.substringAfterLast('.').lowercase())
+                    ?: "application/octet-stream"
+            }
+        },
+    ) { destination ->
+        viewModel.finishSubtitleExport(destination)
+    }
     private val notificationPermission = PlayerNotificationPermission(this)
     private val mediaPermissionLauncher = registerForActivityResult(RequestPermission()) { isGranted ->
         if (!isGranted) return@registerForActivityResult
@@ -340,6 +352,14 @@ open class PlayerActivity : AppCompatActivity() {
                 }
             }
 
+            LaunchedEffect(Unit) {
+                viewModel.subtitleExportResults.collect { isSaved ->
+                    showToast(
+                        if (isSaved) one.only.player.core.ui.R.string.subtitle_saved else one.only.player.core.ui.R.string.subtitle_save_failed,
+                    )
+                }
+            }
+
             LaunchedEffect(player) {
                 val activePlayer = player ?: return@LaunchedEffect
                 viewModel.onlineSubtitleEvents.collect { event ->
@@ -392,6 +412,7 @@ open class PlayerActivity : AppCompatActivity() {
                         }
                     },
                     onAddOnlineSubtitleClick = ::addOnlineSubtitle,
+                    onSaveSubtitleClick = ::saveSubtitle,
                     onRemoveSubtitleClick = ::removeAddedSubtitle,
                     onBackClick = { finishAndStopPlayerSession() },
                     onPlayInBackgroundClick = {
@@ -471,7 +492,7 @@ open class PlayerActivity : AppCompatActivity() {
             removeListener(playbackStateListener)
         }
         val shouldPlayInBackground = shouldPlayInBackground || playerPreferences?.shouldAutoPlayInBackground == true
-        if (subtitleFileSuspendLauncher.isAwaitingResult || !shouldPlayInBackground) {
+        if (subtitleFileSuspendLauncher.isAwaitingResult || viewModel.isChoosingSubtitleDestination || !shouldPlayInBackground) {
             mediaController?.pause()
         }
 
@@ -558,6 +579,21 @@ open class PlayerActivity : AppCompatActivity() {
     } catch (exception: Exception) {
         Logger.error(TAG, "Failed to attach searched subtitle", exception)
         one.only.player.core.ui.R.string.online_subtitle_download_failed
+    }
+
+    private fun saveSubtitle(subtitleId: String) {
+        lifecycleScope.launch {
+            try {
+                val filename = viewModel.prepareSubtitleExport(subtitleId) ?: return@launch
+                subtitleExportLauncher.launch(filename)
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                viewModel.finishSubtitleExport(null)
+                Logger.error(TAG, "Failed to open subtitle export destination", exception)
+                showToast(one.only.player.core.ui.R.string.subtitle_save_failed)
+            }
+        }
     }
 
     private fun removeAddedSubtitle(subtitleId: String) {
@@ -1086,6 +1122,7 @@ open class PlayerActivity : AppCompatActivity() {
     }
 
     private fun maybeEnterCustomPictureInPicture() {
+        if (viewModel.isChoosingSubtitleDestination) return
         val preferences = playerPreferences ?: return
         if (preferences.pictureInPictureMode != PictureInPictureMode.CUSTOM) return
         if (!preferences.shouldAutoEnterPip) return

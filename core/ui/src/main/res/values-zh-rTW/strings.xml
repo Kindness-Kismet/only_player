@@ -321,6 +321,10 @@
     <string name="online_subtitle_default_language">預設搜尋語言</string>
     <string name="online_subtitle_default_sources">字幕來源</string>
     <string name="remove_subtitle">移除字幕</string>
+    <string name="subtitle_save_as">字幕另存為…</string>
+    <string name="subtitle_save_hint">點選字幕旁的儲存按鈕，可儲存至影片資料夾或其他資料夾。</string>
+    <string name="subtitle_saved">字幕已儲存</string>
+    <string name="subtitle_save_failed">無法儲存字幕</string>
     <string name="subtitle_removed">已移除字幕</string>
     <string name="subtitle_remove_failed">移除字幕失敗</string>
     <string name="online_subtitle_search">線上搜尋字幕</string>
