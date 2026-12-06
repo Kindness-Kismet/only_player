@@ -450,22 +450,25 @@ internal fun MediaPickerScreen(
                             deleteAction = deleteAction,
                             onDeleteRequest = { shouldShowDeleteVideosConfirmation = true },
                         )
-                        IconButton(
-                            onClick = { shouldShowSelectionMenu = true },
-                            isHeldDown = shouldShowSelectionMenu,
-                            modifier = Modifier.testTag("btn_selection_more"),
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.MoreVert,
-                                contentDescription = stringResource(id = R.string.more_actions),
-                                tint = MiuixTheme.colorScheme.onBackground,
+                        // 弹窗的定位节点留在按钮容器内，避免展开时改变操作栏间距。
+                        Box {
+                            IconButton(
+                                onClick = { shouldShowSelectionMenu = true },
+                                isHeldDown = shouldShowSelectionMenu,
+                                modifier = Modifier.testTag("btn_selection_more"),
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.MoreVert,
+                                    contentDescription = stringResource(id = R.string.more_actions),
+                                    tint = MiuixTheme.colorScheme.onBackground,
+                                )
+                            }
+                            MenuActionsPopup(
+                                expanded = shouldShowSelectionMenu,
+                                onDismissRequest = { shouldShowSelectionMenu = false },
+                                groups = listOf(primaryActions, overflowActions, listOf(deleteMenuAction)),
                             )
                         }
-                        MenuActionsPopup(
-                            expanded = shouldShowSelectionMenu,
-                            onDismissRequest = { shouldShowSelectionMenu = false },
-                            groups = listOf(primaryActions, overflowActions, listOf(deleteMenuAction)),
-                        )
                     } else {
                         if (isLibraryMode) {
                             IconButton(
@@ -500,28 +503,30 @@ internal fun MediaPickerScreen(
                                     tint = MiuixTheme.colorScheme.onBackground,
                                 )
                             }
-                            IconButton(
-                                onClick = { shouldShowMainMenu = true },
-                                isHeldDown = shouldShowMainMenu,
-                                modifier = Modifier.testTag("btn_main_menu"),
-                            ) {
-                                Icon(
-                                    imageVector = AppIcons.ExpandMore,
-                                    contentDescription = stringResource(id = R.string.menu),
-                                    tint = MiuixTheme.colorScheme.onBackground,
+                            Box {
+                                IconButton(
+                                    onClick = { shouldShowMainMenu = true },
+                                    isHeldDown = shouldShowMainMenu,
+                                    modifier = Modifier.testTag("btn_main_menu"),
+                                ) {
+                                    Icon(
+                                        imageVector = AppIcons.ExpandMore,
+                                        contentDescription = stringResource(id = R.string.menu),
+                                        tint = MiuixTheme.colorScheme.onBackground,
+                                    )
+                                }
+                                MenuActionsPopup(
+                                    expanded = shouldShowMainMenu,
+                                    onDismissRequest = { shouldShowMainMenu = false },
+                                    groups = mainMenuActionGroups(
+                                        onHistoryClick = onHistoryClick,
+                                        onPlaylistsClick = onPlaylistsClick,
+                                        onOpenNetworkStream = { shouldShowUrlDialog = true },
+                                        onOpenLocalVideo = { selectVideoFileLauncher.launch("video/*") },
+                                        onExit = onExitAppClick,
+                                    ),
                                 )
                             }
-                            MenuActionsPopup(
-                                expanded = shouldShowMainMenu,
-                                onDismissRequest = { shouldShowMainMenu = false },
-                                groups = mainMenuActionGroups(
-                                    onHistoryClick = onHistoryClick,
-                                    onPlaylistsClick = onPlaylistsClick,
-                                    onOpenNetworkStream = { shouldShowUrlDialog = true },
-                                    onOpenLocalVideo = { selectVideoFileLauncher.launch("video/*") },
-                                    onExit = onExitAppClick,
-                                ),
-                            )
                         }
                     }
                 },
