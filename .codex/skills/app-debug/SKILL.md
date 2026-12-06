@@ -13,7 +13,7 @@ description: 调试、测试或验证 Only Player 应用功能、页面和代码
 - Provider：`content://one.only.player.debug.commands`，仅位于 Debug 源集并校验调用 UID。
 - 主源：`.codex/skills/app-debug`；镜像：`.claude/skills/app-debug`。下文 `<skill_dir>` 表示当前使用的技能目录。
 - 命令以普通 `python <skill_dir>/scripts/run.py` 调用；从其他工作目录执行时使用脚本绝对路径，工程根目录由脚本位置确定。
-- 按任务需要在 `build/record/` 保存记录和命令结果，截图保存到 `build/screenshots/`；本地配置、凭据和证据不入库。
+- 方案、记录与任务恢复遵守根目录 [AGENTS.md 的“方案与记录”](../../../AGENTS.md#方案与记录)；调试现场按 [运行指南](guides/runtime.md#调试现场恢复) 补充。截图保存到 `build/screenshots/`。
 
 ## 指引索引
 
@@ -21,8 +21,7 @@ description: 调试、测试或验证 Only Player 应用功能、页面和代码
 
 | 任务 | 指引 |
 |---|---|
-| 设备选择、调用格式、唤醒、锁屏、截图和应用生命周期 | [运行与截图](guides/runtime.md) |
-| 方案、验收证据、阶段记录与任务恢复 | [本地记录](guides/records.md) |
+| 设备选择、调用格式、唤醒、锁屏、截图、应用生命周期与调试现场恢复 | [运行与截图](guides/runtime.md) |
 | 页面跳转 | [页面指令](guides/pages.md) |
 | 播放器控制、状态、播放标记、章节 | [播放器指令](guides/player.md) |
 | 本地媒体列表、打开、移动、回收站、扫描 | [媒体库指令](guides/media.md) |
