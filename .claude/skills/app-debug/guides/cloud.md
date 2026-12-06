@@ -17,12 +17,22 @@
 `server_id` 或 `id` 必填。
 
 - `cloud.media.list` 的 `path` extra 只表示目录路径，默认使用服务器根路径；不支持用 `arg` 传目录。
+- `cloud.media.list` 默认只返回视频；传入 `include_directories:b:true` 同时返回目录，顺序与云端列表一致。
+- 返回的 `size` 为字节数，`last_modified_ms` 为 Unix 毫秒时间戳，未知值写作 `unknown`；`is_directory` 标识目录。
 - `cloud.media.open` 的 `path` 只表示文件路径，会自动用父目录建立播放列表。
 - 按 `index`、`name`、`arg` 或 `value` 打开时，用 `directory_path` 指定目录上下文；不传则使用服务器根路径。
 
 | method | arg | 作用 |
 |---|---|---|
-| `cloud.media.list` | 空 | 列出云端目录内所有可播放视频，目录用 `path` extra 传入，返回 name、path 和 size |
+| `cloud.media.list` | 空 | 按有效目录设置列出可播放视频；`path` 指定目录，`include_directories` 可附带目录；返回 name、path、size、last_modified_ms、is_directory |
 | `cloud.media.open` | 文件 path/name/index | 打开云端视频；`path` 为文件路径，`directory_path` 为目录上下文 |
 
-云端快捷设置见 [快捷设置指令](quick_settings.md)。
+日期取自 WebDAV `getlastmodified`、FTP 列表时间戳或 SMB `lastWriteTime`；未提供、无法解析的日期不参与已知日期比较。
+
+云端快捷设置与排序规则见 [快捷设置指令](quick_settings.md)。
+
+```bash
+python <skill_dir>/scripts/run.py cloud.quick_settings.set sort_by --value DATE --extra server_id:s:SERVER_ID --device SERIAL
+python <skill_dir>/scripts/run.py cloud.quick_settings.set sort_order --value DESCENDING --extra server_id:s:SERVER_ID --device SERIAL
+python <skill_dir>/scripts/run.py cloud.media.list --extra server_id:s:SERVER_ID --extra path:s:/Movies --extra include_directories:b:true --device SERIAL
+```

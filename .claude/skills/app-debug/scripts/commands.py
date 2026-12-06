@@ -162,10 +162,10 @@ EXAMPLE_ARGUMENTS = {
     "cloud.server.add": "--extra protocol:s:WEBDAV --extra host:s:192.168.1.10 --extra name:s:Demo",
     "cloud.server.update": "SERVER_ID --extra name:s:Demo",
     "cloud.server.delete": "SERVER_ID",
-    "cloud.media.list": "--extra server_id:s:SERVER_ID --extra path:s:/Movies",
+    "cloud.media.list": "--extra server_id:s:SERVER_ID --extra path:s:/Movies --extra include_directories:b:true",
     "cloud.media.open": "--extra server_id:s:SERVER_ID --extra path:s:/Movies/example.mp4",
     "cloud.quick_settings.get": "--extra server_id:s:SERVER_ID",
-    "cloud.quick_settings.set": "layout_mode --value GRID --extra server_id:s:SERVER_ID",
+    "cloud.quick_settings.set": "sort_by --value DATE --extra server_id:s:SERVER_ID",
     "quick_settings.set": "layout_mode --value GRID",
     "favorite.add": "--extra type:s:FAVORITE_FOLDER --extra name:s:Demo",
     "favorite.delete": "ITEM_ID",
@@ -209,7 +209,7 @@ VALUE_HELP = {
     "player.chapter.seek": "Target: zero-based chapter index.",
     "cloud.server.add": "Extras: protocol (FTP|WEBDAV|SMB), host required; name, port, path, username, password and proxy_* optional.",
     "cloud.server.update": "Target or id extra: server ID. Optional extras: name, protocol, host, port, path, username, password, proxy_enabled, proxy_host, proxy_port.",
-    "cloud.media.list": "Extra server_id or id required; path is a directory (default: server root).",
+    "cloud.media.list": "Extra server_id or id required; path is a directory (default: server root). Optional include_directories Boolean includes folders. Returns sorted name, path, size, last_modified_ms and is_directory; unknown metadata is reported as unknown.",
     "cloud.media.open": "Extra server_id or id required; path is a file, directory_path supplies context for name/index selection.",
     "favorite.add": "Extra type: FAVORITE_FOLDER, LOCAL_VIDEO, LOCAL_FOLDER, REMOTE_SERVER_ROOT, REMOTE_DIRECTORY or REMOTE_FILE. Extras: name, path, server_id, parent_id.",
     "playlist.add": "Extra id: playlist ID; type: video|folder (default video); select with value, name or path.",
@@ -217,7 +217,7 @@ VALUE_HELP = {
     "settings.toggle": "Target: a Boolean settings key; enum and numeric preferences require settings.set.",
     "settings.action": "Target: a maintenance action listed in guides/settings.md; named presets use --value NAME.",
     "quick_settings.set": "Targets: view_mode (VIDEOS|FOLDERS|FOLDER_TREE), layout_mode (LIST|GRID), layout_scale (0.75..1.5), sort_by (TITLE|LENGTH|DATE|SIZE|PATH), sort_order (ASCENDING|DESCENDING), field.* and independent. Use extra directory for overrides.",
-    "cloud.quick_settings.set": "Extra server_id or id required. Targets: layout_mode (LIST|GRID), layout_scale (0.75..1.5), sort_by (TITLE|SIZE|PATH), sort_order (ASCENDING|DESCENDING), field.* and independent. Use extra directory for overrides.",
+    "cloud.quick_settings.set": "Extra server_id or id required. Targets: layout_mode (LIST|GRID), layout_scale (0.75..1.5), sort_by (TITLE|DATE|SIZE|PATH), sort_order (ASCENDING|DESCENDING), field.* and independent. DATE uses server modification time. Use extra directory for overrides.",
 }
 
 

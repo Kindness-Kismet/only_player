@@ -712,7 +712,9 @@ private fun RemoteFileListItem(
 ) {
     val shouldHighlight = isRecentlyPlayed && shouldMarkLastPlayedMedia
     val highlightColor = MiuixTheme.colorScheme.primary
-    val shouldShowSize = !file.isDirectory && settings.shouldShowSizeField && file.size > 0
+    val formattedFileSize = file.size
+        ?.takeIf { !file.isDirectory && settings.shouldShowSizeField }
+        ?.let(::formatFileSize)
     val shouldShowPlayedDot = !file.isDirectory && settings.shouldShowPlayedProgress && hasBeenPlayed
     CardListItem(
         modifier = Modifier.testTag("remote_file_${file.name}"),
@@ -759,13 +761,13 @@ private fun RemoteFileListItem(
                         overflow = TextOverflow.MiddleEllipsis,
                     )
                 }
-                if (shouldShowSize || shouldShowPlayedDot) {
+                if (formattedFileSize != null || shouldShowPlayedDot) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (shouldShowSize) {
-                            MediaMetaText(parts = listOf(formatFileSize(file.size)))
+                        if (formattedFileSize != null) {
+                            MediaMetaText(parts = listOf(formattedFileSize))
                         }
                         if (shouldShowPlayedDot) {
                             Box(

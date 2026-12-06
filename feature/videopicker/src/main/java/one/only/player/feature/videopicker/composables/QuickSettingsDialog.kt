@@ -27,6 +27,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import one.only.player.core.model.ApplicationPreferences
+import one.only.player.core.model.CloudQuickSettings
 import one.only.player.core.model.MediaDisplayFields
 import one.only.player.core.model.MediaQuickSettings
 import one.only.player.core.model.MediaViewMode
@@ -410,7 +411,7 @@ private val QuickSettingsTarget.dialogTestTag: String
 private val QuickSettingsTarget.supportedSortOptions: List<Sort.By>
     get() = when (this) {
         QuickSettingsTarget.LOCAL -> Sort.By.entries
-        QuickSettingsTarget.CLOUD -> listOf(Sort.By.TITLE, Sort.By.SIZE, Sort.By.PATH)
+        QuickSettingsTarget.CLOUD -> CloudQuickSettings.SUPPORTED_SORT_OPTIONS
     }
 
 @Composable

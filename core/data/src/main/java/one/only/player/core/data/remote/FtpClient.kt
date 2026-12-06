@@ -267,7 +267,8 @@ private fun FTPFile.toRemoteFile(directoryPath: String): RemoteFile {
         name = name,
         path = if (isDirectory) fullPath.ensureTrailingSlash() else fullPath,
         isDirectory = isDirectory,
-        size = size,
+        size = size.takeIf { it >= 0L },
+        lastModifiedMs = timestamp?.timeInMillis,
     )
 }
 

@@ -37,6 +37,7 @@ import one.only.player.core.model.RemoteServer
 import one.only.player.core.model.ServerProtocol
 import one.only.player.core.model.Video
 import one.only.player.core.model.resolveQuickSettings
+import one.only.player.core.model.sortedForCloud
 
 @HiltViewModel
 class CloudBrowseViewModel @Inject constructor(
@@ -75,8 +76,7 @@ class CloudBrowseViewModel @Inject constructor(
                         preferences = preferences,
                         files = if (hasSortChanged) {
                             currentState.files.sortedForCloud(
-                                preferences = preferences,
-                                serverId = currentState.server?.id,
+                                settings = preferences.cloudQuickSettings(currentState.server?.id),
                                 directoryPath = currentState.settingsDirectoryPath,
                             )
                         } else {
@@ -158,8 +158,7 @@ class CloudBrowseViewModel @Inject constructor(
                             isLoading = false,
                             isRefreshing = false,
                             files = files.sortedForCloud(
-                                preferences = it.preferences,
-                                serverId = server.id,
+                                settings = it.preferences.cloudQuickSettings(server.id),
                                 directoryPath = it.settingsDirectoryPath,
                             ),
                             isError = false,
@@ -371,9 +370,9 @@ class CloudBrowseViewModel @Inject constructor(
             nameWithExtension = name,
             width = videoStream?.frameWidth ?: 0,
             height = videoStream?.frameHeight ?: 0,
-            size = size,
+            size = size ?: 0L,
             formattedDuration = duration.takeIf { it > 0 }?.let(Utils::formatDurationMillis).orEmpty(),
-            formattedFileSize = Utils.formatFileSize(size),
+            formattedFileSize = size?.let(Utils::formatFileSize).orEmpty(),
             format = mediaInfo?.format ?: contentType.takeIf { it.isNotBlank() },
             videoStream = videoStream,
             audioStreams = mediaInfo?.audioStreams.orEmpty(),
@@ -384,17 +383,6 @@ class CloudBrowseViewModel @Inject constructor(
     private fun RemoteFile.parentPath(): String {
         val parentPath = path.trimEnd('/').substringBeforeLast("/", missingDelimiterValue = "")
         return parentPath.ifBlank { "/" }
-    }
-
-    private fun List<RemoteFile>.sortedForCloud(
-        preferences: ApplicationPreferences,
-        serverId: Long?,
-        directoryPath: String,
-    ): List<RemoteFile> {
-        val settings = preferences.cloudQuickSettings(serverId).resolveQuickSettings(directoryPath)
-        val comparator = settings.sort.toSort().remoteFileComparator()
-        val (folders, videos) = partition(RemoteFile::isDirectory)
-        return folders.sortedWith(comparator) + videos.sortedWith(comparator)
     }
 }
 

@@ -147,7 +147,8 @@ class SmbClient @Inject constructor(
                     name = name,
                     path = if (isDirectory) "$fullPath/" else fullPath,
                     isDirectory = isDirectory,
-                    size = size,
+                    size = size.takeIf { it >= 0L },
+                    lastModifiedMs = info.lastWriteTime.takeIf { it.windowsTimeStamp > 0L }?.toEpochMillis(),
                 ),
             )
         }

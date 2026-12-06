@@ -6,6 +6,9 @@ import java.io.InputStream
 import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.URI
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -218,7 +221,8 @@ class WebDavClient @Inject constructor() {
         val files = mutableListOf<RemoteFile>()
         var currentHref: String? = null
         var currentDisplayName: String? = null
-        var currentContentLength: Long = 0
+        var currentContentLength: Long? = null
+        var currentLastModifiedMs: Long? = null
         var currentContentType = ""
         var isCollection = false
         var inResponse = false
@@ -232,7 +236,8 @@ class WebDavClient @Inject constructor() {
                         inResponse = true
                         currentHref = null
                         currentDisplayName = null
-                        currentContentLength = 0
+                        currentContentLength = null
+                        currentLastModifiedMs = null
                         currentContentType = ""
                         isCollection = false
                     }
@@ -247,7 +252,8 @@ class WebDavClient @Inject constructor() {
                         when (currentTag) {
                             "href" -> currentHref = text
                             "displayname" -> currentDisplayName = text
-                            "getcontentlength" -> currentContentLength = text.toLongOrNull() ?: 0
+                            "getcontentlength" -> currentContentLength = text.toLongOrNull()?.takeIf { it >= 0L }
+                            "getlastmodified" -> currentLastModifiedMs = parseLastModifiedMs(text)
                             "getcontenttype" -> currentContentType = text
                         }
                     }
@@ -281,6 +287,7 @@ class WebDavClient @Inject constructor() {
                                         isDirectory = isCollection,
                                         size = currentContentLength,
                                         contentType = currentContentType,
+                                        lastModifiedMs = currentLastModifiedMs,
                                     ),
                                 )
                             }
@@ -293,6 +300,12 @@ class WebDavClient @Inject constructor() {
         }
 
         return files.sortedWith(compareByDescending<RemoteFile> { it.isDirectory }.thenBy { it.name })
+    }
+
+    private fun parseLastModifiedMs(value: String): Long? = try {
+        ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()
+    } catch (exception: DateTimeParseException) {
+        null
     }
 
     private fun normalizeResponsePath(
