@@ -1,18 +1,14 @@
 package one.only.player.feature.player.service
 
 import android.app.PendingIntent
-import android.content.ContentResolver
 import android.content.Intent
 import android.content.res.Configuration
-import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
-import android.provider.MediaStore
 import androidx.annotation.OptIn
 import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.ParserException
 import androidx.media3.common.PlaybackException
@@ -69,15 +65,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import one.only.player.core.common.Dispatcher
 import one.only.player.core.common.DispatcherType
@@ -85,8 +78,6 @@ import one.only.player.core.common.Logger
 import one.only.player.core.common.audio.DolbyAudioCapabilities
 import one.only.player.core.common.di.ApplicationScope
 import one.only.player.core.common.extensions.deleteFiles
-import one.only.player.core.common.extensions.getFilenameFromUri
-import one.only.player.core.common.extensions.getPath
 import one.only.player.core.common.extensions.subtitleCacheDir
 import one.only.player.core.data.remote.FtpClient
 import one.only.player.core.data.remote.SmbClient
@@ -121,21 +112,14 @@ import one.only.player.feature.player.extensions.isApproximateSeekEnabled
 import one.only.player.feature.player.extensions.isAtEndOfCurrentMediaItem
 import one.only.player.feature.player.extensions.isCurrentMediaItemLast
 import one.only.player.feature.player.extensions.isVideoEffectsAvailable
-import one.only.player.feature.player.extensions.localParentPath
 import one.only.player.feature.player.extensions.positionMs
-import one.only.player.feature.player.extensions.remoteDirectoryPath
-import one.only.player.feature.player.extensions.remoteFilePath
-import one.only.player.feature.player.extensions.remoteProtocol
-import one.only.player.feature.player.extensions.remoteServerId
 import one.only.player.feature.player.extensions.removeAdditionalSubtitleConfiguration
 import one.only.player.feature.player.extensions.requestHeaders
-import one.only.player.feature.player.extensions.setExtras
 import one.only.player.feature.player.extensions.setIsScrubbingModeEnabled
 import one.only.player.feature.player.extensions.subtitleDelayMilliseconds
 import one.only.player.feature.player.extensions.subtitleSpeed
 import one.only.player.feature.player.extensions.subtitleTrackIndex
 import one.only.player.feature.player.extensions.switchTrack
-import one.only.player.feature.player.extensions.videoZoom
 import one.only.player.feature.player.extensions.withoutTrackPeriodPrefix
 import one.only.player.feature.player.model.extractVideoChapters
 import one.only.player.feature.player.model.toBundle
@@ -156,6 +140,7 @@ import one.only.player.feature.player.service.effects.shouldApplyVideoEffects
 import one.only.player.feature.player.service.effects.toVideoFilterPreferences
 import one.only.player.feature.player.service.pip.CustomPictureInPictureOverlay
 import one.only.player.feature.player.service.playback.FolderPlaybackAnchorUpdater
+import one.only.player.feature.player.service.playback.PlaybackMetadataLoader
 import one.only.player.feature.player.service.playback.PlaybackStartupAnalyticsListener
 import one.only.player.feature.player.service.playback.PlaybackStateCoordinator
 import one.only.player.feature.player.service.seek.PreciseSeekCoordinator
@@ -232,6 +217,10 @@ class PlayerService : MediaSessionService() {
 
     private val playbackStateCoordinator by lazy {
         PlaybackStateCoordinator(mediaRepository)
+    }
+
+    private val metadataLoader by lazy {
+        PlaybackMetadataLoader(applicationContext, mediaRepository, playbackStateCoordinator, externalSubtitleLoader, onlineSubtitleRepository, ioDispatcher)
     }
 
     private val folderPlaybackAnchorUpdater by lazy {
@@ -1394,7 +1383,7 @@ class PlayerService : MediaSessionService() {
             mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> = serviceScope.future(Dispatchers.Default) {
             val updatedMediaItems = preciseSeekCoordinator.prepareCachedMediaItems(
-                updatedMediaItemsWithMetadata(mediaItems),
+                updatedMediaItemsWithMetadata(mediaItems, shouldPreparePlayback = false),
             )
             artworkLoader.loadInBackground(updatedMediaItems)
             return@future updatedMediaItems.toMutableList()
@@ -1902,178 +1891,14 @@ class PlayerService : MediaSessionService() {
 
     private suspend fun updatedMediaItemsWithMetadata(
         mediaItems: List<MediaItem>,
-    ): List<MediaItem> = supervisorScope {
-        mediaItems.map { mediaItem ->
-            async {
-                val uri = mediaItem.mediaId.toUri()
-                val playbackStateUri = playbackStateCoordinator.resolvePlaybackStateUri(mediaItem)
-                val playbackStateCandidates = playbackStateCoordinator.playbackStateCandidates(mediaItem)
-                val primaryVideoState = mediaRepository.getVideoState(uri = playbackStateUri)
-                val fallbackVideoState = playbackStateCandidates
-                    .firstOrNull { candidate -> candidate != playbackStateUri }
-                    ?.let { fallbackUri ->
-                        mediaRepository.getVideoState(uri = fallbackUri)
-                    }
-                playbackStateCoordinator.migrateFallbackStateToPlaybackStateUri(
-                    playbackStateUri = playbackStateUri,
-                    primaryVideoState = primaryVideoState,
-                    fallbackVideoState = fallbackVideoState,
-                )
-                val video = mediaRepository.getVideoByUri(uri = playbackStateUri)
-                val videoState = playbackStateCoordinator.mergeVideoState(
-                    primaryVideoState = primaryVideoState,
-                    fallbackVideoState = fallbackVideoState,
-                )
-
-                val externalSubs = videoState?.externalSubs ?: emptyList()
-                val validExternalSubs = externalSubs.map { onlineSubtitleRepository.resolveSubtitle(it) }.filter { subUri ->
-                    if (externalSubtitleLoader.isDirectSubtitleUri(subUri)) return@filter true
-                    try {
-                        contentResolver.openInputStream(subUri)?.close()
-                        true
-                    } catch (_: Exception) {
-                        Logger.debug(TAG, "Removing stale external subtitle: $subUri")
-                        false
-                    }
-                }
-                if (validExternalSubs != externalSubs) {
-                    mediaRepository.updateExternalSubs(
-                        uri = playbackStateUri,
-                        externalSubs = validExternalSubs,
-                    )
-                }
-                val existingSubConfigurations = mediaItem.localConfiguration?.subtitleConfigurations ?: emptyList()
-                val restoredSubConfigurations = validExternalSubs.map { subtitleUri ->
-                    externalSubtitleLoader.buildConfiguration(
-                        uri = subtitleUri,
-                        subtitleEncoding = playerPreferences.subtitleTextEncoding,
-                    )
-                }
-                val mergedSubConfigurations = externalSubtitleLoader.mergeConfigurations(
-                    existing = existingSubConfigurations,
-                    incoming = restoredSubConfigurations,
-                )
-
-                // 先写入占位封面，后台再异步加载真实封面
-                val artworkUri = artworkLoader.defaultArtworkUri()
-
-                val title = mediaItem.mediaMetadata.title ?: video?.nameWithExtension ?: getFilenameFromUri(uri)
-                val positionMs = mediaItem.mediaMetadata.positionMs ?: videoState?.position
-                val durationMs = mediaItem.mediaMetadata.durationMs
-                    ?: video?.duration?.takeIf { it > 0L }
-                    ?: extractDurationMs(uri)
-                val videoScale = mediaItem.mediaMetadata.videoZoom ?: videoState?.videoScale
-                val audioTrackIndex = mediaItem.mediaMetadata.audioTrackIndex ?: videoState?.audioTrackIndex
-                val subtitleTrackIndex = mediaItem.mediaMetadata.subtitleTrackIndex ?: videoState?.subtitleTrackIndex
-                val subtitleDelay = mediaItem.mediaMetadata.subtitleDelayMilliseconds ?: videoState?.subtitleDelayMilliseconds
-                val subtitleSpeed = mediaItem.mediaMetadata.subtitleSpeed ?: videoState?.subtitleSpeed
-                if (primaryVideoState != null && fallbackVideoState != null) {
-                    positionMs?.takeIf { primaryVideoState.position == null }?.let { position ->
-                        mediaRepository.updateMediumPosition(
-                            uri = playbackStateUri,
-                            position = position,
-                        )
-                    }
-                    audioTrackIndex?.takeIf { primaryVideoState.audioTrackIndex == null }?.let { index ->
-                        mediaRepository.updateMediumAudioTrack(
-                            uri = playbackStateUri,
-                            audioTrackIndex = index,
-                        )
-                    }
-                    subtitleTrackIndex?.takeIf { primaryVideoState.subtitleTrackIndex == null }?.let { index ->
-                        mediaRepository.updateMediumSubtitleTrack(
-                            uri = playbackStateUri,
-                            subtitleTrackIndex = index,
-                        )
-                    }
-                    if (primaryVideoState.externalSubs.isEmpty() && validExternalSubs.isNotEmpty()) {
-                        mediaRepository.updateExternalSubs(
-                            uri = playbackStateUri,
-                            externalSubs = validExternalSubs,
-                        )
-                    }
-                    subtitleDelay?.takeIf { primaryVideoState.subtitleDelayMilliseconds == 0L }?.let { delay ->
-                        mediaRepository.updateSubtitleDelay(
-                            uri = playbackStateUri,
-                            delay = delay,
-                        )
-                    }
-                    subtitleSpeed?.takeIf { kotlin.math.abs(primaryVideoState.subtitleSpeed - 1f) <= 0.001f }?.let { speed ->
-                        if (kotlin.math.abs(speed - 1f) > 0.001f) {
-                            mediaRepository.updateSubtitleSpeed(
-                                uri = playbackStateUri,
-                                speed = speed,
-                            )
-                        }
-                    }
-                    videoScale?.takeIf { kotlin.math.abs(primaryVideoState.videoScale - 1f) <= 0.001f }?.let { scale ->
-                        if (kotlin.math.abs(scale - 1f) > 0.001f) {
-                            mediaRepository.updateMediumZoom(
-                                uri = playbackStateUri,
-                                zoom = scale,
-                            )
-                        }
-                    }
-                }
-                // 编码宽高仅供播放列表分辨率标签
-                val videoWidth = video?.width
-                val videoHeight = video?.height
-                val mediaPath = video?.path ?: videoState?.path ?: getPath(uri) ?: uri.path
-                val isLocalUri = uri.scheme == ContentResolver.SCHEME_FILE || uri.scheme == ContentResolver.SCHEME_CONTENT
-                val isApproximateSeekEnabled = isLocalUri && mediaPath?.endsWith(".mkv", ignoreCase = true) == true
-
-                mediaItem.buildUpon().apply {
-                    setSubtitleConfigurations(mergedSubConfigurations)
-                    setMediaMetadata(
-                        MediaMetadata.Builder().apply {
-                            setTitle(title)
-                            setArtworkUri(artworkUri)
-                            setDurationMs(durationMs)
-                            setExtras(
-                                positionMs = positionMs,
-                                videoScale = videoScale,
-                                audioTrackIndex = audioTrackIndex,
-                                subtitleTrackIndex = subtitleTrackIndex,
-                                subtitleDelayMilliseconds = subtitleDelay,
-                                subtitleSpeed = subtitleSpeed,
-                                addedSubtitleIds = validExternalSubs.map(Uri::toString),
-                                videoWidth = videoWidth,
-                                videoHeight = videoHeight,
-                                isApproximateSeekEnabled = isApproximateSeekEnabled,
-                                isVideoEffectsAvailable = shouldApplyVideoEffects(activeDecoderPriority),
-                                requestHeaders = mediaItem.mediaMetadata.requestHeaders,
-                                remoteServerId = mediaItem.mediaMetadata.remoteServerId,
-                                remoteFilePath = mediaItem.mediaMetadata.remoteFilePath,
-                                remoteProtocol = mediaItem.mediaMetadata.remoteProtocol,
-                                localParentPath = mediaItem.mediaMetadata.localParentPath,
-                                remoteDirectoryPath = mediaItem.mediaMetadata.remoteDirectoryPath,
-                            )
-                        }.build(),
-                    )
-                }.build()
-            }
-        }.awaitAll()
-    }
-
-    private fun extractDurationMs(uri: Uri): Long? {
-        if (uri.isNonMediaStoreContentUri()) return null
-
-        var retriever: MediaMetadataRetriever? = null
-        return try {
-            retriever = MediaMetadataRetriever()
-            retriever.setDataSource(applicationContext, uri)
-            val duration = retriever.extractMetadata(
-                MediaMetadataRetriever.METADATA_KEY_DURATION,
-            )?.toLongOrNull()
-            duration?.takeIf { it > 0L }
-        } catch (_: Exception) {
-            null
-        } finally {
-            retriever?.release()
-        }
-    }
-
-    private fun Uri.isNonMediaStoreContentUri(): Boolean = scheme == ContentResolver.SCHEME_CONTENT && authority != MediaStore.AUTHORITY
+        shouldPreparePlayback: Boolean = true,
+    ): List<MediaItem> = metadataLoader.load(
+        mediaItems = mediaItems,
+        preferences = playerPreferences,
+        artworkUri = artworkLoader.defaultArtworkUri(),
+        isVideoEffectsAvailable = shouldApplyVideoEffects(activeDecoderPriority),
+        shouldPreparePlayback = shouldPreparePlayback,
+    )
 
     private fun createMediaSource(mediaItem: MediaItem): MediaSource {
         val requestHeaders = mediaItem.mediaMetadata.requestHeaders

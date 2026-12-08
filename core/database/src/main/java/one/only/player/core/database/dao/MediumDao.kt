@@ -45,7 +45,7 @@ interface MediumDao {
     fun getAllWithInfo(): Flow<List<MediumWithInfo>>
 
     @Transaction
-    @Query("SELECT * FROM media WHERE parent_path = :directoryPath")
+    @Query("SELECT * FROM media WHERE parent_path = :directoryPath COLLATE NOCASE")
     fun getAllWithInfoFromDirectory(directoryPath: String): Flow<List<MediumWithInfo>>
 
     @Query("DELETE FROM media WHERE uri in (:uris)")

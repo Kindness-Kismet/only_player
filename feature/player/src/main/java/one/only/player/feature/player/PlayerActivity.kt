@@ -89,6 +89,7 @@ import one.only.player.core.media.sync.MediaSynchronizer
 import one.only.player.core.model.AppScale
 import one.only.player.core.model.PictureInPictureMode
 import one.only.player.core.model.ScreenOrientation
+import one.only.player.core.model.StoragePath
 import one.only.player.core.model.ThemeConfig
 import one.only.player.core.ui.components.AppDialogHost
 import one.only.player.core.ui.extensions.scaledAppContext
@@ -125,7 +126,7 @@ internal data class PlaybackPlaylist(
 internal data class PlaybackTarget(
     val sourceUriString: String,
     val playbackUriString: String,
-    val currentPath: String?,
+    val currentPath: StoragePath?,
 )
 
 internal fun PlaybackPlaylist.limitSizeAroundCurrent(maxSize: Int): PlaybackPlaylist {
@@ -183,7 +184,7 @@ internal fun buildPlaybackPlaylist(
     val currentIndex = playlistVideos.indexOfFirst { video ->
         video.uriString == playbackTarget.playbackUriString ||
             video.uriString == playbackTarget.sourceUriString ||
-            (playbackTarget.currentPath != null && video.path == playbackTarget.currentPath)
+            (playbackTarget.currentPath != null && StoragePath.of(video.path) == playbackTarget.currentPath)
     }
     if (currentIndex >= 0) {
         return PlaybackPlaylist(
@@ -674,7 +675,8 @@ open class PlayerActivity : AppCompatActivity() {
         val playbackTarget = PlaybackTarget(
             sourceUriString = uri.toString(),
             playbackUriString = playbackUri.toString(),
-            currentPath = playbackUri.path,
+            currentPath = playbackUri.path?.takeIf { playbackUri.scheme == "file" }
+                ?.canonicalPathOrSelf()?.let(StoragePath::of),
         )
         val currentMediaItem = buildMediaItem(
             uriString = playbackUri.toString(),
@@ -736,14 +738,16 @@ open class PlayerActivity : AppCompatActivity() {
         if (media3Playlist.items.size <= 1) return
 
         val currentIndex = media3Playlist.currentIndex
-        val currentLocalParentPath = findLocalParentPath(folderPlaylist, playbackTarget.playbackUriString)
-            ?: findLocalParentPath(folderPlaylist, playbackTarget.sourceUriString)
+        val videosByUri = folderPlaylist.associateBy { it.uriString }
+        val currentLocalParentPath = videosByUri[playbackTarget.playbackUriString]?.parentPath
+            ?: videosByUri[playbackTarget.sourceUriString]?.parentPath
+            ?: folderPlaylist.firstOrNull { StoragePath.of(it.path) == playbackTarget.currentPath }?.parentPath
         val beforeItems = media3Playlist.items.take(currentIndex).map { uriString ->
             buildMediaItem(
                 uriString = uriString,
                 requestHeaders = requestHeaders,
                 isCurrentItem = false,
-                localParentPath = findLocalParentPath(folderPlaylist, uriString),
+                localParentPath = videosByUri[uriString]?.parentPath,
                 remoteFilePath = remotePathByUri[uriString],
             )
         }
@@ -752,7 +756,7 @@ open class PlayerActivity : AppCompatActivity() {
                 uriString = uriString,
                 requestHeaders = requestHeaders,
                 isCurrentItem = false,
-                localParentPath = findLocalParentPath(folderPlaylist, uriString),
+                localParentPath = videosByUri[uriString]?.parentPath,
                 remoteFilePath = remotePathByUri[uriString],
             )
         }
@@ -786,14 +790,14 @@ open class PlayerActivity : AppCompatActivity() {
         val uri = Uri.parse(uriString)
         setUri(uriString)
         setMediaId(uriString)
-        if (withContext(Dispatchers.IO) { uri.isMpegTsStream(applicationContext) }) {
+        if (isCurrentItem && withContext(Dispatchers.IO) { uri.isMpegTsStream(applicationContext) }) {
             setMimeType(MimeTypes.VIDEO_MP2T)
             Logger.info(TAG, "playVideo detectedMpegTs uri=${uri.toPrivateLogSummary()}")
         }
         val remoteServerId = requestHeaders["_remote_server_id"]?.toLongOrNull()
         val remoteProtocol = requestHeaders["_remote_protocol"]
         val hasRemoteMetadata = remoteServerId != null && remoteProtocol != null
-        if (isCurrentItem || hasRemoteMetadata) {
+        if (isCurrentItem || hasRemoteMetadata || localParentPath != null) {
             val filePath = if (isCurrentItem) {
                 requestHeaders["_remote_file_path"]
             } else {
@@ -829,17 +833,6 @@ open class PlayerActivity : AppCompatActivity() {
             setSubtitleConfigurations(apiSubs)
         }
     }.build()
-
-    private fun findLocalParentPath(
-        folderPlaylist: List<one.only.player.core.model.Video>,
-        uriString: String,
-    ): String? {
-        val itemPath = Uri.parse(uriString).path
-        return folderPlaylist
-            .find { video -> video.uriString == uriString || video.path == itemPath }
-            ?.parentPath
-            ?.takeIf { it.isNotBlank() }
-    }
 
     private fun ensureMediaPermission(): Boolean {
         if (hasMediaReadPermission()) return true

@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import java.io.File
+import kotlinx.coroutines.CancellationException
+import one.only.player.core.common.Logger
 import one.only.player.core.common.extensions.getFilenameFromUri
 import one.only.player.core.common.extensions.getLocalSubtitles
 import one.only.player.core.common.extensions.getPath
@@ -80,11 +82,18 @@ internal class ExternalSubtitleLoader(
         val allExternalSubs = dbExternalSubs + localSubs + remoteSubs
         if (allExternalSubs.isEmpty()) return emptyList()
 
-        return allExternalSubs.map { subtitleUri ->
-            buildConfiguration(
-                uri = subtitleUri,
-                subtitleEncoding = subtitleEncoding,
-            )
+        return allExternalSubs.mapNotNull { subtitleUri ->
+            try {
+                buildConfiguration(
+                    uri = subtitleUri,
+                    subtitleEncoding = subtitleEncoding,
+                )
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Logger.error("ExternalSubtitleLoader", "Failed to load external subtitle", exception)
+                null
+            }
         }
     }
 

@@ -10,20 +10,22 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import one.only.player.core.common.Dispatcher
 import one.only.player.core.common.DispatcherType
+import one.only.player.core.common.extensions.canonicalPathOrSelf
 import one.only.player.core.common.extensions.getPath
 import one.only.player.core.data.repository.PreferencesRepository
 import one.only.player.core.model.MediaViewMode
+import one.only.player.core.model.StoragePath
 import one.only.player.core.model.Video
 
 class GetSortedPlaylistUseCase @Inject constructor(
     private val getSortedVideosUseCase: GetSortedVideosUseCase,
     private val preferencesRepository: PreferencesRepository,
     @ApplicationContext private val context: Context,
-    @Dispatcher(DispatcherType.Default) private val defaultDispatcher: CoroutineDispatcher,
+    @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
 ) {
-    suspend operator fun invoke(uri: Uri): List<Video> = withContext(defaultDispatcher) {
-        val path = context.getPath(uri) ?: return@withContext emptyList()
-        val parent = File(path).parent.takeIf {
+    suspend operator fun invoke(uri: Uri): List<Video> = withContext(ioDispatcher) {
+        val path = context.getPath(uri)?.canonicalPathOrSelf() ?: return@withContext emptyList()
+        val parent = File(StoragePath.of(path).value).parent.takeIf {
             preferencesRepository.applicationPreferences.first().mediaViewMode != MediaViewMode.VIDEOS
         }
 
