@@ -76,26 +76,27 @@ class LocalPlaylistRepository @Inject constructor(
     ): Int {
         if (playlistId <= 0L) return 0
         dao.getById(playlistId) ?: return 0
-        val existingUris = dao.getItems(playlistId).map(PlaylistItemEntity::mediaUri).toMutableSet()
-        var addedCount = 0
-        videos.distinctBy(Video::uriString).forEach { video ->
-            if (video.uriString.isBlank() || video.isInRecycleBin) return@forEach
-            if (video.uriString in existingUris) return@forEach
-            val now = System.currentTimeMillis()
-            val insertedId = dao.insertItem(
+        val existingUris = dao.getItems(playlistId).mapTo(HashSet()) { it.mediaUri }
+        val baseTime = System.currentTimeMillis()
+        val toInsert = ArrayList<PlaylistItemEntity>()
+        videos.distinctBy(Video::uriString).forEachIndexed { index, video ->
+            if (video.uriString.isBlank() || video.isInRecycleBin) return@forEachIndexed
+            if (!existingUris.add(video.uriString)) return@forEachIndexed
+            val timestamp = baseTime + index
+            toInsert.add(
                 PlaylistItemEntity(
                     playlistId = playlistId,
                     mediaUri = video.uriString,
                     mediaPath = video.path,
                     title = video.nameWithExtension,
-                    sortOrder = now,
-                    addedAt = now,
+                    sortOrder = timestamp,
+                    addedAt = timestamp,
                 ),
             )
-            if (insertedId <= 0L) return@forEach
-            existingUris += video.uriString
-            addedCount++
         }
+        if (toInsert.isEmpty()) return 0
+        val insertedIds = dao.insertItems(toInsert)
+        val addedCount = insertedIds.count { it > 0L }
         if (addedCount > 0) {
             dao.touch(playlistId, System.currentTimeMillis())
         }
@@ -117,23 +118,25 @@ class LocalPlaylistRepository @Inject constructor(
         val items = dao.getItemsByMediaUri(oldLocalUri)
         if (items.isEmpty()) return
         val now = System.currentTimeMillis()
+        val duplicateIds = mutableListOf<Long>()
+        val updatedItems = mutableListOf<PlaylistItemEntity>()
+        val touchedPlaylists = mutableSetOf<Long>()
         items.forEach { current ->
-            val duplicate = dao.getItems(current.playlistId).firstOrNull { item ->
-                item.id != current.id && item.mediaUri == newLocalUri
-            }
-            if (duplicate != null) {
-                dao.deleteItems(listOf(current.id))
+            val duplicate = dao.findItemByPlaylistAndUri(current.playlistId, newLocalUri)
+            if (duplicate != null && duplicate.id != current.id) {
+                duplicateIds += current.id
                 return@forEach
             }
-            dao.updateItem(
-                current.copy(
-                    mediaUri = newLocalUri,
-                    mediaPath = newLocalPath,
-                    title = newTitle,
-                ),
+            updatedItems += current.copy(
+                mediaUri = newLocalUri,
+                mediaPath = newLocalPath,
+                title = newTitle,
             )
-            dao.touch(current.playlistId, now)
+            touchedPlaylists += current.playlistId
         }
+        if (duplicateIds.isNotEmpty()) dao.deleteItems(duplicateIds)
+        if (updatedItems.isNotEmpty()) dao.updateItems(updatedItems)
+        touchedPlaylists.forEach { playlistId -> dao.touch(playlistId, now) }
     }
 
     override suspend fun updateLocalFolderPath(
@@ -141,28 +144,29 @@ class LocalPlaylistRepository @Inject constructor(
         newPath: String,
     ) {
         val oldStoragePath = StoragePath.of(oldPath.canonicalPathOrSelf())
-        dao.getAllItems().forEach { current ->
-            if (!StoragePath.of(current.mediaPath.canonicalPathOrSelf()).isInside(oldStoragePath)) {
-                return@forEach
-            }
-            dao.updateItem(
-                current.copy(
-                    mediaPath = current.mediaPath.replacePathPrefix(
-                        oldPath = oldPath,
-                        newPath = newPath,
-                    ),
+        val oldPrefixLength = oldStoragePath.value.length
+        val updatedItems = dao.getAllItems().mapNotNull { current ->
+            val canonicalPath = StoragePath.of(current.mediaPath.canonicalPathOrSelf())
+            if (!canonicalPath.isInside(oldStoragePath)) return@mapNotNull null
+            current.copy(
+                mediaPath = replacePathPrefix(
+                    canonicalPath = canonicalPath,
+                    oldPrefixLength = oldPrefixLength,
+                    newPath = newPath,
                 ),
             )
         }
+        if (updatedItems.isNotEmpty()) {
+            dao.updateItems(updatedItems)
+        }
     }
 
-    private fun String.replacePathPrefix(
-        oldPath: String,
+    private fun replacePathPrefix(
+        canonicalPath: StoragePath,
+        oldPrefixLength: Int,
         newPath: String,
     ): String {
         // 大小写归一不改变长度，按前缀长度截取即可保留原路径的真实写法
-        val canonicalPath = StoragePath.of(canonicalPathOrSelf())
-        val oldPrefixLength = StoragePath.of(oldPath.canonicalPathOrSelf()).value.length
         val relativePath = canonicalPath.value.drop(oldPrefixLength).trimStart(StoragePath.SEPARATOR)
         if (relativePath.isBlank()) return newPath
         return File(newPath, relativePath).path

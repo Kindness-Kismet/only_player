@@ -14,7 +14,7 @@ import one.only.player.core.data.repository.PreferencesRepository
 import one.only.player.core.model.StoragePath
 import one.only.player.core.model.Video
 import one.only.player.core.model.directorySortOverrides
-import one.only.player.core.model.resolveQuickSettings
+import one.only.player.core.model.resolveSort
 
 class GetSortedVideosUseCase @Inject constructor(
     private val mediaRepository: MediaRepository,
@@ -40,12 +40,28 @@ class GetSortedVideosUseCase @Inject constructor(
                 Triple((it.sortBy to it.sortOrder) to it.directorySortOverrides(), it.excludeFolders, it.isRecycleBinEnabled)
             },
         ) { videoItems, preferences ->
-            val visibleVideos = videoItems.filterNot { video ->
-                (!isRecycleBinOnly && preferences.isPathExcluded(StoragePath.of(video.parentPath))) ||
-                    (!isRecycleBinOnly && preferences.isRecycleBinEnabled && video.isInRecycleBin)
+            val visibleVideos = if (isRecycleBinOnly) {
+                videoItems
+            } else {
+                val hasExclusions = preferences.excludeFolders.isNotEmpty()
+                val shouldHideRecycleBin = preferences.isRecycleBinEnabled
+                if (!hasExclusions && !shouldHideRecycleBin) {
+                    videoItems
+                } else {
+                    val exclusionCache = if (hasExclusions) HashMap<String, Boolean>() else null
+                    videoItems.filterNot { video ->
+                        (shouldHideRecycleBin && video.isInRecycleBin) ||
+                            (
+                                exclusionCache != null &&
+                                    exclusionCache.getOrPut(video.parentPath) {
+                                        preferences.isPathExcluded(StoragePath.of(video.parentPath))
+                                    }
+                                )
+                    }
+                }
             }
 
-            val sort = preferences.resolveQuickSettings(folderPath?.let(StoragePath::of)).sort.toSort()
+            val sort = preferences.resolveSort(folderPath?.let(StoragePath::of))
             visibleVideos.sortedWith(sort.videoComparator())
         }.flowOn(defaultDispatcher)
     }

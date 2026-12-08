@@ -4,6 +4,8 @@ import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flowOn
 import one.only.player.core.common.Dispatcher
 import one.only.player.core.common.DispatcherType
@@ -19,18 +21,25 @@ class GetMediaBearingFolderPathsUseCase @Inject constructor(
     // 自身直接含可见媒体的目录，不含仅有子目录的中间层级
     operator fun invoke(): Flow<Set<StoragePath>> = combine(
         mediaRepository.getFoldersFlow(),
-        preferencesRepository.applicationPreferences,
+        preferencesRepository.applicationPreferences.distinctUntilChangedBy {
+            it.excludeFolders to it.isRecycleBinEnabled
+        },
     ) { folders, preferences ->
-        folders.mapNotNullTo(mutableSetOf()) { folder ->
+        val hasExclusions = preferences.excludeFolders.isNotEmpty()
+        folders.mapNotNullTo(HashSet(folders.size)) { folder ->
             val path = StoragePath.of(folder.path)
-            if (preferences.isPathExcluded(path)) return@mapNotNullTo null
+            if (hasExclusions && preferences.isPathExcluded(path)) return@mapNotNullTo null
 
-            val visibleMedia = folder.mediaList.filterNot { video ->
-                preferences.isRecycleBinEnabled && video.isInRecycleBin
+            val hasVisibleMedia = if (preferences.isRecycleBinEnabled) {
+                folder.mediaList.any { !it.isInRecycleBin }
+            } else {
+                folder.mediaList.isNotEmpty()
             }
-            if (visibleMedia.isEmpty()) return@mapNotNullTo null
+            if (!hasVisibleMedia) return@mapNotNullTo null
 
             path
         }
-    }.flowOn(defaultDispatcher)
+    }
+        .distinctUntilChanged()
+        .flowOn(defaultDispatcher)
 }

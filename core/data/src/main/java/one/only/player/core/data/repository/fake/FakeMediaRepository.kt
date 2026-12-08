@@ -36,6 +36,12 @@ class FakeMediaRepository : MediaRepository {
         videos.filter { it.uriString in recycleBinUris }.map { it.copy(isInRecycleBin = true) },
     )
 
+    override fun getWatchHistoryVideosFlow(): Flow<List<Video>> = flowOf(
+        videos.filter { video ->
+            video.uriString !in recycleBinUris && (video.lastPlayedAt?.time ?: 0L) > 0L
+        }.sortedByDescending { it.lastPlayedAt?.time ?: 0L },
+    )
+
     override fun getFoldersFlow(): Flow<List<Folder>> = flowOf(
         directories.map { folder ->
             folder.copy(

@@ -14,8 +14,7 @@ import one.only.player.core.model.Folder
 import one.only.player.core.model.Sort
 import one.only.player.core.model.StoragePath
 import one.only.player.core.model.directorySortOverrides
-import one.only.player.core.model.resolveQuickSettings
-import one.only.player.core.model.withSortedContent
+import one.only.player.core.model.resolveSort
 
 class GetSortedFoldersUseCase @Inject constructor(
     private val mediaRepository: MediaRepository,
@@ -30,21 +29,30 @@ class GetSortedFoldersUseCase @Inject constructor(
         },
     ) { folders, preferences ->
         val sort = Sort(by = preferences.sortBy, order = preferences.sortOrder)
-        val visibleDirectories = folders.mapNotNull { folder ->
-            if (preferences.isPathExcluded(StoragePath.of(folder.path))) {
-                return@mapNotNull null
+        val hasExclusions = preferences.excludeFolders.isNotEmpty()
+        val hasDirectoryOverrides = preferences.directoryQuickSettings.isNotEmpty()
+        val visibleDirectories = ArrayList<Folder>(folders.size)
+
+        for (folder in folders) {
+            val directoryPath = if (hasExclusions || hasDirectoryOverrides) StoragePath.of(folder.path) else null
+            if (hasExclusions && directoryPath != null && preferences.isPathExcluded(directoryPath)) {
+                continue
             }
 
-            val visibleMedia = folder.mediaList.filterNot { video ->
-                preferences.isRecycleBinEnabled && video.isInRecycleBin
+            val visibleMedia = if (preferences.isRecycleBinEnabled) {
+                folder.mediaList.filterNot { it.isInRecycleBin }
+            } else {
+                folder.mediaList
             }
-            if (visibleMedia.isEmpty()) {
-                return@mapNotNull null
-            }
+            if (visibleMedia.isEmpty()) continue
 
-            folder.copy(mediaList = visibleMedia).withSortedContent { directory ->
-                preferences.resolveQuickSettings(StoragePath.of(directory.path)).sort.toSort()
+            val folderSort = if (hasDirectoryOverrides) preferences.resolveSort(directoryPath) else sort
+            val sortedMedia = if (visibleMedia.size > 1) {
+                visibleMedia.sortedWith(folderSort.videoComparator())
+            } else {
+                visibleMedia
             }
+            visibleDirectories.add(folder.copy(mediaList = sortedMedia))
         }
 
         visibleDirectories.sortedWith(sort.folderComparator())
