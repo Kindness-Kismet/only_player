@@ -13,6 +13,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,8 +36,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
+import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import one.only.player.core.common.Logger
 import one.only.player.core.common.createManageExternalStorageAccessIntent
@@ -48,8 +52,10 @@ import one.only.player.core.datastore.readPersistedApplicationPreferences
 import one.only.player.core.media.services.MediaService
 import one.only.player.core.media.sync.MediaSynchronizer
 import one.only.player.core.model.AppScale
+import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.NavigationBarStyle
 import one.only.player.core.model.ThemeConfig
+import one.only.player.core.model.TopBarStyle
 import one.only.player.core.ui.R as UiR
 import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AppUpdateDialog
@@ -124,7 +130,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     @Inject
-    lateinit var synchronizer: MediaSynchronizer
+    lateinit var synchronizer: Lazy<MediaSynchronizer>
 
     @Inject
     lateinit var mediaService: MediaService
@@ -152,8 +158,8 @@ class MainActivity : AppCompatActivity() {
         installSplashScreen().setOnExitAnimationListener { it.remove() }
         super.onCreate(savedInstanceState)
         applyPrivacyProtection(
-            shouldPreventScreenshots = viewModel.currentPreferences.shouldPreventScreenshots,
-            shouldHideInRecents = viewModel.currentPreferences.shouldHideInRecents,
+            shouldPreventScreenshots = persistedStartupPreferences.shouldPreventScreenshots,
+            shouldHideInRecents = persistedStartupPreferences.shouldHideInRecents,
         )
         mediaService.initialize(this@MainActivity)
         applySystemBars(
@@ -161,37 +167,46 @@ class MainActivity : AppCompatActivity() {
             shouldUseDarkTheme = bootstrapTheme.shouldUseDarkTheme,
         )
 
-        var uiState: MainActivityUiState by mutableStateOf(viewModel.uiState.value)
+        // 只投影根壳层依赖的外观与隐私字段，避免排序、播放进度等偏好写入触发根树重组。
+        var shellPreferences by mutableStateOf(persistedStartupPreferences.toMainShellPreferences())
+        var hasLoadedPreferences by mutableStateOf(false)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.uiState.collect { state ->
-                    uiState = state
-                }
+                viewModel.uiState
+                    .map { state ->
+                        when (state) {
+                            MainActivityUiState.Loading -> null
+                            is MainActivityUiState.Success -> state.preferences.toMainShellPreferences()
+                        }
+                    }
+                    .distinctUntilChanged()
+                    .collect { nextShellPreferences ->
+                        if (nextShellPreferences != null) {
+                            shellPreferences = nextShellPreferences
+                            hasLoadedPreferences = true
+                        }
+                    }
             }
         }
 
         consumeDebugIntent(intent)
 
         setContent {
-            val shouldUseDarkTheme = shouldUseDarkTheme(
-                uiState = uiState,
-                bootstrapThemeConfig = persistedStartupPreferences.themeConfig,
-            )
-            val shouldUseDynamicColor = shouldUseDynamicTheming(
-                uiState = uiState,
-                bootstrapShouldUseDynamicColors = persistedStartupPreferences.shouldUseDynamicColors,
-            )
+            val shouldUseDarkTheme = resolveBootstrapTheme(
+                themeConfig = shellPreferences.themeConfig,
+                isSystemDarkTheme = isSystemInDarkTheme(),
+            ).shouldUseDarkTheme
+            val shouldUseDynamicColor = shellPreferences.shouldUseDynamicColors
 
-            val preferences = (uiState as? MainActivityUiState.Success)?.preferences
-            LaunchedEffect(preferences?.appScale) {
-                val scale = preferences?.appScale ?: return@LaunchedEffect
-                if (AppScale.quantize(scale) != appliedAppScale) recreate()
+            LaunchedEffect(hasLoadedPreferences, shellPreferences.appScale) {
+                if (!hasLoadedPreferences) return@LaunchedEffect
+                if (AppScale.quantize(shellPreferences.appScale) != appliedAppScale) recreate()
             }
-            val shouldPreventScreenshots = preferences?.shouldPreventScreenshots == true
-            val shouldHideInRecents = preferences?.shouldHideInRecents == true
-            val shouldBlurTopBar = preferences?.shouldBlurTopBar != false
-            LaunchedEffect(shouldPreventScreenshots, shouldHideInRecents) {
-                if (preferences == null) return@LaunchedEffect
+            val shouldPreventScreenshots = shellPreferences.shouldPreventScreenshots
+            val shouldHideInRecents = shellPreferences.shouldHideInRecents
+            val shouldBlurTopBar = shellPreferences.shouldBlurTopBar
+            LaunchedEffect(hasLoadedPreferences, shouldPreventScreenshots, shouldHideInRecents) {
+                if (!hasLoadedPreferences) return@LaunchedEffect
                 this@MainActivity.applyPrivacyProtection(
                     shouldPreventScreenshots = shouldPreventScreenshots,
                     shouldHideInRecents = shouldHideInRecents,
@@ -211,20 +226,20 @@ class MainActivity : AppCompatActivity() {
             ) {
                 CompositionLocalProvider(
                     LocalTopBarBlur provides shouldBlurTopBar,
-                    LocalTopBarStyle provides (preferences?.topBarStyle ?: persistedStartupPreferences.topBarStyle),
+                    LocalTopBarStyle provides shellPreferences.topBarStyle,
                 ) {
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = MiuixTheme.colorScheme.surface,
                     ) {
                         MainAppContent(
-                            navigationBarStyle = preferences?.navigationBarStyle ?: persistedStartupPreferences.navigationBarStyle,
-                            hyperOsBottomBarWidthPercent = preferences?.hyperOsBottomBarWidthPercent ?: persistedStartupPreferences.hyperOsBottomBarWidthPercent,
-                            hyperOsBottomBarHeightDp = preferences?.hyperOsBottomBarHeightDp ?: persistedStartupPreferences.hyperOsBottomBarHeightDp,
-                            shouldBlurNavigationBar = preferences?.shouldBlurNavigationBar != false,
-                            shouldShowCloudTab = preferences?.shouldShowCloudTab != false,
+                            navigationBarStyle = shellPreferences.navigationBarStyle,
+                            hyperOsBottomBarWidthPercent = shellPreferences.hyperOsBottomBarWidthPercent,
+                            hyperOsBottomBarHeightDp = shellPreferences.hyperOsBottomBarHeightDp,
+                            shouldBlurNavigationBar = shellPreferences.shouldBlurNavigationBar,
+                            shouldShowCloudTab = shellPreferences.shouldShowCloudTab,
                             shouldEnablePredictiveBack = persistedStartupPreferences.shouldEnablePredictiveBack,
-                            onMediaAccessAvailable = synchronizer::startSync,
+                            onMediaAccessAvailable = { synchronizer.get().startSync() },
                         )
                     }
                 }
@@ -506,6 +521,37 @@ class MainActivity : AppCompatActivity() {
 
 internal data class BootstrapThemeResolution(
     val shouldUseDarkTheme: Boolean,
+)
+
+@Immutable
+private data class MainShellPreferences(
+    val themeConfig: ThemeConfig,
+    val shouldUseDynamicColors: Boolean,
+    val appScale: Float,
+    val shouldPreventScreenshots: Boolean,
+    val shouldHideInRecents: Boolean,
+    val shouldBlurTopBar: Boolean,
+    val topBarStyle: TopBarStyle,
+    val navigationBarStyle: NavigationBarStyle,
+    val hyperOsBottomBarWidthPercent: Int,
+    val hyperOsBottomBarHeightDp: Int,
+    val shouldBlurNavigationBar: Boolean,
+    val shouldShowCloudTab: Boolean,
+)
+
+private fun ApplicationPreferences.toMainShellPreferences(): MainShellPreferences = MainShellPreferences(
+    themeConfig = themeConfig,
+    shouldUseDynamicColors = shouldUseDynamicColors,
+    appScale = appScale,
+    shouldPreventScreenshots = shouldPreventScreenshots,
+    shouldHideInRecents = shouldHideInRecents,
+    shouldBlurTopBar = shouldBlurTopBar,
+    topBarStyle = topBarStyle,
+    navigationBarStyle = navigationBarStyle,
+    hyperOsBottomBarWidthPercent = hyperOsBottomBarWidthPercent,
+    hyperOsBottomBarHeightDp = hyperOsBottomBarHeightDp,
+    shouldBlurNavigationBar = shouldBlurNavigationBar,
+    shouldShowCloudTab = shouldShowCloudTab,
 )
 
 internal fun resolveBootstrapTheme(
