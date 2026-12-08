@@ -36,6 +36,9 @@ interface MediumStateDao {
     @Query("SELECT * FROM media_state")
     fun getAll(): Flow<List<MediumStateEntity>>
 
+    @Query("SELECT external_subs FROM media_state WHERE external_subs != ''")
+    suspend fun getNonEmptyExternalSubs(): List<String>
+
     @Query("DELETE FROM media_state WHERE uri in (:uris)")
     suspend fun delete(uris: List<String>)
 

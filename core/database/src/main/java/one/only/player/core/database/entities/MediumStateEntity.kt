@@ -8,7 +8,8 @@ import androidx.room.PrimaryKey
 @Entity(
     tableName = "media_state",
     indices = [
-        Index(value = ["uri"], unique = true),
+        Index(value = ["last_played_time"]),
+        Index(value = ["is_in_recycle_bin"]),
     ],
 )
 data class MediumStateEntity(

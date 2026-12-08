@@ -54,11 +54,23 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlist_item")
     suspend fun getAllItems(): List<PlaylistItemEntity>
 
+    @Query("SELECT * FROM playlist_item WHERE playlist_id = :playlistId AND media_uri = :mediaUri LIMIT 1")
+    suspend fun findItemByPlaylistAndUri(
+        playlistId: Long,
+        mediaUri: String,
+    ): PlaylistItemEntity?
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertItem(entity: PlaylistItemEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertItems(entities: List<PlaylistItemEntity>): List<Long>
+
     @Update
     suspend fun updateItem(entity: PlaylistItemEntity)
+
+    @Update
+    suspend fun updateItems(entities: List<PlaylistItemEntity>)
 
     @Query("DELETE FROM playlist_item WHERE id in (:ids)")
     suspend fun deleteItems(ids: List<Long>)

@@ -40,7 +40,7 @@ import one.only.player.core.database.entities.VideoStreamInfoEntity
         PlaylistItemEntity::class,
         SubtitleCalibrationEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
 )
 abstract class MediaDatabase : RoomDatabase() {
@@ -441,6 +441,64 @@ abstract class MediaDatabase : RoomDatabase() {
                     FROM media_state WHERE subtitle_delay != 0 OR subtitle_speed != 1
                     """,
                 )
+            }
+        }
+
+        // media 路径列补齐 NOCASE 排序规则以命中索引，补充查询索引并清理重复主键索引。
+        val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TEMP TABLE video_stream_info_backup AS SELECT * FROM video_stream_info")
+                db.execSQL("CREATE TEMP TABLE audio_stream_info_backup AS SELECT * FROM audio_stream_info")
+                db.execSQL("CREATE TEMP TABLE subtitle_stream_info_backup AS SELECT * FROM subtitle_stream_info")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `media_new` (
+                        `uri` TEXT NOT NULL,
+                        `path` TEXT NOT NULL COLLATE NOCASE,
+                        `filename` TEXT NOT NULL,
+                        `parent_path` TEXT NOT NULL COLLATE NOCASE,
+                        `last_modified` INTEGER NOT NULL,
+                        `size` INTEGER NOT NULL,
+                        `width` INTEGER NOT NULL,
+                        `height` INTEGER NOT NULL,
+                        `duration` INTEGER NOT NULL,
+                        `media_store_id` INTEGER NOT NULL,
+                        `format` TEXT,
+                        `thumbnail_path` TEXT,
+                        PRIMARY KEY(`uri`)
+                    )
+                    """,
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO `media_new` (
+                        `uri`, `path`, `filename`, `parent_path`, `last_modified`,
+                        `size`, `width`, `height`, `duration`, `media_store_id`,
+                        `format`, `thumbnail_path`
+                    )
+                    SELECT
+                        `uri`, `path`, `filename`, `parent_path`, `last_modified`,
+                        `size`, `width`, `height`, `duration`, `media_store_id`,
+                        `format`, `thumbnail_path`
+                    FROM `media`
+                    """,
+                )
+                db.execSQL("DROP TABLE `media`")
+                db.execSQL("ALTER TABLE `media_new` RENAME TO `media`")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_media_path` ON `media` (`path`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_media_parent_path` ON `media` (`parent_path`)")
+                db.execSQL("INSERT OR REPLACE INTO `video_stream_info` SELECT * FROM video_stream_info_backup")
+                db.execSQL("INSERT OR REPLACE INTO `audio_stream_info` SELECT * FROM audio_stream_info_backup")
+                db.execSQL("INSERT OR REPLACE INTO `subtitle_stream_info` SELECT * FROM subtitle_stream_info_backup")
+                db.execSQL("DROP TABLE video_stream_info_backup")
+                db.execSQL("DROP TABLE audio_stream_info_backup")
+                db.execSQL("DROP TABLE subtitle_stream_info_backup")
+
+                db.execSQL("DROP INDEX IF EXISTS `index_media_state_uri`")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_media_state_last_played_time` ON `media_state` (`last_played_time`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_media_state_is_in_recycle_bin` ON `media_state` (`is_in_recycle_bin`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_favorite_item_target_type_local_uri` ON `favorite_item` (`target_type`, `local_uri`)")
+                db.execSQL("DROP INDEX IF EXISTS `index_playlist_item_playlist_id`")
             }
         }
     }

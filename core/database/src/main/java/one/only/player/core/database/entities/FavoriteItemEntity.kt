@@ -11,6 +11,7 @@ import androidx.room.PrimaryKey
         Index(value = ["target_key"], unique = true),
         Index(value = ["parent_id"]),
         Index(value = ["target_type"]),
+        Index(value = ["target_type", "local_uri"]),
     ],
 )
 data class FavoriteItemEntity(
