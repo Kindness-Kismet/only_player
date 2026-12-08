@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
 import coil3.ImageLoader
+import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.anilbeesetti.nextlib.mediainfo.AudioStream
 import io.github.anilbeesetti.nextlib.mediainfo.MediaInfoBuilder
@@ -14,6 +15,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -25,19 +27,24 @@ import one.only.player.core.common.di.ApplicationScope
 import one.only.player.core.common.extensions.toPrivateLogSummary
 import one.only.player.core.database.dao.MediumDao
 import one.only.player.core.database.entities.AudioStreamInfoEntity
+import one.only.player.core.database.entities.MediumEntity
 import one.only.player.core.database.entities.SubtitleStreamInfoEntity
 import one.only.player.core.database.entities.VideoStreamInfoEntity
 
 class LocalMediaInfoSynchronizer @Inject constructor(
     private val mediumDao: MediumDao,
-    private val imageLoader: ImageLoader,
+    private val imageLoader: Lazy<ImageLoader>,
     @ApplicationScope private val applicationScope: CoroutineScope,
     @ApplicationContext private val context: Context,
-    @Dispatcher(DispatcherType.Default) private val dispatcher: CoroutineDispatcher,
+    @Dispatcher(DispatcherType.IO) private val dispatcher: CoroutineDispatcher,
 ) : MediaInfoSynchronizer {
 
     private val pendingSyncUris = LinkedHashSet<String>()
-    private val activeSyncUris = mutableSetOf<String>()
+    private val activeSyncUris = HashSet<String>()
+    private val pendingWrites = ArrayList<SyncWritePayload>()
+
+    // 记录同一会话内已探测过的文件指纹，避免损坏或纯音频文件在每次同步中被反复重探。
+    private val probedFingerprints = HashMap<String, FileFingerprint>()
     private val mutex = Mutex()
     private var queueProcessorJob: Job? = null
 
@@ -71,8 +78,9 @@ class LocalMediaInfoSynchronizer @Inject constructor(
     }
 
     override suspend fun clearThumbnailsCache() {
-        imageLoader.diskCache?.clear()
-        imageLoader.memoryCache?.clear()
+        val loader = imageLoader.get()
+        loader.diskCache?.clear()
+        loader.memoryCache?.clear()
     }
 
     override suspend fun clearVideoCache() {
@@ -86,21 +94,43 @@ class LocalMediaInfoSynchronizer @Inject constructor(
     }
 
     private suspend fun processPendingSyncs() {
+        val workerCount = Runtime.getRuntime().availableProcessors().coerceIn(MIN_WORKERS, MAX_WORKERS)
+        try {
+            coroutineScope {
+                repeat(workerCount) {
+                    launch(dispatcher) {
+                        drainQueueWorker()
+                    }
+                }
+            }
+        } finally {
+            flushPendingWrites(force = true)
+            mutex.withLock {
+                if (pendingSyncUris.isEmpty() && activeSyncUris.isEmpty()) {
+                    queueProcessorJob = null
+                } else {
+                    queueProcessorJob = applicationScope.launch(dispatcher) {
+                        processPendingSyncs()
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun drainQueueWorker() {
         while (true) {
             val nextUriString = mutex.withLock {
-                val nextUriString = pendingSyncUris.firstOrNull()
-                if (nextUriString == null) {
-                    queueProcessorJob = null
-                    null
-                } else {
-                    pendingSyncUris.remove(nextUriString)
-                    activeSyncUris += nextUriString
-                    nextUriString
-                }
+                val next = pendingSyncUris.firstOrNull() ?: return@withLock null
+                pendingSyncUris.remove(next)
+                activeSyncUris += next
+                next
             } ?: return
 
             try {
-                performSync(nextUriString.toUri())
+                val payload = extractMediaInfoPayload(nextUriString.toUri())
+                if (payload != null) {
+                    enqueueWriteAndMaybeFlush(payload)
+                }
             } finally {
                 mutex.withLock {
                     activeSyncUris.remove(nextUriString)
@@ -109,14 +139,64 @@ class LocalMediaInfoSynchronizer @Inject constructor(
         }
     }
 
+    private suspend fun enqueueWriteAndMaybeFlush(payload: SyncWritePayload) {
+        val batchToFlush = mutex.withLock {
+            pendingWrites.add(payload)
+            if (pendingWrites.size >= WRITE_BATCH_SIZE || (pendingSyncUris.isEmpty() && activeSyncUris.size <= 1)) {
+                ArrayList(pendingWrites).also { pendingWrites.clear() }
+            } else {
+                null
+            }
+        }
+        if (batchToFlush != null) {
+            persistBatch(batchToFlush)
+        }
+    }
+
+    private suspend fun flushPendingWrites(force: Boolean) {
+        val batchToFlush = mutex.withLock {
+            if (pendingWrites.isEmpty()) return@withLock null
+            if (!force && pendingWrites.size < WRITE_BATCH_SIZE) return@withLock null
+            ArrayList(pendingWrites).also { pendingWrites.clear() }
+        } ?: return
+        persistBatch(batchToFlush)
+    }
+
+    private suspend fun persistBatch(batch: List<SyncWritePayload>) {
+        if (batch.isEmpty()) return
+        val media = ArrayList<MediumEntity>(batch.size)
+        val videoStreams = ArrayList<VideoStreamInfoEntity>(batch.size)
+        val audioStreams = ArrayList<AudioStreamInfoEntity>(batch.size * 2)
+        val subtitleStreams = ArrayList<SubtitleStreamInfoEntity>(batch.size * 2)
+        for (payload in batch) {
+            media.add(payload.medium)
+            payload.videoStream?.let(videoStreams::add)
+            audioStreams.addAll(payload.audioStreams)
+            subtitleStreams.addAll(payload.subtitleStreams)
+        }
+        mediumDao.upsertMediaWithStreams(
+            media = media,
+            videoStreams = videoStreams,
+            audioStreams = audioStreams,
+            subtitleStreams = subtitleStreams,
+        )
+    }
+
     // 全部走 FFmpeg，不使用 MediaMetadataRetriever
-    private suspend fun performSync(uri: Uri) {
-        val medium = mediumDao.getWithInfo(uri.toString()) ?: return
+    private suspend fun extractMediaInfoPayload(uri: Uri): SyncWritePayload? {
+        val uriString = uri.toString()
+        val medium = mediumDao.getWithInfo(uriString) ?: return null
         val mediumEntity = medium.mediumEntity
         val needsMetadata = mediumEntity.duration <= 0 || mediumEntity.width <= 0 || mediumEntity.height <= 0
         val needsStreamInfo = medium.videoStreamInfo == null
 
-        if (!needsMetadata && !needsStreamInfo) return
+        if (!needsMetadata && !needsStreamInfo) return null
+
+        val fingerprint = FileFingerprint(modified = mediumEntity.modified, size = mediumEntity.size)
+        val wasAlreadyProbed = mutex.withLock {
+            probedFingerprints[uriString] == fingerprint
+        }
+        if (wasAlreadyProbed) return null
 
         val mediaInfo = runCatching {
             if (uri.scheme == "file") {
@@ -127,9 +207,10 @@ class LocalMediaInfoSynchronizer @Inject constructor(
             } ?: throw NullPointerException("MediaInfoBuilder returned null for ${uri.toPrivateLogSummary()}")
         }.onFailure { throwable ->
             Logger.error(TAG, "Failed to read media info for ${uri.toPrivateLogSummary()}", throwable)
-        }.getOrNull() ?: return
+            recordProbedFingerprint(uriString, fingerprint)
+        }.getOrNull() ?: return null
 
-        try {
+        return try {
             var updatedMedium = mediumEntity
             if (needsMetadata) {
                 updatedMedium = updatedMedium.copy(
@@ -139,7 +220,7 @@ class LocalMediaInfoSynchronizer @Inject constructor(
                 )
             }
 
-            if (needsStreamInfo) {
+            val payload = if (needsStreamInfo) {
                 val videoStreamInfo = mediaInfo.videoStream?.toVideoStreamInfoEntity(updatedMedium.uriString)
                 val audioStreamsInfo = mediaInfo.audioStreams.map {
                     it.toAudioStreamInfoEntity(updatedMedium.uriString)
@@ -147,23 +228,63 @@ class LocalMediaInfoSynchronizer @Inject constructor(
                 val subtitleStreamsInfo = mediaInfo.subtitleStreams.map {
                     it.toSubtitleStreamInfoEntity(updatedMedium.uriString)
                 }
-
-                mediumDao.upsert(updatedMedium.copy(format = mediaInfo.format))
-                videoStreamInfo?.let { mediumDao.upsertVideoStreamInfo(it) }
-                audioStreamsInfo.onEach { mediumDao.upsertAudioStreamInfo(it) }
-                subtitleStreamsInfo.onEach { mediumDao.upsertSubtitleStreamInfo(it) }
+                SyncWritePayload(
+                    medium = updatedMedium.copy(format = mediaInfo.format),
+                    videoStream = videoStreamInfo,
+                    audioStreams = audioStreamsInfo,
+                    subtitleStreams = subtitleStreamsInfo,
+                )
             } else if (updatedMedium != mediumEntity) {
-                mediumDao.upsert(updatedMedium)
+                SyncWritePayload(
+                    medium = updatedMedium,
+                    videoStream = null,
+                    audioStreams = emptyList(),
+                    subtitleStreams = emptyList(),
+                )
+            } else {
+                null
             }
 
+            if (updatedMedium.duration <= 0 || updatedMedium.width <= 0 || updatedMedium.height <= 0) {
+                recordProbedFingerprint(uriString, fingerprint)
+            }
             Logger.info(TAG, "performSync ok uri=${uri.toPrivateLogSummary()} duration=${updatedMedium.duration}")
+            payload
         } finally {
             mediaInfo.release()
         }
     }
 
+    private suspend fun recordProbedFingerprint(
+        uriString: String,
+        fingerprint: FileFingerprint,
+    ) {
+        mutex.withLock {
+            if (probedFingerprints.size >= MAX_PROBED_FINGERPRINT_CACHE) {
+                probedFingerprints.clear()
+            }
+            probedFingerprints[uriString] = fingerprint
+        }
+    }
+
+    private data class FileFingerprint(
+        val modified: Long,
+        val size: Long,
+    )
+
+    private data class SyncWritePayload(
+        val medium: MediumEntity,
+        val videoStream: VideoStreamInfoEntity?,
+        val audioStreams: List<AudioStreamInfoEntity>,
+        val subtitleStreams: List<SubtitleStreamInfoEntity>,
+    )
+
     companion object {
         private const val TAG = "MediaInfoSynchronizer"
+        private const val MIN_WORKERS = 2
+        private const val MAX_WORKERS = 4
+        private const val WRITE_BATCH_SIZE = 16
+        private const val MAX_PROBED_FINGERPRINT_CACHE = 4096
         private val VIDEO_CACHE_DIR_NAMES = setOf(
             "mkv-cues",
             "media_snapshots",

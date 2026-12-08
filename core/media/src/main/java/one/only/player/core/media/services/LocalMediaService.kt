@@ -149,19 +149,32 @@ class LocalMediaService @Inject constructor(
         folderPaths: List<String>,
         targetFolderPath: String,
     ): MediaMoveSpaceCheck? = withContext(Dispatchers.IO) {
-        val targetStorage = resolveStorageVolume(targetFolderPath) ?: return@withContext null
-        val sourceFiles = buildList {
-            videoUris.mapNotNullTo(this) { uri -> context.getPath(uri)?.let(::File) }
-            folderPaths.distinct().forEach { folderPath ->
-                val folder = File(folderPath)
-                if (folder.exists() && folder.isDirectory) {
-                    addAll(folder.walkTopDown().filter(File::isFile))
+        val volumes = context.mediaStorageVolumes()
+        val targetStorage = resolveStorageVolume(targetFolderPath, volumes) ?: return@withContext null
+        val seenCanonicalPaths = HashSet<String>()
+        var requiredBytes = 0L
+
+        for (uri in videoUris) {
+            val filePath = context.getPath(uri) ?: continue
+            val canonicalPath = filePath.canonicalPathOrSelf()
+            if (!seenCanonicalPaths.add(canonicalPath)) continue
+            val sourceStorage = resolveStorageVolume(StoragePath.of(canonicalPath), volumes)
+            if (sourceStorage?.rootPath != targetStorage.rootPath) {
+                requiredBytes += File(canonicalPath).length()
+            }
+        }
+        for (folderPath in folderPaths.distinct()) {
+            val folder = File(folderPath)
+            if (!folder.exists() || !folder.isDirectory) continue
+            val folderCanonicalPath = folder.path.canonicalPathOrSelf()
+            val folderStorage = resolveStorageVolume(StoragePath.of(folderCanonicalPath), volumes)
+            if (folderStorage?.rootPath == targetStorage.rootPath) continue
+            folder.walkTopDown().filter(File::isFile).forEach { file ->
+                if (seenCanonicalPaths.add(file.path)) {
+                    requiredBytes += file.length()
                 }
             }
-        }.distinctBy { file -> file.path.canonicalPathOrSelf() }
-        val requiredBytes = sourceFiles
-            .filter { file -> isAcrossStorageVolumes(file, targetStorage) }
-            .sumOf(File::length)
+        }
         val availableBytes = getAvailableBytes(targetStorage.rootPath)
 
         MediaMoveSpaceCheck(
@@ -297,9 +310,10 @@ class LocalMediaService @Inject constructor(
     ): MediaFolderMoveResult {
         if (originalFiles.isEmpty()) return MediaFolderMoveResult()
 
+        val volumes = context.mediaStorageVolumes()
         val movedMedia = originalFiles.mapNotNull { (originalPath, fileName) ->
             val movedFile = File(movedFolder, originalPath.removePrefix(folder.path).trimStart(File.separatorChar))
-            val target = resolveMoveTarget(movedFile.parent ?: return@mapNotNull null) ?: return@mapNotNull null
+            val target = resolveMoveTarget(movedFile.parent ?: return@mapNotNull null, volumes) ?: return@mapNotNull null
             val uri = context.getMediaContentUri(File(originalPath).toUri())
                 ?: context.getMediaFileContentUri(originalPath)
                 ?: return@mapNotNull null
@@ -634,9 +648,12 @@ class LocalMediaService @Inject constructor(
         )
     }.getOrNull()
 
-    private fun resolveMoveTarget(parentPath: String): MediaMoveTarget? {
+    private fun resolveMoveTarget(
+        parentPath: String,
+        volumes: List<MediaStorageVolume> = context.mediaStorageVolumes(),
+    ): MediaMoveTarget? {
         val storagePath = StoragePath.of(parentPath.canonicalPathOrSelf())
-        val storage = resolveStorageVolume(storagePath) ?: return null
+        val storage = resolveStorageVolume(storagePath, volumes) ?: return null
         val volumeName = storage.mediaStoreVolumeName ?: return null
         // 已确认在卷内，按卷根长度切出相对路径，不做前缀匹配，避免大小写不一致时切不掉
         val relativePath = storagePath.value
@@ -653,10 +670,16 @@ class LocalMediaService @Inject constructor(
         )
     }
 
-    private fun resolveStorageVolume(path: String): MediaStorageVolume? = resolveStorageVolume(StoragePath.of(path.canonicalPathOrSelf()))
+    private fun resolveStorageVolume(
+        path: String,
+        volumes: List<MediaStorageVolume> = context.mediaStorageVolumes(),
+    ): MediaStorageVolume? = resolveStorageVolume(StoragePath.of(path.canonicalPathOrSelf()), volumes)
 
     // 卷根可能互相嵌套，取最长匹配才是真正所在的卷
-    private fun resolveStorageVolume(path: StoragePath): MediaStorageVolume? = context.mediaStorageVolumes()
+    private fun resolveStorageVolume(
+        path: StoragePath,
+        volumes: List<MediaStorageVolume> = context.mediaStorageVolumes(),
+    ): MediaStorageVolume? = volumes
         .filter { volume -> path.isInside(volume.rootPath) }
         .maxByOrNull { volume -> volume.rootPath.value.length }
 
