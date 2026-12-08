@@ -14,13 +14,16 @@ import one.only.player.core.common.extensions.getFilenameFromUri
 import one.only.player.core.common.extensions.getLocalSubtitles
 import one.only.player.core.common.extensions.getPath
 import one.only.player.core.common.extensions.matchesSubtitleBase
+import one.only.player.core.common.extensions.toCanonicalLocalPath
 import one.only.player.core.data.remote.FtpClient
 import one.only.player.core.data.remote.SmbClient
 import one.only.player.core.data.remote.WebDavClient
 import one.only.player.core.data.repository.MediaRepository
+import one.only.player.core.data.repository.SubtitleDirectoryRepository
 import one.only.player.core.model.RemoteFile
 import one.only.player.core.model.RemoteServer
 import one.only.player.core.model.ServerProtocol
+import one.only.player.core.model.StoragePath
 import one.only.player.core.ui.extensions.labelResource
 import one.only.player.feature.player.extensions.getSubtitleMime
 import one.only.player.feature.player.extensions.uriToSubtitleConfiguration
@@ -33,6 +36,7 @@ internal class ExternalSubtitleLoader(
     private val smbClient: SmbClient,
     private val ftpClient: FtpClient,
     private val onlineSubtitleRepository: OnlineSubtitleRepository,
+    private val subtitleDirectoryRepository: SubtitleDirectoryRepository,
     private val ioDispatcher: CoroutineDispatcher,
 ) {
 
@@ -51,7 +55,7 @@ internal class ExternalSubtitleLoader(
         }
         val metadata = onlineSubtitleRepository.getMetadata(resolvedUri)
         val label = metadata?.let {
-            listOfNotNull(it.title, it.provider?.let { provider -> context.getString(provider.labelResource) })
+            listOfNotNull(it.title, it.sourceName ?: it.provider?.let { provider -> context.getString(provider.labelResource) })
                 .joinToString(" · ")
         }
         context.uriToSubtitleConfiguration(
@@ -87,7 +91,18 @@ internal class ExternalSubtitleLoader(
             excludeSubsList = dbExternalSubs,
         )
 
-        val allExternalSubs = dbExternalSubs + localSubs + remoteSubs
+        val directorySubs = try {
+            subtitleDirectoryRepository.findMatchingSubtitles(video?.nameWithExtension ?: context.getFilenameFromUri(uri))
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val allExternalSubs = (dbExternalSubs + localSubs + remoteSubs + directorySubs).distinctBy { subtitle ->
+            subtitle.toCanonicalLocalPath(context)?.let { path ->
+                if (path.startsWith("/storage/", ignoreCase = true)) StoragePath.of(path) else path
+            } ?: subtitle.toString()
+        }
         if (allExternalSubs.isEmpty()) return emptyList()
 
         return buildConfigurations(allExternalSubs, subtitleEncoding)

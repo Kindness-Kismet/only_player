@@ -29,11 +29,18 @@ class TracksState(
     private val player: Player,
     private val trackType: @C.TrackType Int,
 ) {
+    var mediaId: String? by mutableStateOf(null)
+        private set
+
     var tracks: List<Tracks.Group> by mutableStateOf(emptyList())
         private set
 
     var addedSubtitleIds: List<String> by mutableStateOf(emptyList())
         private set
+
+    init {
+        updateTracks()
+    }
 
     fun switchTrack(index: Int) {
         player.switchTrack(trackType, index)
@@ -56,6 +63,7 @@ class TracksState(
     }
 
     private fun updateTracks() {
+        mediaId = player.currentMediaItem?.mediaId
         tracks = player.currentTracks.groups.filter { it.type == trackType && it.isSupported }
         addedSubtitleIds = player.currentMediaItem?.mediaMetadata?.addedSubtitleIds.orEmpty()
     }

@@ -85,12 +85,12 @@
 | `settings.set` | `subtitle.auto_load` | 设置字幕自动加载 |
 | `settings.set` | `subtitle.remember_track` | 设置是否记住字幕 |
 | `settings.set` | `subtitle.language` | 设置首选字幕语言 |
-| `settings.set` | `subtitle.font` | 设置字幕字体 |
+| `settings.set` | `subtitle.font` | 设置内置字幕字体，同时取消外部字体选择，保留已导入集合 |
 | `settings.set` | `subtitle.bold` | 设置粗体字幕 |
 | `settings.set` | `subtitle.size` | 设置字幕字号 |
 | `settings.set` | `subtitle.background` | 设置字幕背景 |
 | `settings.set` | `subtitle.embedded_styles` | 设置嵌入样式 |
-| `settings.set` | `subtitle.encoding` | 设置字幕编码 |
+| `settings.set` | `subtitle.encoding` | 设置字幕编码；空字符串为自动检测，界面用 `item_subtitle_encoding_auto` 选择 |
 | `settings.set` | `subtitle.system_caption_style` | 设置系统字幕样式 |
 | `settings.set` | `subtitle.color` | 设置字幕颜色 |
 | `settings.set` | `subtitle.edge_style` | 设置字幕边缘样式 |
@@ -131,3 +131,5 @@
 | `settings.action` | `audio.delete_equalizer_preset` | 删除指定名称的均衡器预设（value=名称） |
 
 新增 `settings.action` 指令时必须在本表追加用途说明。
+
+字幕设置首页分为 `item_settings_subtitle_management` 与 `item_settings_subtitle_style`，与播放面板共用内容和偏好。管理内含目录、加载与搜索来源；样式内含字体集合和外观。新增可编排控件为 `SUBTITLE_STYLE`，原 `SUBTITLE` 对应字幕管理。字体清理动作清空导入集合并恢复系统字体选择。

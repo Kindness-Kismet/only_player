@@ -120,6 +120,7 @@ class OnlineSubtitleRepository(
                     languageCode = OnlineSubtitleLanguage.normalize(result.languageCode),
                     provider = result.provider,
                     providerId = result.providerId,
+                    sourceName = result.sourceName,
                 ),
             )
         } catch (exception: IOException) {
@@ -187,6 +188,7 @@ class OnlineSubtitleRepository(
                 languageCode = json.optString("languageCode"),
                 provider = json.optString("provider").takeIf { it.isNotEmpty() }?.let(OnlineSubtitleProvider::valueOf),
                 providerId = json.optString("providerId"),
+                sourceName = json.optString("sourceName").takeIf { it.isNotBlank() },
             )
         } catch (exception: Exception) {
             Logger.error(TAG, "Failed to read saved subtitle metadata", exception)
@@ -203,6 +205,7 @@ class OnlineSubtitleRepository(
             .put("languageCode", subtitle.languageCode)
             .put("provider", subtitle.provider?.name.orEmpty())
             .put("providerId", subtitle.providerId)
+            .put("sourceName", subtitle.sourceName.orEmpty())
         val metadata = AtomicFile(File(subtitleDirectory, "${file.name}.json"))
         val output = metadata.startWrite()
         try {
@@ -272,6 +275,7 @@ data class SavedOnlineSubtitle(
     val languageCode: String = "",
     val provider: OnlineSubtitleProvider? = null,
     val providerId: String = "",
+    val sourceName: String? = null,
 ) {
 
     // 与 OnlineSubtitleResult.key 同构，用于把已保存字幕对回搜索结果；URL 添加的字幕没有来源编号

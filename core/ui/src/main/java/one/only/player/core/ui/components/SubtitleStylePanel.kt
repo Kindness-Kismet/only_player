@@ -14,10 +14,20 @@ import one.only.player.core.model.SubtitleEdgeStyle
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
 
+enum class SubtitleStyleSection {
+    ALL,
+    TEXT,
+    COLOR,
+    POSITION,
+    EDGE,
+    BITMAP,
+}
+
 @Composable
 fun SubtitleStylePanel(
     preferences: PlayerPreferences,
     onPreferencesChange: (PlayerPreferences) -> Unit,
+    section: SubtitleStyleSection = SubtitleStyleSection.ALL,
 ) {
     val isEnabled = preferences.shouldUseSystemCaptionStyle.not()
     val subtitleBottomPaddingFraction = preferences.subtitleBottomPaddingFraction
@@ -26,165 +36,177 @@ fun SubtitleStylePanel(
     Column(
         verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
     ) {
-        PreferenceGroup {
-            PreferenceSwitch(
-                modifier = Modifier.testTag("switch_settings_subtitle_bold"),
-                title = stringResource(id = R.string.subtitle_text_bold),
-                description = stringResource(id = R.string.subtitle_text_bold_desc),
-                icon = AppIcons.Bold,
-                isEnabled = isEnabled,
-                isChecked = preferences.shouldUseBoldSubtitleText,
-                onClick = { onPreferencesChange(preferences.copy(shouldUseBoldSubtitleText = !preferences.shouldUseBoldSubtitleText)) },
-            )
-            PreferenceSlider(
-                modifier = Modifier.testTag("item_settings_subtitle_size"),
-                title = stringResource(id = R.string.subtitle_text_size),
-                description = preferences.subtitleTextSize.toDisplayText(),
-                icon = AppIcons.FontSize,
-                isEnabled = isEnabled,
-                value = preferences.subtitleTextSize,
-                valueRange = SUBTITLE_TEXT_SIZE_RANGE,
-                onValueChange = { onPreferencesChange(preferences.copy(subtitleTextSize = it.roundToStep(PlayerPreferences.SUBTITLE_TEXT_SIZE_STEP))) },
-                trailingContent = {
-                    ResetIconButton(
-                        modifier = Modifier.testTag("btn_reset_settings_subtitle_size"),
-                        enabled = isEnabled,
-                        contentDescription = stringResource(id = R.string.reset_subtitle_text_size),
-                        onClick = {
-                            onPreferencesChange(
-                                preferences.copy(subtitleTextSize = PlayerPreferences.DEFAULT_SUBTITLE_TEXT_SIZE),
-                            )
-                        },
-                    )
-                },
-            )
-            PreferenceSwitch(
-                modifier = Modifier.testTag("switch_settings_subtitle_background"),
-                title = stringResource(id = R.string.subtitle_background),
-                description = stringResource(id = R.string.subtitle_background_desc),
-                icon = AppIcons.Background,
-                isEnabled = isEnabled,
-                isChecked = preferences.shouldShowSubtitleBackground,
-                onClick = { onPreferencesChange(preferences.copy(shouldShowSubtitleBackground = !preferences.shouldShowSubtitleBackground)) },
-            )
-            ClickablePreferenceItem(
-                modifier = Modifier.testTag("item_settings_subtitle_color"),
-                title = stringResource(id = R.string.subtitle_text_color),
-                description = preferences.subtitleColor.displayName(),
-                icon = AppIcons.TextColor,
-                isEnabled = isEnabled,
-                onClick = { onPreferencesChange(preferences.copy(subtitleColor = preferences.subtitleColor.next())) },
-            )
+        if (section == SubtitleStyleSection.ALL || section == SubtitleStyleSection.TEXT) {
+            PreferenceGroup {
+                PreferenceSwitch(
+                    modifier = Modifier.testTag("switch_settings_subtitle_bold"),
+                    title = stringResource(id = R.string.subtitle_text_bold),
+                    description = stringResource(id = R.string.subtitle_text_bold_desc),
+                    icon = AppIcons.Bold,
+                    isEnabled = isEnabled,
+                    isChecked = preferences.shouldUseBoldSubtitleText,
+                    onClick = { onPreferencesChange(preferences.copy(shouldUseBoldSubtitleText = !preferences.shouldUseBoldSubtitleText)) },
+                )
+                PreferenceSlider(
+                    modifier = Modifier.testTag("item_settings_subtitle_size"),
+                    title = stringResource(id = R.string.subtitle_text_size),
+                    description = preferences.subtitleTextSize.toDisplayText(),
+                    icon = AppIcons.FontSize,
+                    isEnabled = isEnabled,
+                    value = preferences.subtitleTextSize,
+                    valueRange = SUBTITLE_TEXT_SIZE_RANGE,
+                    onValueChange = { onPreferencesChange(preferences.copy(subtitleTextSize = it.roundToStep(PlayerPreferences.SUBTITLE_TEXT_SIZE_STEP))) },
+                    trailingContent = {
+                        ResetIconButton(
+                            modifier = Modifier.testTag("btn_reset_settings_subtitle_size"),
+                            enabled = isEnabled,
+                            contentDescription = stringResource(id = R.string.reset_subtitle_text_size),
+                            onClick = {
+                                onPreferencesChange(
+                                    preferences.copy(subtitleTextSize = PlayerPreferences.DEFAULT_SUBTITLE_TEXT_SIZE),
+                                )
+                            },
+                        )
+                    },
+                )
+            }
+        }
+        if (section == SubtitleStyleSection.ALL || section == SubtitleStyleSection.COLOR) {
+            PreferenceGroup {
+                PreferenceSwitch(
+                    modifier = Modifier.testTag("switch_settings_subtitle_background"),
+                    title = stringResource(id = R.string.subtitle_background),
+                    description = stringResource(id = R.string.subtitle_background_desc),
+                    icon = AppIcons.Background,
+                    isEnabled = isEnabled,
+                    isChecked = preferences.shouldShowSubtitleBackground,
+                    onClick = { onPreferencesChange(preferences.copy(shouldShowSubtitleBackground = !preferences.shouldShowSubtitleBackground)) },
+                )
+                ClickablePreferenceItem(
+                    modifier = Modifier.testTag("item_settings_subtitle_color"),
+                    title = stringResource(id = R.string.subtitle_text_color),
+                    description = preferences.subtitleColor.displayName(),
+                    icon = AppIcons.TextColor,
+                    isEnabled = isEnabled,
+                    onClick = { onPreferencesChange(preferences.copy(subtitleColor = preferences.subtitleColor.next())) },
+                )
+            }
         }
 
-        PreferenceGroup {
-            PreferenceSlider(
-                modifier = Modifier.testTag("item_settings_subtitle_bottom_padding"),
-                title = stringResource(id = R.string.subtitle_position),
-                description = subtitleBottomPaddingFraction.toSubtitlePositionDisplayText(),
-                icon = AppIcons.Length,
-                isEnabled = isEnabled,
-                value = subtitleBottomPaddingFraction,
-                valueRange = SUBTITLE_POSITION_RANGE,
-                onValueChange = {
-                    onPreferencesChange(
-                        preferences.copy(
-                            subtitleBottomPaddingFraction = it
-                                .coerceIn(SUBTITLE_POSITION_RANGE)
-                                .roundToStep(PlayerPreferences.SUBTITLE_BOTTOM_PADDING_FRACTION_STEP),
-                        ),
-                    )
-                },
-                trailingContent = {
-                    ResetIconButton(
-                        modifier = Modifier.testTag("btn_reset_settings_subtitle_bottom_padding"),
-                        enabled = isEnabled,
-                        contentDescription = stringResource(id = R.string.reset_subtitle_position),
-                        onClick = {
+        if (section in setOf(SubtitleStyleSection.ALL, SubtitleStyleSection.POSITION, SubtitleStyleSection.BITMAP)) {
+            PreferenceGroup {
+                if (section != SubtitleStyleSection.BITMAP) {
+                    PreferenceSlider(
+                        modifier = Modifier.testTag("item_settings_subtitle_bottom_padding"),
+                        title = stringResource(id = R.string.subtitle_position),
+                        description = subtitleBottomPaddingFraction.toSubtitlePositionDisplayText(),
+                        icon = AppIcons.Length,
+                        isEnabled = isEnabled,
+                        value = subtitleBottomPaddingFraction,
+                        valueRange = SUBTITLE_POSITION_RANGE,
+                        onValueChange = {
                             onPreferencesChange(
                                 preferences.copy(
-                                    subtitleBottomPaddingFraction = PlayerPreferences.DEFAULT_SUBTITLE_BOTTOM_PADDING_FRACTION,
+                                    subtitleBottomPaddingFraction = it
+                                        .coerceIn(SUBTITLE_POSITION_RANGE)
+                                        .roundToStep(PlayerPreferences.SUBTITLE_BOTTOM_PADDING_FRACTION_STEP),
                                 ),
                             )
                         },
-                    )
-                },
-            )
-            PreferenceSlider(
-                modifier = Modifier.testTag("item_settings_subtitle_scale"),
-                title = stringResource(id = R.string.subtitle_scale),
-                description = preferences.subtitleScale.toSubtitleScaleDisplayText(),
-                icon = AppIcons.Scale,
-                value = preferences.subtitleScale,
-                valueRange = SUBTITLE_SCALE_RANGE,
-                onValueChange = { onPreferencesChange(preferences.copy(subtitleScale = it.roundToStep(PlayerPreferences.SUBTITLE_SCALE_STEP))) },
-                trailingContent = {
-                    ResetIconButton(
-                        modifier = Modifier.testTag("btn_reset_settings_subtitle_scale"),
-                        contentDescription = stringResource(id = R.string.reset_subtitle_scale),
-                        onClick = {
-                            onPreferencesChange(
-                                preferences.copy(subtitleScale = PlayerPreferences.DEFAULT_SUBTITLE_SCALE),
+                        trailingContent = {
+                            ResetIconButton(
+                                modifier = Modifier.testTag("btn_reset_settings_subtitle_bottom_padding"),
+                                enabled = isEnabled,
+                                contentDescription = stringResource(id = R.string.reset_subtitle_position),
+                                onClick = {
+                                    onPreferencesChange(
+                                        preferences.copy(
+                                            subtitleBottomPaddingFraction = PlayerPreferences.DEFAULT_SUBTITLE_BOTTOM_PADDING_FRACTION,
+                                        ),
+                                    )
+                                },
                             )
                         },
                     )
-                },
-            )
+                }
+                PreferenceSlider(
+                    modifier = Modifier.testTag("item_settings_subtitle_scale"),
+                    title = stringResource(id = R.string.subtitle_scale),
+                    description = preferences.subtitleScale.toSubtitleScaleDisplayText(),
+                    icon = AppIcons.Scale,
+                    value = preferences.subtitleScale,
+                    valueRange = SUBTITLE_SCALE_RANGE,
+                    onValueChange = { onPreferencesChange(preferences.copy(subtitleScale = it.roundToStep(PlayerPreferences.SUBTITLE_SCALE_STEP))) },
+                    trailingContent = {
+                        ResetIconButton(
+                            modifier = Modifier.testTag("btn_reset_settings_subtitle_scale"),
+                            contentDescription = stringResource(id = R.string.reset_subtitle_scale),
+                            onClick = {
+                                onPreferencesChange(
+                                    preferences.copy(subtitleScale = PlayerPreferences.DEFAULT_SUBTITLE_SCALE),
+                                )
+                            },
+                        )
+                    },
+                )
+            }
         }
 
-        PreferenceGroup {
-            ClickablePreferenceItem(
-                modifier = Modifier.testTag("item_settings_subtitle_edge_style"),
-                title = stringResource(id = R.string.subtitle_edge_style),
-                description = preferences.subtitleEdgeStyle.displayName(),
-                icon = AppIcons.Style,
-                isEnabled = isEnabled,
-                onClick = { onPreferencesChange(preferences.copy(subtitleEdgeStyle = preferences.subtitleEdgeStyle.next())) },
-            )
-            PreferenceSlider(
-                modifier = Modifier.testTag("item_settings_subtitle_outline_thickness"),
-                title = stringResource(id = R.string.subtitle_outline_thickness),
-                description = preferences.subtitleOutlineThickness.toString(),
-                icon = AppIcons.BorderOuter,
-                isEnabled = isEnabled,
-                value = preferences.subtitleOutlineThickness,
-                valueRange = SUBTITLE_OUTLINE_THICKNESS_RANGE,
-                onValueChange = { onPreferencesChange(preferences.copy(subtitleOutlineThickness = it)) },
-                trailingContent = {
-                    ResetIconButton(
-                        modifier = Modifier.testTag("btn_reset_settings_subtitle_outline_thickness"),
-                        enabled = isEnabled,
-                        contentDescription = stringResource(id = R.string.reset_subtitle_outline_thickness),
-                        onClick = {
-                            onPreferencesChange(
-                                preferences.copy(subtitleOutlineThickness = PlayerPreferences.DEFAULT_SUBTITLE_OUTLINE_THICKNESS),
-                            )
-                        },
-                    )
-                },
-            )
-            PreferenceSlider(
-                modifier = Modifier.testTag("item_settings_subtitle_shadow_strength"),
-                title = stringResource(id = R.string.subtitle_shadow_strength),
-                description = preferences.subtitleShadowStrength.toString(),
-                icon = AppIcons.Shadow,
-                isEnabled = isEnabled,
-                value = preferences.subtitleShadowStrength,
-                valueRange = SUBTITLE_SHADOW_STRENGTH_RANGE,
-                onValueChange = { onPreferencesChange(preferences.copy(subtitleShadowStrength = it)) },
-                trailingContent = {
-                    ResetIconButton(
-                        modifier = Modifier.testTag("btn_reset_settings_subtitle_shadow_strength"),
-                        enabled = isEnabled,
-                        contentDescription = stringResource(id = R.string.reset_subtitle_shadow_strength),
-                        onClick = {
-                            onPreferencesChange(
-                                preferences.copy(subtitleShadowStrength = PlayerPreferences.DEFAULT_SUBTITLE_SHADOW_STRENGTH),
-                            )
-                        },
-                    )
-                },
-            )
+        if (section == SubtitleStyleSection.ALL || section == SubtitleStyleSection.EDGE) {
+            PreferenceGroup {
+                ClickablePreferenceItem(
+                    modifier = Modifier.testTag("item_settings_subtitle_edge_style"),
+                    title = stringResource(id = R.string.subtitle_edge_style),
+                    description = preferences.subtitleEdgeStyle.displayName(),
+                    icon = AppIcons.Style,
+                    isEnabled = isEnabled,
+                    onClick = { onPreferencesChange(preferences.copy(subtitleEdgeStyle = preferences.subtitleEdgeStyle.next())) },
+                )
+                PreferenceSlider(
+                    modifier = Modifier.testTag("item_settings_subtitle_outline_thickness"),
+                    title = stringResource(id = R.string.subtitle_outline_thickness),
+                    description = preferences.subtitleOutlineThickness.toString(),
+                    icon = AppIcons.BorderOuter,
+                    isEnabled = isEnabled,
+                    value = preferences.subtitleOutlineThickness,
+                    valueRange = SUBTITLE_OUTLINE_THICKNESS_RANGE,
+                    onValueChange = { onPreferencesChange(preferences.copy(subtitleOutlineThickness = it)) },
+                    trailingContent = {
+                        ResetIconButton(
+                            modifier = Modifier.testTag("btn_reset_settings_subtitle_outline_thickness"),
+                            enabled = isEnabled,
+                            contentDescription = stringResource(id = R.string.reset_subtitle_outline_thickness),
+                            onClick = {
+                                onPreferencesChange(
+                                    preferences.copy(subtitleOutlineThickness = PlayerPreferences.DEFAULT_SUBTITLE_OUTLINE_THICKNESS),
+                                )
+                            },
+                        )
+                    },
+                )
+                PreferenceSlider(
+                    modifier = Modifier.testTag("item_settings_subtitle_shadow_strength"),
+                    title = stringResource(id = R.string.subtitle_shadow_strength),
+                    description = preferences.subtitleShadowStrength.toString(),
+                    icon = AppIcons.Shadow,
+                    isEnabled = isEnabled,
+                    value = preferences.subtitleShadowStrength,
+                    valueRange = SUBTITLE_SHADOW_STRENGTH_RANGE,
+                    onValueChange = { onPreferencesChange(preferences.copy(subtitleShadowStrength = it)) },
+                    trailingContent = {
+                        ResetIconButton(
+                            modifier = Modifier.testTag("btn_reset_settings_subtitle_shadow_strength"),
+                            enabled = isEnabled,
+                            contentDescription = stringResource(id = R.string.reset_subtitle_shadow_strength),
+                            onClick = {
+                                onPreferencesChange(
+                                    preferences.copy(subtitleShadowStrength = PlayerPreferences.DEFAULT_SUBTITLE_SHADOW_STRENGTH),
+                                )
+                            },
+                        )
+                    },
+                )
+            }
         }
     }
 }

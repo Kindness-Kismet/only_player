@@ -3,6 +3,7 @@ package one.only.player.feature.player.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import one.only.player.core.model.PlayerControl
+import one.only.player.core.ui.components.SubtitleSettingsPage
 import one.only.player.core.ui.extensions.icon
 import one.only.player.core.ui.extensions.id
 import one.only.player.core.ui.extensions.label
@@ -54,6 +55,10 @@ internal fun playerControlBindings(
         binding(
             control = PlayerControl.SUBTITLE,
             action = PlayerControlAction.OpenPanel(MenuRoute.Subtitle),
+        ),
+        binding(
+            control = PlayerControl.SUBTITLE_STYLE,
+            action = PlayerControlAction.OpenPanel(MenuRoute.SubtitlePreferences(SubtitleSettingsPage.STYLE)),
         ),
         binding(
             control = PlayerControl.AUDIO,

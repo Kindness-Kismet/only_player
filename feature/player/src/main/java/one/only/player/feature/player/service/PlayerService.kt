@@ -84,6 +84,7 @@ import one.only.player.core.data.remote.SmbClient
 import one.only.player.core.data.remote.WebDavClient
 import one.only.player.core.data.repository.MediaRepository
 import one.only.player.core.data.repository.PreferencesRepository
+import one.only.player.core.data.repository.SubtitleDirectoryRepository
 import one.only.player.core.data.repository.SubtitleFontRepository
 import one.only.player.core.media.container.MpegTsProgramMapPidFix
 import one.only.player.core.media.container.detectMpegTsProgramMapPidFix
@@ -182,6 +183,9 @@ class PlayerService : MediaSessionService() {
     lateinit var subtitleFontRepository: SubtitleFontRepository
 
     @Inject
+    lateinit var subtitleDirectoryRepository: SubtitleDirectoryRepository
+
+    @Inject
     lateinit var onlineSubtitleRepository: OnlineSubtitleRepository
 
     @Inject
@@ -273,6 +277,7 @@ class PlayerService : MediaSessionService() {
             smbClient = smbClient,
             ftpClient = ftpClient,
             onlineSubtitleRepository = onlineSubtitleRepository,
+            subtitleDirectoryRepository = subtitleDirectoryRepository,
             ioDispatcher = ioDispatcher,
         )
     }
@@ -1814,10 +1819,10 @@ class PlayerService : MediaSessionService() {
                 }
         }
         serviceScope.launch {
-            var previousSource = subtitleFontRepository.source.value
-            subtitleFontRepository.source.collect { source ->
-                if (source == previousSource) return@collect
-                previousSource = source
+            var previousFonts = subtitleFontRepository.library.value.fonts
+            subtitleFontRepository.library.collect { library ->
+                if (library.fonts == previousFonts) return@collect
+                previousFonts = library.fonts
                 refreshExternalSubtitleFonts()
             }
         }

@@ -32,7 +32,8 @@
 | `player.show_playlist` | 空 | 打开播放列表面板 |
 | `player.show_speed` | 空 | 打开播放速度面板 |
 | `player.show_audio` | 空 | 打开音频轨道面板 |
-| `player.show_subtitle` | 空 | 打开字幕面板 |
+| `player.show_subtitle` | 空 | 打开字幕管理面板 |
+| `player.show_subtitle_style` | 空 | 打开独立字幕样式面板 |
 | `player.subtitle.save` | 轨道索引 | 按从 0 开始的字幕轨道索引打开“字幕另存为”系统文件选择器；也可用 `value`，仅支持已添加的外部字幕。返回成功表示请求已受理，文件选择、保存结果和文件内容须另行核对 |
 | `player.lock` | 空 | 锁定播放器控制按钮 |
 | `player.unlock` | 空 | 解锁播放器控制按钮 |
@@ -74,6 +75,14 @@
 播放、暂停、上一集、下一集、跳转、长按倍速、随机播放和循环模式会直接连到播放器服务；面板和界面按钮需要播放器页面正在前台。
 
 播放列表与字幕记忆验收先调用 `player.state` 核对队列数量和选中字幕，再通过 `player.show_playlist` 或 `player.show_subtitle` 检查控件。示例：`python <skill_dir>/scripts/run.py player.show_subtitle --device <device_id> + player.state + player.cues`。字幕选择按稳定标识保存；从系统选择器添加字幕后，重开视频、切换队列再返回和停用字幕都应分别核对。
+
+字幕管理与样式的 `btn_menu_back` 返回播放器菜单，子页返回其上级；右上关闭直接回到画面。字幕管理中 `btn_add_subtitle` 进入本地文件、在线链接和在线搜索，`btn_subtitle_sync` 进入当前字幕的延迟与速度，`btn_subtitle_directory` 设置 SAF 字幕目录，`btn_subtitle_loading` 配置加载规则。
+
+字幕样式中 `btn_subtitle_fonts` 进入字体选择，`btn_subtitle_font_library` 进入增量字体管理。`btn_import_subtitle_fonts` 与 `btn_import_subtitle_font_directory` 打开系统选择器；导入后须检查原字体仍在、当前选择与重启持久化。`btn_subtitle_preview_screen` 临时隐藏面板，`btn_return_subtitle_style` 恢复原页面和滚动位置。最小面板省去固定样字区；图片字幕提供缩放。
+
+字幕列表行尾的 `btn_subtitle_details_<index>` 打开同一悬浮窗内的 `panel_subtitle_details`，不改变当前选择；`text_subtitle_details_name` 显示完整名称。已添加的外挂字幕提供 `btn_save_subtitle_library`（默认目录）、`btn_save_subtitle`（另存为）和 `btn_remove_subtitle`，其他轨道只显示详情；`btn_menu_back` 返回列表。选择 `item_subtitle_<index>` 后收起面板，移除成功或视频切换导致详情目标失效时返回列表。`btn_undo_subtitle_remove` 恢复当前视频最近移除的字幕，源文件始终保留。
+
+来源页保留现有提供方，`btn_add_subtitle_source` 配置 HTTPS GET 地址及 JSON 字段映射；`{name}` 替换搜索词，字段路径支持对象和数组下标。`status_online_subtitle_custom_<id>` 显示各自定义来源状态；关闭全部内置来源后仍可搜索启用的自定义来源。
 
 验证字幕效果时，必须让播放器处在字幕应该出现的时间点。可以播放到对应时间，也可以用 `seek_to` 跳过去；需要固定画面看清字幕时，再按实际情况暂停。
 

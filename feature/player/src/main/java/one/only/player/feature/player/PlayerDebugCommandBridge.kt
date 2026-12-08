@@ -19,6 +19,7 @@ object PlayerDebugCommandBridge {
     const val ACTION_SHOW_SPEED = "show_speed"
     const val ACTION_SHOW_AUDIO = "show_audio"
     const val ACTION_SHOW_SUBTITLE = "show_subtitle"
+    const val ACTION_SHOW_SUBTITLE_STYLE = "show_subtitle_style"
     const val ACTION_SUBTITLE_SAVE = "subtitle.save"
     const val ACTION_LOCK = "lock"
     const val ACTION_UNLOCK = "unlock"

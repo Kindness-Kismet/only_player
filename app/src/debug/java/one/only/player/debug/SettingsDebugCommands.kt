@@ -337,6 +337,7 @@ internal suspend fun DebugCommandEntryPoint.setSetting(
         "subtitle.language" -> updatePlayerString(value) { preferences, stringValue -> preferences.copy(preferredSubtitleLanguage = stringValue) }
         "subtitle.font" -> {
             val font = enumValue<Font>(value.requiredString(EXTRA_VALUE))
+            subtitleFontRepository().selectFont(null)
             preferencesRepository().updatePlayerPreferences { it.copy(subtitleFont = font) }
         }
         "subtitle.bold" -> updatePlayerBoolean(value) { preferences, isEnabled -> preferences.copy(shouldUseBoldSubtitleText = isEnabled) }

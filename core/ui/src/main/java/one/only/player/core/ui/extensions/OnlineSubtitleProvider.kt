@@ -13,4 +13,5 @@ val OnlineSubtitleProvider.labelResource: Int
         OnlineSubtitleProvider.OPEN_SUBTITLES -> R.string.online_subtitle_source_opensubtitles
         OnlineSubtitleProvider.OPEN_SUBTITLES_XML_RPC -> R.string.online_subtitle_source_opensubtitles_xml_rpc
         OnlineSubtitleProvider.SUBTITLE_CAT -> R.string.online_subtitle_source_subtitlecat
+        OnlineSubtitleProvider.CUSTOM -> R.string.subtitle_search_custom
     }

@@ -41,13 +41,15 @@ import kotlinx.coroutines.launch
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialog
-import one.only.player.core.ui.components.ListSectionTitle
-import one.only.player.core.ui.components.SubtitleStylePanel
+import one.only.player.core.ui.components.ClickablePreferenceItem
+import one.only.player.core.ui.components.PreferenceGroup
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.feature.player.extensions.externalSubtitleId
+import one.only.player.feature.player.extensions.externalSubtitleIds
 import one.only.player.feature.player.extensions.getName
+import one.only.player.feature.player.extensions.subtitleKey
+import one.only.player.feature.player.state.TracksState
 import one.only.player.feature.player.state.rememberSubtitleOptionsState
-import one.only.player.feature.player.state.rememberTracksState
 import one.only.player.feature.player.ui.panel.PanelActionButton
 import one.only.player.feature.player.ui.panel.PanelOptionList
 import one.only.player.feature.player.ui.panel.PanelOptionRow
@@ -63,19 +65,18 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun SubtitleSelectorContent(
     player: Player,
-    onSelectSubtitleClick: () -> Unit,
-    onAddOnlineSubtitleClick: (String) -> Unit,
-    onSaveSubtitleClick: (String) -> Unit,
-    onRemoveSubtitleClick: (String) -> Unit,
-    onShowSubtitleSearch: () -> Unit,
+    subtitleTracksState: TracksState,
+    onShowAddSubtitle: () -> Unit,
+    onShowSync: () -> Unit,
+    onShowDirectory: () -> Unit,
+    onShowLoadingSettings: () -> Unit,
+    onShowSubtitleDetails: (String) -> Unit,
     preferences: PlayerPreferences,
-    onPreferencesChange: (PlayerPreferences) -> Unit,
+    canUndoRemoval: Boolean,
+    onUndoRemoval: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val subtitleTracksState = rememberTracksState(player, C.TRACK_TYPE_TEXT)
     val subtitleOptionsState = rememberSubtitleOptionsState(player)
-    var isOnlineSubtitleDialogVisible by remember { mutableStateOf(false) }
-    var onlineSubtitleUrl by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -83,42 +84,39 @@ fun SubtitleSelectorContent(
             .padding(bottom = 24.dp)
             .padding(horizontal = 16.dp),
     ) {
+        if (canUndoRemoval) {
+            PanelActionButton(
+                modifier = Modifier.padding(bottom = 8.dp).testTag("btn_undo_subtitle_remove"),
+                text = stringResource(R.string.subtitle_undo_remove),
+                onClick = onUndoRemoval,
+            )
+        }
         PanelOptionList(modifier = Modifier.selectableGroup()) {
             subtitleTracksState.tracks.forEachIndexed { index, track ->
                 val subtitleId = track.externalSubtitleId(subtitleTracksState.addedSubtitleIds)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    PanelOptionRow(
-                        modifier = Modifier.weight(1f),
-                        isSelected = track.isSelected,
-                        text = track.mediaTrackGroup.getName(C.TRACK_TYPE_TEXT, index),
-                        maxTextLines = Int.MAX_VALUE,
-                        testTag = "item_subtitle_$index",
-                        onClick = {
-                            subtitleTracksState.switchTrack(index)
-                            onDismiss()
-                        },
-                    )
-                    if (subtitleId != null && subtitleId in subtitleTracksState.addedSubtitleIds) {
+                PanelOptionRow(
+                    isSelected = track.isSelected,
+                    text = track.mediaTrackGroup.getName(C.TRACK_TYPE_TEXT, index),
+                    maxTextLines = 3,
+                    testTag = "item_subtitle_$index",
+                    onClick = {
+                        subtitleTracksState.switchTrack(index)
+                        onDismiss()
+                    },
+                    trailingContent = { contentColor ->
+                        val canManage = subtitleId != null && subtitleId in subtitleTracksState.addedSubtitleIds
                         MiuixIconButton(
-                            modifier = Modifier.testTag("btn_save_subtitle_$index"),
-                            onClick = { onSaveSubtitleClick(subtitleId) },
+                            modifier = Modifier.testTag("btn_subtitle_details_$index"),
+                            onClick = { onShowSubtitleDetails(track.subtitleKey(player.externalSubtitleIds(), index)) },
                         ) {
                             MiuixIcon(
-                                imageVector = AppIcons.Save,
-                                contentDescription = stringResource(R.string.subtitle_save_as),
+                                imageVector = if (canManage) AppIcons.MoreVert else AppIcons.Info,
+                                contentDescription = stringResource(if (canManage) R.string.more_actions else R.string.subtitle_details),
+                                tint = contentColor,
                             )
                         }
-                        MiuixIconButton(
-                            modifier = Modifier.testTag("btn_remove_subtitle_$index"),
-                            onClick = { onRemoveSubtitleClick(subtitleId) },
-                        ) {
-                            MiuixIcon(
-                                imageVector = AppIcons.Delete,
-                                contentDescription = stringResource(R.string.remove_subtitle),
-                            )
-                        }
-                    }
-                }
+                    },
+                )
             }
             PanelOptionRow(
                 isSelected = subtitleTracksState.tracks.none { it.isSelected },
@@ -130,15 +128,59 @@ fun SubtitleSelectorContent(
                 },
             )
         }
-        if (subtitleTracksState.addedSubtitleIds.isNotEmpty()) {
-            MiuixText(
-                modifier = Modifier.padding(top = 12.dp).testTag("text_subtitle_save_hint"),
-                text = stringResource(R.string.subtitle_save_hint),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                style = MiuixTheme.textStyles.footnote1,
+        Spacer(modifier = Modifier.size(16.dp))
+        PanelActionButton(
+            modifier = Modifier.testTag("btn_add_subtitle"),
+            text = stringResource(R.string.subtitle_add),
+            onClick = onShowAddSubtitle,
+        )
+        Spacer(modifier = Modifier.size(16.dp))
+        PreferenceGroup {
+            ClickablePreferenceItem(
+                modifier = Modifier.testTag("btn_subtitle_sync"),
+                title = stringResource(R.string.subtitle_sync),
+                description = if (subtitleTracksState.tracks.any { it.isSelected }) {
+                    stringResource(R.string.subtitle_sync_summary, "%.1f".format(subtitleOptionsState.delayMilliseconds / 1000f), "%.2f".format(subtitleOptionsState.speedMultiplier))
+                } else {
+                    stringResource(R.string.subtitle_select_before_sync)
+                },
+                isEnabled = subtitleTracksState.tracks.any { it.isSelected },
+                icon = AppIcons.Timer,
+                onClick = onShowSync,
             )
         }
         Spacer(modifier = Modifier.size(16.dp))
+        PreferenceGroup {
+            ClickablePreferenceItem(
+                modifier = Modifier.testTag("btn_subtitle_directory"),
+                title = stringResource(R.string.subtitle_directory),
+                description = preferences.subtitleDirectory.name.ifBlank { stringResource(R.string.subtitle_directory_not_set) },
+                icon = AppIcons.Folder,
+                onClick = onShowDirectory,
+            )
+            ClickablePreferenceItem(
+                modifier = Modifier.testTag("btn_subtitle_loading"),
+                title = stringResource(R.string.subtitle_loading_settings),
+                icon = AppIcons.Settings,
+                onClick = onShowLoadingSettings,
+            )
+        }
+    }
+}
+
+@Composable
+fun AddSubtitleContent(
+    onSelectSubtitleClick: () -> Unit,
+    onAddOnlineSubtitleClick: (String) -> Unit,
+    onShowSubtitleSearch: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var isOnlineSubtitleDialogVisible by remember { mutableStateOf(false) }
+    var onlineSubtitleUrl by remember { mutableStateOf("") }
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         PanelActionButton(
             modifier = Modifier.testTag("btn_open_subtitle_picker"),
             text = stringResource(R.string.open_subtitle),
@@ -147,43 +189,15 @@ fun SubtitleSelectorContent(
                 onDismiss()
             },
         )
-        Spacer(modifier = Modifier.size(12.dp))
         PanelActionButton(
             modifier = Modifier.testTag("btn_add_online_subtitle"),
             text = stringResource(R.string.add_online_subtitle),
-            onClick = {
-                isOnlineSubtitleDialogVisible = true
-            },
+            onClick = { isOnlineSubtitleDialogVisible = true },
         )
-        Spacer(modifier = Modifier.size(12.dp))
         PanelActionButton(
             modifier = Modifier.testTag("btn_search_online_subtitle"),
             text = stringResource(R.string.online_subtitle_search),
             onClick = onShowSubtitleSearch,
-        )
-        Spacer(modifier = Modifier.size(16.dp))
-        DelayInput(
-            value = subtitleOptionsState.delayMilliseconds,
-            onValueChange = { subtitleOptionsState.setDelay(it) },
-        )
-        Spacer(modifier = Modifier.size(16.dp))
-        SpeedInput(
-            value = subtitleOptionsState.speedMultiplier,
-            onValueChange = { subtitleOptionsState.setSpeed(it) },
-        )
-        if (subtitleOptionsState.isCalibrated) {
-            Spacer(modifier = Modifier.size(12.dp))
-            PanelActionButton(
-                modifier = Modifier.testTag("btn_reset_subtitle_calibration"),
-                text = stringResource(R.string.subtitle_calibration_reset),
-                onClick = { subtitleOptionsState.reset() },
-            )
-        }
-        Spacer(modifier = Modifier.size(16.dp))
-        ListSectionTitle(text = stringResource(id = R.string.subtitle_appearance))
-        SubtitleStylePanel(
-            preferences = preferences,
-            onPreferencesChange = onPreferencesChange,
         )
     }
 
@@ -234,6 +248,30 @@ fun SubtitleSelectorContent(
                     onClick = { isOnlineSubtitleDialogVisible = false },
                 )
             },
+        )
+    }
+}
+
+@Composable
+fun SubtitleSyncContent(player: Player, tracksState: TracksState, onUnavailable: () -> Unit) {
+    val options = rememberSubtitleOptionsState(player)
+    val selected = tracksState.tracks.withIndex().firstOrNull { it.value.isSelected }
+    LaunchedEffect(selected) {
+        if (selected == null) onUnavailable()
+    }
+    if (selected == null) return
+    Column(
+        modifier = Modifier.testTag("panel_subtitle_sync").verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        MiuixText(selected.value.mediaTrackGroup.getName(C.TRACK_TYPE_TEXT, selected.index))
+        MiuixText(stringResource(R.string.subtitle_sync_scope), style = MiuixTheme.textStyles.footnote1)
+        DelayInput(options.delayMilliseconds, options::setDelay)
+        SpeedInput(options.speedMultiplier, options::setSpeed)
+        PanelActionButton(
+            modifier = Modifier.testTag("btn_reset_subtitle_calibration"),
+            text = stringResource(R.string.subtitle_calibration_reset),
+            onClick = options::reset,
         )
     }
 }

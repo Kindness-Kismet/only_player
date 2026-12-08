@@ -8,6 +8,7 @@ enum class OnlineSubtitleProvider {
     OPEN_SUBTITLES,
     OPEN_SUBTITLES_XML_RPC,
     SUBTITLE_CAT,
+    CUSTOM,
 }
 
 enum class OnlineSubtitleProviderStatus {
@@ -19,10 +20,13 @@ enum class OnlineSubtitleProviderStatus {
 data class OnlineSubtitleSearchResult(
     val results: List<OnlineSubtitleResult> = emptyList(),
     val providerStates: Map<OnlineSubtitleProvider, OnlineSubtitleProviderStatus> = emptyMap(),
+    val customSourceStates: Map<String, CustomSubtitleSourceState> = emptyMap(),
 ) {
-    val isSearching: Boolean get() = OnlineSubtitleProviderStatus.SEARCHING in providerStates.values
-    val hasFailures: Boolean get() = OnlineSubtitleProviderStatus.FAILED in providerStates.values
+    val isSearching: Boolean get() = OnlineSubtitleProviderStatus.SEARCHING in providerStates.values || customSourceStates.values.any { it.status == OnlineSubtitleProviderStatus.SEARCHING }
+    val hasFailures: Boolean get() = OnlineSubtitleProviderStatus.FAILED in providerStates.values || customSourceStates.values.any { it.status == OnlineSubtitleProviderStatus.FAILED }
 }
+
+data class CustomSubtitleSourceState(val name: String, val status: OnlineSubtitleProviderStatus)
 
 // providerId 由提供方解释（直链或字幕编号），不要跨来源复用
 data class OnlineSubtitleResult(
@@ -33,6 +37,7 @@ data class OnlineSubtitleResult(
     val title: String,
     val format: String,
     val downloadCount: Int? = null,
+    val sourceName: String? = null,
 ) {
     val key: String get() = "${provider.name}:$providerId"
 }
@@ -159,11 +164,9 @@ data class OnlineSubtitleSearchPreferences(
         OnlineSubtitleProvider.OPEN_SUBTITLES,
         OnlineSubtitleProvider.SUBTITLE_CAT,
     ),
+    val customSources: List<CustomSubtitleSource> = emptyList(),
 ) {
-    fun withProviderToggled(provider: OnlineSubtitleProvider): OnlineSubtitleSearchPreferences {
-        if (providers == setOf(provider)) return this
-        return copy(providers = if (provider in providers) providers - provider else providers + provider)
-    }
+    fun withProviderToggled(provider: OnlineSubtitleProvider): OnlineSubtitleSearchPreferences = copy(providers = if (provider in providers) providers - provider else providers + provider)
 
     // 返回传给各来源的语言码；null 表示不限定语言
     fun resolveLanguageCode(preferredSubtitleLanguage: String): String? = when (languageFilter) {

@@ -23,14 +23,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import one.only.player.core.model.OnlineSubtitleLanguageFilter
-import one.only.player.core.model.OnlineSubtitleProvider
 import one.only.player.core.model.OnlineSubtitleProviderStatus
 import one.only.player.core.model.OnlineSubtitleResult
-import one.only.player.core.model.OnlineSubtitleSearchPreferences
 import one.only.player.core.ui.R
 import one.only.player.core.ui.base.DataState
 import one.only.player.core.ui.components.AppDialog
-import one.only.player.core.ui.components.ListSectionTitle
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.label
 import one.only.player.feature.player.state.OnlineSubtitleResultStatus
@@ -204,8 +201,24 @@ private fun OnlineSubtitleSearchStatus(
             style = MiuixTheme.textStyles.body2,
         )
     }
+    result?.customSourceStates?.forEach { (id, source) ->
+        val statusText = stringResource(
+            when (source.status) {
+                OnlineSubtitleProviderStatus.SEARCHING -> R.string.online_subtitle_searching
+                OnlineSubtitleProviderStatus.SUCCEEDED -> R.string.online_subtitle_source_finished
+                OnlineSubtitleProviderStatus.FAILED -> R.string.online_subtitle_source_failed
+            },
+        )
+        MiuixText(
+            modifier = Modifier.testTag("status_online_subtitle_custom_$id"),
+            text = stringResource(R.string.online_subtitle_source_status, source.name, statusText),
+            color = tokens.secondaryContentColor,
+            style = MiuixTheme.textStyles.body2,
+        )
+    }
     if (state.outcome is DataState.Error || result?.hasFailures == true) {
-        val hasSuccessfulSource = result?.providerStates?.containsValue(OnlineSubtitleProviderStatus.SUCCEEDED) == true
+        val hasSuccessfulSource = result?.providerStates?.containsValue(OnlineSubtitleProviderStatus.SUCCEEDED) == true ||
+            result?.customSourceStates?.values?.any { it.status == OnlineSubtitleProviderStatus.SUCCEEDED } == true
         MiuixText(
             modifier = Modifier.testTag("status_online_subtitle_search_error"),
             text = stringResource(
@@ -227,36 +240,6 @@ private fun OnlineSubtitleSearchStatus(
             color = tokens.secondaryContentColor,
             style = MiuixTheme.textStyles.body2,
         )
-    }
-}
-
-@Composable
-internal fun OnlineSubtitleSearchSettingsContent(
-    preferences: OnlineSubtitleSearchPreferences,
-    onShowLanguageFilter: () -> Unit,
-    onProviderToggle: (OnlineSubtitleProvider) -> Unit,
-) {
-    PanelOptionList(
-        modifier = Modifier
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        ListSectionTitle(text = stringResource(R.string.online_subtitle_search_language))
-        PanelOptionRow(
-            text = preferences.languageFilter.label(),
-            isSelected = false,
-            testTag = "btn_online_subtitle_language",
-            onClick = onShowLanguageFilter,
-        )
-        ListSectionTitle(text = stringResource(R.string.online_subtitle_search_source))
-        OnlineSubtitleProvider.entries.forEach { provider ->
-            PanelOptionRow(
-                text = provider.label(),
-                isSelected = provider in preferences.providers,
-                testTag = "option_online_subtitle_source_${provider.name.lowercase()}",
-                onClick = { onProviderToggle(provider) },
-            )
-        }
     }
 }
 
@@ -296,7 +279,7 @@ private fun OnlineSubtitleResult.describe(status: OnlineSubtitleResultStatus): S
         val language = OnlineSubtitleLanguageFilter.entries.firstOrNull { it.languageCode == languageCode }
         add(language?.label() ?: languageName.ifEmpty { languageCode.ifEmpty { stringResource(R.string.unknown) } })
         if (format.isNotEmpty()) add(format.uppercase())
-        add(provider.label())
+        add(sourceName ?: provider.label())
         downloadCount?.let { count -> add(stringResource(R.string.online_subtitle_downloads, count)) }
     }
     return parts.joinToString(separator = " · ")

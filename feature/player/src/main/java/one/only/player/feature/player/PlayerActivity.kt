@@ -25,6 +25,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
+import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -81,6 +83,7 @@ import one.only.player.core.common.extensions.getMediaContentUri
 import one.only.player.core.common.extensions.isSubtitleExtension
 import one.only.player.core.common.extensions.resolvePrivacyPreviewScrim
 import one.only.player.core.common.extensions.scanFileForContentUri
+import one.only.player.core.common.extensions.toDocumentTreeRootUri
 import one.only.player.core.common.extensions.toPrivateLogSummary
 import one.only.player.core.common.storagePermission
 import one.only.player.core.datastore.readPersistedApplicationPreferences
@@ -116,6 +119,7 @@ import one.only.player.feature.player.subtitle.InvalidOnlineSubtitleException
 import one.only.player.feature.player.subtitle.OnlineSubtitleRepository
 import one.only.player.feature.player.subtitle.OnlineSubtitleTooLargeException
 import one.only.player.feature.player.ui.NotificationPermissionDialog
+import one.only.player.feature.player.ui.SubtitleSaveConflictDialog
 import one.only.player.feature.player.utils.PlayerApi
 
 internal data class PlaybackPlaylist(
@@ -253,6 +257,7 @@ open class PlayerActivity : AppCompatActivity() {
     lateinit var onlineSubtitleRepository: OnlineSubtitleRepository
 
     private val viewModel: PlayerViewModel by viewModels()
+    private val subtitlePanelViewModel: SubtitlePanelViewModel by viewModels()
     val playerPreferences get() = viewModel.uiState.value.playerPreferences
 
     private val onWindowAttributesChangedListener = CopyOnWriteArrayList<Consumer<WindowManager.LayoutParams?>>()
@@ -271,6 +276,9 @@ open class PlayerActivity : AppCompatActivity() {
     private val playbackStateListener: Player.Listener = playbackStateListener()
 
     private val subtitleFileSuspendLauncher = registerForSuspendActivityResult(OpenDocumentWithInitialUri())
+    private val subtitleFontsLauncher = registerForActivityResult(OpenMultipleDocuments()) { subtitlePanelViewModel.importFonts(it) }
+    private val subtitleFontDirectoryLauncher = registerForActivityResult(OpenDocumentTree()) { subtitlePanelViewModel.importFontDirectory(it) }
+    private val subtitleDirectoryLauncher = registerForActivityResult(OpenDocumentTree()) { subtitlePanelViewModel.selectDirectory(it) }
     private val subtitleExportLauncher = registerForActivityResult(
         object : CreateDocument("application/octet-stream") {
             override fun createIntent(context: Context, input: String): Intent = super.createIntent(context, input).apply {
@@ -322,6 +330,9 @@ open class PlayerActivity : AppCompatActivity() {
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            LaunchedEffect(subtitlePanelViewModel) {
+                subtitlePanelViewModel.messages.collect { showToast(it) }
+            }
             LaunchedEffect(uiState.applicationPreferences.appScale) {
                 if (AppScale.quantize(uiState.applicationPreferences.appScale) != appliedAppScale) recreateForAppScale()
             }
@@ -388,33 +399,24 @@ open class PlayerActivity : AppCompatActivity() {
                     player = player,
                     videoOutputGeneration = videoOutputGeneration,
                     viewModel = viewModel,
+                    subtitlePanelViewModel = subtitlePanelViewModel,
                     playerPreferences = uiState.playerPreferences ?: return@OnlyPlayerTheme,
                     externalSubtitleFontSource = uiState.externalSubtitleFontSource,
-                    onSelectSubtitleClick = {
-                        lifecycleScope.launch {
-                            val mediaId = player?.currentMediaItem?.mediaId ?: return@launch
-                            val uri = subtitleFileSuspendLauncher.launch(
-                                OpenDocumentWithInitialUri.Input(
-                                    mimeTypes = SUBTITLE_DOCUMENT_MIME_TYPES,
-                                    initialUri = IntentCompat.getParcelableExtra(
-                                        intent,
-                                        "initial_subtitle_directory_uri",
-                                        Uri::class.java,
-                                    ),
-                                ),
-                            ) ?: return@launch
-                            if (!isSupportedSubtitleDocument(uri)) {
-                                showToast(one.only.player.core.ui.R.string.local_subtitle_unsupported)
-                                return@launch
-                            }
-                            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            maybeInitControllerFuture()
-                            controllerFuture?.await()?.addSubtitleTrack(uri, mediaId)?.await()
-                        }
-                    },
+                    onSelectSubtitleClick = ::chooseLocalSubtitle,
                     onAddOnlineSubtitleClick = ::addOnlineSubtitle,
                     onSaveSubtitleClick = ::saveSubtitle,
                     onRemoveSubtitleClick = ::removeAddedSubtitle,
+                    onUndoSubtitleRemoval = ::undoSubtitleRemoval,
+                    onSaveSubtitleToLibrary = { subtitlePanelViewModel.saveToDirectory(it, onChooseDirectory = ::chooseSubtitleDirectory) },
+                    onImportSubtitleFonts = {
+                        subtitlePanelViewModel.setPickerOpen(true)
+                        subtitleFontsLauncher.launch(arrayOf("*/*"))
+                    },
+                    onImportSubtitleFontDirectory = {
+                        subtitlePanelViewModel.setPickerOpen(true)
+                        subtitleFontDirectoryLauncher.launch(null)
+                    },
+                    onSelectSubtitleDirectory = ::chooseSubtitleDirectory,
                     onBackClick = { finishAndStopPlayerSession() },
                     onPlayInBackgroundClick = {
                         notificationPermission.playInBackground {
@@ -448,6 +450,7 @@ open class PlayerActivity : AppCompatActivity() {
                         keyboardEventHandler = handler
                     },
                 )
+                SubtitleSaveConflictDialog(subtitlePanelViewModel, ::chooseSubtitleDirectory)
                 AppDialogHost(dialog = Unit.takeIf { notificationPermission.isSettingsDialogVisible }) {
                     NotificationPermissionDialog(
                         onOpenSettings = notificationPermission::openSettings,
@@ -493,7 +496,7 @@ open class PlayerActivity : AppCompatActivity() {
             removeListener(playbackStateListener)
         }
         val shouldPlayInBackground = shouldPlayInBackground || playerPreferences?.shouldAutoPlayInBackground == true
-        if (subtitleFileSuspendLauncher.isAwaitingResult || viewModel.isChoosingSubtitleDestination || !shouldPlayInBackground) {
+        if (subtitleFileSuspendLauncher.isAwaitingResult || subtitlePanelViewModel.isPickerOpen || viewModel.isChoosingSubtitleDestination || !shouldPlayInBackground) {
             mediaController?.pause()
         }
 
@@ -504,11 +507,22 @@ open class PlayerActivity : AppCompatActivity() {
             }
         }
 
-        controllerFuture?.run {
-            MediaController.releaseFuture(this)
-            controllerFuture = null
-        }
+        if (!isChoosingSubtitleFile) releaseController()
         super.onStop()
+    }
+
+    override fun onDestroy() {
+        releaseController()
+        super.onDestroy()
+    }
+
+    private val isChoosingSubtitleFile: Boolean
+        get() = subtitleFileSuspendLauncher.isAwaitingResult || subtitlePanelViewModel.isPickerOpen || viewModel.isChoosingSubtitleDestination
+
+    private fun releaseController() {
+        controllerFuture?.let(MediaController::releaseFuture)
+        controllerFuture = null
+        mediaController = null
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -574,12 +588,47 @@ open class PlayerActivity : AppCompatActivity() {
         val controller = controllerFuture?.await() ?: error("MediaController is unavailable")
         val result = controller.addSubtitleTrack(uri, mediaId).await()
         check(result.resultCode == androidx.media3.session.SessionResult.RESULT_SUCCESS)
+        subtitlePanelViewModel.saveOnlineSubtitle(uri)
         one.only.player.core.ui.R.string.online_subtitle_added
     } catch (exception: CancellationException) {
         throw exception
     } catch (exception: Exception) {
         Logger.error(TAG, "Failed to attach searched subtitle", exception)
         one.only.player.core.ui.R.string.online_subtitle_download_failed
+    }
+
+    private fun chooseLocalSubtitle() {
+        lifecycleScope.launch {
+            val mediaId = mediaController?.currentMediaItem?.mediaId ?: return@launch
+            try {
+                val uri = subtitleFileSuspendLauncher.launch(
+                    OpenDocumentWithInitialUri.Input(
+                        mimeTypes = SUBTITLE_DOCUMENT_MIME_TYPES,
+                        initialUri = playerPreferences?.subtitleDirectory?.takeIf { it.shouldOpenFromDirectory }?.uri?.let(Uri::parse)?.toDocumentTreeRootUri()
+                            ?: IntentCompat.getParcelableExtra(intent, "initial_subtitle_directory_uri", Uri::class.java),
+                    ),
+                ) ?: return@launch
+                if (!isSupportedSubtitleDocument(uri)) {
+                    showToast(one.only.player.core.ui.R.string.local_subtitle_unsupported)
+                    return@launch
+                }
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                maybeInitControllerFuture()
+                val controller = controllerFuture?.await() ?: return@launch
+                val result = controller.addSubtitleTrack(uri, mediaId).await()
+                check(result.resultCode == SessionResult.RESULT_SUCCESS) { "Unable to attach selected subtitle" }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Logger.error(TAG, "Failed to add local subtitle", exception)
+                showToast(one.only.player.core.ui.R.string.subtitle_load_failed)
+            }
+        }
+    }
+
+    private fun chooseSubtitleDirectory() {
+        subtitlePanelViewModel.setPickerOpen(true)
+        subtitleDirectoryLauncher.launch(playerPreferences?.subtitleDirectory?.uri?.let(Uri::parse)?.toDocumentTreeRootUri())
     }
 
     private fun saveSubtitle(subtitleId: String) {
@@ -605,12 +654,30 @@ open class PlayerActivity : AppCompatActivity() {
                 val mediaId = controller.currentMediaItem?.mediaId ?: return@launch
                 val result = controller.removeSubtitleTrack(subtitleId, mediaId).await()
                 check(result.resultCode == androidx.media3.session.SessionResult.RESULT_SUCCESS)
+                subtitlePanelViewModel.rememberRemoval(mediaId, subtitleId)
                 showToast(one.only.player.core.ui.R.string.subtitle_removed)
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
                 Logger.error(TAG, "Failed to remove external subtitle", exception)
                 showToast(one.only.player.core.ui.R.string.subtitle_remove_failed)
+            }
+        }
+    }
+
+    private fun undoSubtitleRemoval() {
+        val removed = subtitlePanelViewModel.state.value.removedSubtitle ?: return
+        lifecycleScope.launch {
+            try {
+                val controller = controllerFuture?.await() ?: return@launch
+                val result = controller.addSubtitleTrack(Uri.parse(removed.subtitleId), removed.mediaId).await()
+                check(result.resultCode == SessionResult.RESULT_SUCCESS) { "Unable to restore subtitle" }
+                subtitlePanelViewModel.clearRemoval()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Logger.error(TAG, "Failed to restore removed subtitle", exception)
+                showToast(one.only.player.core.ui.R.string.subtitle_load_failed)
             }
         }
     }
@@ -1115,7 +1182,7 @@ open class PlayerActivity : AppCompatActivity() {
     }
 
     private fun maybeEnterCustomPictureInPicture() {
-        if (viewModel.isChoosingSubtitleDestination) return
+        if (isChoosingSubtitleFile) return
         val preferences = playerPreferences ?: return
         if (preferences.pictureInPictureMode != PictureInPictureMode.CUSTOM) return
         if (!preferences.shouldAutoEnterPip) return
