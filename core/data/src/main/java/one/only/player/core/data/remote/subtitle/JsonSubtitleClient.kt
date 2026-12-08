@@ -1,9 +1,11 @@
 package one.only.player.core.data.remote.subtitle
 
+import java.io.IOException
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -34,7 +36,13 @@ class JsonSubtitleClient @Inject constructor() {
     ): List<OnlineSubtitleResult> {
         require(source.isValid()) { "Invalid custom subtitle source" }
         val url = source.endpoint.replace("{name}", URLEncoder.encode(query, Charsets.UTF_8.name()))
-        val response = Json.parseToJsonElement(fetch(url).decodeToString())
+        val responseBody = fetch(url).decodeToString()
+        val response = try {
+            Json.parseToJsonElement(responseBody)
+        } catch (_: SerializationException) {
+            // JSON 解析异常包含响应片段，不能沿日志链传出。
+            throw SubtitleSearchFailedException("Invalid custom subtitle response")
+        }
         val entries = response.atPath(source.itemsPath) as? JsonArray ?: throw SubtitleSearchFailedException("Custom subtitle results are not an array")
         return entries.mapNotNull { item ->
             val download = item.stringAt(source.downloadPath).takeIf(::isHttpsUrl) ?: return@mapNotNull null
@@ -56,8 +64,13 @@ class JsonSubtitleClient @Inject constructor() {
 
     private suspend fun fetch(url: String): ByteArray {
         require(isHttpsUrl(url)) { "Subtitle API requires HTTPS" }
-        return client.newCall(Request.Builder().url(url).header("User-Agent", "OnlyPlayer/1.0 (Android)").build()).awaitBody { body ->
-            SubtitlePayloadDecoder.readCapped { body.byteStream().read(it) }
+        return try {
+            client.newCall(Request.Builder().url(url).header("User-Agent", "OnlyPlayer/1.0 (Android)").build()).awaitBody { body ->
+                SubtitlePayloadDecoder.readCapped { body.byteStream().read(it) }
+            }
+        } catch (exception: IOException) {
+            // 网络异常可能携带裸主机名，只保留故障类型。
+            throw SubtitleSearchFailedException("Custom subtitle request failed: ${exception.javaClass.simpleName}")
         }
     }
 

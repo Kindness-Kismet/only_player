@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -139,7 +140,11 @@ class LocalSubtitleFontRepository @Inject constructor(
 
     private fun loadLibrary() {
         val stored = if (metaFile.baseFile.exists()) {
-            val document = Json.parseToJsonElement(metaFile.openRead().use { it.readBytes().decodeToString() }).jsonObject
+            val document = try {
+                Json.parseToJsonElement(metaFile.openRead().use { it.readBytes().decodeToString() }).jsonObject
+            } catch (_: SerializationException) {
+                throw IOException("Invalid subtitle font library metadata")
+            }
             ExternalSubtitleFontMeta(
                 fonts = document.getValue("fonts").jsonArray.map { element ->
                     val font = element.jsonObject

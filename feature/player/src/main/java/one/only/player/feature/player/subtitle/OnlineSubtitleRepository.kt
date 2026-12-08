@@ -191,7 +191,7 @@ class OnlineSubtitleRepository(
                 sourceName = json.optString("sourceName").takeIf { it.isNotBlank() },
             )
         } catch (exception: Exception) {
-            Logger.error(TAG, "Failed to read saved subtitle metadata", exception)
+            Logger.error(TAG, "Failed to read saved subtitle metadata: ${exception.javaClass.simpleName}")
             null
         }
     }

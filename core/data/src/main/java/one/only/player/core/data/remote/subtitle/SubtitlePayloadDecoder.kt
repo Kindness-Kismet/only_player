@@ -78,7 +78,7 @@ internal object SubtitlePayloadDecoder {
         if (head.contains("WEBVTT", ignoreCase = true)) return "vtt"
         if (head.contains("<SAMI", ignoreCase = true)) return "smi"
         if (SRT_TIMESTAMP_REGEX.containsMatchIn(head)) return "srt"
-        throw SubtitleSearchFailedException("Unsupported subtitle format: $declaredFormat")
+        throw SubtitleSearchFailedException("Unsupported subtitle format")
     }
 
     private const val SNIFF_BYTES = 1024
