@@ -64,7 +64,7 @@
 | `player.panel_move` | 位置 | 移动播放器悬浮面板；`arg` 或 `value` 可填 `center`/`default`，成功后 `value` 返回当前布局快照 |
 | `player.panel_state` | 空 | 读取悬浮面板布局快照，`value` 形如 `w=360,h=720,x=24,y=80,...` |
 | `player.back` | 空 | 退出播放器并结束当前播放 |
-| `player.state` | 空 | 读取播放器完整状态，返回 `current_position_ms`、`media_duration_ms`、`is_currently_playing`、来源类型、播放状态、缓冲终点、剩余缓冲时长、缓冲百分比、播放速度、音视频码率、播放意图、加载状态、错误信息和卡顿统计 |
+| `player.state` | 空 | 读取播放器完整状态，返回播放进度、来源、缓冲、错误及卡顿统计；同时返回 `queue_size`、`current_media_index`、`current_media_title`、`subtitle_track_count`、`selected_subtitle_index`、`selected_subtitle_id`、`selected_subtitle_label`。轨道索引从 0 开始，未选中为 -1；选中标识用于核对重开或轨道重排后的字幕身份 |
 | `player.position` | 空 | 读取当前位置，返回 `current_position_ms` |
 | `player.duration` | 空 | 读取总时长，返回 `media_duration_ms` |
 | `player.cues` | 空 | 读取当前字幕 cue 数量和文本 |
@@ -72,6 +72,8 @@
 | `player.chapters` | 空 | 读取章节数量和列表；`message` 中每项格式为 `index@startMs@endMs@title` |
 
 播放、暂停、上一集、下一集、跳转、长按倍速、随机播放和循环模式会直接连到播放器服务；面板和界面按钮需要播放器页面正在前台。
+
+播放列表与字幕记忆验收先调用 `player.state` 核对队列数量和选中字幕，再通过 `player.show_playlist` 或 `player.show_subtitle` 检查控件。示例：`python <skill_dir>/scripts/run.py player.show_subtitle --device <device_id> + player.state + player.cues`。字幕选择按稳定标识保存；从系统选择器添加字幕后，重开视频、切换队列再返回和停用字幕都应分别核对。
 
 验证字幕效果时，必须让播放器处在字幕应该出现的时间点。可以播放到对应时间，也可以用 `seek_to` 跳过去；需要固定画面看清字幕时，再按实际情况暂停。
 

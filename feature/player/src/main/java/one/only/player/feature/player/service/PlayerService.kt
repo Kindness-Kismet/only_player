@@ -101,6 +101,7 @@ import one.only.player.feature.player.PlayerActivity
 import one.only.player.feature.player.datasource.FtpDataSource
 import one.only.player.feature.player.datasource.SmbDataSource
 import one.only.player.feature.player.datasource.SmbPlaybackSessions
+import one.only.player.feature.player.extensions.SUBTITLE_DISABLED_KEY
 import one.only.player.feature.player.extensions.addAdditionalSubtitleConfiguration
 import one.only.player.feature.player.extensions.addedSubtitleIds
 import one.only.player.feature.player.extensions.audioTrackIndex
@@ -112,13 +113,15 @@ import one.only.player.feature.player.extensions.isApproximateSeekEnabled
 import one.only.player.feature.player.extensions.isAtEndOfCurrentMediaItem
 import one.only.player.feature.player.extensions.isCurrentMediaItemLast
 import one.only.player.feature.player.extensions.isVideoEffectsAvailable
+import one.only.player.feature.player.extensions.manuallySelectedSubtitleKey
 import one.only.player.feature.player.extensions.positionMs
 import one.only.player.feature.player.extensions.removeAdditionalSubtitleConfiguration
 import one.only.player.feature.player.extensions.requestHeaders
 import one.only.player.feature.player.extensions.setIsScrubbingModeEnabled
 import one.only.player.feature.player.extensions.subtitleDelayMilliseconds
+import one.only.player.feature.player.extensions.subtitleKey
 import one.only.player.feature.player.extensions.subtitleSpeed
-import one.only.player.feature.player.extensions.subtitleTrackIndex
+import one.only.player.feature.player.extensions.subtitleTrackKey
 import one.only.player.feature.player.extensions.switchTrack
 import one.only.player.feature.player.extensions.withoutTrackPeriodPrefix
 import one.only.player.feature.player.model.extractVideoChapters
@@ -220,7 +223,13 @@ class PlayerService : MediaSessionService() {
     }
 
     private val metadataLoader by lazy {
-        PlaybackMetadataLoader(applicationContext, mediaRepository, playbackStateCoordinator, externalSubtitleLoader, onlineSubtitleRepository, ioDispatcher)
+        PlaybackMetadataLoader(
+            context = applicationContext,
+            mediaRepository = mediaRepository,
+            playbackStateCoordinator = playbackStateCoordinator,
+            externalSubtitleLoader = externalSubtitleLoader,
+            ioDispatcher = ioDispatcher,
+        )
     }
 
     private val folderPlaybackAnchorUpdater by lazy {
@@ -264,12 +273,15 @@ class PlayerService : MediaSessionService() {
             smbClient = smbClient,
             ftpClient = ftpClient,
             onlineSubtitleRepository = onlineSubtitleRepository,
+            ioDispatcher = ioDispatcher,
         )
     }
     private val mediaParserRetried = mutableSetOf<String>()
     private val softwareDecoderRetried = mutableSetOf<String>()
     private var videoFrameProcessingRetryMediaId: String? = null
     private var videoOutputGeneration = 0L
+    private var isRestoringTrackSelection = false
+    private var externalSubtitleLoadJob: Job? = null
     private var isPendingExternalSubAutoSelect = false
     private var pendingRememberedSubtitleSelection: PendingSubtitleSelection? = null
     private var pendingExternalSubtitleSelection: ExternalSubtitleSelection? = null
@@ -361,6 +373,7 @@ class PlayerService : MediaSessionService() {
             }
             preciseSeekCoordinator.resetForMediaItem(mediaItem?.mediaId)
             isMediaItemReady = false
+            externalSubtitleLoadJob?.cancel()
             isPendingExternalSubAutoSelect = false
             appliedSubtitleCalibrationKey = null
             subtitleCalibrationLoadJob?.cancel()
@@ -461,6 +474,15 @@ class PlayerService : MediaSessionService() {
 
         override fun onTracksChanged(tracks: Tracks) {
             super.onTracksChanged(tracks)
+            isRestoringTrackSelection = true
+            try {
+                restoreSubtitleSelection(tracks)
+            } finally {
+                isRestoringTrackSelection = false
+            }
+        }
+
+        private fun restoreSubtitleSelection(tracks: Tracks) {
             if (tracks.groups.isEmpty()) return
             if (selectExternalSubtitleIfAvailable(tracks)) return
 
@@ -482,16 +504,13 @@ class PlayerService : MediaSessionService() {
                     return
                 }
                 val textTracks = subtitleTrackSelector.supportedTextTracks(tracks)
-                if (textTracks.isEmpty()) return
-                if (pendingSelection.subtitleTrackIndex !in textTracks.indices && !pendingSelection.canFallbackToBest) return
-
-                pendingRememberedSubtitleSelection = null
-                subtitleTrackSelector.switchToRememberedOrBestSubtitleTrack(
+                val didRestore = subtitleTrackSelector.switchToRememberedOrBestSubtitleTrack(
                     player = player,
                     textTracks = textTracks,
-                    rememberedSubtitleTrackIndex = pendingSelection.subtitleTrackIndex,
+                    rememberedSubtitleKey = pendingSelection.subtitleKey,
                     shouldFallbackToBest = pendingSelection.canFallbackToBest,
                 )
+                if (didRestore) pendingRememberedSubtitleSelection = null
                 return
             }
 
@@ -499,7 +518,7 @@ class PlayerService : MediaSessionService() {
             isMediaItemReady = true
 
             val player = mediaSession?.player ?: return
-            val metadata = player.mediaMetadata
+            val metadata = player.currentMediaItem?.mediaMetadata ?: return
             if (playerPreferences.shouldRememberAudioTrack) {
                 metadata.audioTrackIndex?.let { player.switchTrack(C.TRACK_TYPE_AUDIO, it) }
             }
@@ -512,20 +531,18 @@ class PlayerService : MediaSessionService() {
             val textTracks = subtitleTrackSelector.supportedTextTracks(tracks)
             // 与内置字幕并存：同目录外部字幕（如 ass）仍需扫描合并
             val currentMediaItem = player.currentMediaItem ?: return
-            val rememberedSubtitleTrackIndex = metadata.subtitleTrackIndex.takeIf { playerPreferences.shouldRememberSubtitleTrack }
-            val shouldWaitForExternalSubtitles = rememberedSubtitleTrackIndex != null && rememberedSubtitleTrackIndex >= textTracks.size
-            if (textTracks.isNotEmpty() && !shouldWaitForExternalSubtitles) {
-                subtitleTrackSelector.switchToRememberedOrBestSubtitleTrack(
-                    player = player,
-                    textTracks = textTracks,
-                    rememberedSubtitleTrackIndex = rememberedSubtitleTrackIndex,
-                    shouldFallbackToBest = true,
-                )
-            }
+            val rememberedSubtitleKey = metadata.subtitleTrackKey.takeIf { playerPreferences.shouldRememberSubtitleTrack }
+            val didRestore = subtitleTrackSelector.switchToRememberedOrBestSubtitleTrack(
+                player = player,
+                textTracks = textTracks,
+                rememberedSubtitleKey = rememberedSubtitleKey,
+                shouldFallbackToBest = rememberedSubtitleKey == null,
+            )
+            val shouldWaitForExternalSubtitles = rememberedSubtitleKey != null && !didRestore
             if (shouldWaitForExternalSubtitles) {
                 pendingRememberedSubtitleSelection = PendingSubtitleSelection(
                     mediaId = currentMediaItem.mediaId,
-                    subtitleTrackIndex = rememberedSubtitleTrackIndex,
+                    subtitleKey = rememberedSubtitleKey,
                     canFallbackToBest = false,
                 )
             }
@@ -541,15 +558,18 @@ class PlayerService : MediaSessionService() {
                     val pendingSelection = pendingRememberedSubtitleSelection ?: return@loadExternalSubtitlesForCurrentItem
                     val currentTextTracks = subtitleTrackSelector.supportedTextTracks(currentPlayer.currentTracks)
                     if (currentTextTracks.isEmpty()) return@loadExternalSubtitlesForCurrentItem
-                    if (pendingSelection.subtitleTrackIndex in currentTextTracks.indices) return@loadExternalSubtitlesForCurrentItem
-
                     pendingRememberedSubtitleSelection = null
-                    subtitleTrackSelector.switchToRememberedOrBestSubtitleTrack(
-                        player = currentPlayer,
-                        textTracks = currentTextTracks,
-                        rememberedSubtitleTrackIndex = pendingSelection.subtitleTrackIndex,
-                        shouldFallbackToBest = true,
-                    )
+                    isRestoringTrackSelection = true
+                    try {
+                        subtitleTrackSelector.switchToRememberedOrBestSubtitleTrack(
+                            player = currentPlayer,
+                            textTracks = currentTextTracks,
+                            rememberedSubtitleKey = pendingSelection.subtitleKey,
+                            shouldFallbackToBest = true,
+                        )
+                    } finally {
+                        isRestoringTrackSelection = false
+                    }
                 },
             )
         }
@@ -565,11 +585,12 @@ class PlayerService : MediaSessionService() {
 
         override fun onTrackSelectionParametersChanged(parameters: TrackSelectionParameters) {
             super.onTrackSelectionParametersChanged(parameters)
+            if (isRestoringTrackSelection || !isMediaItemReady) return
             val player = mediaSession?.player ?: return
             val currentMediaItem = player.currentMediaItem ?: return
 
             val audioTrackIndex = player.getManuallySelectedTrackIndex(C.TRACK_TYPE_AUDIO)
-            val subtitleTrackIndex = player.getManuallySelectedTrackIndex(C.TRACK_TYPE_TEXT)
+            val subtitleTrackKey = player.manuallySelectedSubtitleKey()
 
             serviceScope.launch {
                 val playbackStateUri = playbackStateCoordinator.resolvePlaybackStateUri(currentMediaItem)
@@ -579,10 +600,10 @@ class PlayerService : MediaSessionService() {
                         audioTrackIndex = audioTrackIndex,
                     )
                 }
-                if (playerPreferences.shouldRememberSubtitleTrack && subtitleTrackIndex != null) {
+                if (playerPreferences.shouldRememberSubtitleTrack && subtitleTrackKey != null) {
                     mediaRepository.updateMediumSubtitleTrack(
                         uri = playbackStateUri,
-                        subtitleTrackIndex = subtitleTrackIndex,
+                        subtitleTrackKey = subtitleTrackKey,
                     )
                 }
             }
@@ -591,7 +612,7 @@ class PlayerService : MediaSessionService() {
                 player.currentMediaItemIndex,
                 currentMediaItem.copy(
                     audioTrackIndex = audioTrackIndex.takeIf { playerPreferences.shouldRememberAudioTrack },
-                    subtitleTrackIndex = subtitleTrackIndex.takeIf { playerPreferences.shouldRememberSubtitleTrack },
+                    subtitleTrackKey = subtitleTrackKey.takeIf { playerPreferences.shouldRememberSubtitleTrack },
                 ),
             )
         }
@@ -1078,7 +1099,7 @@ class PlayerService : MediaSessionService() {
 
     private data class PendingSubtitleSelection(
         val mediaId: String,
-        val subtitleTrackIndex: Int,
+        val subtitleKey: String,
         val canFallbackToBest: Boolean,
     )
 
@@ -1434,6 +1455,9 @@ class PlayerService : MediaSessionService() {
                         uri = playbackStateUri,
                         subtitleUri = subtitleUri,
                     )
+                    if (playerPreferences.shouldRememberSubtitleTrack) {
+                        mediaRepository.updateMediumSubtitleTrack(playbackStateUri, requireNotNull(newSubConfiguration.id))
+                    }
                     if (mediaSession?.player !== player || player.currentMediaItem?.mediaId != currentMediaItem.mediaId) {
                         return@future SessionResult(SessionError.ERROR_BAD_VALUE)
                     }
@@ -1954,13 +1978,14 @@ class PlayerService : MediaSessionService() {
         Triple(player, index, player.getMediaItemAt(index))
     }
 
-    // 无内置字幕时加载外部字幕（同名文件 + 已持久化的用户添加字幕）
+    // 同目录字幕与已添加字幕合并加载，切换媒体时取消过期任务。
     private fun loadExternalSubtitlesForCurrentItem(
         mediaId: String,
         requestHeaders: Map<String, String>,
         onNoNewSubtitles: () -> Unit = {},
     ) {
-        serviceScope.launch(Dispatchers.IO) {
+        externalSubtitleLoadJob?.cancel()
+        externalSubtitleLoadJob = serviceScope.launch(ioDispatcher) {
             val currentMediaItem = findMediaItemInSession(mediaId)?.third
             val playbackStateUri = currentMediaItem?.let { playbackStateCoordinator.resolvePlaybackStateUri(it) }
                 ?: mediaRepository.getCanonicalMediaUri(uri = mediaId)
@@ -2016,24 +2041,22 @@ class PlayerService : MediaSessionService() {
 
         val textTracks = subtitleTrackSelector.supportedTextTracks(player.currentTracks)
         val selectedIndex = textTracks.indexOfFirst { it.isSelected }
-        val removedIndex = textTracks.indexOfFirst { it.externalSubtitleId(player.externalSubtitleIds()) == subtitleId }
         val selectedSubtitleId = textTracks.getOrNull(selectedIndex)?.getTrackFormat(0)?.id?.withoutTrackPeriodPrefix()
             ?.takeUnless { it == subtitleId }
-        val newSelectedIndex = when {
-            selectedIndex == removedIndex -> -1
-            removedIndex in 0 until selectedIndex -> selectedIndex - 1
-            else -> selectedIndex
-        }
+        val selectedSubtitleKey = textTracks.getOrNull(selectedIndex)
+            ?.takeUnless { it.externalSubtitleId(player.externalSubtitleIds()) == subtitleId }
+            ?.subtitleKey(player.externalSubtitleIds(), selectedIndex)
+            ?: SUBTITLE_DISABLED_KEY
         val playbackStateUri = playbackStateCoordinator.resolvePlaybackStateUri(mediaItem)
         val externalSubs = mediaRepository.getVideoState(playbackStateUri)?.externalSubs.orEmpty()
         mediaRepository.updateExternalSubs(playbackStateUri, externalSubs.filterNot { it.toString() == subtitleId })
-        mediaRepository.updateMediumSubtitleTrack(playbackStateUri, newSelectedIndex)
+        mediaRepository.updateMediumSubtitleTrack(playbackStateUri, selectedSubtitleKey)
         if (mediaSession?.player !== player || player.currentMediaItem?.mediaId != mediaItem.mediaId) {
             return SessionResult(SessionError.ERROR_BAD_VALUE)
         }
 
         pendingExternalSubtitleSelection = ExternalSubtitleSelection(mediaItem.mediaId, selectedSubtitleId)
-        player.removeAdditionalSubtitleConfiguration(subtitleId, newSelectedIndex)
+        player.removeAdditionalSubtitleConfiguration(subtitleId, selectedSubtitleKey)
         return SessionResult(SessionResult.RESULT_SUCCESS)
     }
 
@@ -2143,20 +2166,17 @@ class PlayerService : MediaSessionService() {
         if (textTracks.isEmpty()) return
 
         val mediaId = currentMediaItem?.mediaId
-        val rememberedSubtitleTrackIndex = pendingRememberedSubtitleSelection
+        val rememberedSubtitleKey = pendingRememberedSubtitleSelection
             ?.takeIf { it.mediaId == mediaId }
-            ?.subtitleTrackIndex
-            ?: currentMediaItem?.mediaMetadata?.subtitleTrackIndex.takeIf { playerPreferences.shouldRememberSubtitleTrack }
-        if (rememberedSubtitleTrackIndex in textTracks.indices || shouldFallbackToBest) {
-            pendingRememberedSubtitleSelection = null
-        }
-
-        subtitleTrackSelector.switchToRememberedOrBestSubtitleTrack(
+            ?.subtitleKey
+            ?: currentMediaItem?.mediaMetadata?.subtitleTrackKey.takeIf { playerPreferences.shouldRememberSubtitleTrack }
+        val didRestore = subtitleTrackSelector.switchToRememberedOrBestSubtitleTrack(
             player = this,
             textTracks = textTracks,
-            rememberedSubtitleTrackIndex = rememberedSubtitleTrackIndex,
+            rememberedSubtitleKey = rememberedSubtitleKey,
             shouldFallbackToBest = shouldFallbackToBest,
         )
+        if (didRestore) pendingRememberedSubtitleSelection = null
     }
 
     private fun refreshExternalSubtitleFonts() {
@@ -2177,7 +2197,7 @@ class PlayerService : MediaSessionService() {
         val shouldPlayWhenReady = player.playWhenReady
         val refreshedItem = mediaItem.copy(
             positionMs = position,
-            subtitleTrackIndex = selectedIndex,
+            subtitleTrackKey = tracks[selectedIndex].subtitleKey(player.externalSubtitleIds(), selectedIndex),
             subtitleDelayMilliseconds = player.playerSpecificSubtitleDelayMilliseconds,
             subtitleSpeed = player.playerSpecificSubtitleSpeed,
         )
@@ -2188,7 +2208,7 @@ class PlayerService : MediaSessionService() {
         player.removeMediaItem(index)
         pendingRememberedSubtitleSelection = PendingSubtitleSelection(
             mediaId = mediaItem.mediaId,
-            subtitleTrackIndex = selectedIndex,
+            subtitleKey = tracks[selectedIndex].subtitleKey(player.externalSubtitleIds(), selectedIndex),
             canFallbackToBest = false,
         )
         isMediaItemReady = true

@@ -55,11 +55,11 @@ internal class PlaybackStateCoordinator(
                 )
             }
         }
-        if (primaryVideoState?.subtitleTrackIndex == null) {
-            fallbackVideoState.subtitleTrackIndex?.let { subtitleTrackIndex ->
+        if (primaryVideoState?.subtitleTrackKey == null) {
+            fallbackVideoState.subtitleTrackKey?.let { subtitleTrackKey ->
                 mediaRepository.updateMediumSubtitleTrack(
                     uri = playbackStateUri,
-                    subtitleTrackIndex = subtitleTrackIndex,
+                    subtitleTrackKey = subtitleTrackKey,
                 )
             }
         }
@@ -105,7 +105,7 @@ internal class PlaybackStateCoordinator(
         return primaryVideoState.copy(
             position = primaryVideoState.position ?: fallbackVideoState.position,
             audioTrackIndex = primaryVideoState.audioTrackIndex ?: fallbackVideoState.audioTrackIndex,
-            subtitleTrackIndex = primaryVideoState.subtitleTrackIndex ?: fallbackVideoState.subtitleTrackIndex,
+            subtitleTrackKey = primaryVideoState.subtitleTrackKey ?: fallbackVideoState.subtitleTrackKey,
             playbackSpeed = primaryVideoState.playbackSpeed ?: fallbackVideoState.playbackSpeed,
             externalSubs = primaryVideoState.externalSubs.ifEmpty { fallbackVideoState.externalSubs },
             videoScale = primaryVideoState.videoScale.takeUnless { abs(it - 1f) <= STATE_FLOAT_EPSILON }

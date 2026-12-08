@@ -8,7 +8,6 @@ import android.provider.MediaStore
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -32,17 +31,15 @@ import one.only.player.feature.player.extensions.requestHeaders
 import one.only.player.feature.player.extensions.setExtras
 import one.only.player.feature.player.extensions.subtitleDelayMilliseconds
 import one.only.player.feature.player.extensions.subtitleSpeed
-import one.only.player.feature.player.extensions.subtitleTrackIndex
+import one.only.player.feature.player.extensions.subtitleTrackKey
 import one.only.player.feature.player.extensions.videoZoom
 import one.only.player.feature.player.service.subtitle.ExternalSubtitleLoader
-import one.only.player.feature.player.subtitle.OnlineSubtitleRepository
 
 internal class PlaybackMetadataLoader(
     private val context: Context,
     private val mediaRepository: MediaRepository,
     private val playbackStateCoordinator: PlaybackStateCoordinator,
     private val externalSubtitleLoader: ExternalSubtitleLoader,
-    private val onlineSubtitleRepository: OnlineSubtitleRepository,
     private val ioDispatcher: CoroutineDispatcher,
 ) {
     private val loadPermits = Semaphore(4)
@@ -81,19 +78,7 @@ internal class PlaybackMetadataLoader(
         val externalSubs = state?.externalSubs.orEmpty()
         // 候选队列只读取数据库元数据，文件探测与字幕转换留到实际播放时执行。
         val restoredConfigs = if (shouldPreparePlayback) {
-            externalSubs.mapNotNull { subtitleUri ->
-                try {
-                    externalSubtitleLoader.buildConfiguration(
-                        uri = onlineSubtitleRepository.resolveSubtitle(subtitleUri),
-                        subtitleEncoding = preferences.subtitleTextEncoding,
-                    )
-                } catch (exception: CancellationException) {
-                    throw exception
-                } catch (exception: Exception) {
-                    Logger.error("PlaybackMetadataLoader", "Failed to restore external subtitle", exception)
-                    null
-                }
-            }
+            externalSubtitleLoader.buildConfigurations(externalSubs, preferences.subtitleTextEncoding)
         } else {
             emptyList()
         }
@@ -117,7 +102,7 @@ internal class PlaybackMetadataLoader(
                         positionMs = metadata.positionMs ?: state?.position,
                         videoScale = metadata.videoZoom ?: state?.videoScale,
                         audioTrackIndex = metadata.audioTrackIndex ?: state?.audioTrackIndex,
-                        subtitleTrackIndex = metadata.subtitleTrackIndex ?: state?.subtitleTrackIndex,
+                        subtitleTrackKey = metadata.subtitleTrackKey ?: state?.subtitleTrackKey,
                         subtitleDelayMilliseconds = metadata.subtitleDelayMilliseconds ?: state?.subtitleDelayMilliseconds,
                         subtitleSpeed = metadata.subtitleSpeed ?: state?.subtitleSpeed,
                         addedSubtitleIds = (metadata.addedSubtitleIds + externalSubs.map(Uri::toString)).distinct(),

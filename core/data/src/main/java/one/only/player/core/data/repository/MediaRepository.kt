@@ -28,7 +28,7 @@ interface MediaRepository {
     suspend fun markVideosAsUnplayed(uris: List<String>)
     suspend fun updateMediumPlaybackSpeed(uri: String, playbackSpeed: Float)
     suspend fun updateMediumAudioTrack(uri: String, audioTrackIndex: Int)
-    suspend fun updateMediumSubtitleTrack(uri: String, subtitleTrackIndex: Int)
+    suspend fun updateMediumSubtitleTrack(uri: String, subtitleTrackKey: String)
     suspend fun updateMediumZoom(uri: String, zoom: Float)
     suspend fun addExternalSubtitleToMedium(uri: String, subtitleUri: Uri)
     suspend fun updateExternalSubs(uri: String, externalSubs: List<Uri>)

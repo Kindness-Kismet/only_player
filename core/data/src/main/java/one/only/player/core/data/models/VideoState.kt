@@ -6,7 +6,7 @@ data class VideoState(
     val path: String,
     val position: Long?,
     val audioTrackIndex: Int?,
-    val subtitleTrackIndex: Int?,
+    val subtitleTrackKey: String?,
     val playbackSpeed: Float?,
     val externalSubs: List<Uri>,
     val videoScale: Float,

@@ -3,6 +3,9 @@ package one.only.player.feature.player.service.subtitle
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.Tracks
+import one.only.player.feature.player.extensions.SUBTITLE_DISABLED_KEY
+import one.only.player.feature.player.extensions.externalSubtitleIds
+import one.only.player.feature.player.extensions.subtitleKey
 import one.only.player.feature.player.extensions.switchTrack
 
 internal class SubtitleTrackSelector(
@@ -12,14 +15,24 @@ internal class SubtitleTrackSelector(
     fun switchToRememberedOrBestSubtitleTrack(
         player: androidx.media3.common.Player,
         textTracks: List<Tracks.Group>,
-        rememberedSubtitleTrackIndex: Int?,
+        rememberedSubtitleKey: String?,
         shouldFallbackToBest: Boolean,
-    ) {
-        when {
-            rememberedSubtitleTrackIndex == -1 -> player.switchTrack(C.TRACK_TYPE_TEXT, -1)
-            rememberedSubtitleTrackIndex in textTracks.indices -> player.switchTrack(C.TRACK_TYPE_TEXT, rememberedSubtitleTrackIndex ?: -1)
-            shouldFallbackToBest -> player.switchTrack(C.TRACK_TYPE_TEXT, findBestSubtitleTrackIndex(textTracks))
+    ): Boolean {
+        if (rememberedSubtitleKey == SUBTITLE_DISABLED_KEY) {
+            player.switchTrack(C.TRACK_TYPE_TEXT, -1)
+            return true
         }
+        val externalIds = player.externalSubtitleIds()
+        val rememberedIndex = textTracks.indices.firstOrNull { index ->
+            textTracks[index].subtitleKey(externalIds, index) == rememberedSubtitleKey
+        }
+        val index = rememberedIndex ?: if (shouldFallbackToBest && textTracks.isNotEmpty()) {
+            findBestSubtitleTrackIndex(textTracks)
+        } else {
+            return false
+        }
+        player.switchTrack(C.TRACK_TYPE_TEXT, index)
+        return true
     }
 
     fun supportedTextTracks(tracks: Tracks): List<Tracks.Group> = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT && it.isSupported }

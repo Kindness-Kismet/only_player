@@ -2,6 +2,7 @@ package one.only.player.core.database.dao
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 import one.only.player.core.database.entities.MediumStateEntity
@@ -11,6 +12,14 @@ interface MediumStateDao {
 
     @Upsert
     suspend fun upsert(mediumState: MediumStateEntity)
+
+    @Transaction
+    suspend fun update(
+        uri: String,
+        transform: (MediumStateEntity) -> MediumStateEntity,
+    ) {
+        upsert(transform(get(uri) ?: MediumStateEntity(uriString = uri)))
+    }
 
     @Upsert
     suspend fun upsertAll(mediaStates: List<MediumStateEntity>)

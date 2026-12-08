@@ -140,7 +140,7 @@ PROVIDER_COMMANDS = {
     "player.panel_move": "Move a floating player panel",
     "player.panel_state": "Read the floating panel layout",
     "player.back": "Exit the player and end playback",
-    "player.state": "Read playback state and diagnostics",
+    "player.state": "Read playback diagnostics, queue size, current item and selected subtitle",
     "player.position": "Read the playback position",
     "player.duration": "Read the media duration",
     "player.cues": "Read active subtitle cues",

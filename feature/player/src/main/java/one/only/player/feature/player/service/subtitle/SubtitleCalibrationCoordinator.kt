@@ -7,9 +7,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import one.only.player.core.data.repository.MediaRepository
 import one.only.player.core.model.SubtitleCalibration
-import one.only.player.feature.player.extensions.externalSubtitleId
 import one.only.player.feature.player.extensions.externalSubtitleIds
-import one.only.player.feature.player.extensions.withoutTrackPeriodPrefix
+import one.only.player.feature.player.extensions.subtitleKey
 
 // 同一视频的各条字幕独立保存，读写按调用顺序执行
 internal class SubtitleCalibrationCoordinator(
@@ -27,11 +26,7 @@ internal class SubtitleCalibrationCoordinator(
         val tracks = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT && it.isSupported }
         val index = tracks.indexOfFirst { it.isSelected }
         val track = tracks.getOrNull(index) ?: return null
-        val selectedIndex = (0 until track.length).firstOrNull(track::isTrackSelected) ?: return null
-        val formatId = track.getTrackFormat(selectedIndex).id?.withoutTrackPeriodPrefix()
-        val key = track.externalSubtitleId(player.externalSubtitleIds())
-            ?: formatId?.let { "embedded:id:$it" }
-            ?: "embedded:index:$index:$selectedIndex"
+        val key = track.subtitleKey(player.externalSubtitleIds(), index)
         return SubtitleTrack(key, index)
     }
 
