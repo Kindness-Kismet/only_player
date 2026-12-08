@@ -730,12 +730,6 @@ open class PlayerActivity : AppCompatActivity() {
 
         val playbackUri = resolvePlaybackUri(uri)
         val requestHeaders = buildRequestHeadersFromIntent()
-        if (uri.scheme == "file") {
-            uri.path?.let { path ->
-                mediaSynchronizer.registerManualVideoPath(path)
-                Logger.info(TAG, "playVideo registeredManualPath=${path.toPrivateLogSummary()}")
-            }
-        }
         val t1 = System.currentTimeMillis()
         Logger.info(TAG, "playVideo resolveUri=${t1 - t0}ms resolved=${playbackUri.toPrivateLogSummary()}")
 
@@ -758,6 +752,15 @@ open class PlayerActivity : AppCompatActivity() {
                 playWhenReady = viewModel.shouldPlayWhenReady
                 prepare()
                 Logger.info(TAG, "playVideo prepare total=${System.currentTimeMillis() - t0}ms")
+            }
+        }
+
+        if (uri.scheme == "file") {
+            uri.path?.let { path ->
+                lifecycleScope.launch(Dispatchers.IO) {
+                    mediaSynchronizer.registerManualVideoPath(path)
+                    Logger.info(TAG, "playVideo registeredManualPath=${path.toPrivateLogSummary()}")
+                }
             }
         }
 

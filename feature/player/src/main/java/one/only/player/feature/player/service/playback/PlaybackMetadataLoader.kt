@@ -2,9 +2,7 @@ package one.only.player.feature.player.service.playback
 
 import android.content.ContentResolver
 import android.content.Context
-import android.media.MediaMetadataRetriever
 import android.net.Uri
-import android.provider.MediaStore
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -14,7 +12,6 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import one.only.player.core.common.Logger
 import one.only.player.core.common.extensions.getFilenameFromUri
 import one.only.player.core.common.extensions.getPath
 import one.only.player.core.data.repository.MediaRepository
@@ -42,7 +39,7 @@ internal class PlaybackMetadataLoader(
     private val externalSubtitleLoader: ExternalSubtitleLoader,
     private val ioDispatcher: CoroutineDispatcher,
 ) {
-    private val loadPermits = Semaphore(4)
+    private val loadPermits = Semaphore(8)
 
     suspend fun load(
         mediaItems: List<MediaItem>,
@@ -82,8 +79,8 @@ internal class PlaybackMetadataLoader(
         } else {
             emptyList()
         }
+        // 不在起播关键路径调用 MediaMetadataRetriever，未收录时长的远端与本地流由 ExoPlayer 首帧回调补齐。
         val durationMs = metadata.durationMs ?: video?.duration?.takeIf { it > 0L }
-            ?: if (shouldPreparePlayback) extractDurationMs(uri) else null
         val mediaPath = video?.path ?: context.getPath(uri) ?: uri.path
         val isLocalUri = uri.scheme == ContentResolver.SCHEME_FILE || uri.scheme == ContentResolver.SCHEME_CONTENT
         mediaItem.buildUpon()
@@ -120,18 +117,5 @@ internal class PlaybackMetadataLoader(
                     .build(),
             )
             .build()
-    }
-
-    private fun extractDurationMs(uri: Uri): Long? {
-        if (uri.scheme == ContentResolver.SCHEME_CONTENT && uri.authority != MediaStore.AUTHORITY) return null
-        return try {
-            MediaMetadataRetriever().use { retriever ->
-                retriever.setDataSource(context, uri)
-                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.takeIf { it > 0L }
-            }
-        } catch (exception: Exception) {
-            Logger.error("PlaybackMetadataLoader", "Failed to read media duration", exception)
-            null
-        }
     }
 }

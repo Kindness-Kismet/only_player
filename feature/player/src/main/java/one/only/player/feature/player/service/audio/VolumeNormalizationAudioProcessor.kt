@@ -34,12 +34,14 @@ class VolumeNormalizationAudioProcessor : BaseAudioProcessor() {
         val position = inputBuffer.position()
         val limit = inputBuffer.limit()
         val size = limit - position
+        if (size <= 0) return
         val outputBuffer = replaceOutputBuffer(size)
         val shouldNormalize = isEnabled
         if (!shouldNormalize || size < BYTES_PER_SAMPLE) {
             currentGain = 1f
-            copyInput(inputBuffer, outputBuffer, position, limit)
-            inputBuffer.position(limit)
+            if (outputBuffer !== inputBuffer) {
+                outputBuffer.put(inputBuffer)
+            }
             outputBuffer.flip()
             return
         }
@@ -102,17 +104,6 @@ class VolumeNormalizationAudioProcessor : BaseAudioProcessor() {
         if ((gain - lastLoggedGain).absoluteValue < LOG_GAIN_DELTA) return
         lastLoggedGain = gain
         Logger.debug(TAG, "Volume normalization gain=${gain.formatGainForLog()}")
-    }
-
-    private fun copyInput(
-        inputBuffer: ByteBuffer,
-        outputBuffer: ByteBuffer,
-        position: Int,
-        limit: Int,
-    ) {
-        for (index in position until limit) {
-            outputBuffer.put(inputBuffer.get(index))
-        }
     }
 
     private fun applyGain(

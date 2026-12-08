@@ -59,39 +59,54 @@ fun SubtitleView(
         },
         update = { container ->
             val subtitleView = container.subtitleView
-            val shouldUseTextSubtitleStyle = cuesState.cues.canUseTextSubtitleStyle()
-            val shouldUseAdvancedTextSubtitle = shouldUseTextSubtitleStyle &&
+            val cues = cuesState.cues
+            val shouldUseTextSubtitleStyle = if (cues.isEmpty()) {
+                container.lastAppliedStyleKey?.shouldUseTextSubtitleStyle ?: false
+            } else {
+                cues.canUseTextSubtitleStyle()
+            }
+            val shouldUseAdvancedTextSubtitle = cues.isNotEmpty() &&
+                shouldUseTextSubtitleStyle &&
                 subtitleFontPolicy == SubtitleFontPolicy.ExternalOrFallback &&
                 configuration.shouldUseAdvancedEdgeStyle()
 
-            if (shouldUseTextSubtitleStyle) {
-                subtitleView.applySubtitleStyle(
-                    configuration = configuration,
-                    subtitleFontPolicy = subtitleFontPolicy,
-                )
-                subtitleView.setApplyEmbeddedStyles(configuration.shouldApplyEmbeddedStyles)
-                subtitleView.applySubtitlePosition(
-                    configuration = configuration,
-                    subtitleFontPolicy = subtitleFontPolicy,
-                )
+            val styleKey = AppliedSubtitleStyleKey(
+                shouldUseTextSubtitleStyle = shouldUseTextSubtitleStyle,
+                configuration = configuration,
+                subtitleFontPolicy = subtitleFontPolicy,
+                isInPictureInPictureMode = isInPictureInPictureMode,
+            )
+            if (container.lastAppliedStyleKey != styleKey) {
+                container.lastAppliedStyleKey = styleKey
+                if (shouldUseTextSubtitleStyle) {
+                    subtitleView.applySubtitleStyle(
+                        configuration = configuration,
+                        subtitleFontPolicy = subtitleFontPolicy,
+                    )
+                    subtitleView.setApplyEmbeddedStyles(configuration.shouldApplyEmbeddedStyles)
+                    subtitleView.applySubtitlePosition(
+                        configuration = configuration,
+                        subtitleFontPolicy = subtitleFontPolicy,
+                    )
 
-                if (isInPictureInPictureMode) {
-                    subtitleView.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION)
+                    if (isInPictureInPictureMode) {
+                        subtitleView.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION)
+                    } else {
+                        subtitleView.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, configuration.textSize)
+                    }
                 } else {
-                    subtitleView.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, configuration.textSize)
+                    subtitleView.applyDefaultSubtitleStyle()
                 }
-            } else {
-                subtitleView.applyDefaultSubtitleStyle()
             }
 
             subtitleView.setCues(
-                cuesState.cues
+                cues
                     .takeUnless { shouldUseAdvancedTextSubtitle }
                     .orEmpty()
                     .withBitmapCueScale(configuration.subtitleScale),
             )
             container.applyAdvancedSubtitle(
-                cues = cuesState.cues,
+                cues = cues,
                 configuration = configuration,
                 isVisible = shouldUseAdvancedTextSubtitle,
                 isInPictureInPictureMode = isInPictureInPictureMode,
@@ -117,9 +132,17 @@ data class SubtitleConfiguration(
     val externalSubtitleFontSource: ExternalSubtitleFontSource?,
 )
 
+private data class AppliedSubtitleStyleKey(
+    val shouldUseTextSubtitleStyle: Boolean,
+    val configuration: SubtitleConfiguration,
+    val subtitleFontPolicy: SubtitleFontPolicy,
+    val isInPictureInPictureMode: Boolean,
+)
+
 private class SubtitleContainer(context: Context) : FrameLayout(context) {
     val subtitleView = SubtitleView(context)
     val advancedSubtitleView = AdvancedSubtitleTextView(context)
+    var lastAppliedStyleKey: AppliedSubtitleStyleKey? = null
 
     init {
         addView(subtitleView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
