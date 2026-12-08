@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import one.only.player.core.ui.R
+import one.only.player.core.ui.components.SubtitleSettingsPage
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.feature.player.ui.panel.FloatingPlayerPanel
 import one.only.player.feature.player.ui.panel.FloatingPlayerPanelState
@@ -36,6 +37,10 @@ sealed interface MenuRoute {
     data object PlaybackSpeed : MenuRoute
     data object Audio : MenuRoute
     data object Subtitle : MenuRoute
+    data object SubtitleAdd : MenuRoute
+    data object SubtitleSync : MenuRoute
+    data class SubtitlePreferences(val page: SubtitleSettingsPage) : MenuRoute
+    data class SubtitleDetails(val mediaId: String, val subtitleKey: String) : MenuRoute
     data object SubtitleSearch : MenuRoute
     data object SubtitleSearchSettings : MenuRoute
     data object SubtitleSearchLanguage : MenuRoute

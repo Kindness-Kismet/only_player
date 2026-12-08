@@ -40,7 +40,7 @@ import one.only.player.core.database.entities.VideoStreamInfoEntity
         PlaylistItemEntity::class,
         SubtitleCalibrationEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = true,
 )
 abstract class MediaDatabase : RoomDatabase() {
@@ -369,6 +369,47 @@ abstract class MediaDatabase : RoomDatabase() {
                 db.execSQL("DROP TABLE `directories`")
                 db.execSQL("ALTER TABLE `directories_new` RENAME TO `directories`")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_directories_parent_path` ON `directories` (`parent_path`)")
+            }
+        }
+
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // 重建父表前保存字幕校准，避免外键级联清除已有校准值。
+                db.execSQL("CREATE TEMP TABLE subtitle_calibration_backup AS SELECT * FROM subtitle_calibration")
+                db.execSQL(
+                    """
+                    CREATE TABLE media_state_new (
+                        uri TEXT NOT NULL PRIMARY KEY,
+                        playback_position INTEGER NOT NULL,
+                        audio_track_index INTEGER,
+                        subtitle_track_key TEXT,
+                        playback_speed REAL,
+                        last_played_time INTEGER,
+                        external_subs TEXT NOT NULL,
+                        video_scale REAL NOT NULL,
+                        subtitle_delay INTEGER NOT NULL,
+                        subtitle_speed REAL NOT NULL,
+                        is_in_recycle_bin INTEGER NOT NULL,
+                        original_path TEXT,
+                        original_parent_path TEXT,
+                        original_file_name TEXT
+                    )
+                    """,
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO media_state_new
+                    SELECT uri, playback_position, audio_track_index, NULL, playback_speed,
+                        last_played_time, external_subs, video_scale, subtitle_delay, subtitle_speed,
+                        is_in_recycle_bin, original_path, original_parent_path, original_file_name
+                    FROM media_state
+                    """,
+                )
+                db.execSQL("DROP TABLE media_state")
+                db.execSQL("ALTER TABLE media_state_new RENAME TO media_state")
+                db.execSQL("CREATE UNIQUE INDEX index_media_state_uri ON media_state(uri)")
+                db.execSQL("INSERT OR REPLACE INTO subtitle_calibration SELECT * FROM subtitle_calibration_backup")
+                db.execSQL("DROP TABLE subtitle_calibration_backup")
             }
         }
 

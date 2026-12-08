@@ -272,11 +272,7 @@ private fun SubtitleView.applySubtitlePosition(
     setBottomPaddingFraction(bottomPaddingFraction)
 }
 
-private fun SubtitleConfiguration.resolveTypeface(): Typeface = runCatching {
-    externalSubtitleFontSource
-        ?.absolutePath
-        ?.let(Typeface::createFromFile)
-}.getOrNull() ?: font.toTypeface()
+private fun SubtitleConfiguration.resolveTypeface(): Typeface = externalSubtitleFontSource?.typeface ?: font.toTypeface()
 
 private fun SubtitleColor.toArgb(): Int = when (this) {
     SubtitleColor.WHITE -> Color.WHITE

@@ -8,7 +8,7 @@ fun MediumStateEntity.toVideoState(): VideoState = VideoState(
     path = uriString,
     position = playbackPosition.takeIf { it != 0L },
     audioTrackIndex = audioTrackIndex,
-    subtitleTrackIndex = subtitleTrackIndex,
+    subtitleTrackKey = subtitleTrackKey,
     playbackSpeed = playbackSpeed,
     externalSubs = UriListConverter.fromStringToList(externalSubs),
     videoScale = videoScale,

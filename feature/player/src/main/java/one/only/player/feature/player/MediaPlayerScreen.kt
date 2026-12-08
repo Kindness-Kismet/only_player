@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.rememberScrollState
@@ -63,6 +64,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -118,8 +120,10 @@ import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AudioEqualizerPanel
 import one.only.player.core.ui.components.AudioEqualizerPresetListContent
 import one.only.player.core.ui.components.SavePresetNameDialog
+import one.only.player.core.ui.components.SubtitleSettingsPage
 import one.only.player.core.ui.components.VideoFilterPresetListContent
 import one.only.player.core.ui.components.VideoFiltersPanel
+import one.only.player.core.ui.components.title
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.copy
 import one.only.player.core.ui.extensions.playerCornerControlsCapacity
@@ -154,6 +158,7 @@ import one.only.player.feature.player.state.rememberVolumeAndBrightnessGestureSt
 import one.only.player.feature.player.state.rememberVolumeState
 import one.only.player.feature.player.state.seekAmountFormatted
 import one.only.player.feature.player.state.seekToPositionFormated
+import one.only.player.feature.player.ui.AddSubtitleContent
 import one.only.player.feature.player.ui.AudioTrackSelectorContent
 import one.only.player.feature.player.ui.ChapterSwipeDirection
 import one.only.player.feature.player.ui.ChapterSwitchIndicator
@@ -166,14 +171,16 @@ import one.only.player.feature.player.ui.MenuRootContent
 import one.only.player.feature.player.ui.MenuRoute
 import one.only.player.feature.player.ui.OnlineSubtitleLanguageContent
 import one.only.player.feature.player.ui.OnlineSubtitleSearchContent
-import one.only.player.feature.player.ui.OnlineSubtitleSearchSettingsContent
 import one.only.player.feature.player.ui.PlaybackMarksContent
 import one.only.player.feature.player.ui.PlaybackSpeedSelectorContent
 import one.only.player.feature.player.ui.PlaylistContent
 import one.only.player.feature.player.ui.ShuffleModeSelectorContent
 import one.only.player.feature.player.ui.SleepTimerSelectorContent
 import one.only.player.feature.player.ui.SubtitleConfiguration
+import one.only.player.feature.player.ui.SubtitleDetailsContent
+import one.only.player.feature.player.ui.SubtitlePreferencesPanel
 import one.only.player.feature.player.ui.SubtitleSelectorContent
+import one.only.player.feature.player.ui.SubtitleSyncContent
 import one.only.player.feature.player.ui.ToggleOptionSelectorContent
 import one.only.player.feature.player.ui.VerticalProgressView
 import one.only.player.feature.player.ui.VideoContentScaleSelectorContent
@@ -181,6 +188,7 @@ import one.only.player.feature.player.ui.VideoInfoContent
 import one.only.player.feature.player.ui.controls.ControlsBottomModernView
 import one.only.player.feature.player.ui.controls.ControlsTopModernView
 import one.only.player.feature.player.ui.controls.UnlockControlsButton
+import one.only.player.feature.player.ui.isStylePage
 import one.only.player.feature.player.ui.panel.rememberFloatingPlayerPanelState
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
 import one.only.player.feature.player.ui.playerControlBindings
@@ -229,6 +237,7 @@ internal fun MediaPlayerScreen(
     player: Player?,
     videoOutputGeneration: Long,
     viewModel: PlayerViewModel,
+    subtitlePanelViewModel: SubtitlePanelViewModel,
     playerPreferences: PlayerPreferences,
     externalSubtitleFontSource: ExternalSubtitleFontSource?,
     modifier: Modifier = Modifier,
@@ -236,6 +245,11 @@ internal fun MediaPlayerScreen(
     onAddOnlineSubtitleClick: (String) -> Unit,
     onSaveSubtitleClick: (String) -> Unit,
     onRemoveSubtitleClick: (String) -> Unit,
+    onUndoSubtitleRemoval: () -> Unit,
+    onSaveSubtitleToLibrary: (String) -> Unit,
+    onImportSubtitleFonts: () -> Unit,
+    onImportSubtitleFontDirectory: () -> Unit,
+    onSelectSubtitleDirectory: () -> Unit,
     onBackClick: () -> Unit,
     onPlayInBackgroundClick: () -> Unit,
     isTakingScreenshot: Boolean = false,
@@ -247,7 +261,13 @@ internal fun MediaPlayerScreen(
         shouldShowVolumePanelIfHeadsetIsOn = playerPreferences.shouldShowSystemVolumePanel,
         isVolumeBoostEnabled = playerPreferences.isVolumeBoostEnabled,
     )
+    var menuRouteStack by remember { mutableStateOf<List<MenuRoute>>(emptyList()) }
+    var isSubtitlePreviewing by remember { mutableStateOf(false) }
+    val menuContentState = rememberSaveableStateHolder()
     player ?: return
+    val subtitlePanelState by subtitlePanelViewModel.state.collectAsStateWithLifecycle()
+    val isSubtitlePickerOpen by subtitlePanelViewModel.pickerOpen.collectAsStateWithLifecycle()
+    val subtitleFontLibrary by subtitlePanelViewModel.fonts.collectAsStateWithLifecycle()
     val isAmbienceModeEnabled = playerPreferences.isAmbienceModeEnabled
     val playbackMarks by viewModel.playbackMarks.collectAsStateWithLifecycle()
     val onlineSubtitleSearch by viewModel.onlineSubtitleSearch.collectAsStateWithLifecycle()
@@ -281,7 +301,8 @@ internal fun MediaPlayerScreen(
         player = player,
         shouldAutoEnter = playerPreferences.shouldAutoEnterPip &&
             playerPreferences.pictureInPictureMode == PictureInPictureMode.NATIVE &&
-            pendingSubtitleExportUri == null,
+            pendingSubtitleExportUri == null &&
+            !isSubtitlePickerOpen,
     )
     val videoZoomAndContentScaleState = rememberVideoZoomAndContentScaleState(
         player = player,
@@ -402,7 +423,6 @@ internal fun MediaPlayerScreen(
     }
 
     val floatingPanelState = rememberFloatingPlayerPanelState()
-    var menuRouteStack by remember { mutableStateOf<List<MenuRoute>>(emptyList()) }
     val playlistState = rememberPlaylistState(player)
     var currentVideoInfo by remember { mutableStateOf<Video?>(null) }
     val currentMediaUri = player.currentMediaItem?.localConfiguration?.uri?.toString()
@@ -437,8 +457,13 @@ internal fun MediaPlayerScreen(
         viewModel.updateSubtitleStyle(preferences)
     }
     fun openOverlayPanel(target: MenuRoute) {
+        isSubtitlePreviewing = false
         controlsVisibilityState.hideControls()
-        menuRouteStack = listOf(target)
+        menuRouteStack = if (target == MenuRoute.Subtitle || target == MenuRoute.SubtitlePreferences(SubtitleSettingsPage.STYLE)) {
+            listOf(MenuRoute.Root, target)
+        } else {
+            listOf(target)
+        }
     }
     val showVideoFilters = {
         if (metadataState.isVideoEffectsAvailable) {
@@ -492,6 +517,7 @@ internal fun MediaPlayerScreen(
         }
     }
     fun dismissOverlay() {
+        isSubtitlePreviewing = false
         menuRouteStack = emptyList()
     }
     fun seekToPlaybackMark(mark: PlaybackMark) {
@@ -554,6 +580,7 @@ internal fun MediaPlayerScreen(
 
     fun popMenuRoute() {
         if (menuRouteStack.size > 1) {
+            menuContentState.removeState(menuRouteStack.last().toString())
             menuRouteStack = menuRouteStack.dropLast(1)
         } else {
             menuRouteStack = emptyList()
@@ -745,6 +772,7 @@ internal fun MediaPlayerScreen(
             PlayerDebugCommandBridge.ACTION_SHOW_AUDIO -> openOverlayPanel(MenuRoute.Audio)
 
             PlayerDebugCommandBridge.ACTION_SHOW_SUBTITLE -> openOverlayPanel(MenuRoute.Subtitle)
+            PlayerDebugCommandBridge.ACTION_SHOW_SUBTITLE_STYLE -> openOverlayPanel(MenuRoute.SubtitlePreferences(SubtitleSettingsPage.STYLE))
 
             PlayerDebugCommandBridge.ACTION_SUBTITLE_SAVE -> {
                 val index = extras?.getString("value")?.toIntOrNull() ?: return false
@@ -1108,7 +1136,7 @@ internal fun MediaPlayerScreen(
 
             val currentRoute = menuRouteStack.lastOrNull()
             val canGoBack = menuRouteStack.size > 1
-            if (currentRoute != null) {
+            if (currentRoute != null && !isSubtitlePreviewing) {
                 Box(
                     modifier = Modifier
                         .matchParentSize()
@@ -1117,7 +1145,7 @@ internal fun MediaPlayerScreen(
             }
             val menuPanelTokens = rememberPlayerPanelTokens()
             MenuOverlayView(
-                externalRoute = currentRoute,
+                externalRoute = currentRoute.takeUnless { isSubtitlePreviewing },
                 title = titleForMenuRoute(
                     route = currentRoute,
                     playlistItemCount = playlistState.playlist.size,
@@ -1129,6 +1157,21 @@ internal fun MediaPlayerScreen(
                 },
                 onDismiss = ::dismissOverlay,
                 trailingActions = when (currentRoute) {
+                    is MenuRoute.SubtitlePreferences -> if (currentRoute.page.isStylePage) {
+                        {
+                            MiuixIconButton(
+                                modifier = Modifier.testTag("btn_subtitle_preview_screen"),
+                                onClick = {
+                                    controlsVisibilityState.hideControls()
+                                    isSubtitlePreviewing = true
+                                },
+                            ) {
+                                MiuixIcon(AppIcons.Focus, contentDescription = stringResource(coreUiR.string.subtitle_preview_screen), tint = menuPanelTokens.contentColor)
+                            }
+                        }
+                    } else {
+                        null
+                    }
                     MenuRoute.SubtitleSearch -> {
                         {
                             MiuixIconButton(
@@ -1171,198 +1214,245 @@ internal fun MediaPlayerScreen(
                     else -> null
                 },
             ) { route ->
-                when (route) {
-                    MenuRoute.Root -> MenuRootContent(
-                        menuControls = playerPreferences.playerControls(PlayerControlSlot.MENU),
-                        bindings = controlBindings,
-                        onNavigate = ::navigateToMenuRoute,
-                        onDismiss = ::dismissOverlay,
-                    )
+                menuContentState.SaveableStateProvider(route.toString()) {
+                    when (route) {
+                        MenuRoute.Root -> MenuRootContent(
+                            menuControls = playerPreferences.playerControls(PlayerControlSlot.MENU),
+                            bindings = controlBindings,
+                            onNavigate = ::navigateToMenuRoute,
+                            onDismiss = ::dismissOverlay,
+                        )
 
-                    MenuRoute.Mute -> ToggleOptionSelectorContent(
-                        panelTestTag = "panel_mute_switch",
-                        isEnabled = volumeState.isMuted,
-                        offTestTag = "btn_mute_off",
-                        onTestTag = "btn_mute_on",
-                        onEnabledChanged = ::setMuted,
-                        onDismiss = ::dismissOverlay,
-                    )
+                        MenuRoute.Mute -> ToggleOptionSelectorContent(
+                            panelTestTag = "panel_mute_switch",
+                            isEnabled = volumeState.isMuted,
+                            offTestTag = "btn_mute_off",
+                            onTestTag = "btn_mute_on",
+                            onEnabledChanged = ::setMuted,
+                            onDismiss = ::dismissOverlay,
+                        )
 
-                    MenuRoute.AmbienceMode -> ToggleOptionSelectorContent(
-                        panelTestTag = "panel_ambience_mode",
-                        isEnabled = isAmbienceModeEnabled,
-                        offTestTag = "btn_ambience_mode_off",
-                        onTestTag = "btn_ambience_mode_on",
-                        onEnabledChanged = { isEnabled ->
-                            setAmbienceModeEnabled(
-                                isEnabled = isEnabled,
-                                shouldShowControls = false,
+                        MenuRoute.AmbienceMode -> ToggleOptionSelectorContent(
+                            panelTestTag = "panel_ambience_mode",
+                            isEnabled = isAmbienceModeEnabled,
+                            offTestTag = "btn_ambience_mode_off",
+                            onTestTag = "btn_ambience_mode_on",
+                            onEnabledChanged = { isEnabled ->
+                                setAmbienceModeEnabled(
+                                    isEnabled = isEnabled,
+                                    shouldShowControls = false,
+                                )
+                            },
+                            onDismiss = ::dismissOverlay,
+                        )
+
+                        MenuRoute.MirrorVideo -> ToggleOptionSelectorContent(
+                            panelTestTag = "panel_mirror_video",
+                            isEnabled = isVideoMirrored,
+                            offTestTag = "btn_mirror_video_off",
+                            onTestTag = "btn_mirror_video_on",
+                            onEnabledChanged = ::setVideoMirrored,
+                            onDismiss = ::dismissOverlay,
+                        )
+
+                        MenuRoute.Audio -> AudioTrackSelectorContent(
+                            player = player,
+                            onDismiss = ::dismissOverlay,
+                        )
+
+                        MenuRoute.Subtitle -> SubtitleSelectorContent(
+                            player = player,
+                            subtitleTracksState = subtitleTracksState,
+                            onShowAddSubtitle = { navigateToMenuRoute(MenuRoute.SubtitleAdd) },
+                            onShowSync = { navigateToMenuRoute(MenuRoute.SubtitleSync) },
+                            onShowDirectory = { navigateToMenuRoute(MenuRoute.SubtitlePreferences(SubtitleSettingsPage.DIRECTORY)) },
+                            onShowLoadingSettings = { navigateToMenuRoute(MenuRoute.SubtitlePreferences(SubtitleSettingsPage.LOADING)) },
+                            onShowSubtitleDetails = { subtitleKey ->
+                                subtitleTracksState.mediaId?.let { mediaId ->
+                                    navigateToMenuRoute(MenuRoute.SubtitleDetails(mediaId, subtitleKey))
+                                }
+                            },
+                            preferences = activePlayerPreferences,
+                            canUndoRemoval = subtitlePanelState.removedSubtitle?.mediaId == subtitleTracksState.mediaId && subtitlePanelState.removedSubtitle != null,
+                            onUndoRemoval = onUndoSubtitleRemoval,
+                            onDismiss = ::dismissOverlay,
+                        )
+
+                        MenuRoute.SubtitleAdd -> AddSubtitleContent(
+                            onSelectSubtitleClick = onSelectSubtitleClick,
+                            onAddOnlineSubtitleClick = onAddOnlineSubtitleClick,
+                            onShowSubtitleSearch = { navigateToMenuRoute(MenuRoute.SubtitleSearch) },
+                            onDismiss = ::dismissOverlay,
+                        )
+                        MenuRoute.SubtitleSync -> SubtitleSyncContent(player, subtitleTracksState, ::popMenuRoute)
+                        is MenuRoute.SubtitlePreferences, MenuRoute.SubtitleSearchSettings -> SubtitlePreferencesPanel(
+                            page = (route as? MenuRoute.SubtitlePreferences)?.page ?: SubtitleSettingsPage.SEARCH,
+                            player = player,
+                            tracks = subtitleTracksState,
+                            preferences = activePlayerPreferences,
+                            fonts = subtitleFontLibrary,
+                            fontSource = externalSubtitleFontSource,
+                            state = subtitlePanelState,
+                            panelViewModel = subtitlePanelViewModel,
+                            playerViewModel = viewModel,
+                            onStyleChange = ::updateSubtitleStyle,
+                            onNavigate = { navigateToMenuRoute(MenuRoute.SubtitlePreferences(it)) },
+                            onBack = ::popMenuRoute,
+                            onImportFonts = onImportSubtitleFonts,
+                            onImportFontDirectory = onImportSubtitleFontDirectory,
+                            onSelectDirectory = onSelectSubtitleDirectory,
+                        )
+
+                        is MenuRoute.SubtitleDetails -> SubtitleDetailsContent(
+                            target = route,
+                            tracksState = subtitleTracksState,
+                            externalSubtitleIds = player.externalSubtitleIds(),
+                            onSaveSubtitleClick = onSaveSubtitleClick,
+                            onSaveToLibrary = onSaveSubtitleToLibrary,
+                            isSaving = subtitlePanelState.isBusy,
+                            onRemoveSubtitleClick = onRemoveSubtitleClick,
+                            onUnavailable = {
+                                if (menuRouteStack.lastOrNull() == route) popMenuRoute()
+                            },
+                        )
+
+                        MenuRoute.SubtitleSearch -> OnlineSubtitleSearchContent(
+                            state = onlineSubtitleSearch,
+                            onQueryChange = viewModel::onOnlineSubtitleQueryChange,
+                            onSearch = viewModel::onSearchOnlineSubtitles,
+                            onSelectResult = viewModel::onDownloadOnlineSubtitle,
+                            onCancelDownload = viewModel::onCancelOnlineSubtitleDownload,
+                            onShowSubtitleTracks = { navigateToMenuRoute(MenuRoute.Subtitle) },
+                        )
+
+                        MenuRoute.SubtitleSearchLanguage -> OnlineSubtitleLanguageContent(
+                            selected = onlineSubtitleSearch.preferences.languageFilter,
+                            onSelect = {
+                                viewModel.onOnlineSubtitleLanguageFilterChange(it)
+                                popMenuRoute()
+                            },
+                        )
+
+                        MenuRoute.PlaybackSpeed -> PlaybackSpeedSelectorContent(player = player)
+
+                        MenuRoute.VideoContentScale -> VideoContentScaleSelectorContent(
+                            videoContentScale = videoZoomAndContentScaleState.videoContentScale,
+                            isCustomZoomActive = !videoZoomAndContentScaleState.zoom.isDefaultVideoZoom(),
+                            onVideoContentScaleChanged = {
+                                videoZoomAndContentScaleState.onVideoContentScaleChanged(it)
+                            },
+                            onShowVideoFilters = null,
+                            onDismiss = ::dismissOverlay,
+                        )
+
+                        MenuRoute.VideoFilters -> VideoFiltersPanel(
+                            modifier = Modifier.fillMaxSize(),
+                            preferences = playerPreferences,
+                            onPreferencesChange = ::updateVideoFilters,
+                        )
+                        MenuRoute.VideoFilterPresets -> Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 24.dp)
+                                .padding(bottom = 24.dp),
+                        ) {
+                            VideoFilterPresetListContent(
+                                preferences = playerPreferences,
+                                onApplyPreset = viewModel::applyVideoFilterPreset,
+                                onDeletePreset = viewModel::deleteVideoFilterPreset,
                             )
-                        },
-                        onDismiss = ::dismissOverlay,
-                    )
+                        }
 
-                    MenuRoute.MirrorVideo -> ToggleOptionSelectorContent(
-                        panelTestTag = "panel_mirror_video",
-                        isEnabled = isVideoMirrored,
-                        offTestTag = "btn_mirror_video_off",
-                        onTestTag = "btn_mirror_video_on",
-                        onEnabledChanged = ::setVideoMirrored,
-                        onDismiss = ::dismissOverlay,
-                    )
-
-                    MenuRoute.Audio -> AudioTrackSelectorContent(
-                        player = player,
-                        onDismiss = ::dismissOverlay,
-                    )
-
-                    MenuRoute.Subtitle -> SubtitleSelectorContent(
-                        player = player,
-                        onSelectSubtitleClick = onSelectSubtitleClick,
-                        onAddOnlineSubtitleClick = onAddOnlineSubtitleClick,
-                        onSaveSubtitleClick = onSaveSubtitleClick,
-                        onRemoveSubtitleClick = onRemoveSubtitleClick,
-                        onShowSubtitleSearch = { navigateToMenuRoute(MenuRoute.SubtitleSearch) },
-                        preferences = activePlayerPreferences,
-                        onPreferencesChange = ::updateSubtitleStyle,
-                        onDismiss = ::dismissOverlay,
-                    )
-
-                    MenuRoute.SubtitleSearch -> OnlineSubtitleSearchContent(
-                        state = onlineSubtitleSearch,
-                        onQueryChange = viewModel::onOnlineSubtitleQueryChange,
-                        onSearch = viewModel::onSearchOnlineSubtitles,
-                        onSelectResult = viewModel::onDownloadOnlineSubtitle,
-                        onCancelDownload = viewModel::onCancelOnlineSubtitleDownload,
-                        onShowSubtitleTracks = { navigateToMenuRoute(MenuRoute.Subtitle) },
-                    )
-
-                    MenuRoute.SubtitleSearchLanguage -> OnlineSubtitleLanguageContent(
-                        selected = onlineSubtitleSearch.preferences.languageFilter,
-                        onSelect = {
-                            viewModel.onOnlineSubtitleLanguageFilterChange(it)
-                            popMenuRoute()
-                        },
-                    )
-
-                    MenuRoute.SubtitleSearchSettings -> OnlineSubtitleSearchSettingsContent(
-                        preferences = onlineSubtitleSearch.preferences,
-                        onShowLanguageFilter = { navigateToMenuRoute(MenuRoute.SubtitleSearchLanguage) },
-                        onProviderToggle = viewModel::onOnlineSubtitleProviderToggle,
-                    )
-
-                    MenuRoute.PlaybackSpeed -> PlaybackSpeedSelectorContent(player = player)
-
-                    MenuRoute.VideoContentScale -> VideoContentScaleSelectorContent(
-                        videoContentScale = videoZoomAndContentScaleState.videoContentScale,
-                        isCustomZoomActive = !videoZoomAndContentScaleState.zoom.isDefaultVideoZoom(),
-                        onVideoContentScaleChanged = {
-                            videoZoomAndContentScaleState.onVideoContentScaleChanged(it)
-                        },
-                        onShowVideoFilters = null,
-                        onDismiss = ::dismissOverlay,
-                    )
-
-                    MenuRoute.VideoFilters -> VideoFiltersPanel(
-                        modifier = Modifier.fillMaxSize(),
-                        preferences = playerPreferences,
-                        onPreferencesChange = ::updateVideoFilters,
-                    )
-                    MenuRoute.VideoFilterPresets -> Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 24.dp)
-                            .padding(bottom = 24.dp),
-                    ) {
-                        VideoFilterPresetListContent(
+                        MenuRoute.AudioEqualizer -> AudioEqualizerPanel(
+                            modifier = Modifier.fillMaxSize(),
                             preferences = playerPreferences,
-                            onApplyPreset = viewModel::applyVideoFilterPreset,
-                            onDeletePreset = viewModel::deleteVideoFilterPreset,
+                            onEnabledChange = viewModel::setAudioEqualizerEnabled,
+                            onBandLevelChange = viewModel::updateAudioEqualizerBand,
+                            onShowPresets = { navigateToMenuRoute(MenuRoute.AudioEqualizerPresets) },
+                            onSavePreset = { isSaveEqualizerPresetDialogVisible = true },
+                        )
+                        MenuRoute.AudioEqualizerPresets -> Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 24.dp)
+                                .padding(bottom = 24.dp),
+                        ) {
+                            AudioEqualizerPresetListContent(
+                                preferences = playerPreferences,
+                                onApplyBuiltInPreset = { preset ->
+                                    viewModel.applyAudioEqualizerBuiltInPreset(preset)
+                                    popMenuRoute()
+                                },
+                                onApplyPreset = { preset ->
+                                    viewModel.applyAudioEqualizerPreset(preset)
+                                    popMenuRoute()
+                                },
+                                onDeletePreset = viewModel::deleteAudioEqualizerPreset,
+                            )
+                        }
+
+                        MenuRoute.VideoInfo -> VideoInfoContent(
+                            player = player,
+                            video = currentVideoInfo,
+                            durationMs = mediaPresentationState.duration,
+                        )
+
+                        MenuRoute.Playlist -> PlaylistContent(
+                            isVisible = true,
+                            player = player,
+                        )
+
+                        MenuRoute.SleepTimer -> SleepTimerSelectorContent(
+                            sleepTimerState = sleepTimerState,
+                            onDismiss = ::dismissOverlay,
+                        )
+
+                        MenuRoute.Decoder -> DecoderPrioritySelectorContent(
+                            currentDecoderPriority = playerPreferences.decoderPriority,
+                            onDecoderPriorityClick = {
+                                viewModel.updateDecoderPriority(it)
+                                dismissOverlay()
+                            },
+                            onDismiss = ::dismissOverlay,
+                        )
+
+                        MenuRoute.PlaybackMarks -> PlaybackMarksContent(
+                            modifier = Modifier.testTag("panel_playback_marks"),
+                            marks = playbackMarks,
+                            onAddMarkClick = ::addPlaybackMark,
+                            onMarkClick = ::seekToPlaybackMark,
+                            onDeleteMarkClick = { mark -> viewModel.deletePlaybackMark(mark.id) },
+                        )
+
+                        MenuRoute.Chapters -> ChaptersContent(
+                            modifier = Modifier.testTag("panel_chapters"),
+                            isVisible = true,
+                            chapters = chaptersState.chapters,
+                            positionMs = mediaPresentationState.position,
+                            mediaUri = chaptersState.mediaUri,
+                            onChapterClick = ::seekToChapter,
+                        )
+
+                        MenuRoute.LoopMode -> LoopModeSelectorContent(
+                            player = player,
+                            onDismiss = ::dismissOverlay,
+                        )
+
+                        MenuRoute.ShuffleMode -> ShuffleModeSelectorContent(
+                            player = player,
+                            onDismiss = ::dismissOverlay,
                         )
                     }
-
-                    MenuRoute.AudioEqualizer -> AudioEqualizerPanel(
-                        modifier = Modifier.fillMaxSize(),
-                        preferences = playerPreferences,
-                        onEnabledChange = viewModel::setAudioEqualizerEnabled,
-                        onBandLevelChange = viewModel::updateAudioEqualizerBand,
-                        onShowPresets = { navigateToMenuRoute(MenuRoute.AudioEqualizerPresets) },
-                        onSavePreset = { isSaveEqualizerPresetDialogVisible = true },
-                    )
-                    MenuRoute.AudioEqualizerPresets -> Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 24.dp)
-                            .padding(bottom = 24.dp),
-                    ) {
-                        AudioEqualizerPresetListContent(
-                            preferences = playerPreferences,
-                            onApplyBuiltInPreset = { preset ->
-                                viewModel.applyAudioEqualizerBuiltInPreset(preset)
-                                popMenuRoute()
-                            },
-                            onApplyPreset = { preset ->
-                                viewModel.applyAudioEqualizerPreset(preset)
-                                popMenuRoute()
-                            },
-                            onDeletePreset = viewModel::deleteAudioEqualizerPreset,
-                        )
-                    }
-
-                    MenuRoute.VideoInfo -> VideoInfoContent(
-                        player = player,
-                        video = currentVideoInfo,
-                        durationMs = mediaPresentationState.duration,
-                    )
-
-                    MenuRoute.Playlist -> PlaylistContent(
-                        isVisible = true,
-                        player = player,
-                    )
-
-                    MenuRoute.SleepTimer -> SleepTimerSelectorContent(
-                        sleepTimerState = sleepTimerState,
-                        onDismiss = ::dismissOverlay,
-                    )
-
-                    MenuRoute.Decoder -> DecoderPrioritySelectorContent(
-                        currentDecoderPriority = playerPreferences.decoderPriority,
-                        onDecoderPriorityClick = {
-                            viewModel.updateDecoderPriority(it)
-                            dismissOverlay()
-                        },
-                        onDismiss = ::dismissOverlay,
-                    )
-
-                    MenuRoute.PlaybackMarks -> PlaybackMarksContent(
-                        modifier = Modifier.testTag("panel_playback_marks"),
-                        marks = playbackMarks,
-                        onAddMarkClick = ::addPlaybackMark,
-                        onMarkClick = ::seekToPlaybackMark,
-                        onDeleteMarkClick = { mark -> viewModel.deletePlaybackMark(mark.id) },
-                    )
-
-                    MenuRoute.Chapters -> ChaptersContent(
-                        modifier = Modifier.testTag("panel_chapters"),
-                        isVisible = true,
-                        chapters = chaptersState.chapters,
-                        positionMs = mediaPresentationState.position,
-                        mediaUri = chaptersState.mediaUri,
-                        onChapterClick = ::seekToChapter,
-                    )
-
-                    MenuRoute.LoopMode -> LoopModeSelectorContent(
-                        player = player,
-                        onDismiss = ::dismissOverlay,
-                    )
-
-                    MenuRoute.ShuffleMode -> ShuffleModeSelectorContent(
-                        player = player,
-                        onDismiss = ::dismissOverlay,
-                    )
                 }
+            }
+            if (isSubtitlePreviewing) {
+                MiuixTextButton(
+                    modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(16.dp).testTag("btn_return_subtitle_style"),
+                    text = stringResource(coreUiR.string.subtitle_return_to_style),
+                    onClick = { isSubtitlePreviewing = false },
+                )
             }
         }
     }
@@ -1439,6 +1529,7 @@ internal fun MediaPlayerScreen(
 
     BackHandler {
         when {
+            isSubtitlePreviewing -> isSubtitlePreviewing = false
             menuRouteStack.size > 1 -> popMenuRoute()
             menuRouteStack.isNotEmpty() -> dismissOverlay()
             else -> onBackClick()
@@ -1446,7 +1537,10 @@ internal fun MediaPlayerScreen(
     }
 }
 
-private fun PlayerPreferences.hasSameSubtitleStyle(other: PlayerPreferences): Boolean = shouldUseBoldSubtitleText == other.shouldUseBoldSubtitleText &&
+private fun PlayerPreferences.hasSameSubtitleStyle(other: PlayerPreferences): Boolean = subtitleFont == other.subtitleFont &&
+    shouldUseSystemCaptionStyle == other.shouldUseSystemCaptionStyle &&
+    shouldApplyEmbeddedStyles == other.shouldApplyEmbeddedStyles &&
+    shouldUseBoldSubtitleText == other.shouldUseBoldSubtitleText &&
     subtitleTextSize == other.subtitleTextSize &&
     shouldShowSubtitleBackground == other.shouldShowSubtitleBackground &&
     subtitleColor == other.subtitleColor &&
@@ -1487,7 +1581,11 @@ private fun titleForMenuRoute(
     MenuRoute.AmbienceMode -> stringResource(coreUiR.string.ambience_mode)
     MenuRoute.MirrorVideo -> stringResource(coreUiR.string.mirror_video)
     MenuRoute.Audio -> stringResource(coreUiR.string.select_audio_track)
-    MenuRoute.Subtitle -> stringResource(coreUiR.string.select_subtitle_track)
+    MenuRoute.Subtitle -> stringResource(coreUiR.string.subtitle_management)
+    MenuRoute.SubtitleAdd -> stringResource(coreUiR.string.subtitle_add)
+    MenuRoute.SubtitleSync -> stringResource(coreUiR.string.subtitle_sync)
+    is MenuRoute.SubtitlePreferences -> route.page.title()
+    is MenuRoute.SubtitleDetails -> stringResource(coreUiR.string.subtitle_details)
     MenuRoute.SubtitleSearch -> stringResource(coreUiR.string.online_subtitle_search)
     MenuRoute.SubtitleSearchSettings -> stringResource(coreUiR.string.online_subtitle_search_settings)
     MenuRoute.SubtitleSearchLanguage -> stringResource(coreUiR.string.online_subtitle_search_language)

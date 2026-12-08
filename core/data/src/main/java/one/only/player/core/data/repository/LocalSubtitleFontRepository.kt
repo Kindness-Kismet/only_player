@@ -1,29 +1,36 @@
 package one.only.player.core.data.repository
 
-import android.content.ContentResolver
 import android.content.Context
+import android.graphics.Typeface
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import android.util.AtomicFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.MessageDigest
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -33,13 +40,10 @@ import one.only.player.core.common.DispatcherType
 import one.only.player.core.common.Logger
 import one.only.player.core.common.di.ApplicationScope
 import one.only.player.core.common.extensions.externalSubtitleFontDir
-import one.only.player.core.common.extensions.externalSubtitleFontFile
 import one.only.player.core.common.extensions.externalSubtitleFontFilesDir
-import one.only.player.core.common.extensions.externalSubtitleFontMetaFile
-import one.only.player.core.common.extensions.externalSubtitleFontTempDir
-import one.only.player.core.common.extensions.externalSubtitleFontTempFile
-import one.only.player.core.common.extensions.externalSubtitleFontTempMetaFile
 import one.only.player.core.data.model.ExternalSubtitleFontMeta
+import one.only.player.core.model.SubtitleFontInfo
+import one.only.player.core.model.SubtitleFontLibrary
 
 class LocalSubtitleFontRepository @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -47,323 +51,253 @@ class LocalSubtitleFontRepository @Inject constructor(
     @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
     private val subtitleFontFileValidator: SubtitleFontFileValidator,
 ) : SubtitleFontRepository {
-
-    companion object {
-        private const val TAG = "LocalSubtitleFontRepository"
-        private val SUPPORTED_EXTENSIONS = setOf("ttf", "otf")
-    }
-
-    private val json = Json {
-        ignoreUnknownKeys = true
-    }
     private val writeMutex = Mutex()
     private val stateInternal = MutableStateFlow(ExternalSubtitleFontState())
     private val sourceInternal = MutableStateFlow<ExternalSubtitleFontSource?>(null)
+    private val libraryInternal = MutableStateFlow(SubtitleFontLibrary())
+    private val metaFile get() = AtomicFile(File(context.externalSubtitleFontDir, "library.json"))
+    private var hasLoadedLibrary = false
 
-    override val state: StateFlow<ExternalSubtitleFontState> = stateInternal.asStateFlow()
-    override val source: StateFlow<ExternalSubtitleFontSource?> = sourceInternal.asStateFlow()
+    override val state = stateInternal.asStateFlow()
+    override val source = sourceInternal.asStateFlow()
+    override val library = libraryInternal.asStateFlow()
 
     init {
         applicationScope.launch {
-            refreshState()
-        }
-    }
-
-    override suspend fun importFonts(uris: List<Uri>) {
-        writeMutex.withLock {
-            withContext(ioDispatcher) {
-                importFontsLocked(uris)
-                refreshStateLocked()
+            try {
+                accessLibrary { }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Logger.error(TAG, "Failed to load subtitle font library", exception)
             }
         }
     }
 
-    override suspend fun clearFont() {
-        writeMutex.withLock {
-            withContext(ioDispatcher) {
-                clearFormalArtifacts()
-                clearTempArtifacts()
-                refreshStateLocked()
-            }
-        }
+    override suspend fun importFonts(uris: List<Uri>) = accessLibrary {
+        importFontsLocked(uris.distinct())
     }
 
-    private suspend fun refreshState() {
-        writeMutex.withLock {
-            withContext(ioDispatcher) {
-                refreshStateLocked()
-            }
-        }
+    override suspend fun importDirectory(uri: Uri) = accessLibrary {
+        require(DocumentsContract.isTreeUri(uri)) { "Subtitle font directory must be a document tree" }
+        importFontsLocked(readDirectoryFonts(uri))
     }
 
-    private fun importFontsLocked(uris: List<Uri>) {
-        val distinctUris = uris.distinct()
-        require(distinctUris.isNotEmpty()) { "No subtitle fonts selected" }
-        clearTempArtifacts()
-        val tempFontDir = context.externalSubtitleFontTempDir
-        val tempMetaFile = context.externalSubtitleFontTempMetaFile
-        tempFontDir.deleteRecursively()
-        tempFontDir.mkdirs()
-
-        runCatching {
-            val importedFonts = distinctUris.mapIndexedNotNull { index, uri ->
-                val displayName = resolveDisplayName(uri)
-                val extension = displayName.substringAfterLast('.', "").lowercase()
-                if (extension !in SUPPORTED_EXTENSIONS) return@mapIndexedNotNull null
-
-                val targetFile = File(tempFontDir, "${index.toString().padStart(3, '0')}_${displayName.safeFileName()}")
-                context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                    targetFile.outputStream().use { outputStream ->
-                        inputStream.copyTo(outputStream)
-                    }
-                } ?: return@mapIndexedNotNull null
-
-                runCatching {
-                    validateFontFile(targetFile)
-                }.onFailure { throwable ->
-                    targetFile.delete()
-                    Logger.error(TAG, "Ignored invalid subtitle font: $displayName", throwable)
-                }.getOrNull() ?: return@mapIndexedNotNull null
-
-                ImportedFont(
-                    displayName = displayName,
-                )
+    private fun readDirectoryFonts(uri: Uri): List<Uri> {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri))
+        return context.contentResolver.query(
+            children,
+            arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            val fonts = mutableListOf<Uri>()
+            while (cursor.moveToNext()) {
+                if (cursor.getString(1).substringAfterLast('.', "").lowercase() !in SUPPORTED_EXTENSIONS) continue
+                fonts += DocumentsContract.buildDocumentUriUsingTree(uri, cursor.getString(0))
             }
-
-            require(importedFonts.isNotEmpty()) { "No supported subtitle fonts selected" }
-
-            val displayName = importedFonts.displayName()
-            tempMetaFile.writeText(
-                buildJsonObject {
-                    put("displayName", displayName)
-                    put(
-                        "displayNames",
-                        buildJsonArray {
-                            importedFonts.forEach { font ->
-                                add(JsonPrimitive(font.displayName))
-                            }
-                        },
-                    )
-                }.toString(),
-            )
-
-            commitTempArtifacts(tempFontDir = tempFontDir, tempMetaFile = tempMetaFile)
-        }.onFailure { throwable ->
-            clearTempArtifacts()
-            Logger.error(TAG, "Failed to import subtitle fonts", throwable)
-            throw throwable
-        }
+            fonts
+        } ?: throw IOException("Unable to read subtitle font directory")
     }
 
-    private fun refreshStateLocked() {
-        clearTempArtifacts()
+    override suspend fun selectFont(id: String?) = accessLibrary {
+        require(id == null || libraryInternal.value.fonts.any { it.id == id }) { "Subtitle font is unavailable" }
+        saveLibrary(libraryInternal.value.copy(selectedId = id))
+    }
 
-        val fontDir = context.externalSubtitleFontFilesDir
-        val metaFile = context.externalSubtitleFontMetaFile
-
-        if (!fontDir.exists() && !metaFile.exists()) {
-            publishEmptyState()
-            return
-        }
-
-        val meta = readMeta(metaFile)
-        val fontFiles = fontDir.listFiles()
-            ?.filter { file -> file.isFile && file.extension.lowercase() in SUPPORTED_EXTENSIONS }
-            ?.sortedBy(File::getName)
-            .orEmpty()
-        if (meta == null || fontFiles.isEmpty()) {
-            clearFormalArtifacts()
-            publishEmptyState()
-            return
-        }
-
-        val validFontFiles = fontFiles.filter { fontFile ->
-            runCatching {
-                validateFontFile(fontFile)
-            }.isSuccess
-        }
-        if (validFontFiles.isEmpty()) {
-            clearFormalArtifacts()
-            publishEmptyState()
-            return
-        }
-
-        stateInternal.value = ExternalSubtitleFontState(
-            isAvailable = true,
-            displayName = meta.displayName,
+    override suspend fun removeFont(id: String) = accessLibrary {
+        val current = libraryInternal.value
+        val target = current.fonts.find { it.id == id } ?: return@accessLibrary
+        saveLibrary(
+            current.copy(
+                fonts = current.fonts - target,
+                selectedId = current.selectedId.takeUnless { it == id },
+            ),
         )
-        sourceInternal.value = ExternalSubtitleFontSource(
-            fonts = validFontFiles.mapIndexed { index, fontFile ->
-                ExternalSubtitleFontFile(
-                    displayName = meta.displayNames.getOrNull(index) ?: fontFile.name,
-                    absolutePath = fontFile.absolutePath,
-                )
-            },
-            revision = (sourceInternal.value?.revision ?: 0L) + 1L,
-        )
+        deleteFontFile(target.id)
     }
 
-    private fun readMeta(metaFile: File): ExternalSubtitleFontMeta? {
-        if (!metaFile.exists()) return null
-        return runCatching {
-            val jsonObject = json.parseToJsonElement(metaFile.readText()).jsonObject
-            val displayName = jsonObject.getValue("displayName").jsonPrimitive.content
+    override suspend fun clearFont() = accessLibrary {
+        val fonts = libraryInternal.value.fonts
+        saveLibrary(SubtitleFontLibrary())
+        fonts.forEach { deleteFontFile(it.id) }
+    }
+
+    private suspend fun accessLibrary(action: suspend () -> Unit) = withContext(ioDispatcher) {
+        try {
+            writeMutex.withLock {
+                if (!hasLoadedLibrary) loadLibrary()
+                action()
+            }
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            Logger.error(TAG, "Subtitle font library operation failed", exception)
+            throw exception
+        }
+    }
+
+    private fun loadLibrary() {
+        val stored = if (metaFile.baseFile.exists()) {
+            val document = try {
+                Json.parseToJsonElement(metaFile.openRead().use { it.readBytes().decodeToString() }).jsonObject
+            } catch (_: SerializationException) {
+                throw IOException("Invalid subtitle font library metadata")
+            }
             ExternalSubtitleFontMeta(
-                displayName = displayName,
-                displayNames = jsonObject["displayNames"]
-                    ?.let { element ->
-                        runCatching {
-                            element.jsonArray.map { it.jsonPrimitive.content }
-                        }.getOrNull()
-                    }
-                    ?.takeIf(List<String>::isNotEmpty)
-                    ?: listOf(displayName),
+                fonts = document.getValue("fonts").jsonArray.map { element ->
+                    val font = element.jsonObject
+                    SubtitleFontInfo(font.getValue("id").jsonPrimitive.content, font.getValue("name").jsonPrimitive.content)
+                },
+                selectedId = document["selectedId"]?.jsonPrimitive?.contentOrNull,
             )
-        }.onFailure { throwable ->
-            Logger.error(TAG, "Failed to read external subtitle font meta", throwable)
-        }.getOrNull()
+        } else {
+            ExternalSubtitleFontMeta()
+        }
+        val available = stored.fonts.filter { font ->
+            FONT_ID_PATTERN.matches(font.id) && File(context.externalSubtitleFontFilesDir, font.id).isFile
+        }
+        publishLibrary(SubtitleFontLibrary(available, stored.selectedId?.takeIf { id -> available.any { it.id == id } }))
+        hasLoadedLibrary = true
     }
 
-    private fun resolveDisplayName(uri: Uri): String {
-        val displayName = context.contentResolver.queryDisplayName(uri)
-            ?: uri.lastPathSegment?.substringAfterLast('/')
-            ?: ""
-        require(displayName.isNotBlank()) { "Unable to resolve font display name" }
-        return displayName
+    private suspend fun importFontsLocked(uris: List<Uri>) {
+        require(uris.isNotEmpty()) { "No subtitle fonts selected" }
+        val current = libraryInternal.value
+        val imported = current.fonts.associateByTo(linkedMapOf()) { it.id }
+        val createdFiles = mutableListOf<File>()
+        try {
+            val selectedId = uris.mapNotNull { uri -> importFont(uri, imported, createdFiles) }.lastOrNull()
+                ?: throw IllegalArgumentException("No supported subtitle fonts selected")
+            saveLibrary(SubtitleFontLibrary(imported.values.toList(), selectedId))
+        } catch (exception: Exception) {
+            createdFiles.forEach { file ->
+                if (!file.delete()) Logger.error(TAG, "Unable to clean up uncommitted subtitle font")
+            }
+            throw exception
+        }
     }
 
-    private fun ContentResolver.queryDisplayName(uri: Uri): String? = query(
+    private suspend fun importFont(
+        uri: Uri,
+        imported: MutableMap<String, SubtitleFontInfo>,
+        createdFiles: MutableList<File>,
+    ): String? {
+        currentCoroutineContext().ensureActive()
+        val name = resolveDisplayName(uri)
+        val extension = name.substringAfterLast('.', "").lowercase()
+        if (extension !in SUPPORTED_EXTENSIONS) return null
+        val temporary = File.createTempFile("font-", ".tmp", context.externalSubtitleFontDir)
+        try {
+            val hash = copyAndHashFont(uri, temporary)
+            subtitleFontFileValidator.validate(temporary)
+            val id = imported.keys.firstOrNull { it.substringBeforeLast('.') == hash } ?: "$hash.$extension"
+            if (id in imported) return id
+            val target = File(context.externalSubtitleFontFilesDir, id)
+            if (!target.exists()) {
+                check(temporary.renameTo(target)) { "Unable to store subtitle font" }
+                createdFiles += target
+            }
+            imported[id] = SubtitleFontInfo(id, name)
+            return id
+        } finally {
+            if (temporary.exists() && !temporary.delete()) Logger.error(TAG, "Unable to remove staged subtitle font")
+        }
+    }
+
+    private suspend fun copyAndHashFont(
+        uri: Uri,
+        destination: File,
+    ): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            destination.outputStream().use { output -> copyFontBytes(input, output, digest) }
+        } ?: throw IOException("Unable to read subtitle font")
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private suspend fun copyFontBytes(
+        input: InputStream,
+        output: OutputStream,
+        digest: MessageDigest,
+    ) {
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var size = 0L
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val count = input.read(buffer)
+            if (count < 0) return
+            size += count
+            require(size <= MAX_FONT_BYTES) { "Subtitle font exceeds the size limit" }
+            digest.update(buffer, 0, count)
+            output.write(buffer, 0, count)
+        }
+    }
+
+    private fun saveLibrary(library: SubtitleFontLibrary) {
+        val source = fontSource(library)
+        val bytes = buildJsonObject {
+            put("selectedId", library.selectedId?.let(::JsonPrimitive) ?: JsonNull)
+            put(
+                "fonts",
+                JsonArray(
+                    library.fonts.map { font ->
+                        buildJsonObject {
+                            put("id", font.id)
+                            put("name", font.name)
+                        }
+                    },
+                ),
+            )
+        }.toString().encodeToByteArray()
+        val file = metaFile
+        val output = file.startWrite()
+        try {
+            output.write(bytes)
+            file.finishWrite(output)
+        } catch (exception: Exception) {
+            file.failWrite(output)
+            throw exception
+        }
+        publishLibrary(library, source)
+    }
+
+    private fun publishLibrary(
+        library: SubtitleFontLibrary,
+        source: ExternalSubtitleFontSource? = fontSource(library),
+    ) {
+        libraryInternal.value = library
+        stateInternal.value = ExternalSubtitleFontState(library.fonts.isNotEmpty(), library.selectedFont?.name.orEmpty())
+        sourceInternal.value = source
+    }
+
+    private fun fontSource(library: SubtitleFontLibrary): ExternalSubtitleFontSource? = library.selectedFont?.let {
+        ExternalSubtitleFontSource(
+            fonts = listOf(ExternalSubtitleFontFile(it.name, File(context.externalSubtitleFontFilesDir, it.id).absolutePath)),
+            typeface = Typeface.createFromFile(File(context.externalSubtitleFontFilesDir, it.id)),
+        )
+    }
+
+    private fun deleteFontFile(id: String) {
+        val file = File(context.externalSubtitleFontFilesDir, id)
+        if (file.exists() && !file.delete()) Logger.error(TAG, "Unable to remove stored subtitle font")
+    }
+
+    private fun resolveDisplayName(uri: Uri): String = context.contentResolver.query(
         uri,
         arrayOf(OpenableColumns.DISPLAY_NAME),
         null,
         null,
         null,
-    )?.use { cursor ->
-        if (!cursor.moveToFirst()) return@use null
-        val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-        if (index == -1) return@use null
-        cursor.getString(index)
+    )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+        ?: uri.lastPathSegment?.substringAfterLast('/')
+        ?: throw IOException("Unable to resolve subtitle font name")
+
+    private companion object {
+        const val TAG = "LocalSubtitleFontRepository"
+        const val MAX_FONT_BYTES = 64L * 1024 * 1024
+        val SUPPORTED_EXTENSIONS = setOf("ttf", "otf")
+        val FONT_ID_PATTERN = Regex("[a-f0-9]{64}\\.(ttf|otf)")
     }
-
-    private fun validateFontFile(file: File) {
-        subtitleFontFileValidator.validate(file)
-    }
-
-    private fun commitTempArtifacts(
-        tempFontDir: File,
-        tempMetaFile: File,
-    ) {
-        val formalFontFile = context.externalSubtitleFontFile
-        val formalFontDir = context.externalSubtitleFontFilesDir
-        val formalMetaFile = context.externalSubtitleFontMetaFile
-        val fontDirBackupFile = File(context.externalSubtitleFontDir, "fonts.bak")
-        val metaBackupFile = File(context.externalSubtitleFontDir, "current.json.bak")
-
-        runCatching {
-            backupDirIfExists(formalFontDir, fontDirBackupFile)
-            backupIfExists(formalMetaFile, metaBackupFile)
-
-            formalFontFile.delete()
-            moveFile(tempFontDir, formalFontDir)
-            moveFile(tempMetaFile, formalMetaFile)
-
-            fontDirBackupFile.deleteRecursively()
-            metaBackupFile.delete()
-        }.onFailure { throwable ->
-            restoreDirBackup(formalFontDir, fontDirBackupFile)
-            restoreBackup(formalMetaFile, metaBackupFile)
-            Logger.error(TAG, "Failed to commit subtitle font artifacts", throwable)
-            throw throwable
-        }
-    }
-
-    private fun backupIfExists(
-        sourceFile: File,
-        backupFile: File,
-    ) {
-        if (!sourceFile.exists()) return
-        moveFile(sourceFile, backupFile)
-    }
-
-    private fun backupDirIfExists(
-        sourceDir: File,
-        backupDir: File,
-    ) {
-        if (!sourceDir.exists()) return
-        backupDir.deleteRecursively()
-        moveFile(sourceDir, backupDir)
-    }
-
-    private fun restoreBackup(
-        targetFile: File,
-        backupFile: File,
-    ) {
-        if (targetFile.exists()) {
-            targetFile.delete()
-        }
-        if (!backupFile.exists()) return
-        moveFile(backupFile, targetFile)
-    }
-
-    private fun restoreDirBackup(
-        targetDir: File,
-        backupDir: File,
-    ) {
-        if (targetDir.exists()) {
-            targetDir.deleteRecursively()
-        }
-        if (!backupDir.exists()) return
-        moveFile(backupDir, targetDir)
-    }
-
-    private fun moveFile(
-        sourceFile: File,
-        targetFile: File,
-    ) {
-        targetFile.parentFile?.mkdirs()
-        try {
-            Files.move(
-                sourceFile.toPath(),
-                targetFile.toPath(),
-                StandardCopyOption.REPLACE_EXISTING,
-                StandardCopyOption.ATOMIC_MOVE,
-            )
-        } catch (_: AtomicMoveNotSupportedException) {
-            Files.move(
-                sourceFile.toPath(),
-                targetFile.toPath(),
-                StandardCopyOption.REPLACE_EXISTING,
-            )
-        } catch (exception: IOException) {
-            throw exception
-        }
-    }
-
-    private fun clearFormalArtifacts() {
-        context.externalSubtitleFontFile.delete()
-        context.externalSubtitleFontFilesDir.deleteRecursively()
-        context.externalSubtitleFontMetaFile.delete()
-    }
-
-    private fun clearTempArtifacts() {
-        context.externalSubtitleFontTempFile.delete()
-        context.externalSubtitleFontTempDir.deleteRecursively()
-        context.externalSubtitleFontTempMetaFile.delete()
-    }
-
-    private fun publishEmptyState() {
-        stateInternal.value = ExternalSubtitleFontState()
-        sourceInternal.value = null
-    }
-
-    private fun String.safeFileName(): String = replace(Regex("[^A-Za-z0-9._-]"), "_")
-
-    private fun List<ImportedFont>.displayName(): String {
-        if (size == 1) return first().displayName
-        return "${first().displayName} + ${size - 1}"
-    }
-
-    private data class ImportedFont(
-        val displayName: String,
-    )
 }

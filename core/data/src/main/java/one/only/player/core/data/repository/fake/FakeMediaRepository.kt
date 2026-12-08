@@ -87,7 +87,7 @@ class FakeMediaRepository : MediaRepository {
     override suspend fun updateMediumAudioTrack(uri: String, audioTrackIndex: Int) {
     }
 
-    override suspend fun updateMediumSubtitleTrack(uri: String, subtitleTrackIndex: Int) {
+    override suspend fun updateMediumSubtitleTrack(uri: String, subtitleTrackKey: String) {
     }
 
     override suspend fun updateMediumZoom(uri: String, zoom: Float) {

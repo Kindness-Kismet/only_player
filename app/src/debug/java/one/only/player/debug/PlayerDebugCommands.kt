@@ -378,7 +378,18 @@ private suspend fun MediaController.debugStateBundle(
         stallCount = stallMetrics.count,
         currentStallDurationMs = stallMetrics.currentDurationMs,
         totalStallDurationMs = stallMetrics.totalDurationMs,
-    )
+    ).apply {
+        putInt("queue_size", mediaItemCount)
+        putInt("current_media_index", currentMediaItemIndex)
+        putString("current_media_title", currentMediaItem?.mediaMetadata?.title?.toString())
+        val subtitleTracks = currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT && it.isSupported }
+        val selectedIndex = subtitleTracks.indexOfFirst { it.isSelected }
+        val selectedTrack = subtitleTracks.getOrNull(selectedIndex)
+        putInt("subtitle_track_count", subtitleTracks.size)
+        putInt("selected_subtitle_index", selectedIndex)
+        putString("selected_subtitle_id", selectedTrack?.getTrackFormat(0)?.id)
+        putString("selected_subtitle_label", selectedTrack?.getTrackFormat(0)?.label)
+    }
 }
 
 private fun Bundle.optionalRepeatMode(): Int? {

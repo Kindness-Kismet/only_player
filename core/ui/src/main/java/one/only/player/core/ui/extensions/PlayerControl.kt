@@ -20,7 +20,8 @@ fun PlayerControl.labelRes(): Int = when (this) {
     PlayerControl.PLAYBACK_SPEED -> R.string.select_playback_speed
     PlayerControl.AUDIO -> R.string.select_audio_track
     PlayerControl.AUDIO_EQUALIZER -> R.string.audio_equalizer
-    PlayerControl.SUBTITLE -> R.string.select_subtitle_track
+    PlayerControl.SUBTITLE -> R.string.subtitle_management
+    PlayerControl.SUBTITLE_STYLE -> R.string.subtitle_style
     PlayerControl.PREVIOUS -> R.string.player_controls_previous
     PlayerControl.PLAY_PAUSE -> R.string.player_controls_play_pause
     PlayerControl.NEXT -> R.string.player_controls_next
@@ -53,6 +54,7 @@ fun PlayerControl.icon(): ImageVector = when (this) {
     PlayerControl.AUDIO -> AppIcons.Audio
     PlayerControl.AUDIO_EQUALIZER -> AppIcons.Equalizer
     PlayerControl.SUBTITLE -> AppIcons.Subtitle
+    PlayerControl.SUBTITLE_STYLE -> AppIcons.FontSize
     PlayerControl.PREVIOUS -> AppIcons.SkipPrevious
     PlayerControl.PLAY_PAUSE -> AppIcons.Play
     PlayerControl.NEXT -> AppIcons.SkipNext

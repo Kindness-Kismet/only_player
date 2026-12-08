@@ -25,6 +25,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
+import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -81,6 +83,7 @@ import one.only.player.core.common.extensions.getMediaContentUri
 import one.only.player.core.common.extensions.isSubtitleExtension
 import one.only.player.core.common.extensions.resolvePrivacyPreviewScrim
 import one.only.player.core.common.extensions.scanFileForContentUri
+import one.only.player.core.common.extensions.toDocumentTreeRootUri
 import one.only.player.core.common.extensions.toPrivateLogSummary
 import one.only.player.core.common.storagePermission
 import one.only.player.core.datastore.readPersistedApplicationPreferences
@@ -89,6 +92,7 @@ import one.only.player.core.media.sync.MediaSynchronizer
 import one.only.player.core.model.AppScale
 import one.only.player.core.model.PictureInPictureMode
 import one.only.player.core.model.ScreenOrientation
+import one.only.player.core.model.StoragePath
 import one.only.player.core.model.ThemeConfig
 import one.only.player.core.ui.components.AppDialogHost
 import one.only.player.core.ui.extensions.scaledAppContext
@@ -115,6 +119,7 @@ import one.only.player.feature.player.subtitle.InvalidOnlineSubtitleException
 import one.only.player.feature.player.subtitle.OnlineSubtitleRepository
 import one.only.player.feature.player.subtitle.OnlineSubtitleTooLargeException
 import one.only.player.feature.player.ui.NotificationPermissionDialog
+import one.only.player.feature.player.ui.SubtitleSaveConflictDialog
 import one.only.player.feature.player.utils.PlayerApi
 
 internal data class PlaybackPlaylist(
@@ -125,7 +130,7 @@ internal data class PlaybackPlaylist(
 internal data class PlaybackTarget(
     val sourceUriString: String,
     val playbackUriString: String,
-    val currentPath: String?,
+    val currentPath: StoragePath?,
 )
 
 internal fun PlaybackPlaylist.limitSizeAroundCurrent(maxSize: Int): PlaybackPlaylist {
@@ -183,7 +188,7 @@ internal fun buildPlaybackPlaylist(
     val currentIndex = playlistVideos.indexOfFirst { video ->
         video.uriString == playbackTarget.playbackUriString ||
             video.uriString == playbackTarget.sourceUriString ||
-            (playbackTarget.currentPath != null && video.path == playbackTarget.currentPath)
+            (playbackTarget.currentPath != null && StoragePath.of(video.path) == playbackTarget.currentPath)
     }
     if (currentIndex >= 0) {
         return PlaybackPlaylist(
@@ -252,6 +257,7 @@ open class PlayerActivity : AppCompatActivity() {
     lateinit var onlineSubtitleRepository: OnlineSubtitleRepository
 
     private val viewModel: PlayerViewModel by viewModels()
+    private val subtitlePanelViewModel: SubtitlePanelViewModel by viewModels()
     val playerPreferences get() = viewModel.uiState.value.playerPreferences
 
     private val onWindowAttributesChangedListener = CopyOnWriteArrayList<Consumer<WindowManager.LayoutParams?>>()
@@ -270,6 +276,9 @@ open class PlayerActivity : AppCompatActivity() {
     private val playbackStateListener: Player.Listener = playbackStateListener()
 
     private val subtitleFileSuspendLauncher = registerForSuspendActivityResult(OpenDocumentWithInitialUri())
+    private val subtitleFontsLauncher = registerForActivityResult(OpenMultipleDocuments()) { subtitlePanelViewModel.importFonts(it) }
+    private val subtitleFontDirectoryLauncher = registerForActivityResult(OpenDocumentTree()) { subtitlePanelViewModel.importFontDirectory(it) }
+    private val subtitleDirectoryLauncher = registerForActivityResult(OpenDocumentTree()) { subtitlePanelViewModel.selectDirectory(it) }
     private val subtitleExportLauncher = registerForActivityResult(
         object : CreateDocument("application/octet-stream") {
             override fun createIntent(context: Context, input: String): Intent = super.createIntent(context, input).apply {
@@ -321,6 +330,9 @@ open class PlayerActivity : AppCompatActivity() {
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            LaunchedEffect(subtitlePanelViewModel) {
+                subtitlePanelViewModel.messages.collect { showToast(it) }
+            }
             LaunchedEffect(uiState.applicationPreferences.appScale) {
                 if (AppScale.quantize(uiState.applicationPreferences.appScale) != appliedAppScale) recreateForAppScale()
             }
@@ -387,33 +399,24 @@ open class PlayerActivity : AppCompatActivity() {
                     player = player,
                     videoOutputGeneration = videoOutputGeneration,
                     viewModel = viewModel,
+                    subtitlePanelViewModel = subtitlePanelViewModel,
                     playerPreferences = uiState.playerPreferences ?: return@OnlyPlayerTheme,
                     externalSubtitleFontSource = uiState.externalSubtitleFontSource,
-                    onSelectSubtitleClick = {
-                        lifecycleScope.launch {
-                            val mediaId = player?.currentMediaItem?.mediaId ?: return@launch
-                            val uri = subtitleFileSuspendLauncher.launch(
-                                OpenDocumentWithInitialUri.Input(
-                                    mimeTypes = SUBTITLE_DOCUMENT_MIME_TYPES,
-                                    initialUri = IntentCompat.getParcelableExtra(
-                                        intent,
-                                        "initial_subtitle_directory_uri",
-                                        Uri::class.java,
-                                    ),
-                                ),
-                            ) ?: return@launch
-                            if (!isSupportedSubtitleDocument(uri)) {
-                                showToast(one.only.player.core.ui.R.string.local_subtitle_unsupported)
-                                return@launch
-                            }
-                            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            maybeInitControllerFuture()
-                            controllerFuture?.await()?.addSubtitleTrack(uri, mediaId)?.await()
-                        }
-                    },
+                    onSelectSubtitleClick = ::chooseLocalSubtitle,
                     onAddOnlineSubtitleClick = ::addOnlineSubtitle,
                     onSaveSubtitleClick = ::saveSubtitle,
                     onRemoveSubtitleClick = ::removeAddedSubtitle,
+                    onUndoSubtitleRemoval = ::undoSubtitleRemoval,
+                    onSaveSubtitleToLibrary = { subtitlePanelViewModel.saveToDirectory(it, onChooseDirectory = ::chooseSubtitleDirectory) },
+                    onImportSubtitleFonts = {
+                        subtitlePanelViewModel.setPickerOpen(true)
+                        subtitleFontsLauncher.launch(arrayOf("*/*"))
+                    },
+                    onImportSubtitleFontDirectory = {
+                        subtitlePanelViewModel.setPickerOpen(true)
+                        subtitleFontDirectoryLauncher.launch(null)
+                    },
+                    onSelectSubtitleDirectory = ::chooseSubtitleDirectory,
                     onBackClick = { finishAndStopPlayerSession() },
                     onPlayInBackgroundClick = {
                         notificationPermission.playInBackground {
@@ -447,6 +450,7 @@ open class PlayerActivity : AppCompatActivity() {
                         keyboardEventHandler = handler
                     },
                 )
+                SubtitleSaveConflictDialog(subtitlePanelViewModel, ::chooseSubtitleDirectory)
                 AppDialogHost(dialog = Unit.takeIf { notificationPermission.isSettingsDialogVisible }) {
                     NotificationPermissionDialog(
                         onOpenSettings = notificationPermission::openSettings,
@@ -492,7 +496,7 @@ open class PlayerActivity : AppCompatActivity() {
             removeListener(playbackStateListener)
         }
         val shouldPlayInBackground = shouldPlayInBackground || playerPreferences?.shouldAutoPlayInBackground == true
-        if (subtitleFileSuspendLauncher.isAwaitingResult || viewModel.isChoosingSubtitleDestination || !shouldPlayInBackground) {
+        if (subtitleFileSuspendLauncher.isAwaitingResult || subtitlePanelViewModel.isPickerOpen || viewModel.isChoosingSubtitleDestination || !shouldPlayInBackground) {
             mediaController?.pause()
         }
 
@@ -503,11 +507,22 @@ open class PlayerActivity : AppCompatActivity() {
             }
         }
 
-        controllerFuture?.run {
-            MediaController.releaseFuture(this)
-            controllerFuture = null
-        }
+        if (!isChoosingSubtitleFile) releaseController()
         super.onStop()
+    }
+
+    override fun onDestroy() {
+        releaseController()
+        super.onDestroy()
+    }
+
+    private val isChoosingSubtitleFile: Boolean
+        get() = subtitleFileSuspendLauncher.isAwaitingResult || subtitlePanelViewModel.isPickerOpen || viewModel.isChoosingSubtitleDestination
+
+    private fun releaseController() {
+        controllerFuture?.let(MediaController::releaseFuture)
+        controllerFuture = null
+        mediaController = null
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -573,12 +588,47 @@ open class PlayerActivity : AppCompatActivity() {
         val controller = controllerFuture?.await() ?: error("MediaController is unavailable")
         val result = controller.addSubtitleTrack(uri, mediaId).await()
         check(result.resultCode == androidx.media3.session.SessionResult.RESULT_SUCCESS)
+        subtitlePanelViewModel.saveOnlineSubtitle(uri)
         one.only.player.core.ui.R.string.online_subtitle_added
     } catch (exception: CancellationException) {
         throw exception
     } catch (exception: Exception) {
         Logger.error(TAG, "Failed to attach searched subtitle", exception)
         one.only.player.core.ui.R.string.online_subtitle_download_failed
+    }
+
+    private fun chooseLocalSubtitle() {
+        lifecycleScope.launch {
+            val mediaId = mediaController?.currentMediaItem?.mediaId ?: return@launch
+            try {
+                val uri = subtitleFileSuspendLauncher.launch(
+                    OpenDocumentWithInitialUri.Input(
+                        mimeTypes = SUBTITLE_DOCUMENT_MIME_TYPES,
+                        initialUri = playerPreferences?.subtitleDirectory?.takeIf { it.shouldOpenFromDirectory }?.uri?.let(Uri::parse)?.toDocumentTreeRootUri()
+                            ?: IntentCompat.getParcelableExtra(intent, "initial_subtitle_directory_uri", Uri::class.java),
+                    ),
+                ) ?: return@launch
+                if (!isSupportedSubtitleDocument(uri)) {
+                    showToast(one.only.player.core.ui.R.string.local_subtitle_unsupported)
+                    return@launch
+                }
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                maybeInitControllerFuture()
+                val controller = controllerFuture?.await() ?: return@launch
+                val result = controller.addSubtitleTrack(uri, mediaId).await()
+                check(result.resultCode == SessionResult.RESULT_SUCCESS) { "Unable to attach selected subtitle" }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Logger.error(TAG, "Failed to add local subtitle", exception)
+                showToast(one.only.player.core.ui.R.string.subtitle_load_failed)
+            }
+        }
+    }
+
+    private fun chooseSubtitleDirectory() {
+        subtitlePanelViewModel.setPickerOpen(true)
+        subtitleDirectoryLauncher.launch(playerPreferences?.subtitleDirectory?.uri?.let(Uri::parse)?.toDocumentTreeRootUri())
     }
 
     private fun saveSubtitle(subtitleId: String) {
@@ -604,12 +654,30 @@ open class PlayerActivity : AppCompatActivity() {
                 val mediaId = controller.currentMediaItem?.mediaId ?: return@launch
                 val result = controller.removeSubtitleTrack(subtitleId, mediaId).await()
                 check(result.resultCode == androidx.media3.session.SessionResult.RESULT_SUCCESS)
+                subtitlePanelViewModel.rememberRemoval(mediaId, subtitleId)
                 showToast(one.only.player.core.ui.R.string.subtitle_removed)
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
                 Logger.error(TAG, "Failed to remove external subtitle", exception)
                 showToast(one.only.player.core.ui.R.string.subtitle_remove_failed)
+            }
+        }
+    }
+
+    private fun undoSubtitleRemoval() {
+        val removed = subtitlePanelViewModel.state.value.removedSubtitle ?: return
+        lifecycleScope.launch {
+            try {
+                val controller = controllerFuture?.await() ?: return@launch
+                val result = controller.addSubtitleTrack(Uri.parse(removed.subtitleId), removed.mediaId).await()
+                check(result.resultCode == SessionResult.RESULT_SUCCESS) { "Unable to restore subtitle" }
+                subtitlePanelViewModel.clearRemoval()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Logger.error(TAG, "Failed to restore removed subtitle", exception)
+                showToast(one.only.player.core.ui.R.string.subtitle_load_failed)
             }
         }
     }
@@ -674,7 +742,8 @@ open class PlayerActivity : AppCompatActivity() {
         val playbackTarget = PlaybackTarget(
             sourceUriString = uri.toString(),
             playbackUriString = playbackUri.toString(),
-            currentPath = playbackUri.path,
+            currentPath = playbackUri.path?.takeIf { playbackUri.scheme == "file" }
+                ?.canonicalPathOrSelf()?.let(StoragePath::of),
         )
         val currentMediaItem = buildMediaItem(
             uriString = playbackUri.toString(),
@@ -736,14 +805,16 @@ open class PlayerActivity : AppCompatActivity() {
         if (media3Playlist.items.size <= 1) return
 
         val currentIndex = media3Playlist.currentIndex
-        val currentLocalParentPath = findLocalParentPath(folderPlaylist, playbackTarget.playbackUriString)
-            ?: findLocalParentPath(folderPlaylist, playbackTarget.sourceUriString)
+        val videosByUri = folderPlaylist.associateBy { it.uriString }
+        val currentLocalParentPath = videosByUri[playbackTarget.playbackUriString]?.parentPath
+            ?: videosByUri[playbackTarget.sourceUriString]?.parentPath
+            ?: folderPlaylist.firstOrNull { StoragePath.of(it.path) == playbackTarget.currentPath }?.parentPath
         val beforeItems = media3Playlist.items.take(currentIndex).map { uriString ->
             buildMediaItem(
                 uriString = uriString,
                 requestHeaders = requestHeaders,
                 isCurrentItem = false,
-                localParentPath = findLocalParentPath(folderPlaylist, uriString),
+                localParentPath = videosByUri[uriString]?.parentPath,
                 remoteFilePath = remotePathByUri[uriString],
             )
         }
@@ -752,7 +823,7 @@ open class PlayerActivity : AppCompatActivity() {
                 uriString = uriString,
                 requestHeaders = requestHeaders,
                 isCurrentItem = false,
-                localParentPath = findLocalParentPath(folderPlaylist, uriString),
+                localParentPath = videosByUri[uriString]?.parentPath,
                 remoteFilePath = remotePathByUri[uriString],
             )
         }
@@ -786,14 +857,14 @@ open class PlayerActivity : AppCompatActivity() {
         val uri = Uri.parse(uriString)
         setUri(uriString)
         setMediaId(uriString)
-        if (withContext(Dispatchers.IO) { uri.isMpegTsStream(applicationContext) }) {
+        if (isCurrentItem && withContext(Dispatchers.IO) { uri.isMpegTsStream(applicationContext) }) {
             setMimeType(MimeTypes.VIDEO_MP2T)
             Logger.info(TAG, "playVideo detectedMpegTs uri=${uri.toPrivateLogSummary()}")
         }
         val remoteServerId = requestHeaders["_remote_server_id"]?.toLongOrNull()
         val remoteProtocol = requestHeaders["_remote_protocol"]
         val hasRemoteMetadata = remoteServerId != null && remoteProtocol != null
-        if (isCurrentItem || hasRemoteMetadata) {
+        if (isCurrentItem || hasRemoteMetadata || localParentPath != null) {
             val filePath = if (isCurrentItem) {
                 requestHeaders["_remote_file_path"]
             } else {
@@ -829,17 +900,6 @@ open class PlayerActivity : AppCompatActivity() {
             setSubtitleConfigurations(apiSubs)
         }
     }.build()
-
-    private fun findLocalParentPath(
-        folderPlaylist: List<one.only.player.core.model.Video>,
-        uriString: String,
-    ): String? {
-        val itemPath = Uri.parse(uriString).path
-        return folderPlaylist
-            .find { video -> video.uriString == uriString || video.path == itemPath }
-            ?.parentPath
-            ?.takeIf { it.isNotBlank() }
-    }
 
     private fun ensureMediaPermission(): Boolean {
         if (hasMediaReadPermission()) return true
@@ -1122,7 +1182,7 @@ open class PlayerActivity : AppCompatActivity() {
     }
 
     private fun maybeEnterCustomPictureInPicture() {
-        if (viewModel.isChoosingSubtitleDestination) return
+        if (isChoosingSubtitleFile) return
         val preferences = playerPreferences ?: return
         if (preferences.pictureInPictureMode != PictureInPictureMode.CUSTOM) return
         if (!preferences.shouldAutoEnterPip) return

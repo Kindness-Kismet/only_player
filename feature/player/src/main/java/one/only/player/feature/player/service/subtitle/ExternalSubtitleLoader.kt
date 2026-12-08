@@ -5,17 +5,25 @@ import android.net.Uri
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
+import one.only.player.core.common.Logger
 import one.only.player.core.common.extensions.getFilenameFromUri
 import one.only.player.core.common.extensions.getLocalSubtitles
 import one.only.player.core.common.extensions.getPath
 import one.only.player.core.common.extensions.matchesSubtitleBase
+import one.only.player.core.common.extensions.toCanonicalLocalPath
 import one.only.player.core.data.remote.FtpClient
 import one.only.player.core.data.remote.SmbClient
 import one.only.player.core.data.remote.WebDavClient
 import one.only.player.core.data.repository.MediaRepository
+import one.only.player.core.data.repository.SubtitleDirectoryRepository
 import one.only.player.core.model.RemoteFile
 import one.only.player.core.model.RemoteServer
 import one.only.player.core.model.ServerProtocol
+import one.only.player.core.model.StoragePath
 import one.only.player.core.ui.extensions.labelResource
 import one.only.player.feature.player.extensions.getSubtitleMime
 import one.only.player.feature.player.extensions.uriToSubtitleConfiguration
@@ -28,6 +36,8 @@ internal class ExternalSubtitleLoader(
     private val smbClient: SmbClient,
     private val ftpClient: FtpClient,
     private val onlineSubtitleRepository: OnlineSubtitleRepository,
+    private val subtitleDirectoryRepository: SubtitleDirectoryRepository,
+    private val ioDispatcher: CoroutineDispatcher,
 ) {
 
     fun isDirectSubtitleUri(uri: Uri): Boolean = uri.scheme in DIRECT_SUBTITLE_URI_SCHEMES
@@ -35,13 +45,17 @@ internal class ExternalSubtitleLoader(
     suspend fun buildConfiguration(
         uri: Uri,
         subtitleEncoding: String,
-    ): MediaItem.SubtitleConfiguration = if (isDirectSubtitleUri(uri)) {
-        buildDirectSubtitleConfiguration(uri)
-    } else {
+    ): MediaItem.SubtitleConfiguration = withContext(ioDispatcher) {
+        if (isDirectSubtitleUri(uri)) return@withContext buildDirectSubtitleConfiguration(uri)
         val resolvedUri = onlineSubtitleRepository.resolveSubtitle(uri)
+        if (resolvedUri.scheme == "file" || resolvedUri.scheme == "content") {
+            val input = context.contentResolver.openInputStream(resolvedUri)
+                ?: throw IOException("Unable to read external subtitle")
+            input.close()
+        }
         val metadata = onlineSubtitleRepository.getMetadata(resolvedUri)
         val label = metadata?.let {
-            listOfNotNull(it.title, it.provider?.let { provider -> context.getString(provider.labelResource) })
+            listOfNotNull(it.title, it.sourceName ?: it.provider?.let { provider -> context.getString(provider.labelResource) })
                 .joinToString(" · ")
         }
         context.uriToSubtitleConfiguration(
@@ -77,14 +91,37 @@ internal class ExternalSubtitleLoader(
             excludeSubsList = dbExternalSubs,
         )
 
-        val allExternalSubs = dbExternalSubs + localSubs + remoteSubs
+        val directorySubs = try {
+            subtitleDirectoryRepository.findMatchingSubtitles(video?.nameWithExtension ?: context.getFilenameFromUri(uri))
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val allExternalSubs = (dbExternalSubs + localSubs + remoteSubs + directorySubs).distinctBy { subtitle ->
+            subtitle.toCanonicalLocalPath(context)?.let { path ->
+                if (path.startsWith("/storage/", ignoreCase = true)) StoragePath.of(path) else path
+            } ?: subtitle.toString()
+        }
         if (allExternalSubs.isEmpty()) return emptyList()
 
-        return allExternalSubs.map { subtitleUri ->
+        return buildConfigurations(allExternalSubs, subtitleEncoding)
+    }
+
+    suspend fun buildConfigurations(
+        subtitleUris: List<Uri>,
+        subtitleEncoding: String,
+    ): List<MediaItem.SubtitleConfiguration> = subtitleUris.mapNotNull { subtitleUri ->
+        try {
             buildConfiguration(
                 uri = subtitleUri,
                 subtitleEncoding = subtitleEncoding,
             )
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            Logger.error("ExternalSubtitleLoader", "Failed to load external subtitle", exception)
+            null
         }
     }
 

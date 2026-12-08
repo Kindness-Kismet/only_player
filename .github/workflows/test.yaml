@@ -133,13 +133,16 @@ jobs:
             exit 0
           fi
 
-          if git log --format= --patch "${BEFORE_SHA}..${AFTER_SHA}" -- app/build.gradle.kts | grep -Eq '^[+-].*versionName'; then
+          git log --full-history --format= --name-only --diff-merges=first-parent \
+            "${BEFORE_SHA}..${AFTER_SHA}" -- app/build.gradle.kts .github/CHANGELOG.md > push-changed-paths.txt
+
+          if grep -Fxq 'app/build.gradle.kts' push-changed-paths.txt; then
             echo 'should_build=false' >> "$GITHUB_OUTPUT"
-            echo '本次推送修改了 versionName，跳过 Beta 版构建。'
+            echo 'This push updates app/build.gradle.kts; skipping the Beta build.'
             exit 0
           fi
 
-          if git log --format= --name-only "${BEFORE_SHA}..${AFTER_SHA}" -- .github/CHANGELOG.md | grep -q .; then
+          if grep -Fxq '.github/CHANGELOG.md' push-changed-paths.txt; then
             echo 'should_build=false' >> "$GITHUB_OUTPUT"
             echo '本次推送修改了更新日志，跳过 Beta 版构建。'
             exit 0
@@ -237,6 +240,6 @@ jobs:
       - name: 记录有意跳过
         shell: bash
         run: |
-          echo '::notice::检查已通过；没有需要 Beta 版构建的产品变更。'
+          echo '::notice::Checks passed; automatic Beta publishing was skipped. See the Beta build change detection job for the reason.'
           echo '### Beta 版构建' >> "$GITHUB_STEP_SUMMARY"
-          echo '检查已通过。因为没有产品文件变更，Beta 版构建被有意跳过。' >> "$GITHUB_STEP_SUMMARY"
+          echo '检查已通过。本次推送不满足 Beta 版自动发布条件，具体原因见“检测 Beta 版构建变更”任务。' >> "$GITHUB_STEP_SUMMARY"

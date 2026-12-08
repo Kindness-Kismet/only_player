@@ -23,7 +23,7 @@ class SearchOnlineSubtitlesUseCase @Inject constructor(
         matchHint: OnlineSubtitleMatchHint,
     ): Flow<OnlineSubtitleSearchResult> {
         val trimmedQuery = query.trim()
-        if (trimmedQuery.isEmpty() || providers.isEmpty()) return flowOf(OnlineSubtitleSearchResult())
+        if (trimmedQuery.isEmpty()) return flowOf(OnlineSubtitleSearchResult())
 
         return subtitleSearchRepository.search(
             query = trimmedQuery,

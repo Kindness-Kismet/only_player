@@ -19,8 +19,8 @@ data class MediumStateEntity(
     val playbackPosition: Long = 0,
     @ColumnInfo(name = "audio_track_index")
     val audioTrackIndex: Int? = null,
-    @ColumnInfo(name = "subtitle_track_index")
-    val subtitleTrackIndex: Int? = null,
+    @ColumnInfo(name = "subtitle_track_key")
+    val subtitleTrackKey: String? = null,
     @ColumnInfo(name = "playback_speed")
     val playbackSpeed: Float? = null,
     @ColumnInfo(name = "last_played_time")

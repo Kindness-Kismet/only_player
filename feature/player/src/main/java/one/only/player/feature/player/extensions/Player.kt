@@ -81,6 +81,15 @@ fun Player.getManuallySelectedTrackIndex(trackType: @C.TrackType Int): Int? {
     return tracks.indexOfFirst { it.mediaTrackGroup == trackOverride }.takeIf { it != -1 }
 }
 
+@UnstableApi
+internal fun Player.manuallySelectedSubtitleKey(): String? {
+    val index = getManuallySelectedTrackIndex(C.TRACK_TYPE_TEXT) ?: return null
+    if (index == -1) return SUBTITLE_DISABLED_KEY
+    val track = currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT && it.isSupported }.getOrNull(index)
+        ?: return null
+    return track.subtitleKey(externalSubtitleIds(), index)
+}
+
 fun Player.addAdditionalSubtitleConfiguration(subtitle: MediaItem.SubtitleConfiguration) {
     val currentMediaItemLocal = currentMediaItem ?: return
     val existingSubConfigurations = currentMediaItemLocal.localConfiguration?.subtitleConfigurations ?: emptyList()
@@ -88,7 +97,7 @@ fun Player.addAdditionalSubtitleConfiguration(subtitle: MediaItem.SubtitleConfig
     val addedSubtitleIds = (currentMediaItemLocal.mediaMetadata.addedSubtitleIds + subtitleId).distinct()
 
     if (existingSubConfigurations.any { it.id == subtitle.id }) {
-        replaceMediaItem(currentMediaItemIndex, currentMediaItemLocal.copy(addedSubtitleIds = addedSubtitleIds))
+        replaceMediaItem(currentMediaItemIndex, currentMediaItemLocal.copy(addedSubtitleIds = addedSubtitleIds, subtitleTrackKey = subtitleId))
         return
     }
 
@@ -96,6 +105,7 @@ fun Player.addAdditionalSubtitleConfiguration(subtitle: MediaItem.SubtitleConfig
         .copy(
             positionMs = currentPosition,
             addedSubtitleIds = addedSubtitleIds,
+            subtitleTrackKey = subtitleId,
         )
         .buildUpon()
         .setSubtitleConfigurations(existingSubConfigurations + listOf(subtitle))
@@ -106,13 +116,13 @@ fun Player.addAdditionalSubtitleConfiguration(subtitle: MediaItem.SubtitleConfig
 
 fun Player.removeAdditionalSubtitleConfiguration(
     subtitleId: String,
-    selectedTrackIndex: Int,
+    selectedSubtitleKey: String,
 ) {
     val mediaItem = currentMediaItem ?: return
     val configurations = mediaItem.localConfiguration?.subtitleConfigurations.orEmpty()
     val updatedMediaItem = mediaItem.copy(
         positionMs = currentPosition,
-        subtitleTrackIndex = selectedTrackIndex,
+        subtitleTrackKey = selectedSubtitleKey,
         addedSubtitleIds = mediaItem.mediaMetadata.addedSubtitleIds - subtitleId,
     ).buildUpon()
         .setSubtitleConfigurations(configurations.filterNot { it.id == subtitleId })

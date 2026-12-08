@@ -89,14 +89,7 @@ class LocalMediaRepository @Inject constructor(
     }
 
     override suspend fun updateMediumLastPlayedTime(uri: String, lastPlayedTime: Long) {
-        val canonicalMediaUri = resolveCanonicalMediaUri(uri)
-        val stateEntity = mediumStateDao.get(canonicalMediaUri) ?: MediumStateEntity(uriString = canonicalMediaUri)
-
-        mediumStateDao.upsert(
-            mediumState = stateEntity.copy(
-                lastPlayedTime = lastPlayedTime,
-            ),
-        )
+        mediumStateDao.update(resolveCanonicalMediaUri(uri)) { it.copy(lastPlayedTime = lastPlayedTime) }
     }
 
     override suspend fun clearMediumLastPlayedTime(uri: String) {
@@ -108,14 +101,9 @@ class LocalMediaRepository @Inject constructor(
     }
 
     override suspend fun updateMediumPosition(uri: String, position: Long) {
-        val canonicalMediaUri = resolveCanonicalMediaUri(uri)
-        val stateEntity = mediumStateDao.get(canonicalMediaUri) ?: MediumStateEntity(uriString = canonicalMediaUri)
-        mediumStateDao.upsert(
-            mediumState = stateEntity.copy(
-                playbackPosition = position,
-                lastPlayedTime = System.currentTimeMillis(),
-            ),
-        )
+        mediumStateDao.update(resolveCanonicalMediaUri(uri)) {
+            it.copy(playbackPosition = position, lastPlayedTime = System.currentTimeMillis())
+        }
     }
 
     override suspend fun markVideosAsPlayed(uris: List<String>) {
@@ -131,118 +119,70 @@ class LocalMediaRepository @Inject constructor(
         position: Long,
     ) {
         uris.distinct().forEach { uri ->
-            val canonicalMediaUri = resolveCanonicalMediaUri(uri)
-            val stateEntity = mediumStateDao.get(canonicalMediaUri) ?: MediumStateEntity(uriString = canonicalMediaUri)
-            mediumStateDao.upsert(
-                mediumState = stateEntity.copy(playbackPosition = position),
-            )
+            mediumStateDao.update(resolveCanonicalMediaUri(uri)) { it.copy(playbackPosition = position) }
         }
     }
 
     override suspend fun updateMediumPlaybackSpeed(uri: String, playbackSpeed: Float) {
-        val canonicalMediaUri = resolveCanonicalMediaUri(uri)
-        val stateEntity = mediumStateDao.get(canonicalMediaUri) ?: MediumStateEntity(uriString = canonicalMediaUri)
-
-        mediumStateDao.upsert(
-            mediumState = stateEntity.copy(
-                playbackSpeed = playbackSpeed,
-                lastPlayedTime = System.currentTimeMillis(),
-            ),
-        )
+        mediumStateDao.update(resolveCanonicalMediaUri(uri)) {
+            it.copy(playbackSpeed = playbackSpeed, lastPlayedTime = System.currentTimeMillis())
+        }
     }
 
     override suspend fun updateMediumAudioTrack(uri: String, audioTrackIndex: Int) {
-        val canonicalMediaUri = resolveCanonicalMediaUri(uri)
-        val stateEntity = mediumStateDao.get(canonicalMediaUri) ?: MediumStateEntity(uriString = canonicalMediaUri)
-
-        mediumStateDao.upsert(
-            mediumState = stateEntity.copy(
-                audioTrackIndex = audioTrackIndex,
-                lastPlayedTime = System.currentTimeMillis(),
-            ),
-        )
+        mediumStateDao.update(resolveCanonicalMediaUri(uri)) {
+            it.copy(audioTrackIndex = audioTrackIndex, lastPlayedTime = System.currentTimeMillis())
+        }
     }
 
-    override suspend fun updateMediumSubtitleTrack(uri: String, subtitleTrackIndex: Int) {
-        val canonicalMediaUri = resolveCanonicalMediaUri(uri)
-        val stateEntity = mediumStateDao.get(canonicalMediaUri) ?: MediumStateEntity(uriString = canonicalMediaUri)
-
-        mediumStateDao.upsert(
-            mediumState = stateEntity.copy(
-                subtitleTrackIndex = subtitleTrackIndex,
-                lastPlayedTime = System.currentTimeMillis(),
-            ),
-        )
+    override suspend fun updateMediumSubtitleTrack(uri: String, subtitleTrackKey: String) {
+        mediumStateDao.update(resolveCanonicalMediaUri(uri)) {
+            it.copy(subtitleTrackKey = subtitleTrackKey, lastPlayedTime = System.currentTimeMillis())
+        }
     }
 
     override suspend fun updateMediumZoom(uri: String, zoom: Float) {
-        val canonicalMediaUri = resolveCanonicalMediaUri(uri)
-        val stateEntity = mediumStateDao.get(canonicalMediaUri) ?: MediumStateEntity(uriString = canonicalMediaUri)
-
-        mediumStateDao.upsert(
-            mediumState = stateEntity.copy(
-                videoScale = zoom,
-                lastPlayedTime = System.currentTimeMillis(),
-            ),
-        )
+        mediumStateDao.update(resolveCanonicalMediaUri(uri)) {
+            it.copy(videoScale = zoom, lastPlayedTime = System.currentTimeMillis())
+        }
     }
 
     override suspend fun addExternalSubtitleToMedium(uri: String, subtitleUri: Uri) {
         val canonicalMediaUri = resolveCanonicalMediaUri(uri)
-        val stateEntity = mediumStateDao.get(canonicalMediaUri) ?: MediumStateEntity(uriString = canonicalMediaUri)
-        val currentExternalSubs = UriListConverter.fromStringToList(stateEntity.externalSubs)
         val newSubtitleCanonicalPath = subtitleUri.toCanonicalFilePathOrNull()
-        val hasSameSubtitle = currentExternalSubs.any { existingSubtitleUri ->
-            when {
-                existingSubtitleUri == subtitleUri -> true
-                newSubtitleCanonicalPath == null -> false
-                else -> existingSubtitleUri.toCanonicalFilePathOrNull() == newSubtitleCanonicalPath
+        mediumStateDao.update(canonicalMediaUri) { state ->
+            val currentExternalSubs = UriListConverter.fromStringToList(state.externalSubs)
+            val hasSameSubtitle = currentExternalSubs.any { existingSubtitleUri ->
+                existingSubtitleUri == subtitleUri ||
+                    (newSubtitleCanonicalPath != null && existingSubtitleUri.toCanonicalFilePathOrNull() == newSubtitleCanonicalPath)
+            }
+            if (hasSameSubtitle) {
+                state
+            } else {
+                state.copy(
+                    externalSubs = UriListConverter.fromListToString(currentExternalSubs + subtitleUri),
+                    lastPlayedTime = System.currentTimeMillis(),
+                )
             }
         }
-        if (hasSameSubtitle) return
-        val newExternalSubs = UriListConverter.fromListToString(urlList = currentExternalSubs + subtitleUri)
-
-        mediumStateDao.upsert(
-            mediumState = stateEntity.copy(
-                externalSubs = newExternalSubs,
-                lastPlayedTime = System.currentTimeMillis(),
-            ),
-        )
     }
 
     override suspend fun updateExternalSubs(uri: String, externalSubs: List<Uri>) {
-        val canonicalMediaUri = resolveCanonicalMediaUri(uri)
-        val stateEntity = mediumStateDao.get(canonicalMediaUri) ?: MediumStateEntity(uriString = canonicalMediaUri)
-        mediumStateDao.upsert(
-            mediumState = stateEntity.copy(
-                externalSubs = UriListConverter.fromListToString(externalSubs),
-                lastPlayedTime = System.currentTimeMillis(),
-            ),
-        )
+        mediumStateDao.update(resolveCanonicalMediaUri(uri)) {
+            it.copy(externalSubs = UriListConverter.fromListToString(externalSubs), lastPlayedTime = System.currentTimeMillis())
+        }
     }
 
     override suspend fun updateSubtitleDelay(uri: String, delay: Long) {
-        val canonicalMediaUri = resolveCanonicalMediaUri(uri)
-        val stateEntity = mediumStateDao.get(canonicalMediaUri) ?: MediumStateEntity(uriString = canonicalMediaUri)
-
-        mediumStateDao.upsert(
-            mediumState = stateEntity.copy(
-                subtitleDelayMilliseconds = delay,
-                lastPlayedTime = System.currentTimeMillis(),
-            ),
-        )
+        mediumStateDao.update(resolveCanonicalMediaUri(uri)) {
+            it.copy(subtitleDelayMilliseconds = delay, lastPlayedTime = System.currentTimeMillis())
+        }
     }
 
     override suspend fun updateSubtitleSpeed(uri: String, speed: Float) {
-        val canonicalMediaUri = resolveCanonicalMediaUri(uri)
-        val stateEntity = mediumStateDao.get(canonicalMediaUri) ?: MediumStateEntity(uriString = canonicalMediaUri)
-
-        mediumStateDao.upsert(
-            mediumState = stateEntity.copy(
-                subtitleSpeed = speed,
-                lastPlayedTime = System.currentTimeMillis(),
-            ),
-        )
+        mediumStateDao.update(resolveCanonicalMediaUri(uri)) {
+            it.copy(subtitleSpeed = speed, lastPlayedTime = System.currentTimeMillis())
+        }
     }
 
     override suspend fun getOrCreateSubtitleCalibration(

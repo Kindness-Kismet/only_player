@@ -75,6 +75,7 @@ data class PlayerPreferences(
     val audioEqualizerPresets: List<AudioEqualizerPreset> = emptyList(),
 
     // 字幕偏好
+    val subtitleDirectory: SubtitleDirectoryPreferences = SubtitleDirectoryPreferences(),
     val isSubtitleAutoLoadEnabled: Boolean = true,
     val shouldUseSystemCaptionStyle: Boolean = false,
     val preferredSubtitleLanguage: String = "",
@@ -154,6 +155,9 @@ data class PlayerPreferences(
 }
 
 fun PlayerPreferences.withSubtitleStyleFrom(preferences: PlayerPreferences): PlayerPreferences = copy(
+    shouldUseSystemCaptionStyle = preferences.shouldUseSystemCaptionStyle,
+    shouldApplyEmbeddedStyles = preferences.shouldApplyEmbeddedStyles,
+    subtitleFont = preferences.subtitleFont,
     shouldUseBoldSubtitleText = preferences.shouldUseBoldSubtitleText,
     subtitleTextSize = preferences.subtitleTextSize,
     shouldShowSubtitleBackground = preferences.shouldShowSubtitleBackground,
@@ -267,6 +271,7 @@ enum class PlayerControl {
     AUDIO,
     AUDIO_EQUALIZER,
     SUBTITLE,
+    SUBTITLE_STYLE,
     PREVIOUS,
     PLAY_PAUSE,
     NEXT,
