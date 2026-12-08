@@ -23,27 +23,45 @@ class SelectionManager(
     initialSelectedFolders: Set<SelectedFolder> = emptySet(),
     isInitiallyInSelectionMode: Boolean = false,
 ) {
-    var selectedVideos: Set<SelectedVideo> by mutableStateOf(initialSelectedVideos)
-        private set
+    private var selectedVideoMap: Map<String, SelectedVideo> by mutableStateOf(
+        initialSelectedVideos.associateBy(SelectedVideo::uriString),
+    )
 
-    var selectedFolders: Set<SelectedFolder> by mutableStateOf(initialSelectedFolders)
-        private set
+    private var selectedFolderMap: Map<String, SelectedFolder> by mutableStateOf(
+        initialSelectedFolders.associateBy(SelectedFolder::path),
+    )
+
+    val selectedVideos: Set<SelectedVideo> by derivedStateOf { selectedVideoMap.values.toSet() }
+
+    val selectedFolders: Set<SelectedFolder> by derivedStateOf { selectedFolderMap.values.toSet() }
 
     var isInSelectionMode: Boolean by mutableStateOf(isInitiallyInSelectionMode)
         private set
 
-    val allSelectedVideos: Set<SelectedVideo> by derivedStateOf { selectedVideos + selectedFolders.flatMap { it.mediaList } }
+    val allSelectedVideos: Set<SelectedVideo> by derivedStateOf {
+        if (selectedFolderMap.isEmpty()) {
+            selectedVideoMap.values.toSet()
+        } else {
+            LinkedHashSet<SelectedVideo>(selectedVideoMap.size).apply {
+                addAll(selectedVideoMap.values)
+                for (folder in selectedFolderMap.values) {
+                    addAll(folder.mediaList)
+                }
+            }
+        }
+    }
 
-    val isSingleVideoSelected: Boolean by derivedStateOf { selectedVideos.size == 1 && selectedFolders.isEmpty() }
+    val isSingleVideoSelected: Boolean by derivedStateOf { selectedVideoMap.size == 1 && selectedFolderMap.isEmpty() }
+
+    private fun hasAnySelectedVideo(): Boolean = selectedVideoMap.isNotEmpty() || selectedFolderMap.values.any { it.mediaList.isNotEmpty() }
 
     fun toggleFolderSelection(folder: Folder) {
-        val selectedFolder = selectedFolders.find { it.path == folder.path }
-        selectedFolders = if (selectedFolder != null) {
-            selectedFolders - selectedFolder
+        selectedFolderMap = if (folder.path in selectedFolderMap) {
+            selectedFolderMap - folder.path
         } else {
-            selectedFolders + folder.toSelectedFolder()
+            selectedFolderMap + (folder.path to folder.toSelectedFolder())
         }
-        if (allSelectedVideos.isNotEmpty()) {
+        if (hasAnySelectedVideo()) {
             enterSelectionMode()
         } else {
             exitSelectionMode()
@@ -51,13 +69,12 @@ class SelectionManager(
     }
 
     fun toggleVideoSelection(video: Video) {
-        val selectedVideo = selectedVideos.find { it.uriString == video.uriString }
-        selectedVideos = if (selectedVideo != null) {
-            selectedVideos - selectedVideo
+        selectedVideoMap = if (video.uriString in selectedVideoMap) {
+            selectedVideoMap - video.uriString
         } else {
-            selectedVideos + video.toSelectedVideo()
+            selectedVideoMap + (video.uriString to video.toSelectedVideo())
         }
-        if (allSelectedVideos.isNotEmpty()) {
+        if (hasAnySelectedVideo()) {
             enterSelectionMode()
         } else {
             exitSelectionMode()
@@ -66,17 +83,50 @@ class SelectionManager(
 
     fun selectFolder(folder: Folder) {
         enterSelectionMode()
-        selectedFolders = selectedFolders + folder.toSelectedFolder()
+        if (folder.path !in selectedFolderMap) {
+            selectedFolderMap = selectedFolderMap + (folder.path to folder.toSelectedFolder())
+        }
     }
 
     fun selectVideo(video: Video) {
         enterSelectionMode()
-        selectedVideos = selectedVideos + video.toSelectedVideo()
+        if (video.uriString !in selectedVideoMap) {
+            selectedVideoMap = selectedVideoMap + (video.uriString to video.toSelectedVideo())
+        }
+    }
+
+    // 一次性批量写入，避免全选时按项拷贝集合引发 O(N²) 分配。
+    fun selectAll(
+        folders: List<Folder>,
+        videos: List<Video>,
+    ) {
+        if (folders.isEmpty() && videos.isEmpty()) return
+        enterSelectionMode()
+        if (folders.isNotEmpty()) {
+            val nextFolders = LinkedHashMap<String, SelectedFolder>(selectedFolderMap.size + folders.size)
+            nextFolders.putAll(selectedFolderMap)
+            for (folder in folders) {
+                if (folder.path !in nextFolders) {
+                    nextFolders[folder.path] = folder.toSelectedFolder()
+                }
+            }
+            selectedFolderMap = nextFolders
+        }
+        if (videos.isNotEmpty()) {
+            val nextVideos = LinkedHashMap<String, SelectedVideo>(selectedVideoMap.size + videos.size)
+            nextVideos.putAll(selectedVideoMap)
+            for (video in videos) {
+                if (video.uriString !in nextVideos) {
+                    nextVideos[video.uriString] = video.toSelectedVideo()
+                }
+            }
+            selectedVideoMap = nextVideos
+        }
     }
 
     fun clearSelection() {
-        selectedVideos = emptySet()
-        selectedFolders = emptySet()
+        selectedVideoMap = emptyMap()
+        selectedFolderMap = emptyMap()
     }
 
     fun enterSelectionMode() {
@@ -85,13 +135,13 @@ class SelectionManager(
 
     fun exitSelectionMode() {
         isInSelectionMode = false
-        selectedVideos = emptySet()
-        selectedFolders = emptySet()
+        selectedVideoMap = emptyMap()
+        selectedFolderMap = emptyMap()
     }
 
-    fun isFolderSelected(folder: Folder): Boolean = selectedFolders.find { it.path == folder.path } != null
+    fun isFolderSelected(folder: Folder): Boolean = folder.path in selectedFolderMap
 
-    fun isVideoSelected(video: Video): Boolean = selectedVideos.find { it.uriString == video.uriString } != null
+    fun isVideoSelected(video: Video): Boolean = video.uriString in selectedVideoMap
 
     companion object {
         @Suppress("UNCHECKED_CAST")

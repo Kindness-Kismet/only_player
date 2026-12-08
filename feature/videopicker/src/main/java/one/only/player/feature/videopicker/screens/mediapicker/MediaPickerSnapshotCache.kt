@@ -39,11 +39,43 @@ class MediaPickerSnapshotCache(
         }
         scope.launch {
             initialLoadCompleted.await()
+            val pendingWrites = LinkedHashMap<SnapshotKey, Folder?>()
+            val pendingDeletes = LinkedHashSet<SnapshotKey>()
             for (operation in diskOperations) {
-                when (operation) {
-                    is DiskOperation.Write -> writeToDisk(operation.key, operation.folder)
-                    is DiskOperation.Delete -> deleteFile(operation.key)
-                    DiskOperation.Clear -> clearDisk()
+                var shouldClear = false
+                fun record(op: DiskOperation) {
+                    when (op) {
+                        is DiskOperation.Write -> {
+                            pendingDeletes.remove(op.key)
+                            pendingWrites[op.key] = op.folder
+                        }
+                        is DiskOperation.Delete -> {
+                            pendingWrites.remove(op.key)
+                            pendingDeletes.add(op.key)
+                        }
+                        DiskOperation.Clear -> {
+                            pendingWrites.clear()
+                            pendingDeletes.clear()
+                            shouldClear = true
+                        }
+                    }
+                }
+                record(operation)
+                // 合并队列中针对同一键的连续写入，避免扫描阶段背靠背重复序列化。
+                while (true) {
+                    val next = diskOperations.tryReceive().getOrNull() ?: break
+                    record(next)
+                }
+                if (shouldClear) {
+                    clearDisk()
+                }
+                if (pendingDeletes.isNotEmpty()) {
+                    pendingDeletes.forEach { key -> deleteFile(key) }
+                    pendingDeletes.clear()
+                }
+                if (pendingWrites.isNotEmpty()) {
+                    pendingWrites.forEach { (key, folder) -> writeToDisk(key, folder) }
+                    pendingWrites.clear()
                 }
             }
         }
@@ -61,8 +93,16 @@ class MediaPickerSnapshotCache(
         preferences: ApplicationPreferences,
         hasAllFilesAccess: Boolean,
     ): Folder? {
+        val key = buildKey(folderPath, preferences, hasAllFilesAccess)
+        synchronized(this) {
+            if (snapshots.containsKey(key)) return snapshots[key]
+        }
+        // 冷启动只按需加载当前请求对应的单份快照文件，不必等待全部 32 份反序列化。
+        if (!initialLoadCompleted.isCompleted) {
+            loadSingleFromDisk(key)?.let { return it }
+        }
         initialLoadCompleted.await()
-        return get(folderPath, preferences, hasAllFilesAccess)
+        return synchronized(this) { snapshots[key] }
     }
 
     @Synchronized
@@ -73,6 +113,7 @@ class MediaPickerSnapshotCache(
         hasAllFilesAccess: Boolean,
     ) {
         val key = buildKey(folderPath, preferences, hasAllFilesAccess)
+        if (snapshots.containsKey(key) && snapshots[key] == folder) return
         snapshots[key] = folder
         trimToMaxSize()
         diskOperations.trySend(DiskOperation.Write(key, folder))
@@ -99,6 +140,27 @@ class MediaPickerSnapshotCache(
         }
         if (evicted.isNotEmpty()) {
             evicted.forEach { diskOperations.trySend(DiskOperation.Delete(it)) }
+        }
+    }
+
+    private suspend fun loadSingleFromDisk(key: SnapshotKey): Folder? = withContext(ioDispatcher) {
+        val file = File(cacheDir, key.fileName())
+        if (!file.isFile) return@withContext null
+        try {
+            ObjectInputStream(file.inputStream().buffered()).use { stream ->
+                val entry = stream.readObject() as? SnapshotEntry ?: return@withContext null
+                if (entry.key != key) return@withContext null
+                synchronized(this@MediaPickerSnapshotCache) {
+                    if (!snapshots.containsKey(entry.key)) {
+                        snapshots[entry.key] = entry.folder
+                    }
+                    snapshots[entry.key]
+                }
+            }
+        } catch (e: Exception) {
+            Logger.error(TAG, "Failed to read snapshot ${file.name}", e)
+            file.delete()
+            null
         }
     }
 

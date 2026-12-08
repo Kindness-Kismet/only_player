@@ -101,7 +101,11 @@ fun MediaView(
             horizontalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             if (shouldShowHeaders && rootFolder.folderList.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(
+                    key = "header_folders",
+                    contentType = "section_header",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
                     ListSectionTitle(
                         text = stringResource(id = R.string.folders) + " (${rootFolder.folderList.size})",
                         contentPadding = PaddingValues(
@@ -115,6 +119,7 @@ fun MediaView(
             itemsIndexed(
                 items = rootFolder.folderList,
                 key = { _, folder -> folder.path },
+                contentType = { _, _ -> "folder" },
                 span = { _, _ -> GridItemSpan(geometry.folderSpan) },
             ) { index, folder ->
                 val isFolderSelected by remember { derivedStateOf { selectionManager.isFolderSelected(folder) } }
@@ -141,13 +146,21 @@ fun MediaView(
             }
 
             if (preferences.mediaViewMode == MediaViewMode.FOLDER_TREE && rootFolder.folderList.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(
+                    key = "spacer_folder_tree",
+                    contentType = "spacer",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
                     Spacer(modifier = Modifier.size(8.dp))
                 }
             }
 
             if (shouldShowHeaders && rootFolder.mediaList.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(
+                    key = "header_videos",
+                    contentType = "section_header",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
                     ListSectionTitle(
                         text = stringResource(id = R.string.videos) + " (${rootFolder.mediaList.size})",
                         contentPadding = PaddingValues(
@@ -162,6 +175,7 @@ fun MediaView(
             itemsIndexed(
                 items = rootFolder.mediaList,
                 key = { _, video -> video.uriString },
+                contentType = { _, _ -> "video" },
                 span = { _, _ -> GridItemSpan(geometry.videoSpan) },
             ) { index, video ->
                 val isVideoSelected by remember { derivedStateOf { selectionManager.isVideoSelected(video) } }
