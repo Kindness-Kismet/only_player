@@ -12,9 +12,22 @@ data class Folder(
 ) : Serializable {
 
     val mediaSize: Long = mediaList.sumOf { it.size } + folderList.sumOf { it.mediaSize }
-    val allMediaList: List<Video> = mediaList + folderList.flatMap { it.allMediaList }
-    val recentlyPlayedVideo: Video? = allMediaList.recentPlayed()
-    val firstVideo: Video? = allMediaList.firstOrNull()
+    val recentlyPlayedVideo: Video? = resolveRecentlyPlayedVideo(mediaList, folderList)
+    val firstVideo: Video? = mediaList.firstOrNull() ?: folderList.firstNotNullOfOrNull { it.firstVideo }
+
+    @Transient
+    @Volatile
+    private var cachedAllMediaList: List<Video>? = null
+
+    val allMediaList: List<Video>
+        get() {
+            if (folderList.isEmpty()) return mediaList
+            cachedAllMediaList?.let { return it }
+            val flattened = ArrayList<Video>(countAllMedia())
+            collectAllMediaInto(flattened)
+            cachedAllMediaList = flattened
+            return flattened
+        }
 
     fun isRecentlyPlayedVideo(video: Video?): Boolean {
         if (recentlyPlayedVideo == null) return false
@@ -22,7 +35,24 @@ data class Folder(
         return video.path == recentlyPlayedVideo.path
     }
 
+    private fun countAllMedia(): Int {
+        var total = mediaList.size
+        for (child in folderList) {
+            total += child.countAllMedia()
+        }
+        return total
+    }
+
+    private fun collectAllMediaInto(target: MutableList<Video>) {
+        target.addAll(mediaList)
+        for (child in folderList) {
+            child.collectAllMediaInto(target)
+        }
+    }
+
     companion object {
+        private const val serialVersionUID = 2L
+
         val rootFolder = Folder(
             name = "Root",
             path = "/",
@@ -34,6 +64,23 @@ data class Folder(
             path = "/storage/emulated/0/Movies/Sample",
             dateModified = 2000,
         )
+
+        private fun resolveRecentlyPlayedVideo(
+            mediaList: List<Video>,
+            folderList: List<Folder>,
+        ): Video? {
+            var latest = mediaList.recentPlayed()
+            var latestTime = latest?.lastPlayedAt?.time ?: Long.MIN_VALUE
+            for (child in folderList) {
+                val candidate = child.recentlyPlayedVideo ?: continue
+                val candidateTime = candidate.lastPlayedAt?.time ?: continue
+                if (latest == null || candidateTime > latestTime) {
+                    latest = candidate
+                    latestTime = candidateTime
+                }
+            }
+            return latest
+        }
     }
 }
 

@@ -272,7 +272,7 @@ suspend fun Context.convertToUTF8(uri: Uri, charset: Charset? = null): Uri = wit
             }
         }
     } catch (exception: Exception) {
-        exception.printStackTrace()
+        Logger.error("Context", "Failed to convert subtitle to UTF-8", exception)
         uri
     }
 }
@@ -287,18 +287,28 @@ private fun detectCharset(url: URL): Charset = url.openStream().use { inputStrea
 
 private fun detectCharsetFromStream(inputStream: InputStream): Charset {
     return BufferedInputStream(inputStream).use { bufferedStream ->
-        val maxBytes = 1024 * 100 // 100 KB 上限
-        val data = ByteArray(maxBytes)
-        val bytesRead = bufferedStream.read(data, 0, maxBytes)
-
-        if (bytesRead <= 0) {
-            return@use Charset.forName(StandardCharsets.UTF_8.name())
+        val maxBytes = 32 * 1024
+        val buffer = ByteArray(4096)
+        val detector = UniversalDetector(null)
+        var totalRead = 0
+        while (totalRead < maxBytes && !detector.isDone) {
+            val toRead = minOf(buffer.size, maxBytes - totalRead)
+            val bytesRead = bufferedStream.read(buffer, 0, toRead)
+            if (bytesRead <= 0) break
+            detector.handleData(buffer, 0, bytesRead)
+            totalRead += bytesRead
         }
 
-        UniversalDetector(null).run {
-            handleData(data, 0, data.size)
-            dataEnd()
-            Charset.forName(detectedCharset ?: StandardCharsets.UTF_8.name())
+        if (totalRead <= 0) {
+            return@use StandardCharsets.UTF_8
+        }
+
+        detector.dataEnd()
+        val detected = detector.detectedCharset
+        if (detected != null) {
+            runCatching { Charset.forName(detected) }.getOrDefault(StandardCharsets.UTF_8)
+        } else {
+            StandardCharsets.UTF_8
         }
     }
 }
