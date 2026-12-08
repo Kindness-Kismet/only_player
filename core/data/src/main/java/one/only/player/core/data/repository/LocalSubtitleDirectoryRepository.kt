@@ -45,6 +45,7 @@ class LocalSubtitleDirectoryRepository @Inject constructor(
     }
 
     override suspend fun status(): SubtitleDirectoryStatus = withContext(ioDispatcher) {
+        currentCoroutineContext().ensureActive()
         val uri = directoryUri() ?: return@withContext SubtitleDirectoryStatus(false, false)
         try {
             val permission = context.contentResolver.persistedUriPermissions.find { it.uri == uri }
@@ -56,6 +57,8 @@ class LocalSubtitleDirectoryRepository @Inject constructor(
                 canRead = permission?.isReadPermission == true && flags != null,
                 canWrite = permission?.isWritePermission == true && flags != null && flags and DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE != 0,
             )
+        } catch (exception: CancellationException) {
+            throw exception
         } catch (exception: Exception) {
             Logger.error(TAG, "Unable to inspect subtitle directory", exception)
             SubtitleDirectoryStatus(false, false)
@@ -69,7 +72,11 @@ class LocalSubtitleDirectoryRepository @Inject constructor(
         listChildren(tree).filter { it.name.substringAfterLast('.', "").isSubtitleExtension() && it.name.matchesSubtitleBase(baseName) }.map { it.uri }
     }
 
-    override suspend fun save(source: Uri, filename: String, conflict: SubtitleFileConflict): SubtitleDirectorySaveResult = writeMutex.withLock {
+    override suspend fun save(
+        source: Uri,
+        filename: String,
+        conflict: SubtitleFileConflict,
+    ): SubtitleDirectorySaveResult = writeMutex.withLock {
         accessDirectory {
             val tree = directoryUri() ?: throw IOException("Subtitle directory is not configured")
             val files = listChildren(tree)
@@ -121,7 +128,10 @@ class LocalSubtitleDirectoryRepository @Inject constructor(
         }
     }
 
-    private suspend fun copySubtitle(input: InputStream, output: OutputStream) {
+    private suspend fun copySubtitle(
+        input: InputStream,
+        output: OutputStream,
+    ) {
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
         while (true) {
             currentCoroutineContext().ensureActive()
@@ -161,7 +171,10 @@ class LocalSubtitleDirectoryRepository @Inject constructor(
         } ?: throw IOException("Unable to list subtitle directory")
     }
 
-    private fun uniqueName(filename: String, names: List<String>): String {
+    private fun uniqueName(
+        filename: String,
+        names: List<String>,
+    ): String {
         val base = filename.substringBeforeLast('.', filename)
         val extension = filename.substringAfterLast('.', "")
         var index = 2
@@ -173,7 +186,10 @@ class LocalSubtitleDirectoryRepository @Inject constructor(
         return candidate
     }
 
-    private data class SubtitleDocument(val name: String, val uri: Uri)
+    private data class SubtitleDocument(
+        val name: String,
+        val uri: Uri,
+    )
 
     private companion object {
         const val TAG = "LocalSubtitleDirectoryRepository"

@@ -63,7 +63,11 @@ private class SubtitleSampleView(context: android.content.Context) : View(contex
     private var selectedTypeface: Typeface? = null
     private var sampleText = ""
 
-    fun update(preferences: PlayerPreferences, typeface: Typeface?, text: String) {
+    fun update(
+        preferences: PlayerPreferences,
+        typeface: Typeface?,
+        text: String,
+    ) {
         this.preferences = preferences
         selectedTypeface = typeface
         sampleText = text

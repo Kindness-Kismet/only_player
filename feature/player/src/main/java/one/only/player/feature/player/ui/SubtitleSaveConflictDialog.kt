@@ -13,7 +13,10 @@ import one.only.player.feature.player.SubtitlePanelViewModel
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 
 @Composable
-internal fun SubtitleSaveConflictDialog(viewModel: SubtitlePanelViewModel, onChooseDirectory: () -> Unit) {
+internal fun SubtitleSaveConflictDialog(
+    viewModel: SubtitlePanelViewModel,
+    onChooseDirectory: () -> Unit,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val id = state.conflictingSubtitle ?: return
     AppDialog(

@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import one.only.player.core.data.repository.PreferencesRepository
 import one.only.player.core.data.repository.SubtitleDirectoryRepository
 import one.only.player.core.data.repository.SubtitleDirectorySaveResult
@@ -35,6 +37,7 @@ class SubtitlePanelViewModel @Inject constructor(
     private val exportRepository: SubtitleExportRepository,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
+    private val operationMutex = Mutex()
     val fonts = fontRepository.library
     private val internalState = MutableStateFlow(SubtitlePanelState())
     val state = internalState.asStateFlow()
@@ -51,7 +54,10 @@ class SubtitlePanelViewModel @Inject constructor(
         viewModelScope.launch { preferencesRepository.updatePlayerPreferences { it.withSubtitleLoadingFrom(preferences) } }
     }
 
-    fun selectFont(font: Font?, id: String?) = runOperation(R.string.subtitle_font_update_failed) {
+    fun selectFont(
+        font: Font?,
+        id: String?,
+    ) = runOperation(R.string.subtitle_font_update_failed) {
         fontRepository.selectFont(id)
         if (font != null) preferencesRepository.updatePlayerPreferences { it.copy(subtitleFont = font) }
     }
@@ -116,7 +122,11 @@ class SubtitlePanelViewModel @Inject constructor(
         }
     }
 
-    fun saveToDirectory(id: String, conflict: SubtitleFileConflict = SubtitleFileConflict.ASK, onChooseDirectory: () -> Unit) {
+    fun saveToDirectory(
+        id: String,
+        conflict: SubtitleFileConflict = SubtitleFileConflict.ASK,
+        onChooseDirectory: () -> Unit,
+    ) {
         if (internalState.value.isBusy) return
         if (preferencesRepository.playerPreferences.value.subtitleDirectory.uri == null) {
             savedState[PENDING_SAVE] = id
@@ -126,7 +136,10 @@ class SubtitlePanelViewModel @Inject constructor(
         runOperation(R.string.subtitle_save_failed) { saveToDirectoryNow(id, conflict) }
     }
 
-    fun rememberRemoval(mediaId: String, subtitleId: String) {
+    fun rememberRemoval(
+        mediaId: String,
+        subtitleId: String,
+    ) {
         internalState.update { it.copy(removedSubtitle = RemovedSubtitle(mediaId, subtitleId)) }
     }
 
@@ -140,10 +153,15 @@ class SubtitlePanelViewModel @Inject constructor(
 
     fun saveOnlineSubtitle(uri: Uri) {
         if (!preferencesRepository.playerPreferences.value.subtitleDirectory.shouldSaveOnlineSubtitles) return
-        runOperation(R.string.subtitle_save_failed) { saveToDirectoryNow(uri.toString(), SubtitleFileConflict.KEEP_BOTH) }
+        runOperation(R.string.subtitle_save_failed, shouldQueue = true) {
+            saveToDirectoryNow(uri.toString(), SubtitleFileConflict.KEEP_BOTH)
+        }
     }
 
-    private suspend fun saveToDirectoryNow(id: String, conflict: SubtitleFileConflict) {
+    private suspend fun saveToDirectoryNow(
+        id: String,
+        conflict: SubtitleFileConflict,
+    ) {
         val source = exportRepository.prepareExport(Uri.parse(id))
         when (directoryRepository.save(source.uri, source.filename, conflict)) {
             SubtitleDirectorySaveResult.Saved -> {
@@ -154,19 +172,30 @@ class SubtitlePanelViewModel @Inject constructor(
         }
     }
 
-    private fun runOperation(failureMessage: Int, action: suspend () -> Unit) {
-        if (internalState.value.isBusy) return
-        internalState.update { it.copy(isBusy = true) }
+    private fun runOperation(
+        failureMessage: Int,
+        shouldQueue: Boolean = false,
+        action: suspend () -> Unit,
+    ) {
+        if (internalState.value.isBusy && !shouldQueue) return
         viewModelScope.launch {
-            try {
-                action()
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (_: Exception) {
-                internalMessages.send(failureMessage)
-            } finally {
-                internalState.update { it.copy(isBusy = false) }
-            }
+            operationMutex.withLock { executeOperation(failureMessage, action) }
+        }
+    }
+
+    private suspend fun executeOperation(
+        failureMessage: Int,
+        action: suspend () -> Unit,
+    ) {
+        internalState.update { it.copy(isBusy = true) }
+        try {
+            action()
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Exception) {
+            internalMessages.send(failureMessage)
+        } finally {
+            internalState.update { it.copy(isBusy = false) }
         }
     }
 
@@ -183,4 +212,7 @@ data class SubtitlePanelState(
     val removedSubtitle: RemovedSubtitle? = null,
 )
 
-data class RemovedSubtitle(val mediaId: String, val subtitleId: String)
+data class RemovedSubtitle(
+    val mediaId: String,
+    val subtitleId: String,
+)

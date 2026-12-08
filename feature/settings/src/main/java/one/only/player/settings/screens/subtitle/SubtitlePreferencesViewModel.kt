@@ -58,7 +58,10 @@ class SubtitlePreferencesViewModel @Inject constructor(
         viewModelScope.launch { preferencesRepository.updatePlayerPreferences { it.withSubtitleLoadingFrom(preferences) } }
     }
 
-    fun selectFont(font: Font?, id: String?) = runOperation(R.string.subtitle_font_update_failed) {
+    fun selectFont(
+        font: Font?,
+        id: String?,
+    ) = runOperation(R.string.subtitle_font_update_failed) {
         subtitleFontRepository.selectFont(id)
         if (font != null) preferencesRepository.updatePlayerPreferences { it.copy(subtitleFont = font) }
     }
@@ -132,7 +135,11 @@ class SubtitlePreferencesViewModel @Inject constructor(
         internalState.update { it.copy(message = null) }
     }
 
-    private fun runOperation(failureMessage: Int, successMessage: Int? = null, action: suspend () -> Unit) {
+    private fun runOperation(
+        failureMessage: Int,
+        successMessage: Int? = null,
+        action: suspend () -> Unit,
+    ) {
         if (internalState.value.isBusy) return
         internalState.update { it.copy(isBusy = true) }
         viewModelScope.launch {

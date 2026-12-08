@@ -27,7 +27,11 @@ class JsonSubtitleClient @Inject constructor() {
         .followSslRedirects(false)
         .build()
 
-    suspend fun searchCustom(source: CustomSubtitleSource, query: String, languageCode: String?): List<OnlineSubtitleResult> {
+    suspend fun searchCustom(
+        source: CustomSubtitleSource,
+        query: String,
+        languageCode: String?,
+    ): List<OnlineSubtitleResult> {
         require(source.isValid()) { "Invalid custom subtitle source" }
         val url = source.endpoint.replace("{name}", URLEncoder.encode(query, Charsets.UTF_8.name()))
         val response = Json.parseToJsonElement(fetch(url).decodeToString())
@@ -80,7 +84,10 @@ class JsonSubtitleClient @Inject constructor() {
         else -> OnlineSubtitleLanguage.normalize(value)
     }
 
-    private fun matchesLanguage(actual: String, requested: String?): Boolean = requested == null ||
+    private fun matchesLanguage(
+        actual: String,
+        requested: String?,
+    ): Boolean = requested == null ||
         actual == requested ||
         (actual == OnlineSubtitleLanguage.BILINGUAL_CHINESE && requested in setOf(OnlineSubtitleLanguage.SIMPLIFIED_CHINESE, OnlineSubtitleLanguage.ENGLISH))
 

@@ -55,7 +55,12 @@ internal fun CustomSubtitleSourceForm(onAdd: (CustomSubtitleSource) -> Unit) {
 }
 
 @Composable
-private fun SourceField(id: String, label: Int, value: String, onChange: (String) -> Unit) {
+private fun SourceField(
+    id: String,
+    label: Int,
+    value: String,
+    onChange: (String) -> Unit,
+) {
     TextField(
         modifier = Modifier.fillMaxWidth().testTag("input_subtitle_source_$id"),
         value = value,

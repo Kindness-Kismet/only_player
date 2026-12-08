@@ -253,7 +253,11 @@ fun AddSubtitleContent(
 }
 
 @Composable
-fun SubtitleSyncContent(player: Player, tracksState: TracksState, onUnavailable: () -> Unit) {
+fun SubtitleSyncContent(
+    player: Player,
+    tracksState: TracksState,
+    onUnavailable: () -> Unit,
+) {
     val options = rememberSubtitleOptionsState(player)
     val selected = tracksState.tracks.withIndex().firstOrNull { it.value.isSelected }
     LaunchedEffect(selected) {

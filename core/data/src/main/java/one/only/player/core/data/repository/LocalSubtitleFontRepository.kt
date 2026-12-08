@@ -9,6 +9,8 @@ import android.util.AtomicFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.security.MessageDigest
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -77,22 +79,25 @@ class LocalSubtitleFontRepository @Inject constructor(
 
     override suspend fun importDirectory(uri: Uri) = accessLibrary {
         require(DocumentsContract.isTreeUri(uri)) { "Subtitle font directory must be a document tree" }
+        importFontsLocked(readDirectoryFonts(uri))
+    }
+
+    private fun readDirectoryFonts(uri: Uri): List<Uri> {
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri))
-        val fonts = context.contentResolver.query(
+        return context.contentResolver.query(
             children,
             arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME),
             null,
             null,
             null,
         )?.use { cursor ->
-            buildList<Uri> {
-                while (cursor.moveToNext()) {
-                    if (cursor.getString(1).substringAfterLast('.', "").lowercase() !in SUPPORTED_EXTENSIONS) continue
-                    add(DocumentsContract.buildDocumentUriUsingTree(uri, cursor.getString(0)))
-                }
+            val fonts = mutableListOf<Uri>()
+            while (cursor.moveToNext()) {
+                if (cursor.getString(1).substringAfterLast('.', "").lowercase() !in SUPPORTED_EXTENSIONS) continue
+                fonts += DocumentsContract.buildDocumentUriUsingTree(uri, cursor.getString(0))
             }
+            fonts
         } ?: throw IOException("Unable to read subtitle font directory")
-        importFontsLocked(fonts)
     }
 
     override suspend fun selectFont(id: String?) = accessLibrary {
@@ -118,19 +123,17 @@ class LocalSubtitleFontRepository @Inject constructor(
         fonts.forEach { deleteFontFile(it.id) }
     }
 
-    private suspend fun accessLibrary(action: suspend () -> Unit) {
-        writeMutex.withLock {
-            withContext(ioDispatcher) {
-                try {
-                    if (!hasLoadedLibrary) loadLibrary()
-                    action()
-                } catch (exception: CancellationException) {
-                    throw exception
-                } catch (exception: Exception) {
-                    Logger.error(TAG, "Subtitle font library operation failed", exception)
-                    throw exception
-                }
+    private suspend fun accessLibrary(action: suspend () -> Unit) = withContext(ioDispatcher) {
+        try {
+            writeMutex.withLock {
+                if (!hasLoadedLibrary) loadLibrary()
+                action()
             }
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            Logger.error(TAG, "Subtitle font library operation failed", exception)
+            throw exception
         }
     }
 
@@ -158,65 +161,72 @@ class LocalSubtitleFontRepository @Inject constructor(
         require(uris.isNotEmpty()) { "No subtitle fonts selected" }
         val current = libraryInternal.value
         val imported = current.fonts.associateByTo(linkedMapOf()) { it.id }
-        var selectedId = current.selectedId
-        var supportedCount = 0
-        context.externalSubtitleFontFilesDir.mkdirs()
         val createdFiles = mutableListOf<File>()
         try {
-            for (uri in uris) {
-                currentCoroutineContext().ensureActive()
-                val name = resolveDisplayName(uri)
-                val extension = name.substringAfterLast('.', "").lowercase()
-                if (extension !in SUPPORTED_EXTENSIONS) continue
-                val temporary = File.createTempFile("font-", ".tmp", context.externalSubtitleFontDir)
-                try {
-                    context.contentResolver.openInputStream(uri)?.use { input ->
-                        temporary.outputStream().use { output ->
-                            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                            var size = 0L
-                            while (true) {
-                                currentCoroutineContext().ensureActive()
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                size += count
-                                require(size <= MAX_FONT_BYTES) { "Subtitle font exceeds the size limit" }
-                                output.write(buffer, 0, count)
-                            }
-                        }
-                    } ?: throw IOException("Unable to read subtitle font")
-                    subtitleFontFileValidator.validate(temporary)
-                    val digest = MessageDigest.getInstance("SHA-256")
-                    temporary.inputStream().use { input ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            digest.update(buffer, 0, count)
-                        }
-                    }
-                    val hash = digest.digest().joinToString("") { "%02x".format(it) }
-                    val id = imported.keys.firstOrNull { it.substringBeforeLast('.') == hash } ?: "$hash.$extension"
-                    if (id !in imported) {
-                        val target = File(context.externalSubtitleFontFilesDir, id)
-                        if (!target.exists()) {
-                            check(temporary.renameTo(target)) { "Unable to store subtitle font" }
-                            createdFiles += target
-                        }
-                        imported[id] = SubtitleFontInfo(id, name)
-                    }
-                    selectedId = id
-                    supportedCount++
-                } finally {
-                    temporary.delete()
-                }
-            }
-            require(supportedCount > 0) { "No supported subtitle fonts selected" }
+            val selectedId = uris.mapNotNull { uri -> importFont(uri, imported, createdFiles) }.lastOrNull()
+                ?: throw IllegalArgumentException("No supported subtitle fonts selected")
             saveLibrary(SubtitleFontLibrary(imported.values.toList(), selectedId))
         } catch (exception: Exception) {
             createdFiles.forEach { file ->
                 if (!file.delete()) Logger.error(TAG, "Unable to clean up uncommitted subtitle font")
             }
             throw exception
+        }
+    }
+
+    private suspend fun importFont(
+        uri: Uri,
+        imported: MutableMap<String, SubtitleFontInfo>,
+        createdFiles: MutableList<File>,
+    ): String? {
+        currentCoroutineContext().ensureActive()
+        val name = resolveDisplayName(uri)
+        val extension = name.substringAfterLast('.', "").lowercase()
+        if (extension !in SUPPORTED_EXTENSIONS) return null
+        val temporary = File.createTempFile("font-", ".tmp", context.externalSubtitleFontDir)
+        try {
+            val hash = copyAndHashFont(uri, temporary)
+            subtitleFontFileValidator.validate(temporary)
+            val id = imported.keys.firstOrNull { it.substringBeforeLast('.') == hash } ?: "$hash.$extension"
+            if (id in imported) return id
+            val target = File(context.externalSubtitleFontFilesDir, id)
+            if (!target.exists()) {
+                check(temporary.renameTo(target)) { "Unable to store subtitle font" }
+                createdFiles += target
+            }
+            imported[id] = SubtitleFontInfo(id, name)
+            return id
+        } finally {
+            if (temporary.exists() && !temporary.delete()) Logger.error(TAG, "Unable to remove staged subtitle font")
+        }
+    }
+
+    private suspend fun copyAndHashFont(
+        uri: Uri,
+        destination: File,
+    ): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            destination.outputStream().use { output -> copyFontBytes(input, output, digest) }
+        } ?: throw IOException("Unable to read subtitle font")
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private suspend fun copyFontBytes(
+        input: InputStream,
+        output: OutputStream,
+        digest: MessageDigest,
+    ) {
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var size = 0L
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val count = input.read(buffer)
+            if (count < 0) return
+            size += count
+            require(size <= MAX_FONT_BYTES) { "Subtitle font exceeds the size limit" }
+            digest.update(buffer, 0, count)
+            output.write(buffer, 0, count)
         }
     }
 
@@ -248,7 +258,10 @@ class LocalSubtitleFontRepository @Inject constructor(
         publishLibrary(library, source)
     }
 
-    private fun publishLibrary(library: SubtitleFontLibrary, source: ExternalSubtitleFontSource? = fontSource(library)) {
+    private fun publishLibrary(
+        library: SubtitleFontLibrary,
+        source: ExternalSubtitleFontSource? = fontSource(library),
+    ) {
         libraryInternal.value = library
         stateInternal.value = ExternalSubtitleFontState(library.fonts.isNotEmpty(), library.selectedFont?.name.orEmpty())
         sourceInternal.value = source
