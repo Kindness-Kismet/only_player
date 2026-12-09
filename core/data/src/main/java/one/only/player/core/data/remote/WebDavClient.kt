@@ -12,12 +12,16 @@ import java.time.format.DateTimeParseException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import one.only.player.core.common.Dispatcher
+import one.only.player.core.common.DispatcherType
 import one.only.player.core.model.RemoteFile
 import one.only.player.core.model.RemoteServer
 import one.only.player.core.model.ServerProtocol
@@ -25,7 +29,9 @@ import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 
 @Singleton
-class WebDavClient @Inject constructor() {
+class WebDavClient @Inject constructor(
+    @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
+) {
 
     private val browseMutex = Mutex()
     private val directoryCache = LinkedHashMap<DirectoryCacheKey, DirectoryCacheEntry>()
@@ -60,7 +66,7 @@ class WebDavClient @Inject constructor() {
         server: RemoteServer,
         directoryPath: String,
         forceRefresh: Boolean,
-    ): List<RemoteFile> {
+    ): List<RemoteFile> = withContext(ioDispatcher) {
         if (server.protocol != ServerProtocol.WEBDAV) {
             error("WebDavClient only supports WEBDAV protocol")
         }
@@ -76,37 +82,37 @@ class WebDavClient @Inject constructor() {
             directoryPath = normalizedPath,
         )
 
-        return browseMutex.withLock {
+        val (cachedFiles, client) = browseMutex.withLock {
             if (forceRefresh) {
                 directoryCache.remove(cacheKey)
             }
-
-            val cachedFiles = directoryCache[cacheKey]
+            val cached = directoryCache[cacheKey]
                 ?.takeIf { !forceRefresh && it.isFresh() }
                 ?.files
-
-            if (cachedFiles != null) {
-                cachedFiles
-            } else {
-                val files = requestDirectory(
-                    server = server,
-                    baseUrl = baseUrl,
-                    normalizedPath = normalizedPath,
-                )
-                cacheDirectory(cacheKey, files)
-                files
-            }
+            cached to getHttpClient(server)
         }
+        if (cachedFiles != null) return@withContext cachedFiles
+
+        val files = requestDirectory(
+            client = client,
+            server = server,
+            baseUrl = baseUrl,
+            normalizedPath = normalizedPath,
+        )
+        browseMutex.withLock {
+            cacheDirectory(cacheKey, files)
+        }
+        files
     }
 
     private fun requestDirectory(
+        client: OkHttpClient,
         server: RemoteServer,
         baseUrl: String,
         normalizedPath: String,
     ): List<RemoteFile> {
         val url = "$baseUrl$normalizedPath"
 
-        val client = getHttpClient(server)
         val requestBody = PROPFIND_BODY.toRequestBody("application/xml; charset=utf-8".toMediaType())
         val requestBuilder = Request.Builder()
             .url(url)

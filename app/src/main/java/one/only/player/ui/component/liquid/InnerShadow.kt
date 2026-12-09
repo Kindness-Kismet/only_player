@@ -99,9 +99,11 @@ private class InnerShadowNode(
         drawContent()
 
         val shadow = shadow() ?: return
+        if (shadow.alpha <= 0f) return
         val layer = shadowLayer ?: return
 
         val radius = shadow.radius.toPx()
+        if (radius <= 0f) return
         val offsetX = shadow.offset.x.toPx()
         val offsetY = shadow.offset.y.toPx()
 

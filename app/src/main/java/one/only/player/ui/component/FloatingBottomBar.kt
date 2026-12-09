@@ -78,6 +78,7 @@ import top.yukonga.miuix.kmp.material.EdgeLightSource
 import top.yukonga.miuix.kmp.material.EdgePeak
 import top.yukonga.miuix.kmp.material.EdgeStroke
 import top.yukonga.miuix.kmp.material.edgeStroke
+import top.yukonga.miuix.kmp.material.sensor.DeviceTilt
 import top.yukonga.miuix.kmp.material.sensor.rememberDeviceTilt
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -97,34 +98,28 @@ private const val LIGHT_REF_X = 0.5f
 private const val LIGHT_REF_Y = 0.7f
 private const val GRAVITY_DIR_THRESHOLD_SQ = 0.01f // |g_xy| > 0.1, ≈ 6° 倾斜
 
-// 让 dualPeak 高光的主光源跟随重力方向，并叠加额外的 UV 顺时针偏移
-@Composable
-private fun rememberGravityRotatedHighlight(
+// 在绘制阶段按重力方向旋转高光，避免传感器高频变化触发整个底栏重组。
+private fun rotateHighlightForTilt(
+    tilt: DeviceTilt,
     base: EdgeStroke,
     extraDegrees: Float = 0f,
 ): EdgeStroke {
-    val tilt by rememberDeviceTilt()
-    val rotatedPrimary = remember(tilt, base.primary, extraDegrees) {
-        val basePrimary = base.primary
-        val gx = tilt.gravityX
-        val gy = tilt.gravityY
-        val gMagSq = gx * gx + gy * gy
-        val (lx0, ly0) = if (gMagSq > GRAVITY_DIR_THRESHOLD_SQ) {
-            val invMag = 1f / sqrt(gMagSq)
-            (gx * invMag) to (gy * invMag)
-        } else {
-            0f to -1f
-        }
-        val rad = extraDegrees * PI / 180.0
-        val c = cos(rad).toFloat()
-        val s = sin(rad).toFloat()
-        val lx = c * lx0 - s * ly0
-        val ly = s * lx0 + c * ly0
-        basePrimary.copy(x = LIGHT_REF_X + lx, y = LIGHT_REF_Y + ly)
+    val basePrimary = base.primary
+    val gx = tilt.gravityX
+    val gy = tilt.gravityY
+    val gMagSq = gx * gx + gy * gy
+    val (lx0, ly0) = if (gMagSq > GRAVITY_DIR_THRESHOLD_SQ) {
+        val invMag = 1f / sqrt(gMagSq)
+        (gx * invMag) to (gy * invMag)
+    } else {
+        0f to -1f
     }
-    return remember(base, rotatedPrimary) {
-        base.copy(primary = rotatedPrimary)
-    }
+    val rad = extraDegrees * PI / 180.0
+    val c = cos(rad).toFloat()
+    val s = sin(rad).toFloat()
+    val lx = c * lx0 - s * ly0
+    val ly = s * lx0 + c * ly0
+    return base.copy(primary = basePrimary.copy(x = LIGHT_REF_X + lx, y = LIGHT_REF_Y + ly))
 }
 
 @Composable
@@ -193,7 +188,8 @@ fun FloatingBottomBar(
         }
     }
 
-    var currentIndex by remember(selectedIndex) { mutableIntStateOf(selectedIndex()) }
+    val externalSelectedIndex = selectedIndex()
+    var currentIndex by remember { mutableIntStateOf(externalSelectedIndex) }
 
     class DampedDragAnimationHolder {
         var instance: DampedDragAnimation? = null
@@ -246,17 +242,26 @@ fun FloatingBottomBar(
         ).also { holder.instance = it }
     }
 
-    LaunchedEffect(selectedIndex()) {
-        dampedDragAnimation.animateToValue(selectedIndex().toFloat())
+    LaunchedEffect(externalSelectedIndex) {
+        currentIndex = externalSelectedIndex
+        val target = externalSelectedIndex.toFloat()
+        if (dampedDragAnimation.targetValue != target) {
+            dampedDragAnimation.animateToValue(target)
+        }
     }
     LaunchedEffect(dampedDragAnimation) {
         snapshotFlow { currentIndex }.drop(1).collectLatest { index ->
-            dampedDragAnimation.animateToValue(index.toFloat())
-            onSelected(index)
+            val target = index.toFloat()
+            if (dampedDragAnimation.targetValue != target) {
+                dampedDragAnimation.animateToValue(target)
+            }
+            if (index != selectedIndex()) {
+                onSelected(index)
+            }
         }
     }
 
-    val interactiveHighlight = remember(animationScope, tabWidthPx) {
+    val interactiveHighlight = remember(animationScope, isLtr) {
         InteractiveHighlight(
             animationScope = animationScope,
             position = { size, _ ->
@@ -272,8 +277,7 @@ fun FloatingBottomBar(
         )
     }
 
-    val baseHighlight = rememberGravityRotatedHighlight(iosIndicatorSpecular, extraDegrees = -45f)
-    val pillHighlight = rememberGravityRotatedHighlight(iosIndicatorSpecular, extraDegrees = 90f)
+    val tiltState = if (isBlurEnabled) rememberDeviceTilt() else null
 
     val combinedBackdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop)
 
@@ -322,7 +326,18 @@ fun FloatingBottomBar(
                                 scaleY = s
                             },
                             onDrawSurface = { drawRect(containerColor) },
-                        ).edgeStroke(shape = pillShape, stroke = baseHighlight, alpha = 0.75f)
+                        ).edgeStroke(
+                            shape = pillShape,
+                            stroke = {
+                                val currentTilt = tiltState?.value
+                                if (currentTilt != null) {
+                                    rotateHighlightForTilt(currentTilt, iosIndicatorSpecular, extraDegrees = -45f)
+                                } else {
+                                    iosIndicatorSpecular
+                                }
+                            },
+                            alpha = { 0.75f },
+                        )
                     } else {
                         Modifier.background(containerColor, pillShape)
                     },
@@ -411,15 +426,27 @@ fun FloatingBottomBar(
                         )
                         .edgeStroke(
                             shape = pillShape,
-                            stroke = { pillHighlight },
+                            stroke = {
+                                val currentTilt = tiltState?.value
+                                if (currentTilt != null) {
+                                    rotateHighlightForTilt(currentTilt, iosIndicatorSpecular, extraDegrees = 90f)
+                                } else {
+                                    iosIndicatorSpecular
+                                }
+                            },
                             alpha = { dampedDragAnimation.pressProgress },
                         )
                         .innerShadow(shape = pillShape) {
-                            InnerShadow(
-                                radius = 8.dp * dampedDragAnimation.pressProgress,
-                                color = Color.Black.copy(alpha = 0.15f),
-                                alpha = dampedDragAnimation.pressProgress,
-                            )
+                            val progress = dampedDragAnimation.pressProgress
+                            if (progress <= 0f) {
+                                null
+                            } else {
+                                InnerShadow(
+                                    radius = 8.dp * progress,
+                                    color = Color.Black.copy(alpha = 0.15f),
+                                    alpha = progress,
+                                )
+                            }
                         }
                         .height(56.dp)
                         .width(tabWidthDp),

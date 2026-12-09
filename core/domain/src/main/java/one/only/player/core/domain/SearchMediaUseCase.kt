@@ -4,11 +4,15 @@ import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import one.only.player.core.common.Dispatcher
 import one.only.player.core.common.DispatcherType
+import one.only.player.core.data.repository.MediaRepository
+import one.only.player.core.data.repository.PreferencesRepository
 import one.only.player.core.model.Folder
+import one.only.player.core.model.StoragePath
 import one.only.player.core.model.Video
 
 data class SearchResults(
@@ -28,8 +32,8 @@ fun SearchResults.asRootFolder(): Folder = Folder.rootFolder.copy(
 )
 
 class SearchMediaUseCase @Inject constructor(
-    private val getSortedVideosUseCase: GetSortedVideosUseCase,
-    private val getSortedFoldersUseCase: GetSortedFoldersUseCase,
+    private val mediaRepository: MediaRepository,
+    private val preferencesRepository: PreferencesRepository,
     @Dispatcher(DispatcherType.Default) private val defaultDispatcher: CoroutineDispatcher,
 ) {
 
@@ -40,57 +44,107 @@ class SearchMediaUseCase @Inject constructor(
         }
 
         return combine(
-            getSortedVideosUseCase(),
-            getSortedFoldersUseCase(),
-        ) { videos, folders ->
-            val searchMatcher = SearchMatcher(normalizedQuery)
-
-            val scoredFolders = folders.mapNotNull { folder ->
-                val score = searchMatcher.calculateScore(folder.name, folder.path)
-                if (score > 0) folder to score else null
-            }.sortedByDescending { it.second }.map { it.first }
-
-            val scoredVideos = videos.mapNotNull { video ->
-                val score = searchMatcher.calculateScore(video.nameWithExtension, video.path)
-                if (score > 0) video to score else null
-            }.sortedByDescending { it.second }.map { it.first }
-
-            SearchResults(
-                folders = scoredFolders,
-                videos = scoredVideos,
+            mediaRepository.getFoldersFlow(),
+            preferencesRepository.applicationPreferences.distinctUntilChangedBy {
+                it.excludeFolders to it.isRecycleBinEnabled
+            },
+        ) { folders, preferences ->
+            searchInFolders(
+                folders = folders,
+                isRecycleBinEnabled = preferences.isRecycleBinEnabled,
+                isPathExcluded = if (preferences.excludeFolders.isEmpty()) {
+                    null
+                } else {
+                    { path -> preferences.isPathExcluded(StoragePath.of(path)) }
+                },
+                query = normalizedQuery,
             )
         }.flowOn(defaultDispatcher)
     }
-}
 
-private class SearchMatcher(query: String) {
-    private val queryLower = query.lowercase()
-    private val queryWords = query.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
+    operator fun invoke(queryFlow: Flow<String>): Flow<SearchResults> = combine(
+        queryFlow,
+        mediaRepository.getFoldersFlow(),
+        preferencesRepository.applicationPreferences.distinctUntilChangedBy {
+            it.excludeFolders to it.isRecycleBinEnabled
+        },
+    ) { query, folders, preferences ->
+        val normalizedQuery = query.trim()
+        if (normalizedQuery.isBlank()) {
+            SearchResults()
+        } else {
+            searchInFolders(
+                folders = folders,
+                isRecycleBinEnabled = preferences.isRecycleBinEnabled,
+                isPathExcluded = if (preferences.excludeFolders.isEmpty()) {
+                    null
+                } else {
+                    { path -> preferences.isPathExcluded(StoragePath.of(path)) }
+                },
+                query = normalizedQuery,
+            )
+        }
+    }.flowOn(defaultDispatcher)
 
-    private val wordsInOrderPattern: Regex? = if (queryWords.size > 1) {
-        Regex(queryWords.joinToString(".*") { Regex.escape(it) }, RegexOption.IGNORE_CASE)
-    } else {
-        null
-    }
+    private fun searchInFolders(
+        folders: List<Folder>,
+        isRecycleBinEnabled: Boolean,
+        isPathExcluded: ((String) -> Boolean)?,
+        query: String,
+    ): SearchResults {
+        val searchMatcher = SearchMatcher(query)
+        val scoredFolders = ArrayList<Pair<Folder, Int>>()
+        val scoredVideos = ArrayList<Pair<Video, Int>>()
 
-    fun calculateScore(vararg texts: String): Int {
-        var bestScore = 0
+        for (folder in folders) {
+            if (isPathExcluded != null && isPathExcluded(folder.path)) continue
 
-        for (text in texts) {
-            val textLower = text.lowercase()
-            val score = calculateTextScore(textLower)
-            if (score > bestScore) {
-                bestScore = score
+            val visibleMedia = if (isRecycleBinEnabled) {
+                folder.mediaList.filterNot { it.isInRecycleBin }
+            } else {
+                folder.mediaList
+            }
+            if (visibleMedia.isEmpty()) continue
+
+            val folderScore = searchMatcher.calculateScore(folder.name, folder.path)
+            if (folderScore > 0) {
+                val visibleFolder = if (visibleMedia === folder.mediaList) folder else folder.copy(mediaList = visibleMedia)
+                scoredFolders.add(visibleFolder to folderScore)
+            }
+
+            for (video in visibleMedia) {
+                val videoScore = searchMatcher.calculateScore(video.nameWithExtension, video.path)
+                if (videoScore > 0) {
+                    scoredVideos.add(video to videoScore)
+                }
             }
         }
 
-        return bestScore
+        scoredFolders.sortByDescending { it.second }
+        scoredVideos.sortByDescending { it.second }
+
+        return SearchResults(
+            folders = scoredFolders.map { it.first },
+            videos = scoredVideos.map { it.first },
+        )
+    }
+}
+
+internal class SearchMatcher(query: String) {
+    private val queryLower = query.lowercase()
+    private val queryWords = splitWords(queryLower)
+
+    fun calculateScore(first: String, second: String): Int {
+        val firstScore = calculateTextScore(first.lowercase())
+        val secondScore = calculateTextScore(second.lowercase())
+        return maxOf(firstScore, secondScore)
     }
 
     private fun calculateTextScore(textLower: String): Int {
-        if (textLower.contains(queryLower)) {
-            val wordBoundaryBonus = if (isWordBoundaryMatch(textLower, queryLower)) 50 else 0
-            val startBonus = if (textLower.startsWith(queryLower)) 30 else 0
+        val exactIndex = textLower.indexOf(queryLower)
+        if (exactIndex >= 0) {
+            val wordBoundaryBonus = if (isWordBoundaryAt(textLower, exactIndex)) 50 else 0
+            val startBonus = if (exactIndex == 0) 30 else 0
             return 1000 + wordBoundaryBonus + startBonus
         }
 
@@ -98,30 +152,56 @@ private class SearchMatcher(query: String) {
             return 0
         }
 
-        wordsInOrderPattern?.let { pattern ->
-            if (pattern.containsMatchIn(textLower)) {
-                return 500
+        if (matchesWordsInOrder(textLower)) {
+            return 500
+        }
+
+        var boundaryMatches = 0
+        for (word in queryWords) {
+            val index = textLower.indexOf(word)
+            if (index < 0) return 0
+            if (isWordBoundaryAt(textLower, index)) {
+                boundaryMatches++
             }
         }
+        return 200 + (boundaryMatches * 20)
+    }
 
-        val allWordsPresent = queryWords.all { word -> textLower.contains(word) }
-        if (allWordsPresent) {
-            val boundaryMatches = queryWords.count { word -> isWordBoundaryMatch(textLower, word) }
-            return 200 + (boundaryMatches * 20)
+    private fun matchesWordsInOrder(textLower: String): Boolean {
+        var searchFrom = 0
+        for (word in queryWords) {
+            val matchIndex = textLower.indexOf(word, startIndex = searchFrom)
+            if (matchIndex < 0) return false
+            searchFrom = matchIndex + word.length
         }
-
-        return 0
+        return true
     }
 
-    private fun isWordBoundaryMatch(text: String, query: String): Boolean {
-        val index = text.indexOf(query)
-        if (index == -1) return false
+    private fun isWordBoundaryAt(text: String, index: Int): Boolean = index == 0 || text[index - 1].isWordBoundary()
 
-        val isAtStart = index == 0
-        val isPrecededByBoundary = index > 0 && text[index - 1].isWordBoundary()
-
-        return isAtStart || isPrecededByBoundary
+    private fun Char.isWordBoundary(): Boolean = when (this) {
+        ' ', '_', '-', '.', '/', '\\', '[', ']', '(', ')' -> true
+        else -> false
     }
 
-    private fun Char.isWordBoundary(): Boolean = this in listOf(' ', '_', '-', '.', '/', '\\', '[', ']', '(', ')')
+    private companion object {
+        fun splitWords(source: String): List<String> {
+            val words = ArrayList<String>(4)
+            var wordStart = -1
+            for (index in source.indices) {
+                if (source[index].isWhitespace()) {
+                    if (wordStart >= 0) {
+                        words.add(source.substring(wordStart, index))
+                        wordStart = -1
+                    }
+                } else if (wordStart < 0) {
+                    wordStart = index
+                }
+            }
+            if (wordStart >= 0) {
+                words.add(source.substring(wordStart))
+            }
+            return words
+        }
+    }
 }

@@ -37,11 +37,14 @@ fun OnlyPlayerTheme(
 
     val context = LocalContext.current
     MiuixTheme(controller = miuixController) {
+        val miuixColorScheme = MiuixTheme.colorScheme
         // Material3 组件跟随同一套 Miuix 色板，避免迁移期出现两套配色。
-        val materialScheme = if (shouldUseMonet) {
-            if (shouldUseDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        } else {
-            MiuixTheme.colorScheme.toMaterialColorScheme(shouldUseDarkTheme)
+        val materialScheme = remember(shouldUseMonet, shouldUseDarkTheme, context, miuixColorScheme) {
+            if (shouldUseMonet) {
+                if (shouldUseDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            } else {
+                miuixColorScheme.toMaterialColorScheme(shouldUseDarkTheme)
+            }
         }
         MaterialTheme(
             colorScheme = materialScheme,

@@ -38,12 +38,16 @@ fun AppScaffold(
 ) {
     val shouldBlur = LocalTopBarBlur.current && isRuntimeShaderSupported()
     val surfaceColor = MiuixTheme.colorScheme.surface
-    val backdrop = rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        drawContent()
+    val backdrop = if (shouldBlur) {
+        rememberLayerBackdrop {
+            drawRect(surfaceColor)
+            drawContent()
+        }
+    } else {
+        null
     }
     // 切换模糊时保持组合结构，保留页面滚动与输入状态。
-    CompositionLocalProvider(LocalTopBarBackdrop provides backdrop.takeIf { shouldBlur }) {
+    CompositionLocalProvider(LocalTopBarBackdrop provides backdrop) {
         Scaffold(
             modifier = modifier,
             topBar = topBar,
@@ -53,7 +57,7 @@ fun AppScaffold(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (shouldBlur) Modifier.layerBackdrop(backdrop) else Modifier),
+                    .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
             ) {
                 content(innerPadding)
             }

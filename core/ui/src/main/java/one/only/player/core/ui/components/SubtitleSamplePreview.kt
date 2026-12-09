@@ -58,10 +58,15 @@ fun SubtitleSamplePreview(
 }
 
 private class SubtitleSampleView(context: android.content.Context) : View(context) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val captioningManager = context.getSystemService(android.content.Context.CAPTIONING_SERVICE) as CaptioningManager
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+    }
     private var preferences = PlayerPreferences()
     private var selectedTypeface: Typeface? = null
     private var sampleText = ""
+    private var cachedTypeface: Typeface = Typeface.DEFAULT
+    private var measuredHalfTextWidth = 0f
 
     fun update(
         preferences: PlayerPreferences,
@@ -71,18 +76,11 @@ private class SubtitleSampleView(context: android.content.Context) : View(contex
         this.preferences = preferences
         selectedTypeface = typeface
         sampleText = text
-        invalidate()
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        val system = (context.getSystemService(android.content.Context.CAPTIONING_SERVICE) as CaptioningManager).userStyle
-        val useSystem = preferences.shouldUseSystemCaptionStyle
-        paint.typeface = if (useSystem) {
-            system.typeface ?: Typeface.DEFAULT
+        cachedTypeface = if (preferences.shouldUseSystemCaptionStyle) {
+            captioningManager.userStyle.typeface ?: Typeface.DEFAULT
         } else {
             Typeface.create(
-                selectedTypeface ?: when (preferences.subtitleFont) {
+                typeface ?: when (preferences.subtitleFont) {
                     Font.DEFAULT -> Typeface.DEFAULT
                     Font.SANS_SERIF -> Typeface.SANS_SERIF
                     Font.SERIF -> Typeface.SERIF
@@ -91,22 +89,38 @@ private class SubtitleSampleView(context: android.content.Context) : View(contex
                 if (preferences.shouldUseBoldSubtitleText) Typeface.BOLD else Typeface.NORMAL,
             )
         }
+        paint.typeface = cachedTypeface
         paint.textSize = preferences.subtitleTextSize * resources.displayMetrics.scaledDensity
-        paint.textAlign = Paint.Align.CENTER
+        measuredHalfTextWidth = paint.measureText(sampleText) / 2f
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val useSystem = preferences.shouldUseSystemCaptionStyle
+        val systemStyle = if (useSystem) captioningManager.userStyle else null
+        paint.typeface = cachedTypeface
         paint.style = Paint.Style.FILL
         val x = width / 2f
         val y = height * 0.65f - (paint.ascent() + paint.descent()) / 2
         val background = if (useSystem) {
-            system.backgroundColor
+            systemStyle?.backgroundColor ?: android.graphics.Color.TRANSPARENT
         } else if (preferences.shouldShowSubtitleBackground) {
             android.graphics.Color.BLACK
         } else {
             android.graphics.Color.TRANSPARENT
         }
         paint.color = background
-        canvas.drawRect(x - paint.measureText(sampleText) / 2 - 4, y + paint.ascent(), x + paint.measureText(sampleText) / 2 + 4, y + paint.descent(), paint)
-        val hasOutline = !useSystem && preferences.subtitleEdgeStyle in setOf(SubtitleEdgeStyle.OUTLINE, SubtitleEdgeStyle.OUTLINE_AND_DROP_SHADOW)
-        val hasShadow = !useSystem && preferences.subtitleEdgeStyle in setOf(SubtitleEdgeStyle.DROP_SHADOW, SubtitleEdgeStyle.OUTLINE_AND_DROP_SHADOW)
+        canvas.drawRect(
+            x - measuredHalfTextWidth - 4f,
+            y + paint.ascent(),
+            x + measuredHalfTextWidth + 4f,
+            y + paint.descent(),
+            paint,
+        )
+        val edgeStyle = preferences.subtitleEdgeStyle
+        val hasOutline = !useSystem && (edgeStyle == SubtitleEdgeStyle.OUTLINE || edgeStyle == SubtitleEdgeStyle.OUTLINE_AND_DROP_SHADOW)
+        val hasShadow = !useSystem && (edgeStyle == SubtitleEdgeStyle.DROP_SHADOW || edgeStyle == SubtitleEdgeStyle.OUTLINE_AND_DROP_SHADOW)
         paint.clearShadowLayer()
         if (hasShadow) paint.setShadowLayer(preferences.subtitleShadowStrength, 0f, 2f, android.graphics.Color.BLACK)
         if (hasOutline) {
@@ -117,7 +131,7 @@ private class SubtitleSampleView(context: android.content.Context) : View(contex
         }
         paint.style = Paint.Style.FILL
         paint.color = if (useSystem) {
-            system.foregroundColor
+            systemStyle?.foregroundColor ?: android.graphics.Color.WHITE
         } else {
             when (preferences.subtitleColor) {
                 SubtitleColor.WHITE -> android.graphics.Color.WHITE

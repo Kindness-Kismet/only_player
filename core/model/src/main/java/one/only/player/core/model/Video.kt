@@ -46,4 +46,15 @@ data class Video(
     }
 }
 
-fun List<Video>.recentPlayed(): Video? = filter { it.lastPlayedAt != null }.sortedByDescending { it.lastPlayedAt?.time }.firstOrNull()
+fun List<Video>.recentPlayed(): Video? {
+    var latest: Video? = null
+    var latestTime = Long.MIN_VALUE
+    for (video in this) {
+        val playedTime = video.lastPlayedAt?.time ?: continue
+        if (latest == null || playedTime > latestTime) {
+            latest = video
+            latestTime = playedTime
+        }
+    }
+    return latest
+}

@@ -50,6 +50,7 @@ class CloudBrowseViewModel @Inject constructor(
     private val remoteMediaResolver: RemoteMediaResolver,
     private val remoteMediaInfoReader: RemoteMediaInfoReader,
     @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
+    @Dispatcher(DispatcherType.Default) private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
     private val serverId: Long = savedStateHandle["serverId"] ?: 0L
@@ -66,7 +67,7 @@ class CloudBrowseViewModel @Inject constructor(
     private var hasStarted = false
 
     init {
-        viewModelScope.launch {
+        viewModelScope.launch(defaultDispatcher) {
             preferencesRepository.applicationPreferences.collect { preferences ->
                 _uiState.update { currentState ->
                     val previousSettings = currentState.preferences.cloudQuickSettings(currentState.server?.id).resolveQuickSettings(currentState.settingsDirectoryPath)

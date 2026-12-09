@@ -248,6 +248,7 @@ class PlayerService : MediaSessionService() {
     private val customCommands = CustomCommands.asSessionCommands()
 
     private var isMediaItemReady = false
+    private var lastReadyRecordedMediaId: String? = null
 
     private val audioEffectsCoordinator = AudioEffectsCoordinator()
     private val videoEffectsCoordinator = VideoEffectsCoordinator(
@@ -378,6 +379,7 @@ class PlayerService : MediaSessionService() {
             }
             preciseSeekCoordinator.resetForMediaItem(mediaItem?.mediaId)
             isMediaItemReady = false
+            lastReadyRecordedMediaId = null
             externalSubtitleLoadJob?.cancel()
             isPendingExternalSubAutoSelect = false
             appliedSubtitleCalibrationKey = null
@@ -386,6 +388,7 @@ class PlayerService : MediaSessionService() {
             pendingRememberedSubtitleSelection = null
             if (pendingExternalSubtitleSelection?.mediaId != mediaItem?.mediaId) pendingExternalSubtitleSelection = null
             if (mediaItem != null) {
+                artworkLoader.loadForItem(mediaItem)
                 serviceScope.launch {
                     val playbackStateUri = playbackStateCoordinator.resolvePlaybackStateUri(mediaItem)
                     mediaRepository.updateMediumLastPlayedTime(
@@ -645,14 +648,11 @@ class PlayerService : MediaSessionService() {
             if (playbackState == Player.STATE_READY) {
                 val player = mediaSession?.player ?: return
                 val currentMediaItem = player.currentMediaItem ?: return
-                serviceScope.launch {
-                    val playbackStateUri = playbackStateCoordinator.resolvePlaybackStateUri(currentMediaItem)
-                    mediaRepository.updateMediumLastPlayedTime(
-                        uri = playbackStateUri,
-                        lastPlayedTime = System.currentTimeMillis(),
-                    )
+                // 同一视频在 seek/缓冲恢复后重复进入 STATE_READY 时不重复写库，避免反复失效媒体库 Flow。
+                if (lastReadyRecordedMediaId != currentMediaItem.mediaId) {
+                    lastReadyRecordedMediaId = currentMediaItem.mediaId
+                    folderPlaybackAnchorUpdater.update(currentMediaItem)
                 }
-                folderPlaybackAnchorUpdater.update(currentMediaItem)
             }
         }
 
@@ -742,6 +742,8 @@ class PlayerService : MediaSessionService() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             super.onIsPlayingChanged(isPlaying)
             mediaSession?.run {
+                // 缓冲抖动引起的短暂 isPlaying 翻转不必写库，减少播放期间媒体库 Flow 刷新。
+                if (!isPlaying && player.playbackState == Player.STATE_BUFFERING) return@run
                 serviceScope.launch {
                     val currentMediaItem = player.currentMediaItem ?: return@launch
                     val playbackStateUri = playbackStateCoordinator.resolvePlaybackStateUri(currentMediaItem)
@@ -1399,7 +1401,8 @@ class PlayerService : MediaSessionService() {
             val updatedMediaItems = preciseSeekCoordinator.prepareCachedMediaItems(
                 updatedMediaItemsWithMetadata(mediaItems),
             )
-            artworkLoader.loadInBackground(updatedMediaItems)
+            val initialItem = updatedMediaItems.getOrNull(startIndex.coerceAtLeast(0)) ?: updatedMediaItems.firstOrNull()
+            artworkLoader.loadForItem(initialItem)
             return@future MediaSession.MediaItemsWithStartPosition(updatedMediaItems, startIndex, startPositionMs)
         }
 
@@ -1411,7 +1414,6 @@ class PlayerService : MediaSessionService() {
             val updatedMediaItems = preciseSeekCoordinator.prepareCachedMediaItems(
                 updatedMediaItemsWithMetadata(mediaItems, shouldPreparePlayback = false),
             )
-            artworkLoader.loadInBackground(updatedMediaItems)
             return@future updatedMediaItems.toMutableList()
         }
 
@@ -1704,12 +1706,14 @@ class PlayerService : MediaSessionService() {
         val shouldEnableDecoderFallback = decoderPriority.shouldEnableDecoderFallback()
         val shouldUseAudioExtensionFallback = decoderPriority.shouldUseAudioExtensionFallback()
         val preferences = playerPreferences
-        val spatializer = DolbyAudioCapabilities.spatializerStatus(applicationContext)
-        val oemDolby = DolbyAudioCapabilities.oemDolbyProcessing(applicationContext)
-        Logger.info(
-            TAG,
-            "Create player decoder=${decoderPriority.logName()} policy=$decoderPriority extensionRendererMode=$extensionRendererMode decoderFallback=$shouldEnableDecoderFallback audioExtensionFallback=$shouldUseAudioExtensionFallback spatial=${preferences.isSpatialAudioEnabled} spatializer(supported=${spatializer.isSupported}, available=${spatializer.isAvailable}, enabled=${spatializer.isEnabled}) oemDolby(present=${oemDolby.isPresent}, implementer=${oemDolby.implementer}, effect=${oemDolby.effectName})",
-        )
+        serviceScope.launch(ioDispatcher) {
+            val spatializer = DolbyAudioCapabilities.spatializerStatus(applicationContext)
+            val oemDolby = DolbyAudioCapabilities.oemDolbyProcessing(applicationContext)
+            Logger.info(
+                TAG,
+                "Create player decoder=${decoderPriority.logName()} policy=$decoderPriority extensionRendererMode=$extensionRendererMode decoderFallback=$shouldEnableDecoderFallback audioExtensionFallback=$shouldUseAudioExtensionFallback spatial=${preferences.isSpatialAudioEnabled} spatializer(supported=${spatializer.isSupported}, available=${spatializer.isAvailable}, enabled=${spatializer.isEnabled}) oemDolby(present=${oemDolby.isPresent}, implementer=${oemDolby.implementer}, effect=${oemDolby.effectName})",
+            )
+        }
         val renderersFactory = NormalizingRenderersFactory(
             context = applicationContext,
             audioProcessors = audioEffectsCoordinator.createAudioProcessors(preferences),
@@ -1894,8 +1898,10 @@ class PlayerService : MediaSessionService() {
             release()
             mediaSession = null
         }
-        applicationScope.launch(ioDispatcher) { smbPlaybackSessions.close() }
-        subtitleCacheDir.deleteFiles()
+        applicationScope.launch(ioDispatcher) {
+            smbPlaybackSessions.close()
+            subtitleCacheDir.deleteFiles()
+        }
         mediaParserRetried.clear()
         softwareDecoderRetried.clear()
         serviceScope.cancel()

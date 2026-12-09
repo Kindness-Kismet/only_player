@@ -141,6 +141,20 @@ fun CloudBrowseRoute(
         return
     }
 
+    val serverThumbnailIdentity = remember(uiState.server) {
+        uiState.server?.remoteThumbnailCacheIdentity()
+    }
+    val buildFileThumbnailUri = remember(serverThumbnailIdentity, context.packageName, viewModel) {
+        { file: RemoteFile ->
+            val identity = serverThumbnailIdentity ?: return@remember null
+            viewModel.buildFileDocumentId(file)
+                ?.let { documentId ->
+                    DocumentsContract.buildDocumentUri("${context.packageName}.documents", documentId)
+                        .withRemoteThumbnailCacheIdentity(identity)
+                }
+        }
+    }
+
     CloudBrowseScreen(
         uiState = uiState,
         onNavigateUp = onNavigateUp,
@@ -167,14 +181,7 @@ fun CloudBrowseRoute(
                 } ?: return@CloudBrowseScreen
             viewModel.onEvent(CloudBrowseEvent.LoadFileInfo(file, documentUri))
         },
-        buildFileThumbnailUri = { file ->
-            val server = uiState.server ?: return@CloudBrowseScreen null
-            viewModel.buildFileDocumentId(file)
-                ?.let { documentId ->
-                    DocumentsContract.buildDocumentUri("${context.packageName}.documents", documentId)
-                        .withRemoteThumbnailCacheIdentity(server)
-                }
-        },
+        buildFileThumbnailUri = buildFileThumbnailUri,
     )
 }
 
@@ -552,7 +559,11 @@ private fun CloudRemoteMediaView(
             horizontalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             if (folders.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(
+                    key = "header_cloud_folders",
+                    contentType = "section_header",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
                     ListSectionTitle(
                         text = stringResource(id = R.string.folders) + " (${folders.size})",
                         contentPadding = sectionTitlePadding,
@@ -562,6 +573,7 @@ private fun CloudRemoteMediaView(
             itemsIndexed(
                 items = folders,
                 key = { _, file -> file.path },
+                contentType = { _, _ -> "cloud_folder" },
                 span = { _, _ -> GridItemSpan(geometry.folderSpan) },
             ) { index, file ->
                 RemoteFileItem(
@@ -585,7 +597,11 @@ private fun CloudRemoteMediaView(
             }
 
             if (videos.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(
+                    key = "header_cloud_videos",
+                    contentType = "section_header",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
                     ListSectionTitle(
                         text = stringResource(id = R.string.videos) + " (${videos.size})",
                         contentPadding = sectionTitlePadding,
@@ -595,6 +611,7 @@ private fun CloudRemoteMediaView(
             itemsIndexed(
                 items = videos,
                 key = { _, file -> file.path },
+                contentType = { _, _ -> "cloud_video" },
                 span = { _, _ -> GridItemSpan(geometry.videoSpan) },
             ) { index, file ->
                 val playbackInfo = playbackStates[file.path]
@@ -607,11 +624,14 @@ private fun CloudRemoteMediaView(
                             lazyGridState.layoutInfo.visibleItemsInfo.any { it.key == file.path }
                     }
                 }
+                val thumbnailUri = remember(displaySettings.shouldShowThumbnailField, file.path, buildFileThumbnailUri) {
+                    if (displaySettings.shouldShowThumbnailField) buildFileThumbnailUri(file) else null
+                }
                 RemoteFileItem(
                     file = file,
                     layoutMode = if (file.isDirectory) layouts.folders.layout.mode else layouts.videos.layout.mode,
                     settings = displaySettings,
-                    thumbnailUri = if (displaySettings.shouldShowThumbnailField) buildFileThumbnailUri(file) else null,
+                    thumbnailUri = thumbnailUri,
                     canLoadThumbnail = canLoadThumbnail,
                     shouldMarkLastPlayedMedia = shouldMarkLastPlayedMedia,
                     isRecentlyPlayed = isRecentlyPlayed,
@@ -899,9 +919,11 @@ private fun RemoteThumbnailView(
 
 private fun RemoteFile.remoteThumbnailCacheKey(thumbnailUri: Uri): String = "$thumbnailUri#remoteSize=$size#remoteType=$contentType"
 
-private fun Uri.withRemoteThumbnailCacheIdentity(server: RemoteServer): Uri = buildUpon()
-    .appendQueryParameter("remoteKey", server.remoteThumbnailCacheIdentity())
+private fun Uri.withRemoteThumbnailCacheIdentity(cacheIdentity: String): Uri = buildUpon()
+    .appendQueryParameter("remoteKey", cacheIdentity)
     .build()
+
+private val HEX_CHARS = "0123456789abcdef".toCharArray()
 
 private fun RemoteServer.remoteThumbnailCacheIdentity(): String {
     val value = listOf(
@@ -915,7 +937,13 @@ private fun RemoteServer.remoteThumbnailCacheIdentity(): String {
         proxyPort?.toString().orEmpty(),
     ).joinToString(separator = "\u0000")
     val bytes = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
-    return bytes.joinToString(separator = "") { byte -> "%02x".format(byte) }
+    val chars = CharArray(bytes.size * 2)
+    for (index in bytes.indices) {
+        val valueByte = bytes[index].toInt() and 0xFF
+        chars[index * 2] = HEX_CHARS[valueByte ushr 4]
+        chars[index * 2 + 1] = HEX_CHARS[valueByte and 0x0F]
+    }
+    return String(chars)
 }
 
 @Composable

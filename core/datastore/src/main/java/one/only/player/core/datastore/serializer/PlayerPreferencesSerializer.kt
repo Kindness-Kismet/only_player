@@ -7,7 +7,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import one.only.player.core.model.PlayerPreferences
 
@@ -58,23 +58,22 @@ object PlayerPreferencesSerializer : Serializer<PlayerPreferences> {
         decode = ::decode,
     )
 
-    private fun decode(serializedPreferences: String): PlayerPreferences {
-        if (serializedPreferences.containsLegacyPlayerPreferences()) {
+    private fun decode(serializedPreferences: String): PlayerPreferences = try {
+        val root = jsonFormat.parseToJsonElement(serializedPreferences) as? JsonObject
+            ?: throw SerializationException("Expected player preferences object")
+        if (root.containsLegacyPlayerPreferences()) {
             throw CorruptionException(
                 message = "Cannot read datastore",
                 cause = IllegalStateException("Legacy player preferences format is unsupported"),
             )
         }
-
-        return try {
-            val preferences = jsonFormat.decodeFromString(
-                deserializer = PlayerPreferences.serializer(),
-                string = serializedPreferences,
-            )
-            preferences.upgradeLegacyDefaults(serializedPreferences)
-        } catch (exception: SerializationException) {
-            throw CorruptionException("Cannot read datastore", exception)
-        }
+        val preferences = jsonFormat.decodeFromJsonElement(
+            deserializer = PlayerPreferences.serializer(),
+            element = root,
+        )
+        preferences.upgradeLegacyDefaults(root)
+    } catch (exception: SerializationException) {
+        throw CorruptionException("Cannot read datastore", exception)
     }
 
     @Suppress("BlockingMethodInNonBlockingContext")
@@ -87,8 +86,7 @@ object PlayerPreferencesSerializer : Serializer<PlayerPreferences> {
         )
     }
 
-    private fun PlayerPreferences.upgradeLegacyDefaults(serializedPreferences: String): PlayerPreferences {
-        val root = runCatching { jsonFormat.parseToJsonElement(serializedPreferences).jsonObject }.getOrNull() ?: return this
+    private fun PlayerPreferences.upgradeLegacyDefaults(root: JsonObject): PlayerPreferences {
         val persistedInitialVolumeLimit = root["maxInitialPlayerVolumePercentage"]?.jsonPrimitive?.content?.toIntOrNull()
         var upgradedPreferences = if (persistedInitialVolumeLimit == LEGACY_DEFAULT_MAX_INITIAL_PLAYER_VOLUME_PERCENTAGE) {
             copy(maxInitialPlayerVolumePercentage = PlayerPreferences.DEFAULT_MAX_INITIAL_PLAYER_VOLUME_PERCENTAGE)
@@ -116,11 +114,10 @@ object PlayerPreferencesSerializer : Serializer<PlayerPreferences> {
         videoGamma != PlayerPreferences.DEFAULT_VIDEO_GAMMA ||
         videoSharpening != PlayerPreferences.DEFAULT_VIDEO_SHARPENING
 
-    private fun String.containsLegacyPlayerPreferences(): Boolean {
-        val root = runCatching { jsonFormat.parseToJsonElement(this).jsonObject }.getOrNull() ?: return false
-        if (root.keys.any(legacyKeys::contains)) return true
+    private fun JsonObject.containsLegacyPlayerPreferences(): Boolean {
+        if (keys.any(legacyKeys::contains)) return true
 
-        val subtitleTextSize = root["subtitleTextSize"]?.jsonPrimitive ?: return false
+        val subtitleTextSize = this["subtitleTextSize"]?.jsonPrimitive ?: return false
         return subtitleTextSize.content.toFloatOrNull() == null
     }
 }

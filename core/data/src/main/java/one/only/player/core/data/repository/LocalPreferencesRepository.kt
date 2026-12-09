@@ -1,11 +1,15 @@
 package one.only.player.core.data.repository
 
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import one.only.player.core.common.Dispatcher
+import one.only.player.core.common.DispatcherType
 import one.only.player.core.common.di.ApplicationScope
 import one.only.player.core.common.hasManageExternalStorageAccess
 import one.only.player.core.datastore.datasource.AppPreferencesDataSource
@@ -19,15 +23,17 @@ class LocalPreferencesRepository @Inject constructor(
     private val appPreferencesDataSource: AppPreferencesDataSource,
     private val playerPreferencesDataSource: PlayerPreferencesDataSource,
     @ApplicationScope private val applicationScope: CoroutineScope,
+    @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
 ) : PreferencesRepository {
 
     override val applicationPreferences: StateFlow<ApplicationPreferences> =
         appPreferencesDataSource.preferences
             .map(::sanitizeApplicationPreferences)
+            .flowOn(ioDispatcher)
             .stateIn(
                 scope = applicationScope,
                 started = SharingStarted.Eagerly,
-                initialValue = sanitizeApplicationPreferences(appPreferencesDataSource.bootstrapPreferences),
+                initialValue = sanitizeBootstrapPreferences(appPreferencesDataSource.bootstrapPreferences),
             )
 
     override val playerPreferences: StateFlow<PlayerPreferences> =
@@ -69,20 +75,22 @@ class LocalPreferencesRepository @Inject constructor(
         playerPreferencesDataSource.update { PlayerPreferences() }
     }
 
+    // 启动初值不执行阻塞磁盘遍历，.nomedia 过滤交由后台 IO 流完成。
+    private fun sanitizeBootstrapPreferences(preferences: ApplicationPreferences): ApplicationPreferences {
+        if (hasManageExternalStorageAccess()) return preferences
+        if (!preferences.shouldIgnoreNoMediaFiles && !preferences.isRecycleBinEnabled) return preferences
+        return preferences.copy(
+            shouldIgnoreNoMediaFiles = false,
+            isRecycleBinEnabled = false,
+        )
+    }
+
     private fun sanitizeApplicationPreferences(preferences: ApplicationPreferences): ApplicationPreferences {
-        val sanitizedPreferences = if (!hasManageExternalStorageAccess()) {
-            if (!preferences.shouldIgnoreNoMediaFiles && !preferences.isRecycleBinEnabled) {
-                preferences
-            } else {
-                preferences.copy(
-                    shouldIgnoreNoMediaFiles = false,
-                    isRecycleBinEnabled = false,
-                )
-            }
-        } else {
-            preferences
-        }
+        val sanitizedPreferences = sanitizeBootstrapPreferences(preferences)
         if (sanitizedPreferences.shouldIgnoreNoMediaFiles) {
+            return sanitizedPreferences
+        }
+        if (sanitizedPreferences.manualVideoPaths.isEmpty() && sanitizedPreferences.pendingExternalVideoPaths.isEmpty()) {
             return sanitizedPreferences
         }
 

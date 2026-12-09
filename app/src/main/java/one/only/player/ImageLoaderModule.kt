@@ -4,6 +4,7 @@ import android.content.Context
 import coil3.ImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
+import coil3.memory.MemoryCache
 import coil3.request.CachePolicy
 import coil3.request.crossfade
 import dagger.Module
@@ -38,6 +39,9 @@ object ImageLoaderModule {
                 ThumbnailGenerationStrategy.HYBRID -> ThumbnailStrategy.Hybrid(preferences.thumbnailFramePosition)
             }
         }
+        val memoryCache = MemoryCache.Builder()
+            .maxSizePercent(context)
+            .build()
         val diskCache = DiskCache.Builder()
             .fileSystem(FileSystem.SYSTEM)
             .directory(context.filesDir.resolve("thumbnails"))
@@ -45,9 +49,10 @@ object ImageLoaderModule {
             .build()
         return ImageLoader.Builder(context)
             .components {
-                add(CloudThumbnailInterceptor(diskCache, thumbnailStrategy, ioDispatcher, CloudThumbnailScheduler(context)))
+                add(CloudThumbnailInterceptor(memoryCache, diskCache, thumbnailStrategy, ioDispatcher, CloudThumbnailScheduler(context)))
                 add(VideoThumbnailDecoder.Factory(thumbnailStrategy))
             }
+            .memoryCache(memoryCache)
             .diskCachePolicy(CachePolicy.ENABLED)
             .diskCache(diskCache)
             .crossfade(true)

@@ -3,26 +3,76 @@ package one.only.player.core.domain
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import one.only.player.core.common.Dispatcher
 import one.only.player.core.common.DispatcherType
+import one.only.player.core.data.repository.MediaRepository
+import one.only.player.core.data.repository.PreferencesRepository
 import one.only.player.core.model.Folder
+import one.only.player.core.model.StoragePath
 
 class GetPopularFoldersUseCase @Inject constructor(
-    private val getSortedFoldersUseCase: GetSortedFoldersUseCase,
+    private val mediaRepository: MediaRepository,
+    private val preferencesRepository: PreferencesRepository,
     @Dispatcher(DispatcherType.Default) private val defaultDispatcher: CoroutineDispatcher,
 ) {
 
-    operator fun invoke(limit: Int = 5): Flow<List<Folder>> = getSortedFoldersUseCase().map { folders ->
-        folders.sortedWith(
-            compareByDescending<Folder> { folder ->
-                folder.allMediaList.count { it.lastPlayedAt != null }
-            }.thenByDescending { folder ->
-                folder.recentlyPlayedVideo?.lastPlayedAt?.time ?: 0L
-            }.thenByDescending { folder ->
-                folder.mediaList.size
-            },
-        ).take(limit)
+    operator fun invoke(limit: Int = 5): Flow<List<Folder>> = combine(
+        mediaRepository.getFoldersFlow(),
+        preferencesRepository.applicationPreferences.distinctUntilChangedBy {
+            it.excludeFolders to it.isRecycleBinEnabled
+        },
+    ) { folders, preferences ->
+        val hasExclusions = preferences.excludeFolders.isNotEmpty()
+        val rankedFolders = ArrayList<RankedFolder>(folders.size)
+
+        for (folder in folders) {
+            if (hasExclusions && preferences.isPathExcluded(StoragePath.of(folder.path))) {
+                continue
+            }
+            val visibleMedia = if (preferences.isRecycleBinEnabled) {
+                folder.mediaList.filterNot { it.isInRecycleBin }
+            } else {
+                folder.mediaList
+            }
+            if (visibleMedia.isEmpty()) continue
+
+            var playedCount = 0
+            var latestPlayedTime = 0L
+            for (video in visibleMedia) {
+                val playedTime = video.lastPlayedAt?.time ?: continue
+                playedCount++
+                if (playedTime > latestPlayedTime) {
+                    latestPlayedTime = playedTime
+                }
+            }
+            val visibleFolder = if (visibleMedia === folder.mediaList) folder else folder.copy(mediaList = visibleMedia)
+            rankedFolders.add(
+                RankedFolder(
+                    folder = visibleFolder,
+                    playedCount = playedCount,
+                    latestPlayedTime = latestPlayedTime,
+                    mediaCount = visibleMedia.size,
+                ),
+            )
+        }
+
+        rankedFolders.sortWith(RANKED_FOLDER_COMPARATOR)
+        rankedFolders.take(limit).map(RankedFolder::folder)
     }.flowOn(defaultDispatcher)
+
+    private data class RankedFolder(
+        val folder: Folder,
+        val playedCount: Int,
+        val latestPlayedTime: Long,
+        val mediaCount: Int,
+    )
+
+    private companion object {
+        val RANKED_FOLDER_COMPARATOR = compareByDescending<RankedFolder> { it.playedCount }
+            .thenByDescending { it.latestPlayedTime }
+            .thenByDescending { it.mediaCount }
+    }
 }

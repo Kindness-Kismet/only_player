@@ -74,7 +74,9 @@ class VideoThumbnailDecoder(
             "application/x-matroska",
             "application/webm",
         )
-        private val mediaInfoSemaphore = Semaphore(1)
+        private val mediaInfoSemaphore = Semaphore(
+            permits = Runtime.getRuntime().availableProcessors().coerceIn(2, 3),
+        )
     }
 
     // 内嵌封面表达作者意图，优先级高于抽帧。
@@ -466,7 +468,12 @@ class VideoThumbnailDecoder(
         var bestScore = 0f
         mpegTsCandidateTimesMs(duration).forEach { timeMs ->
             val frame = runCatching {
-                retriever.getFrameAtTime(timeMs * 1_000L, MediaMetadataRetriever.OPTION_CLOSEST)
+                retriever.getScaledFrameAtTime(
+                    timeMs * 1_000L,
+                    MediaMetadataRetriever.OPTION_CLOSEST,
+                    MAX_THUMBNAIL_SIZE,
+                    MAX_THUMBNAIL_SIZE,
+                )
             }.getOrNull()
             val isNearBlack = frame != null && isNearBlackFrame(frame)
             val visibilityScore = frame?.visibilityScore() ?: 0f
@@ -799,16 +806,10 @@ class VideoThumbnailDecoder(
         if (!options.diskCachePolicy.writeEnabled) return inBitmap
         val editor = diskCache.value?.openEditor(diskCacheKey) ?: return inBitmap
         try {
-            editor.data.toFile().outputStream().use { output ->
-                inBitmap.compress(Bitmap.CompressFormat.JPEG, 100, output)
+            editor.data.toFile().outputStream().buffered().use { output ->
+                inBitmap.compress(Bitmap.CompressFormat.JPEG, 90, output)
             }
-            editor.commitAndOpenSnapshot()?.use { snapshot ->
-                val outBitmap = snapshot.data.toFile().inputStream().use { input ->
-                    BitmapFactory.decodeStream(input)
-                }
-                inBitmap.recycle()
-                return outBitmap
-            }
+            editor.commit()
         } catch (_: Exception) {
             try {
                 editor.abort()
@@ -856,6 +857,7 @@ private class PatchedMpegTsMediaDataSource(
 
     private val inputStream = FileInputStream(sourceFileDescriptor.fileDescriptor)
     private val channel = inputStream.channel
+    private val scratchPacket = ByteArray(MPEG_TS_PACKET_SIZE_BYTES)
     private var isClosed = false
 
     override fun readAt(
@@ -901,20 +903,30 @@ private class PatchedMpegTsMediaDataSource(
         while (packetStart < readEnd) {
             val packetEnd = packetStart + MPEG_TS_PACKET_SIZE_BYTES
             if (packetEnd > 0L && packetStart < sourceSize) {
-                patchOverlappedPacket(
-                    buffer = buffer,
-                    bufferOffset = bufferOffset,
-                    readStart = readStart,
-                    readEnd = readEnd,
-                    packetStart = packetStart,
-                    packetEnd = packetEnd,
-                )
+                if (packetStart >= readStart && packetEnd <= readEnd) {
+                    // 完整落在当前缓冲区内的 TS 包直接原地修补，避免每 188B 发起一次 pread。
+                    buffer.patchMpegTsProgramMapPid(
+                        bufferOffset = bufferOffset + (packetStart - readStart).toInt(),
+                        readStart = packetStart,
+                        readEnd = packetEnd,
+                        fix = fix,
+                    )
+                } else {
+                    patchBoundaryPacket(
+                        buffer = buffer,
+                        bufferOffset = bufferOffset,
+                        readStart = readStart,
+                        readEnd = readEnd,
+                        packetStart = packetStart,
+                        packetEnd = packetEnd,
+                    )
+                }
             }
             packetStart += MPEG_TS_PACKET_SIZE_BYTES
         }
     }
 
-    private fun patchOverlappedPacket(
+    private fun patchBoundaryPacket(
         buffer: ByteArray,
         bufferOffset: Int,
         readStart: Long,
@@ -922,11 +934,10 @@ private class PatchedMpegTsMediaDataSource(
         packetStart: Long,
         packetEnd: Long,
     ) {
-        val packet = ByteArray(MPEG_TS_PACKET_SIZE_BYTES)
-        val packetBytesRead = channel.read(ByteBuffer.wrap(packet), packetStart)
+        val packetBytesRead = channel.read(ByteBuffer.wrap(scratchPacket), packetStart)
         if (packetBytesRead != MPEG_TS_PACKET_SIZE_BYTES) return
 
-        packet.patchMpegTsProgramMapPid(
+        scratchPacket.patchMpegTsProgramMapPid(
             bufferOffset = 0,
             readStart = packetStart,
             readEnd = packetEnd,
@@ -938,7 +949,7 @@ private class PatchedMpegTsMediaDataSource(
         if (copyStart >= copyEnd) return
 
         System.arraycopy(
-            packet,
+            scratchPacket,
             (copyStart - packetStart).toInt(),
             buffer,
             bufferOffset + (copyStart - readStart).toInt(),
@@ -1072,21 +1083,24 @@ private fun isNearBlackFrame(
 ): Boolean {
     val width = bitmap.width
     val height = bitmap.height
-    val gridSize = 40
+    val gridSize = 20
     val stepX = width / gridSize
     val stepY = height / gridSize
 
     if (stepX <= 0 || stepY <= 0) return false
 
+    val rowPixels = IntArray(width)
     var sampleCount = 0
     var nearBlackCount = 0
-    for (x in 0 until gridSize) {
-        for (y in 0 until gridSize) {
+    for (y in 0 until gridSize) {
+        val pixelY = y * stepY + stepY / 2
+        if (pixelY >= height) continue
+        bitmap.getPixels(rowPixels, 0, width, 0, pixelY, width, 1)
+        for (x in 0 until gridSize) {
             val pixelX = x * stepX + stepX / 2
-            val pixelY = y * stepY + stepY / 2
-            if (pixelX >= width || pixelY >= height) continue
+            if (pixelX >= width) continue
 
-            val color = bitmap[pixelX, pixelY]
+            val color = rowPixels[pixelX]
             val r = (color shr 16) and 0xFF
             val g = (color shr 8) and 0xFF
             val b = color and 0xFF
@@ -1103,21 +1117,24 @@ private fun isNearBlackFrame(
 }
 
 private fun Bitmap.visibilityScore(): Float {
-    val gridSize = 40
+    val gridSize = 20
     val stepX = width / gridSize
     val stepY = height / gridSize
     if (stepX <= 0 || stepY <= 0) return 0f
 
+    val rowPixels = IntArray(width)
     var sampleCount = 0
     var luminanceSum = 0f
     var visibleSampleCount = 0
-    for (x in 0 until gridSize) {
-        for (y in 0 until gridSize) {
+    for (y in 0 until gridSize) {
+        val pixelY = y * stepY + stepY / 2
+        if (pixelY >= height) continue
+        getPixels(rowPixels, 0, width, 0, pixelY, width, 1)
+        for (x in 0 until gridSize) {
             val pixelX = x * stepX + stepX / 2
-            val pixelY = y * stepY + stepY / 2
-            if (pixelX >= width || pixelY >= height) continue
+            if (pixelX >= width) continue
 
-            val color = this[pixelX, pixelY]
+            val color = rowPixels[pixelX]
             val r = (color shr 16) and 0xFF
             val g = (color shr 8) and 0xFF
             val b = color and 0xFF

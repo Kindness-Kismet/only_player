@@ -8,6 +8,11 @@ import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import one.only.player.core.common.Logger
 import one.only.player.core.common.extensions.getFilenameFromUri
@@ -111,18 +116,36 @@ internal class ExternalSubtitleLoader(
     suspend fun buildConfigurations(
         subtitleUris: List<Uri>,
         subtitleEncoding: String,
-    ): List<MediaItem.SubtitleConfiguration> = subtitleUris.mapNotNull { subtitleUri ->
-        try {
-            buildConfiguration(
-                uri = subtitleUri,
-                subtitleEncoding = subtitleEncoding,
-            )
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: Exception) {
-            Logger.error("ExternalSubtitleLoader", "Failed to load external subtitle", exception)
-            null
+    ): List<MediaItem.SubtitleConfiguration> {
+        if (subtitleUris.isEmpty()) return emptyList()
+        if (subtitleUris.size == 1) {
+            return listOfNotNull(buildConfigurationOrNull(subtitleUris.first(), subtitleEncoding))
         }
+        val concurrencyPermits = Semaphore(SUBTITLE_LOAD_CONCURRENCY)
+        return coroutineScope {
+            subtitleUris.map { subtitleUri ->
+                async(ioDispatcher) {
+                    concurrencyPermits.withPermit {
+                        buildConfigurationOrNull(subtitleUri, subtitleEncoding)
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }
+    }
+
+    private suspend fun buildConfigurationOrNull(
+        subtitleUri: Uri,
+        subtitleEncoding: String,
+    ): MediaItem.SubtitleConfiguration? = try {
+        buildConfiguration(
+            uri = subtitleUri,
+            subtitleEncoding = subtitleEncoding,
+        )
+    } catch (exception: CancellationException) {
+        throw exception
+    } catch (exception: Exception) {
+        Logger.error("ExternalSubtitleLoader", "Failed to load external subtitle", exception)
+        null
     }
 
     fun mergeConfigurations(
@@ -248,6 +271,7 @@ internal class ExternalSubtitleLoader(
     }
 
     private companion object {
+        private const val SUBTITLE_LOAD_CONCURRENCY = 4
         private val DIRECT_SUBTITLE_URI_SCHEMES = setOf("smb", "ftp")
         private val REMOTE_SUBTITLE_EXTENSIONS = setOf(
             "ass",
