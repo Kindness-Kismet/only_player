@@ -56,6 +56,7 @@ import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.NavigationBarStyle
 import one.only.player.core.model.ThemeConfig
 import one.only.player.core.model.TopBarStyle
+import one.only.player.core.model.resolveIsDark
 import one.only.player.core.ui.R as UiR
 import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AppUpdateDialog
@@ -557,11 +558,9 @@ private fun ApplicationPreferences.toMainShellPreferences(): MainShellPreference
 internal fun resolveBootstrapTheme(
     themeConfig: ThemeConfig,
     isSystemDarkTheme: Boolean,
-): BootstrapThemeResolution = when (themeConfig) {
-    ThemeConfig.SYSTEM -> BootstrapThemeResolution(shouldUseDarkTheme = isSystemDarkTheme)
-    ThemeConfig.OFF -> BootstrapThemeResolution(shouldUseDarkTheme = false)
-    ThemeConfig.ON -> BootstrapThemeResolution(shouldUseDarkTheme = true)
-}
+): BootstrapThemeResolution = BootstrapThemeResolution(
+    shouldUseDarkTheme = themeConfig.resolveIsDark(isSystemDarkTheme),
+)
 
 private fun resolveBootstrapSplashThemeStyle(shouldUseDarkTheme: Boolean): Int = if (shouldUseDarkTheme) {
     one.only.player.R.style.Theme_OnlyPlayer_Splash_Dark

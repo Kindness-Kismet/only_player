@@ -93,7 +93,7 @@ import one.only.player.core.model.AppScale
 import one.only.player.core.model.PictureInPictureMode
 import one.only.player.core.model.ScreenOrientation
 import one.only.player.core.model.StoragePath
-import one.only.player.core.model.ThemeConfig
+import one.only.player.core.model.resolveIsDark
 import one.only.player.core.ui.components.AppDialogHost
 import one.only.player.core.ui.extensions.scaledAppContext
 import one.only.player.core.ui.theme.OnlyPlayerTheme
@@ -385,11 +385,7 @@ open class PlayerActivity : AppCompatActivity() {
             }
 
             OnlyPlayerTheme(
-                shouldUseDarkTheme = when (uiState.applicationPreferences.themeConfig) {
-                    ThemeConfig.SYSTEM -> isSystemInDarkTheme()
-                    ThemeConfig.OFF -> false
-                    ThemeConfig.ON -> true
-                },
+                shouldUseDarkTheme = uiState.applicationPreferences.themeConfig.resolveIsDark(isSystemInDarkTheme()),
                 shouldUseDynamicColor = uiState.applicationPreferences.shouldUseDynamicColors,
             ) {
                 MediaPlayerScreen(
