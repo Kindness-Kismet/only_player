@@ -131,6 +131,7 @@ import one.only.player.feature.player.service.artwork.PlaybackArtworkLoader
 import one.only.player.feature.player.service.audio.AudioEffectsCoordinator
 import one.only.player.feature.player.service.audio.toAudioEqualizerSettings
 import one.only.player.feature.player.service.audio.toPlaybackAudioAttributes
+import one.only.player.feature.player.service.decoder.DirectVideoRenderer
 import one.only.player.feature.player.service.decoder.DolbyPreferringMediaCodecSelector
 import one.only.player.feature.player.service.decoder.NormalizingRenderersFactory
 import one.only.player.feature.player.service.decoder.extensionRendererMode
@@ -1577,6 +1578,15 @@ class PlayerService : MediaSessionService() {
 
                 CustomCommands.GET_VIDEO_FORMAT -> {
                     val format = videoEffectsCoordinator.currentFormat
+                    val directVideoRenderer = (mediaSession?.player as? ExoPlayer)?.activeDirectVideoRenderer()
+                    val isDirectVideoOutput = directVideoRenderer != null
+                    val colorTransfer = resolveVideoColorTransfer(
+                        inputColorTransfer = format?.colorInfo?.colorTransfer ?: C.INDEX_UNSET,
+                        outputColorTransfer = directVideoRenderer?.outputColorTransfer ?: C.INDEX_UNSET,
+                    )
+                    val isHdr = videoEffectsCoordinator.isCurrentHdr ||
+                        colorTransfer == C.COLOR_TRANSFER_ST2084 ||
+                        colorTransfer == C.COLOR_TRANSFER_HLG
                     return@future SessionResult(
                         SessionResult.RESULT_SUCCESS,
                         Bundle().apply {
@@ -1584,10 +1594,11 @@ class PlayerService : MediaSessionService() {
                             putString(CustomCommands.VIDEO_DECODER_NAME_KEY, videoEffectsCoordinator.currentDecoderName)
                             putInt(CustomCommands.VIDEO_WIDTH_KEY, format?.width ?: 0)
                             putInt(CustomCommands.VIDEO_HEIGHT_KEY, format?.height ?: 0)
-                            putInt(CustomCommands.VIDEO_COLOR_TRANSFER_KEY, format?.colorInfo?.colorTransfer ?: C.INDEX_UNSET)
+                            putInt(CustomCommands.VIDEO_COLOR_TRANSFER_KEY, colorTransfer)
                             putInt(CustomCommands.VIDEO_COLOR_STANDARD_KEY, format?.colorInfo?.colorSpace ?: C.INDEX_UNSET)
                             putInt(CustomCommands.VIDEO_COLOR_RANGE_KEY, format?.colorInfo?.colorRange ?: C.INDEX_UNSET)
-                            putBoolean(CustomCommands.IS_VIDEO_HDR_KEY, videoEffectsCoordinator.isCurrentHdr)
+                            putBoolean(CustomCommands.IS_VIDEO_HDR_KEY, isHdr)
+                            putBoolean(CustomCommands.IS_DIRECT_VIDEO_OUTPUT_KEY, isDirectVideoOutput)
                             putBoolean(CustomCommands.IS_VIDEO_EFFECTS_AVAILABLE_KEY, videoEffectsCoordinator.isAvailable())
                             putBoolean(CustomCommands.IS_VIDEO_EFFECTS_ACTIVE_KEY, videoEffectsCoordinator.isEffectActive)
                         },
@@ -2234,6 +2245,28 @@ private fun readFully(stream: InputStream, buffer: ByteArray): Boolean {
         pos += read
     }
     return true
+}
+
+@OptIn(UnstableApi::class)
+private fun ExoPlayer.activeDirectVideoRenderer(): DirectVideoRenderer? = (0 until rendererCount)
+    .asSequence()
+    .map(::getRenderer)
+    .filterIsInstance<DirectVideoRenderer>()
+    .firstOrNull(DirectVideoRenderer::isDirectOutputActive)
+
+private fun resolveVideoColorTransfer(
+    inputColorTransfer: Int,
+    outputColorTransfer: Int,
+): Int {
+    val validOutput = outputColorTransfer.takeIf { it > 0 }
+    val validInput = inputColorTransfer.takeIf { it > 0 }
+    if (validOutput == C.COLOR_TRANSFER_ST2084 || validOutput == C.COLOR_TRANSFER_HLG) {
+        return validOutput
+    }
+    if (validInput != null && validInput != C.COLOR_TRANSFER_SDR) {
+        return validInput
+    }
+    return validOutput ?: validInput ?: C.INDEX_UNSET
 }
 
 @get:UnstableApi
