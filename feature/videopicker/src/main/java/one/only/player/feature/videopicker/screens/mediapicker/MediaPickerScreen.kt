@@ -71,12 +71,10 @@ import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AppIconButton as IconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppSmallTopAppBar
-import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.DoneButton
 import one.only.player.core.ui.components.LocalTopBarBackdrop
 import one.only.player.core.ui.components.LocalTopBarStyle
-import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.surfaceBlur
 import one.only.player.core.ui.composables.PermissionMissingView
 import one.only.player.core.ui.composables.rememberRuntimePermissionState
@@ -111,9 +109,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.PullToRefresh
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -200,7 +196,6 @@ internal fun MediaPickerScreen(
     val selectionManager = rememberSelectionManager()
     val permissionState = rememberRuntimePermissionState(permission = storagePermission)
     val lazyGridState = rememberLazyGridState()
-    val scrollBehavior = MiuixScrollBehavior()
     val context = LocalContext.current
     var restoredPlaybackAnchor by rememberSaveable { mutableStateOf<String?>(null) }
     val selectVideoFileLauncher = rememberLauncherForActivityResult(
@@ -312,7 +307,7 @@ internal fun MediaPickerScreen(
             ?: uiState.folderName
             ?: stringResource(if (isRecycleBinMode) R.string.recycle_bin else R.string.app_name)
     }
-    val shouldUseLargeTopBar = !selectionManager.isInSelectionMode &&
+    val shouldUseDefaultTopBar = !selectionManager.isInSelectionMode &&
         !isMoveMode &&
         isLibraryMode &&
         uiState.folderName == null
@@ -321,10 +316,8 @@ internal fun MediaPickerScreen(
         topBar = {
             MediaPickerTopAppBar(
                 title = topBarTitle,
-                shouldUseLargeTitle = shouldUseLargeTopBar,
-                largeTitlePadding = TopAppBarDefaults.TitlePadding,
-                smallTitlePadding = 16.dp,
-                scrollBehavior = scrollBehavior,
+                shouldUseDefaultTitle = shouldUseDefaultTopBar,
+                titlePadding = 16.dp,
                 isTitleLongPressHomeNavigationEnabled = isTitleLongPressHomeNavigationEnabled,
                 onTitleLongPress = onNavigateHome,
                 canOpenPathPanel = canOpenPathPanel,
@@ -343,6 +336,8 @@ internal fun MediaPickerScreen(
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
+                    } else if (shouldUseDefaultTopBar) {
+                        MediaPickerSearchButton(onClick = onSearchClick)
                     } else if (uiState.folderName != null || isRecycleBinMode) {
                         IconButton(
                             onClick = {
@@ -471,15 +466,8 @@ internal fun MediaPickerScreen(
                         }
                     } else {
                         if (isLibraryMode) {
-                            IconButton(
-                                onClick = onSearchClick,
-                                modifier = Modifier.testTag("btn_media_picker_search"),
-                            ) {
-                                Icon(
-                                    imageVector = AppIcons.Search,
-                                    contentDescription = stringResource(id = R.string.search),
-                                    tint = MiuixTheme.colorScheme.onBackground,
-                                )
+                            if (!shouldUseDefaultTopBar) {
+                                MediaPickerSearchButton(onClick = onSearchClick)
                             }
                             if (shouldShowRecycleBinEntry) {
                                 IconButton(
@@ -573,7 +561,7 @@ internal fun MediaPickerScreen(
                             shouldShowRefreshIndicator = false
                         }
                         val updatedScaffoldPadding = scaffoldPadding.copy(
-                            top = if (shouldUseLargeTopBar) PageContentTopPadding else 0.dp,
+                            top = 0.dp,
                             start = 0.dp,
                         ).withBottomFallback()
                         val refreshTexts = rememberPullToRefreshTexts()
@@ -583,7 +571,6 @@ internal fun MediaPickerScreen(
                                 .testTag("media_picker_pull_refresh"),
                             isRefreshing = shouldShowRefreshIndicator,
                             onRefresh = { onEvent(MediaPickerUiEvent.Refresh) },
-                            topAppBarScrollBehavior = scrollBehavior.takeIf { shouldUseLargeTopBar },
                             refreshTexts = if (uiState.isRefreshing) {
                                 refreshTexts.dropLast(1) + refreshTexts[2]
                             } else {
@@ -857,12 +844,24 @@ internal fun MediaPickerScreen(
 }
 
 @Composable
+private fun MediaPickerSearchButton(onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.testTag("btn_media_picker_search"),
+    ) {
+        Icon(
+            imageVector = AppIcons.Search,
+            contentDescription = stringResource(R.string.search),
+            tint = MiuixTheme.colorScheme.onBackground,
+        )
+    }
+}
+
+@Composable
 private fun MediaPickerTopAppBar(
     title: String,
-    shouldUseLargeTitle: Boolean,
-    largeTitlePadding: Dp,
-    smallTitlePadding: Dp,
-    scrollBehavior: ScrollBehavior,
+    shouldUseDefaultTitle: Boolean,
+    titlePadding: Dp,
     isTitleLongPressHomeNavigationEnabled: Boolean,
     onTitleLongPress: () -> Unit,
     canOpenPathPanel: Boolean,
@@ -870,11 +869,10 @@ private fun MediaPickerTopAppBar(
     navigationIcon: @Composable () -> Unit,
     actions: @Composable RowScope.() -> Unit,
 ) {
-    if (shouldUseLargeTitle) {
-        AppTopAppBar(
+    if (shouldUseDefaultTitle) {
+        AppSmallTopAppBar(
             title = title,
-            titlePadding = largeTitlePadding,
-            scrollBehavior = scrollBehavior,
+            modifier = Modifier.testTag("top_bar_media_picker_home"),
             navigationIcon = navigationIcon,
             actions = actions,
         )
@@ -883,7 +881,7 @@ private fun MediaPickerTopAppBar(
 
     MediaPickerSmallTitleTopAppBar(
         title = title,
-        titlePadding = smallTitlePadding,
+        titlePadding = titlePadding,
         isTitleLongPressHomeNavigationEnabled = isTitleLongPressHomeNavigationEnabled,
         onTitleLongPress = onTitleLongPress,
         canOpenPathPanel = canOpenPathPanel,
