@@ -261,7 +261,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          required_file="build/apk/Only-Player-${{ matrix.abi }}-${{ needs.prepare.outputs.release_version }}.apk"
+          required_file="build/apk/Only-Player_${{ needs.prepare.outputs.release_version }}_${{ matrix.abi }}.apk"
           if [ ! -f "${required_file}" ]; then
             echo "::error::缺少构建产物：${required_file}"
             exit 1

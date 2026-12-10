@@ -177,10 +177,6 @@ def gradle_env(java_home: Path, sdk_dir: Path) -> dict[str, str]:
     return env
 
 
-def build_type_name(build_type: str) -> str:
-    return "debug" if build_type == "debug" else ""
-
-
 def assemble_task(build_type: str) -> str:
     return "assemble" + build_type[0].upper() + build_type[1:]
 
@@ -193,12 +189,8 @@ def apk_source_names(abi: str, build_type: str) -> list[str]:
 
 
 def apk_target_name(app_info: AppInfo, abi: str, build_type: str) -> str:
-    parts = [app_info.name]
-    type_name = build_type_name(build_type)
-    if type_name:
-        parts.append(type_name)
-    parts.extend([abi, app_info.version_name])
-    return "-".join(parts) + ".apk"
+    suffix = "" if build_type == "release" else f"_{build_type}"
+    return f"{app_info.name}_{app_info.version_name}_{abi}{suffix}.apk"
 
 
 def clean_output_dir(project_root: Path) -> None:
@@ -293,7 +285,7 @@ def build_parser() -> argparse.ArgumentParser:
         "build-apk",
         help="Build APK files",
         description="Build APK files with Gradle, then copy outputs to build/apk.",
-        epilog="Name format: <app>-debug-<abi>-<version>.apk for debug, otherwise <app>-<abi>-<version>.apk.",
+        epilog="Name format: <app>_<version>_<abi>.apk for release; other build types append _<build-type> before .apk.",
     )
     apk.add_argument("-v", "--verbose", action="store_true", help="Print Gradle output and command details")
     supported_abis = read_supported_abis()
