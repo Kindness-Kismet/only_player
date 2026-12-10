@@ -96,6 +96,12 @@ android {
     }
 }
 
+configure<com.mikepenz.aboutlibraries.plugin.AboutLibrariesExtension> {
+    collect {
+        configPath = file("about-libraries")
+    }
+}
+
 dependencies {
 
     implementation(project(":core:common"))

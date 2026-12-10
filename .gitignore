@@ -36,6 +36,11 @@
 !/app/.gitignore
 !/app/build.gradle.kts
 !/app/*.pro
+!/app/about-libraries/
+!/app/about-libraries/libraries/
+!/app/about-libraries/libraries/ffmpeg.json
+!/app/about-libraries/licenses/
+!/app/about-libraries/licenses/lgpl-2.1-or-later.json
 !/app/src/
 !/app/src/**/
 !/app/src/**/*.kt

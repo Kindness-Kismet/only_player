@@ -1,0 +1,8 @@
+{
+  "uniqueId": "org.ffmpeg:ffmpeg",
+  "name": "FFmpeg",
+  "artifactVersion": "9.0.1",
+  "developers": [{ "name": "FFmpeg developers" }],
+  "website": "https://ffmpeg.org/releases/ffmpeg-9.0.1.tar.xz",
+  "licenses": ["LGPL-2.1-or-later"]
+}
