@@ -14,9 +14,12 @@ import androidx.media3.extractor.ForwardingExtractor
 import androidx.media3.extractor.SeekMap
 import androidx.media3.extractor.TrackOutput
 import androidx.media3.extractor.mkv.MatroskaExtractor
+import androidx.media3.extractor.mp4.FragmentedMp4Extractor
+import androidx.media3.extractor.mp4.Mp4Extractor
 import androidx.media3.extractor.text.SubtitleParser
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
+import one.only.player.feature.player.engine.media3.QuickTimePcmExtractor
 import one.only.player.feature.player.engine.media3.SeekMapInjectingExtractor
 import one.only.player.feature.player.extensions.normalizeAssDialogueFields
 import one.only.player.feature.player.extensions.normalizeAssSubtitleText
@@ -43,9 +46,13 @@ internal class NormalizingSubtitleExtractorsFactory(
         .toTypedArray()
 
     private fun wrapExtractor(extractor: Extractor): Extractor {
-        val isMatroska = extractor.underlyingImplementation is MatroskaExtractor
-        val compatibleExtractor = if (isMatroska) MatroskaCompatibilityExtractor(extractor) else extractor
-        val seekableExtractor = if (seekMap != null && isMatroska) {
+        val implementation = extractor.underlyingImplementation
+        val compatibleExtractor = when (implementation) {
+            is MatroskaExtractor -> MatroskaCompatibilityExtractor(extractor)
+            is Mp4Extractor, is FragmentedMp4Extractor -> QuickTimePcmExtractor(extractor)
+            else -> extractor
+        }
+        val seekableExtractor = if (seekMap != null && implementation is MatroskaExtractor) {
             SeekMapInjectingExtractor(compatibleExtractor, seekMap)
         } else {
             compatibleExtractor

@@ -34,8 +34,8 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorInput
-import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.ForwardingExtractor
 import androidx.media3.extractor.PositionHolder
 import androidx.media3.extractor.SeekMap
 import androidx.media3.extractor.mkv.MatroskaExtractor
@@ -1316,24 +1316,14 @@ class PlayerService : MediaSessionService() {
     }
 
     // 包装 Mp4Extractor，捕获 sample 级别的 ParserException
-    private class LenientMp4Extractor : Extractor {
-
-        private val delegate = Mp4Extractor(SubtitleParser.Factory.UNSUPPORTED)
-
-        override fun sniff(input: ExtractorInput): Boolean = delegate.sniff(input)
-
-        override fun init(output: ExtractorOutput) = delegate.init(output)
+    private class LenientMp4Extractor : ForwardingExtractor(Mp4Extractor(SubtitleParser.Factory.UNSUPPORTED)) {
 
         override fun read(input: ExtractorInput, seekPosition: PositionHolder): Int = try {
-            delegate.read(input, seekPosition)
+            super.read(input, seekPosition)
         } catch (e: ParserException) {
             Logger.error(TAG, "Lenient extractor treating error as end of input", e)
             Extractor.RESULT_END_OF_INPUT
         }
-
-        override fun seek(position: Long, timeUs: Long) = delegate.seek(position, timeUs)
-
-        override fun release() = delegate.release()
     }
 
     private fun applySeekParameters(player: ExoPlayer) {
