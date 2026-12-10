@@ -3,6 +3,7 @@ package one.only.player.core.datastore
 import android.content.Context
 import androidx.datastore.dataStoreFile
 import java.io.File
+import java.util.concurrent.atomic.AtomicLong
 import one.only.player.core.datastore.serializer.ApplicationPreferencesSerializer
 import one.only.player.core.datastore.serializer.PlayerPreferencesSerializer
 import one.only.player.core.model.ApplicationPreferences
@@ -14,6 +15,9 @@ private data class CachedPersistedPreferences<T>(
     val length: Long,
     val value: T,
 )
+
+private val appPreferencesCacheLock = Any()
+private val appPreferencesCacheGeneration = AtomicLong(0L)
 
 @Volatile
 private var cachedApplicationPreferences: CachedPersistedPreferences<ApplicationPreferences>? = null
@@ -27,26 +31,39 @@ fun Context.readPersistedApplicationPreferences(): ApplicationPreferences {
     if (!file.exists()) return ApplicationPreferences()
 
     val path = file.path
-    val lastModified = file.lastModified()
-    val length = file.length()
+    val generationBefore = appPreferencesCacheGeneration.get()
+    val lastModifiedBefore = file.lastModified()
+    val lengthBefore = file.length()
     cachedApplicationPreferences?.let { cached ->
-        if (cached.path == path && cached.lastModified == lastModified && cached.length == length) {
+        if (cached.path == path && cached.lastModified == lastModifiedBefore && cached.length == lengthBefore) {
             return cached.value
         }
     }
 
     val decoded = ApplicationPreferencesSerializer.readFromFile(file)
-    cachedApplicationPreferences = CachedPersistedPreferences(
-        path = path,
-        lastModified = file.lastModified(),
-        length = file.length(),
-        value = decoded,
-    )
+    synchronized(appPreferencesCacheLock) {
+        // 仅在读写期间未失效且文件元数据未变化时回填缓存，防止旧解码覆盖新写入。
+        if (
+            appPreferencesCacheGeneration.get() == generationBefore &&
+            file.lastModified() == lastModifiedBefore &&
+            file.length() == lengthBefore
+        ) {
+            cachedApplicationPreferences = CachedPersistedPreferences(
+                path = path,
+                lastModified = lastModifiedBefore,
+                length = lengthBefore,
+                value = decoded,
+            )
+        }
+    }
     return decoded
 }
 
 internal fun invalidatePersistedApplicationPreferencesCache() {
-    cachedApplicationPreferences = null
+    synchronized(appPreferencesCacheLock) {
+        appPreferencesCacheGeneration.incrementAndGet()
+        cachedApplicationPreferences = null
+    }
 }
 
 internal fun Context.readPersistedPlayerPreferences(): PlayerPreferences = PlayerPreferencesSerializer.readFromFile(playerPreferencesDataStoreFile())

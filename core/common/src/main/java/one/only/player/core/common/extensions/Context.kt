@@ -24,6 +24,7 @@ import java.io.InputStream
 import java.net.URL
 import java.nio.charset.Charset
 import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -315,32 +316,78 @@ private fun detectCharsetFromStream(inputStream: InputStream): Charset {
 
 private fun Context.convertLocalUriToUTF8(uri: Uri, sourceCharset: Charset): Uri {
     val fileName = getFilenameFromUri(uri)
-    val file = File(subtitleCacheDir, fileName)
-
-    contentResolver.openInputStream(uri)?.use { inputStream ->
-        inputStream.reader(sourceCharset).buffered().use { reader ->
-            file.outputStream().writer(StandardCharsets.UTF_8).buffered().use { writer ->
+    val file = buildUniqueUtf8SubtitleCacheFile(
+        cacheDir = subtitleCacheDir,
+        sourceKey = uri.toString(),
+        sourceCharset = sourceCharset,
+        fileName = fileName,
+    )
+    writeSubtitleAtomically(file) { writer ->
+        contentResolver.openInputStream(uri)?.use { inputStream ->
+            inputStream.reader(sourceCharset).buffered().use { reader ->
                 reader.copyTo(writer)
             }
         }
     }
-
     return Uri.fromFile(file)
 }
 
 private fun Context.convertNetworkUriToUTF8(url: URL, sourceCharset: Charset): Uri {
     val fileName = url.path.substringAfterLast('/')
-    val file = File(subtitleCacheDir, fileName)
-
-    url.openStream().use { inputStream ->
-        inputStream.reader(sourceCharset).buffered().use { reader ->
-            file.outputStream().writer(StandardCharsets.UTF_8).buffered().use { writer ->
+    val file = buildUniqueUtf8SubtitleCacheFile(
+        cacheDir = subtitleCacheDir,
+        sourceKey = url.toString(),
+        sourceCharset = sourceCharset,
+        fileName = fileName,
+    )
+    writeSubtitleAtomically(file) { writer ->
+        url.openStream().use { inputStream ->
+            inputStream.reader(sourceCharset).buffered().use { reader ->
                 reader.copyTo(writer)
             }
         }
     }
-
     return Uri.fromFile(file)
+}
+
+private fun buildUniqueUtf8SubtitleCacheFile(
+    cacheDir: File,
+    sourceKey: String,
+    sourceCharset: Charset,
+    fileName: String,
+): File {
+    val sanitizedName = fileName.substringAfterLast('/').ifBlank { "subtitle.srt" }
+    val digest = MessageDigest.getInstance("SHA-256")
+        .digest("$sourceKey|${sourceCharset.name()}".toByteArray(StandardCharsets.UTF_8))
+    val keyPrefix = buildString(16) {
+        val hex = "0123456789abcdef"
+        for (index in 0 until 8) {
+            val value = digest[index].toInt() and 0xFF
+            append(hex[value ushr 4])
+            append(hex[value and 0x0F])
+        }
+    }
+    return File(cacheDir, "${keyPrefix}_$sanitizedName")
+}
+
+private inline fun writeSubtitleAtomically(
+    targetFile: File,
+    writeContent: (java.io.Writer) -> Unit,
+) {
+    targetFile.parentFile?.mkdirs()
+    val tempFile = File.createTempFile("sub_utf8_", ".tmp", targetFile.parentFile)
+    try {
+        tempFile.outputStream().writer(StandardCharsets.UTF_8).buffered().use { writer ->
+            writeContent(writer)
+        }
+        if (!tempFile.renameTo(targetFile)) {
+            tempFile.copyTo(targetFile, overwrite = true)
+            tempFile.delete()
+        }
+    } catch (throwable: Throwable) {
+        tempFile.delete()
+        throw throwable
+    }
 }
 
 fun Context.isDeviceTvBox(): Boolean {
