@@ -49,7 +49,6 @@ class SearchMediaUseCase @Inject constructor(
 
         return combine(
             mediaRepository.getFoldersFlow(),
-            mediaRepository.getVideosFlow(),
             preferencesRepository.applicationPreferences.distinctUntilChangedBy {
                 SearchPreferencesKey(
                     excludeFolders = it.excludeFolders,
@@ -59,10 +58,9 @@ class SearchMediaUseCase @Inject constructor(
                     directoryQuickSettings = it.directoryQuickSettings,
                 )
             },
-        ) { folders, videos, preferences ->
+        ) { folders, preferences ->
             searchMedia(
                 folders = folders,
-                videos = videos,
                 preferences = preferences,
                 query = normalizedQuery,
             )
@@ -72,7 +70,6 @@ class SearchMediaUseCase @Inject constructor(
     operator fun invoke(queryFlow: Flow<String>): Flow<SearchResults> = combine(
         queryFlow,
         mediaRepository.getFoldersFlow(),
-        mediaRepository.getVideosFlow(),
         preferencesRepository.applicationPreferences.distinctUntilChangedBy {
             SearchPreferencesKey(
                 excludeFolders = it.excludeFolders,
@@ -82,14 +79,13 @@ class SearchMediaUseCase @Inject constructor(
                 directoryQuickSettings = it.directoryQuickSettings,
             )
         },
-    ) { query, folders, videos, preferences ->
+    ) { query, folders, preferences ->
         val normalizedQuery = query.trim()
         if (normalizedQuery.isBlank()) {
             SearchResults()
         } else {
             searchMedia(
                 folders = folders,
-                videos = videos,
                 preferences = preferences,
                 query = normalizedQuery,
             )
@@ -98,7 +94,6 @@ class SearchMediaUseCase @Inject constructor(
 
     private fun searchMedia(
         folders: List<Folder>,
-        videos: List<Video>,
         preferences: ApplicationPreferences,
         query: String,
     ): SearchResults {
@@ -108,30 +103,29 @@ class SearchMediaUseCase @Inject constructor(
         val scoredFolders = ArrayList<Pair<Folder, Int>>()
         val scoredVideos = ArrayList<Pair<Video, Int>>()
 
-        // 按 StoragePath 聚合可见视频，避免目录与视频父路径大小写不同导致 Room 关系漏挂。
-        val visibleVideosByParent = HashMap<StoragePath, MutableList<Video>>(folders.size)
-        for (video in videos) {
-            if (isRecycleBinEnabled && video.isInRecycleBin) continue
-            val parentStoragePath = StoragePath.of(video.parentPath)
-            if (hasExclusions && preferences.isPathExcluded(parentStoragePath)) continue
-
-            visibleVideosByParent.getOrPut(parentStoragePath) { ArrayList() }.add(video)
-            val videoScore = searchMatcher.calculateScore(video.nameWithExtension, video.path)
-            if (videoScore > 0) {
-                scoredVideos.add(video to videoScore)
-            }
-        }
-
         for (folder in folders) {
             val folderStoragePath = StoragePath.of(folder.path)
             if (hasExclusions && preferences.isPathExcluded(folderStoragePath)) continue
 
-            val visibleMedia = visibleVideosByParent[folderStoragePath] ?: continue
+            val visibleMedia = if (isRecycleBinEnabled) {
+                folder.mediaList.filterNot { it.isInRecycleBin }
+            } else {
+                folder.mediaList
+            }
+            if (visibleMedia.isEmpty()) continue
+
             val folderScore = searchMatcher.calculateScore(folder.name, folder.path)
             if (folderScore > 0) {
                 val folderVideoComparator = preferences.resolveSort(folderStoragePath).videoComparator()
                 val sortedFolderMedia = visibleMedia.sortedWith(folderVideoComparator)
                 scoredFolders.add(folder.copy(mediaList = sortedFolderMedia) to folderScore)
+            }
+
+            for (video in visibleMedia) {
+                val videoScore = searchMatcher.calculateScore(video.nameWithExtension, video.path)
+                if (videoScore > 0) {
+                    scoredVideos.add(video to videoScore)
+                }
             }
         }
 

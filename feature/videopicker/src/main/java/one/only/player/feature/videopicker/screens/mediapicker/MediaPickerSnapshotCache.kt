@@ -28,7 +28,9 @@ class MediaPickerSnapshotCache(
 ) {
 
     private val snapshots = LinkedHashMap<SnapshotKey, Folder?>()
+    private val keyFileNames = HashMap<SnapshotKey, String>()
     private val loadedFileNames = HashSet<String>()
+    private val inFlightFileLoads = HashMap<String, CompletableDeferred<SnapshotEntry?>>()
     private val initialLoadCompleted = CompletableDeferred<Unit>()
     private val diskOperations = Channel<DiskOperation>(Channel.UNLIMITED)
 
@@ -43,22 +45,21 @@ class MediaPickerSnapshotCache(
         scope.launch {
             initialLoadCompleted.await()
             val pendingWrites = LinkedHashMap<SnapshotKey, Folder?>()
-            val pendingDeletes = LinkedHashSet<SnapshotKey>()
+            val pendingDeleteFiles = LinkedHashSet<String>()
             for (operation in diskOperations) {
                 var shouldClear = false
                 fun record(op: DiskOperation) {
                     when (op) {
                         is DiskOperation.Write -> {
-                            pendingDeletes.remove(op.key)
+                            pendingDeleteFiles.remove(op.key.fileName())
                             pendingWrites[op.key] = op.folder
                         }
-                        is DiskOperation.Delete -> {
-                            pendingWrites.remove(op.key)
-                            pendingDeletes.add(op.key)
+                        is DiskOperation.DeleteFile -> {
+                            pendingDeleteFiles.add(op.fileName)
                         }
                         DiskOperation.Clear -> {
                             pendingWrites.clear()
-                            pendingDeletes.clear()
+                            pendingDeleteFiles.clear()
                             shouldClear = true
                         }
                     }
@@ -72,9 +73,9 @@ class MediaPickerSnapshotCache(
                 if (shouldClear) {
                     clearDisk()
                 }
-                if (pendingDeletes.isNotEmpty()) {
-                    pendingDeletes.forEach { key -> deleteFile(key) }
-                    pendingDeletes.clear()
+                if (pendingDeleteFiles.isNotEmpty()) {
+                    pendingDeleteFiles.forEach { fileName -> deleteFileByName(fileName) }
+                    pendingDeleteFiles.clear()
                 }
                 if (pendingWrites.isNotEmpty()) {
                     pendingWrites.forEach { (key, folder) -> writeToDisk(key, folder) }
@@ -118,6 +119,10 @@ class MediaPickerSnapshotCache(
         val key = buildKey(folderPath, preferences, hasAllFilesAccess)
         if (snapshots.containsKey(key) && snapshots[key] == folder) return
         snapshots[key] = folder
+        val previousFileName = keyFileNames.put(key, key.fileName())
+        if (previousFileName != null && previousFileName != key.fileName()) {
+            diskOperations.trySend(DiskOperation.DeleteFile(previousFileName))
+        }
         trimToMaxSize()
         diskOperations.trySend(DiskOperation.Write(key, folder))
     }
@@ -125,6 +130,8 @@ class MediaPickerSnapshotCache(
     @Synchronized
     fun clear() {
         snapshots.clear()
+        keyFileNames.clear()
+        loadedFileNames.clear()
         diskOperations.trySend(DiskOperation.Clear)
     }
 
@@ -133,16 +140,55 @@ class MediaPickerSnapshotCache(
 
     @Synchronized
     private fun trimToMaxSize() {
-        val evicted = mutableListOf<SnapshotKey>()
+        val evictedFiles = mutableListOf<String>()
         while (snapshots.size > MAX_SNAPSHOT_COUNT) {
             val iter = snapshots.entries.iterator()
             if (iter.hasNext()) {
-                evicted.add(iter.next().key)
+                val evictedKey = iter.next().key
                 iter.remove()
+                val actualFile = keyFileNames.remove(evictedKey) ?: evictedKey.fileName()
+                evictedFiles.add(actualFile)
             }
         }
-        if (evicted.isNotEmpty()) {
-            evicted.forEach { diskOperations.trySend(DiskOperation.Delete(it)) }
+        if (evictedFiles.isNotEmpty()) {
+            evictedFiles.forEach { fileName -> diskOperations.trySend(DiskOperation.DeleteFile(fileName)) }
+        }
+    }
+
+    private suspend fun readEntryDeduplicated(file: File): SnapshotEntry? = withContext(ioDispatcher) {
+        val fileName = file.name
+        val (deferred, shouldLoad) = synchronized(this@MediaPickerSnapshotCache) {
+            val existing = inFlightFileLoads[fileName]
+            if (existing != null) {
+                existing to false
+            } else {
+                CompletableDeferred<SnapshotEntry?>().also { inFlightFileLoads[fileName] = it } to true
+            }
+        }
+        if (!shouldLoad) {
+            return@withContext deferred.await()
+        }
+        try {
+            val entry = if (!file.isFile) {
+                null
+            } else {
+                ObjectInputStream(file.inputStream().buffered()).use { stream ->
+                    stream.readObject() as? SnapshotEntry
+                }
+            }
+            deferred.complete(entry)
+            entry
+        } catch (e: Exception) {
+            Logger.error(TAG, "Failed to read snapshot ${file.name}", e)
+            file.delete()
+            deferred.complete(null)
+            null
+        } finally {
+            synchronized(this@MediaPickerSnapshotCache) {
+                if (inFlightFileLoads[fileName] === deferred) {
+                    inFlightFileLoads.remove(fileName)
+                }
+            }
         }
     }
 
@@ -150,22 +196,15 @@ class MediaPickerSnapshotCache(
         val fileName = key.fileName()
         val file = File(cacheDir, fileName)
         if (!file.isFile) return@withContext null
-        try {
-            ObjectInputStream(file.inputStream().buffered()).use { stream ->
-                val entry = stream.readObject() as? SnapshotEntry ?: return@withContext null
-                if (entry.key != key) return@withContext null
-                synchronized(this@MediaPickerSnapshotCache) {
-                    loadedFileNames.add(fileName)
-                    if (!snapshots.containsKey(entry.key)) {
-                        snapshots[entry.key] = entry.folder
-                    }
-                    snapshots[entry.key]
-                }
+        val entry = readEntryDeduplicated(file) ?: return@withContext null
+        if (entry.key != key) return@withContext null
+        synchronized(this@MediaPickerSnapshotCache) {
+            loadedFileNames.add(fileName)
+            if (!snapshots.containsKey(entry.key)) {
+                snapshots[entry.key] = entry.folder
+                keyFileNames[entry.key] = fileName
             }
-        } catch (e: Exception) {
-            Logger.error(TAG, "Failed to read snapshot ${file.name}", e)
-            file.delete()
-            null
+            snapshots[entry.key]
         }
     }
 
@@ -173,24 +212,27 @@ class MediaPickerSnapshotCache(
         if (!cacheDir.exists()) return@withContext
 
         val files = cacheDir.listFiles { f -> f.extension == FILE_EXT } ?: return@withContext
-        for (file in files) {
+        // 优先加载新格式（16 位摘要文件名），确保同一键存在新旧文件时新格式优先并清理旧文件。
+        val orderedFiles = files.sortedByDescending { file -> file.name.length == CANONICAL_FILE_NAME_LENGTH }
+        for (file in orderedFiles) {
             val alreadyLoaded = synchronized(this@MediaPickerSnapshotCache) {
                 file.name in loadedFileNames
             }
             if (alreadyLoaded) continue
-            try {
-                ObjectInputStream(file.inputStream().buffered()).use { stream ->
-                    val entry = stream.readObject() as? SnapshotEntry ?: return@use
-                    synchronized(this@MediaPickerSnapshotCache) {
-                        loadedFileNames.add(file.name)
-                        if (!snapshots.containsKey(entry.key)) {
-                            snapshots[entry.key] = entry.folder
-                        }
-                    }
+            val entry = readEntryDeduplicated(file) ?: continue
+            val canonicalName = entry.key.fileName()
+            val shouldDeleteLegacy = synchronized(this@MediaPickerSnapshotCache) {
+                loadedFileNames.add(file.name)
+                if (!snapshots.containsKey(entry.key)) {
+                    snapshots[entry.key] = entry.folder
+                    keyFileNames[entry.key] = file.name
+                    false
+                } else {
+                    file.name != canonicalName
                 }
-            } catch (e: Exception) {
-                Logger.error(TAG, "Failed to read snapshot ${file.name}", e)
-                file.delete()
+            }
+            if (shouldDeleteLegacy) {
+                runCatching { file.delete() }
             }
         }
     }
@@ -207,8 +249,8 @@ class MediaPickerSnapshotCache(
         }
     }
 
-    private suspend fun deleteFile(key: SnapshotKey) = withContext(ioDispatcher) {
-        runCatching { File(cacheDir, key.fileName()).delete() }
+    private suspend fun deleteFileByName(fileName: String) = withContext(ioDispatcher) {
+        runCatching { File(cacheDir, fileName).delete() }
     }
 
     private suspend fun clearDisk() = withContext(ioDispatcher) {
@@ -302,7 +344,7 @@ class MediaPickerSnapshotCache(
     private sealed interface DiskOperation {
         data class Write(val key: SnapshotKey, val folder: Folder?) : DiskOperation
 
-        data class Delete(val key: SnapshotKey) : DiskOperation
+        data class DeleteFile(val fileName: String) : DiskOperation
 
         data object Clear : DiskOperation
     }
@@ -311,6 +353,7 @@ class MediaPickerSnapshotCache(
         private const val TAG = "SnapshotCache"
         private const val FILE_EXT = "bin"
         private const val HEX_CHARS = "0123456789abcdef"
+        private const val CANONICAL_FILE_NAME_LENGTH = 2 + 16 + 1 + FILE_EXT.length
         internal const val MAX_SNAPSHOT_COUNT = 32
     }
 }

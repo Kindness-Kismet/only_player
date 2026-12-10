@@ -112,8 +112,10 @@ class LocalPlaylistRepository @Inject constructor(
     override suspend fun removeItems(ids: List<Long>) {
         val safeIds = ids.distinct().filter { it > 0L }
         if (safeIds.isEmpty()) return
-        safeIds.chunked(SQLITE_VARIABLE_LIMIT).forEach { chunk ->
-            dao.deleteItems(chunk)
+        databaseTransactionRunner.runInTransaction {
+            safeIds.chunked(SQLITE_VARIABLE_LIMIT).forEach { chunk ->
+                dao.deleteItems(chunk)
+            }
         }
     }
 

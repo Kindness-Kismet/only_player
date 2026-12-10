@@ -34,6 +34,10 @@ class FileLogStore(
     private var isParentDirReady = false
     private var trackedFileSizeBytes = -1L
 
+    // 保留正在写盘批次的有界尾部，避免写盘阻塞或失败时崩溃报告丢失最后一批日志。
+    @Volatile
+    private var inFlightBatchText: String = ""
+
     fun append(
         level: String,
         tag: String,
@@ -89,7 +93,7 @@ class FileLogStore(
                 }
             }.get(timeoutMs.coerceAtLeast(1L), TimeUnit.MILLISECONDS)
         }.isSuccess
-        if (flushed && pendingEntries.isEmpty()) return ""
+        if (flushed && pendingEntries.isEmpty() && inFlightBatchText.isEmpty()) return ""
         return formatPendingSnapshot()
     }
 
@@ -132,11 +136,15 @@ class FileLogStore(
     }
 
     private fun formatPendingSnapshot(): String {
+        val inFlight = inFlightBatchText
         val entries = pendingEntries.toList()
-        if (entries.isEmpty()) return ""
+        if (inFlight.isEmpty() && entries.isEmpty()) return ""
         val snapshotDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
         val snapshotDate = Date()
-        return buildString(INITIAL_BATCH_CAPACITY) {
+        return buildString(inFlight.length + INITIAL_BATCH_CAPACITY) {
+            if (inFlight.isNotEmpty()) {
+                append(inFlight)
+            }
             entries.takeLast(MAX_CRASH_PENDING_SNAPSHOT_ENTRIES).forEach { entry ->
                 snapshotDate.time = entry.timestampMs
                 append(snapshotDateFormat.format(snapshotDate))
@@ -159,6 +167,7 @@ class FileLogStore(
         while (pendingEntries.poll() != null) {
             pendingCount.decrementAndGet()
         }
+        inFlightBatchText = ""
     }
 
     private fun drainPendingLocked() {
@@ -173,6 +182,11 @@ class FileLogStore(
                 appendFormatted(next)
             }
         }
+        inFlightBatchText = if (batch.length > MAX_CRASH_IN_FLIGHT_SNAPSHOT_CHARS) {
+            batch.takeLast(MAX_CRASH_IN_FLIGHT_SNAPSHOT_CHARS)
+        } else {
+            batch
+        }
         val bytes = batch.toByteArray(StandardCharsets.UTF_8)
         ensureParentDir()
         if (trackedFileSizeBytes < 0L) {
@@ -182,6 +196,7 @@ class FileLogStore(
         BufferedOutputStream(FileOutputStream(logFile, true)).use { output ->
             output.write(bytes)
         }
+        inFlightBatchText = ""
         trackedFileSizeBytes += bytes.size
         trimToMaxSizeLocked()
     }
@@ -259,6 +274,7 @@ class FileLogStore(
         private const val EXPORT_LOG_FILE_NAME = "only_player_sanitized.log"
         private const val MAX_PENDING_ENTRIES = 2048
         private const val MAX_CRASH_PENDING_SNAPSHOT_ENTRIES = 128
+        private const val MAX_CRASH_IN_FLIGHT_SNAPSHOT_CHARS = 32 * 1024
         private const val CRASH_FLUSH_TIMEOUT_MS = 250L
         private const val INITIAL_BATCH_CAPACITY = 512
         private const val TRIM_TARGET_NUMERATOR = 3L

@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +24,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import one.only.player.core.common.Logger
 import one.only.player.core.common.di.ApplicationScope
 import one.only.player.core.common.extensions.round
@@ -204,9 +207,18 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    private val brightnessWriteSequence = AtomicLong(0L)
+    private val brightnessWriteMutex = Mutex()
+    private val volumeWriteSequence = AtomicLong(0L)
+    private val volumeWriteMutex = Mutex()
+
     fun updatePlayerBrightness(value: Float) {
+        val sequence = brightnessWriteSequence.incrementAndGet()
         applicationScope.launch {
-            preferencesRepository.updatePlayerPreferences { it.copy(playerBrightness = value) }
+            brightnessWriteMutex.withLock {
+                if (brightnessWriteSequence.get() != sequence) return@withLock
+                preferencesRepository.updatePlayerPreferences { it.copy(playerBrightness = value) }
+            }
         }
     }
 
@@ -232,14 +244,18 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun updatePlayerVolume(percentage: Int) {
+        val sequence = volumeWriteSequence.incrementAndGet()
         applicationScope.launch {
-            val clampedPercentage = percentage.coerceIn(
-                minimumValue = 0,
-                maximumValue = PlayerPreferences.MAX_PLAYER_VOLUME_PERCENTAGE,
-            )
-            Logger.debug(TAG, "Remember player volume: percentage=$clampedPercentage")
-            preferencesRepository.updatePlayerPreferences {
-                it.copy(playerVolumePercentage = clampedPercentage)
+            volumeWriteMutex.withLock {
+                if (volumeWriteSequence.get() != sequence) return@withLock
+                val clampedPercentage = percentage.coerceIn(
+                    minimumValue = 0,
+                    maximumValue = PlayerPreferences.MAX_PLAYER_VOLUME_PERCENTAGE,
+                )
+                Logger.debug(TAG, "Remember player volume: percentage=$clampedPercentage")
+                preferencesRepository.updatePlayerPreferences {
+                    it.copy(playerVolumePercentage = clampedPercentage)
+                }
             }
         }
     }

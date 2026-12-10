@@ -550,7 +550,7 @@ class LocalMediaSynchronizer @Inject constructor(
         val indexedPaths = mediaStoreVideos.mapTo(HashSet(mediaStoreVideos.size)) { pathCache.resolve(it.data) }
         val unindexedPaths = if (hasManageExternalStorageAccess()) {
             val collected = ArrayList<StoragePath>()
-            directory.collectVisibleUnindexedVideoPathsInto(indexedPaths, collected)
+            directory.collectVisibleUnindexedVideoPathsInto(indexedPaths, pathCache, collected)
             collected.filter { path -> preferences.isPathInsideScanFolders(path) }
         } else {
             emptyList()
@@ -596,6 +596,7 @@ class LocalMediaSynchronizer @Inject constructor(
             buildMediumEntity(
                 mediaVideo = mediaVideo,
                 existingEntity = existingMediaByUri[mediaVideo.uri.toString()],
+                pathCache = pathCache,
             )
         }
         val changedMediumEntities = mediumEntities.filter { entity ->
@@ -824,7 +825,7 @@ class LocalMediaSynchronizer @Inject constructor(
         val walkStartTime = System.currentTimeMillis()
         val collected = ArrayList<StoragePath>()
         for (root in collectScanRoots(scanFolderPaths)) {
-            root.collectVisibleUnindexedVideoPathsInto(indexedPaths, collected)
+            root.collectVisibleUnindexedVideoPathsInto(indexedPaths, pathCache, collected)
         }
         val targets = collected.distinct()
         Logger.debug(
@@ -942,8 +943,9 @@ class LocalMediaSynchronizer @Inject constructor(
     private fun buildMediumEntity(
         mediaVideo: MediaVideo,
         existingEntity: MediumEntity?,
+        pathCache: CanonicalStoragePathCache? = null,
     ): MediumEntity? {
-        val rawPath = mediaVideo.data
+        val rawPath = pathCache?.resolve(mediaVideo.data)?.value ?: mediaVideo.data.canonicalPathOrSelf()
         val parentPath = extractParentPath(rawPath) ?: return null
         val fileName = extractFileName(rawPath)
         val resolvedWidth = mediaVideo.width.takeIf { it > 0 } ?: existingEntity?.width ?: 0
@@ -1183,6 +1185,7 @@ class LocalMediaSynchronizer @Inject constructor(
 
     private fun File.collectVisibleUnindexedVideoPathsInto(
         indexedPaths: Set<StoragePath>,
+        pathCache: CanonicalStoragePathCache,
         target: MutableList<StoragePath>,
     ) {
         if (name.equals("Android", ignoreCase = true)) return
@@ -1195,9 +1198,9 @@ class LocalMediaSynchronizer @Inject constructor(
 
         for (child in children) {
             if (child.isDirectory) {
-                child.collectVisibleUnindexedVideoPathsInto(indexedPaths, target)
+                child.collectVisibleUnindexedVideoPathsInto(indexedPaths, pathCache, target)
             } else if (child.isVisibleVideoFileName()) {
-                val storagePath = StoragePath.of(child.path)
+                val storagePath = pathCache.resolve(child.path)
                 if (storagePath !in indexedPaths) {
                     target.add(storagePath)
                 }

@@ -27,10 +27,8 @@ internal class PlaybackArtworkLoader(
     private val findMediaItem: suspend (String) -> Triple<Player, Int, MediaItem>?,
 ) {
 
-    @Volatile
+    private val stateLock = Any()
     private var currentLoadJob: Job? = null
-
-    @Volatile
     private var currentTargetMediaId: String? = null
 
     fun defaultArtworkUri(): Uri = Uri.Builder().apply {
@@ -45,34 +43,44 @@ internal class PlaybackArtworkLoader(
     fun loadForItem(mediaItem: MediaItem?) {
         val targetItem = mediaItem ?: return
         if (targetItem.mediaMetadata.artworkData != null) return
-        // 同一媒体项已在加载中时复用现有任务，避免起播与切项回调重复解码。
-        if (currentLoadJob?.isActive == true && currentTargetMediaId == targetItem.mediaId) return
 
-        currentLoadJob?.cancel()
-        currentTargetMediaId = targetItem.mediaId
-        currentLoadJob = scope.launch(Dispatchers.IO) {
-            try {
-                val artworkData = loadArtworkForUri(targetItem.mediaId.toUri()) ?: return@launch
+        var jobToCancel: Job? = null
+        var launchedJob: Job? = null
+        synchronized(stateLock) {
+            // 同一媒体项已在加载中时复用现有任务，避免起播与切项回调重复解码。
+            if (currentLoadJob?.isActive == true && currentTargetMediaId == targetItem.mediaId) return
+            jobToCancel = currentLoadJob
+            currentTargetMediaId = targetItem.mediaId
+            val newJob = scope.launch(Dispatchers.IO) {
+                try {
+                    val artworkData = loadArtworkForUri(targetItem.mediaId.toUri()) ?: return@launch
 
-                withContext(Dispatchers.Main) {
-                    val (player, index, currentMediaItem) = findMediaItem(targetItem.mediaId) ?: return@withContext
-                    if (currentMediaItem.mediaMetadata.artworkData != null) return@withContext
-                    val updatedMediaItem = currentMediaItem.buildUpon()
-                        .setMediaMetadata(
-                            currentMediaItem.mediaMetadata.buildUpon()
-                                .setArtworkUri(null)
-                                .setArtworkData(artworkData, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
-                                .build(),
-                        )
-                        .build()
-                    player.replaceMediaItem(index, updatedMediaItem)
-                }
-            } finally {
-                if (currentTargetMediaId == targetItem.mediaId) {
-                    currentTargetMediaId = null
+                    withContext(Dispatchers.Main) {
+                        val (player, index, currentMediaItem) = findMediaItem(targetItem.mediaId) ?: return@withContext
+                        if (currentMediaItem.mediaMetadata.artworkData != null) return@withContext
+                        val updatedMediaItem = currentMediaItem.buildUpon()
+                            .setMediaMetadata(
+                                currentMediaItem.mediaMetadata.buildUpon()
+                                    .setArtworkUri(null)
+                                    .setArtworkData(artworkData, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+                                    .build(),
+                            )
+                            .build()
+                        player.replaceMediaItem(index, updatedMediaItem)
+                    }
+                } finally {
+                    synchronized(stateLock) {
+                        if (currentLoadJob === launchedJob) {
+                            currentLoadJob = null
+                            currentTargetMediaId = null
+                        }
+                    }
                 }
             }
+            launchedJob = newJob
+            currentLoadJob = newJob
         }
+        jobToCancel?.cancel()
     }
 
     private suspend fun loadArtworkForUri(uri: Uri): ByteArray? = try {

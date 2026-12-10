@@ -7,6 +7,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import one.only.player.core.common.Dispatcher
@@ -14,7 +15,6 @@ import one.only.player.core.common.DispatcherType
 import one.only.player.core.common.Logger
 import one.only.player.core.common.extensions.canonicalPathOrSelf
 import one.only.player.core.common.extensions.toCanonicalFilePathOrNull
-import one.only.player.core.data.mappers.toFolder
 import one.only.player.core.data.mappers.toSubtitleCalibration
 import one.only.player.core.data.mappers.toVideo
 import one.only.player.core.data.mappers.toVideoState
@@ -28,7 +28,6 @@ import one.only.player.core.database.dao.MediumStateDao
 import one.only.player.core.database.dao.SubtitleCalibrationDao
 import one.only.player.core.database.entities.MediumStateEntity
 import one.only.player.core.database.entities.SubtitleCalibrationEntity
-import one.only.player.core.database.relations.DirectoryWithMedia
 import one.only.player.core.database.relations.MediumWithInfo
 import one.only.player.core.media.services.MediaMoveResult
 import one.only.player.core.media.services.MediaService
@@ -73,8 +72,24 @@ class LocalMediaRepository @Inject constructor(
         media.map(MediumWithInfo::toVideo)
     }.flowOn(defaultDispatcher)
 
-    override fun getFoldersFlow(): Flow<List<Folder>> = directoryDao.getAllWithMedia().map {
-        it.map(DirectoryWithMedia::toFolder)
+    override fun getFoldersFlow(): Flow<List<Folder>> = combine(
+        directoryDao.getAll(),
+        getVideosFlow(),
+    ) { directories, videos ->
+        // 按 StoragePath 聚合目录与视频，避免父路径大小写不同导致 Room @Relation 漏挂。
+        val videosByParent = HashMap<StoragePath, MutableList<Video>>(directories.size)
+        for (video in videos) {
+            videosByParent.getOrPut(StoragePath.of(video.parentPath)) { ArrayList() }.add(video)
+        }
+        directories.map { directory ->
+            Folder(
+                name = directory.name,
+                path = directory.path,
+                dateModified = directory.modified,
+                parentPath = directory.parentPath,
+                mediaList = videosByParent[StoragePath.of(directory.path)].orEmpty(),
+            )
+        }
     }.flowOn(defaultDispatcher)
 
     override suspend fun getVideoByUri(uri: String): Video? = findMediumWithInfo(uri)?.toVideo()

@@ -12,9 +12,12 @@ import io.github.anilbeesetti.nextlib.mediainfo.SubtitleStream
 import io.github.anilbeesetti.nextlib.mediainfo.VideoStream
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -43,8 +46,9 @@ class LocalMediaInfoSynchronizer @Inject constructor(
     private val activeSyncUris = HashSet<String>()
     private val pendingWrites = ArrayList<MediaMetadataUpdate>()
 
-    // 记录同一会话内已确认探测失败的文件指纹，显式刷新时失效。
-    private val probedFingerprints = HashMap<String, FileFingerprint>()
+    // 记录同一会话内已确认探测失败的文件指纹，显式刷新通过代次立即失效。
+    private val probedFingerprints = HashMap<String, CachedProbeFailure>()
+    private val probedCacheGeneration = AtomicLong(0L)
     private val mutex = Mutex()
     private var isProcessorRunning = false
 
@@ -81,6 +85,7 @@ class LocalMediaInfoSynchronizer @Inject constructor(
     }
 
     override fun invalidateProbedCache() {
+        probedCacheGeneration.incrementAndGet()
         applicationScope.launch(dispatcher) {
             mutex.withLock {
                 probedFingerprints.clear()
@@ -117,6 +122,7 @@ class LocalMediaInfoSynchronizer @Inject constructor(
 
     private suspend fun processPendingSyncs() {
         val workerCount = Runtime.getRuntime().availableProcessors().coerceIn(MIN_WORKERS, MAX_WORKERS)
+        var shouldRestart = false
         try {
             coroutineScope {
                 repeat(workerCount) {
@@ -126,18 +132,27 @@ class LocalMediaInfoSynchronizer @Inject constructor(
                 }
             }
         } finally {
-            flushPendingWrites(force = true)
-            val shouldRestart = mutex.withLock {
-                if (pendingSyncUris.isEmpty()) {
-                    isProcessorRunning = false
-                    false
-                } else {
-                    true
+            try {
+                flushPendingWrites(force = true)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (throwable: Throwable) {
+                Logger.error(TAG, "Failed to flush final media info batch", throwable)
+            } finally {
+                shouldRestart = withContext(NonCancellable) {
+                    mutex.withLock {
+                        if (pendingSyncUris.isEmpty()) {
+                            isProcessorRunning = false
+                            false
+                        } else {
+                            true
+                        }
+                    }
                 }
             }
-            if (shouldRestart) {
-                launchProcessor()
-            }
+        }
+        if (shouldRestart) {
+            launchProcessor()
         }
     }
 
@@ -188,12 +203,26 @@ class LocalMediaInfoSynchronizer @Inject constructor(
 
     private suspend fun persistBatch(batch: List<MediaMetadataUpdate>) {
         if (batch.isEmpty()) return
-        mediumDao.updateMediaInfoWithStreams(batch)
+        try {
+            mediumDao.updateMediaInfoWithStreams(batch)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (throwable: Throwable) {
+            Logger.error(TAG, "Failed to persist media info batch size=${batch.size}", throwable)
+            // 持久化失败时保留有界批次以便下次写入重试，不中断处理器所有权交接。
+            mutex.withLock {
+                val remainingCapacity = (MAX_PENDING_WRITES_RETENTION - pendingWrites.size).coerceAtLeast(0)
+                if (remainingCapacity > 0) {
+                    pendingWrites.addAll(batch.take(remainingCapacity))
+                }
+            }
+        }
     }
 
     // 全部走 FFmpeg，不使用 MediaMetadataRetriever
     private suspend fun extractMediaInfoPayload(uri: Uri): MediaMetadataUpdate? {
         val uriString = uri.toString()
+        val generationBeforeProbe = probedCacheGeneration.get()
         val medium = mediumDao.getWithInfo(uriString) ?: return null
         val mediumEntity = medium.mediumEntity
         val needsMetadata = mediumEntity.duration <= 0 || mediumEntity.width <= 0 || mediumEntity.height <= 0
@@ -203,49 +232,44 @@ class LocalMediaInfoSynchronizer @Inject constructor(
 
         val fingerprint = FileFingerprint(modified = mediumEntity.modified, size = mediumEntity.size)
         val wasAlreadyProbed = mutex.withLock {
-            probedFingerprints[uriString] == fingerprint
+            val cached = probedFingerprints[uriString]
+            cached != null && cached.generation == generationBeforeProbe && cached.fingerprint == fingerprint
         }
         if (wasAlreadyProbed) return null
 
-        val mediaInfo = runCatching {
+        val mediaInfo = try {
             if (uri.scheme == "file") {
                 val path = uri.path ?: throw IllegalArgumentException("No path in file URI: ${uri.toPrivateLogSummary()}")
                 MediaInfoBuilder().from(filePath = path).build()
             } else {
                 MediaInfoBuilder().from(context = context, uri = uri).build()
             }
-        }.onFailure { throwable ->
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (throwable: Throwable) {
             Logger.error(TAG, "Failed to read media info for ${uri.toPrivateLogSummary()}", throwable)
             // 仅对可读文件上的持久化格式错误记负缓存，避免临时权限或挂载离线锁死重试。
             if (isPersistentProbeFailure(mediumEntity.path, throwable)) {
-                recordProbedFingerprint(uriString, fingerprint)
+                recordProbedFingerprint(uriString, fingerprint, generationBeforeProbe)
             }
-        }.getOrNull()
+            return null
+        }
 
         if (mediaInfo == null) {
             if (isReadableLocalFile(mediumEntity.path)) {
-                recordProbedFingerprint(uriString, fingerprint)
+                recordProbedFingerprint(uriString, fingerprint, generationBeforeProbe)
             }
             return null
         }
 
         return try {
-            val resolvedDuration = if (needsMetadata) {
-                mediaInfo.duration.takeIf { it > 0 } ?: mediumEntity.duration
-            } else {
-                mediumEntity.duration
-            }
-            val resolvedWidth = if (needsMetadata) {
-                mediaInfo.videoStream?.frameWidth?.takeIf { it > 0 } ?: mediumEntity.width
-            } else {
-                mediumEntity.width
-            }
-            val resolvedHeight = if (needsMetadata) {
-                mediaInfo.videoStream?.frameHeight?.takeIf { it > 0 } ?: mediumEntity.height
-            } else {
-                mediumEntity.height
-            }
-            val resolvedFormat = if (needsStreamInfo) mediaInfo.format else mediumEntity.format
+            val probedDuration = if (needsMetadata) mediaInfo.duration.takeIf { it > 0 } ?: 0L else 0L
+            val probedWidth = if (needsMetadata) mediaInfo.videoStream?.frameWidth?.takeIf { it > 0 } ?: 0 else 0
+            val probedHeight = if (needsMetadata) mediaInfo.videoStream?.frameHeight?.takeIf { it > 0 } ?: 0 else 0
+            val resolvedDuration = if (probedDuration > 0L) probedDuration else mediumEntity.duration
+            val resolvedWidth = if (probedWidth > 0) probedWidth else mediumEntity.width
+            val resolvedHeight = if (probedHeight > 0) probedHeight else mediumEntity.height
+            val probedFormat = if (needsStreamInfo) mediaInfo.format else null
 
             val payload = if (needsStreamInfo) {
                 val videoStreamInfo = mediaInfo.videoStream?.toVideoStreamInfoEntity(mediumEntity.uriString)
@@ -260,28 +284,24 @@ class LocalMediaInfoSynchronizer @Inject constructor(
                     path = mediumEntity.path,
                     modified = mediumEntity.modified,
                     size = mediumEntity.size,
-                    duration = resolvedDuration,
-                    width = resolvedWidth,
-                    height = resolvedHeight,
-                    format = resolvedFormat,
+                    duration = probedDuration,
+                    width = probedWidth,
+                    height = probedHeight,
+                    format = probedFormat,
                     videoStream = videoStreamInfo,
                     audioStreams = audioStreamsInfo,
                     subtitleStreams = subtitleStreamsInfo,
                 )
-            } else if (
-                resolvedDuration != mediumEntity.duration ||
-                resolvedWidth != mediumEntity.width ||
-                resolvedHeight != mediumEntity.height
-            ) {
+            } else if (probedDuration > 0L || probedWidth > 0 || probedHeight > 0) {
                 MediaMetadataUpdate(
                     uriString = mediumEntity.uriString,
                     path = mediumEntity.path,
                     modified = mediumEntity.modified,
                     size = mediumEntity.size,
-                    duration = resolvedDuration,
-                    width = resolvedWidth,
-                    height = resolvedHeight,
-                    format = resolvedFormat,
+                    duration = probedDuration,
+                    width = probedWidth,
+                    height = probedHeight,
+                    format = null,
                     videoStream = null,
                     audioStreams = emptyList(),
                     subtitleStreams = emptyList(),
@@ -291,7 +311,7 @@ class LocalMediaInfoSynchronizer @Inject constructor(
             }
 
             if (resolvedDuration <= 0 || resolvedWidth <= 0 || resolvedHeight <= 0) {
-                recordProbedFingerprint(uriString, fingerprint)
+                recordProbedFingerprint(uriString, fingerprint, generationBeforeProbe)
             }
             Logger.info(TAG, "performSync ok uri=${uri.toPrivateLogSummary()} duration=$resolvedDuration")
             payload
@@ -313,12 +333,18 @@ class LocalMediaInfoSynchronizer @Inject constructor(
     private suspend fun recordProbedFingerprint(
         uriString: String,
         fingerprint: FileFingerprint,
+        generation: Long,
     ) {
+        if (probedCacheGeneration.get() != generation) return
         mutex.withLock {
+            if (probedCacheGeneration.get() != generation) return@withLock
             if (probedFingerprints.size >= MAX_PROBED_FINGERPRINT_CACHE) {
                 probedFingerprints.clear()
             }
-            probedFingerprints[uriString] = fingerprint
+            probedFingerprints[uriString] = CachedProbeFailure(
+                fingerprint = fingerprint,
+                generation = generation,
+            )
         }
     }
 
@@ -327,11 +353,17 @@ class LocalMediaInfoSynchronizer @Inject constructor(
         val size: Long,
     )
 
+    private data class CachedProbeFailure(
+        val fingerprint: FileFingerprint,
+        val generation: Long,
+    )
+
     companion object {
         private const val TAG = "MediaInfoSynchronizer"
         private const val MIN_WORKERS = 2
         private const val MAX_WORKERS = 4
         private const val WRITE_BATCH_SIZE = 16
+        private const val MAX_PENDING_WRITES_RETENTION = 128
         private const val MAX_PROBED_FINGERPRINT_CACHE = 4096
         private val VIDEO_CACHE_DIR_NAMES = setOf(
             "mkv-cues",

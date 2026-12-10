@@ -432,21 +432,23 @@ internal fun MediaPlayerScreen(
     }
 
     val latestShouldRememberBrightness by rememberUpdatedState(playerPreferences.shouldRememberPlayerBrightness)
-    val latestCurrentBrightness by rememberUpdatedState(brightnessState.currentBrightness)
     val latestShouldRememberVolume by rememberUpdatedState(playerPreferences.shouldRememberPlayerVolume)
-    val latestVolumePercentage by rememberUpdatedState(volumeState.volumePercentage)
-    DisposableEffect(Unit) {
+    DisposableEffect(brightnessState, volumeState) {
         onDispose {
-            // 300ms 防抖窗口内退出播放器时立即落盘最后一次手势调节。
-            if (latestShouldRememberBrightness && lastSavedBrightness != latestCurrentBrightness) {
-                viewModel.updatePlayerBrightness(latestCurrentBrightness)
+            // 销毁时直接读取最新状态对象，避免同帧手势未重组导致写回旧值。
+            val finalBrightness = brightnessState.currentBrightness
+            if (latestShouldRememberBrightness && lastSavedBrightness != finalBrightness) {
+                lastSavedBrightness = finalBrightness
+                viewModel.updatePlayerBrightness(finalBrightness)
             }
+            val finalVolume = volumeState.volumePercentage
             if (
                 latestShouldRememberVolume &&
-                pendingRestoredVolumePercentage != latestVolumePercentage &&
-                lastSavedVolumePercentage != latestVolumePercentage
+                pendingRestoredVolumePercentage != finalVolume &&
+                lastSavedVolumePercentage != finalVolume
             ) {
-                viewModel.updatePlayerVolume(latestVolumePercentage)
+                lastSavedVolumePercentage = finalVolume
+                viewModel.updatePlayerVolume(finalVolume)
             }
         }
     }
@@ -1809,8 +1811,6 @@ private fun AmbienceBackground(
                 )
             ) {
                 is AmbienceFrameCaptureResult.Success -> {
-                    lastCapturedPositionMs = currentPositionMs
-                    lastCapturedRenderViewId = resolvedRenderViewId
                     val isNearBlackFrame = result.luma.isNearBlackAmbienceFrame()
                     val shouldUpdateFrame = when {
                         !isNearBlackFrame -> {
@@ -1827,6 +1827,8 @@ private fun AmbienceBackground(
                     }
 
                     if (shouldUpdateFrame) {
+                        lastCapturedPositionMs = currentPositionMs
+                        lastCapturedRenderViewId = resolvedRenderViewId
                         didLogNearBlackFrame = false
                         frameBitmap = result.bitmap
                         onFrameCaptured(mediaKey, result.bitmap)

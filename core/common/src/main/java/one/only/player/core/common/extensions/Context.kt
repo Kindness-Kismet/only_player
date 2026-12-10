@@ -315,6 +315,7 @@ private fun detectCharsetFromStream(inputStream: InputStream): Charset {
 }
 
 private fun Context.convertLocalUriToUTF8(uri: Uri, sourceCharset: Charset): Uri {
+    val inputStream = contentResolver.openInputStream(uri) ?: return uri
     val fileName = getFilenameFromUri(uri)
     val file = buildUniqueUtf8SubtitleCacheFile(
         cacheDir = subtitleCacheDir,
@@ -322,14 +323,14 @@ private fun Context.convertLocalUriToUTF8(uri: Uri, sourceCharset: Charset): Uri
         sourceCharset = sourceCharset,
         fileName = fileName,
     )
-    writeSubtitleAtomically(file) { writer ->
-        contentResolver.openInputStream(uri)?.use { inputStream ->
-            inputStream.reader(sourceCharset).buffered().use { reader ->
+    val publishedFile = writeSubtitleAtomically(file) { writer ->
+        inputStream.use { stream ->
+            stream.reader(sourceCharset).buffered().use { reader ->
                 reader.copyTo(writer)
             }
         }
     }
-    return Uri.fromFile(file)
+    return Uri.fromFile(publishedFile)
 }
 
 private fun Context.convertNetworkUriToUTF8(url: URL, sourceCharset: Charset): Uri {
@@ -340,14 +341,14 @@ private fun Context.convertNetworkUriToUTF8(url: URL, sourceCharset: Charset): U
         sourceCharset = sourceCharset,
         fileName = fileName,
     )
-    writeSubtitleAtomically(file) { writer ->
+    val publishedFile = writeSubtitleAtomically(file) { writer ->
         url.openStream().use { inputStream ->
             inputStream.reader(sourceCharset).buffered().use { reader ->
                 reader.copyTo(writer)
             }
         }
     }
-    return Uri.fromFile(file)
+    return Uri.fromFile(publishedFile)
 }
 
 private fun buildUniqueUtf8SubtitleCacheFile(
@@ -373,17 +374,18 @@ private fun buildUniqueUtf8SubtitleCacheFile(
 private inline fun writeSubtitleAtomically(
     targetFile: File,
     writeContent: (java.io.Writer) -> Unit,
-) {
+): File {
     targetFile.parentFile?.mkdirs()
     val tempFile = File.createTempFile("sub_utf8_", ".tmp", targetFile.parentFile)
     try {
         tempFile.outputStream().writer(StandardCharsets.UTF_8).buffered().use { writer ->
             writeContent(writer)
         }
-        if (!tempFile.renameTo(targetFile)) {
-            tempFile.copyTo(targetFile, overwrite = true)
-            tempFile.delete()
+        if (tempFile.renameTo(targetFile)) {
+            return targetFile
         }
+        // 原子替换失败时不覆盖目标文件，保留已完整写入的临时文件返回以避免暴露半写内容。
+        return tempFile
     } catch (throwable: Throwable) {
         tempFile.delete()
         throw throwable

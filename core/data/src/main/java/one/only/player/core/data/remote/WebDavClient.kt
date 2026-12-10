@@ -35,7 +35,7 @@ class WebDavClient @Inject constructor(
 
     private val browseMutex = Mutex()
     private val directoryCache = LinkedHashMap<DirectoryCacheKey, DirectoryCacheEntry>()
-    private val directoryRequestGenerations = HashMap<DirectoryCacheKey, Long>()
+    private val activeDirectoryTokens = HashMap<DirectoryCacheKey, Any>()
     private val httpClients = LinkedHashMap<HttpClientKey, OkHttpClient>()
     private val playbackHttpClient = OkHttpClient.Builder()
         .followRedirects(true)
@@ -83,7 +83,7 @@ class WebDavClient @Inject constructor(
             directoryPath = normalizedPath,
         )
 
-        var requestGeneration = 0L
+        var requestToken: Any? = null
         val (cachedFiles, client) = browseMutex.withLock {
             if (forceRefresh) {
                 directoryCache.remove(cacheKey)
@@ -92,26 +92,33 @@ class WebDavClient @Inject constructor(
                 ?.takeIf { !forceRefresh && it.isFresh() }
                 ?.files
             if (cached == null) {
-                requestGeneration = (directoryRequestGenerations[cacheKey] ?: 0L) + 1L
-                directoryRequestGenerations[cacheKey] = requestGeneration
+                requestToken = Any().also { activeDirectoryTokens[cacheKey] = it }
             }
             cached to getHttpClient(server)
         }
         if (cachedFiles != null) return@withContext cachedFiles
 
-        val files = requestDirectory(
-            client = client,
-            server = server,
-            baseUrl = baseUrl,
-            normalizedPath = normalizedPath,
-        )
-        browseMutex.withLock {
-            // 仅最新代次请求可写入缓存，防止早发晚到的旧响应覆盖强制刷新结果。
-            if (directoryRequestGenerations[cacheKey] == requestGeneration) {
-                cacheDirectory(cacheKey, files)
+        try {
+            val files = requestDirectory(
+                client = client,
+                server = server,
+                baseUrl = baseUrl,
+                normalizedPath = normalizedPath,
+            )
+            browseMutex.withLock {
+                // 仅当前最新请求令牌可写入缓存，防止旧响应覆盖强制刷新结果。
+                if (activeDirectoryTokens[cacheKey] === requestToken) {
+                    cacheDirectory(cacheKey, files)
+                }
+            }
+            files
+        } finally {
+            browseMutex.withLock {
+                if (activeDirectoryTokens[cacheKey] === requestToken) {
+                    activeDirectoryTokens.remove(cacheKey)
+                }
             }
         }
-        files
     }
 
     private fun requestDirectory(

@@ -79,7 +79,6 @@ import one.only.player.core.common.DispatcherType
 import one.only.player.core.common.Logger
 import one.only.player.core.common.audio.DolbyAudioCapabilities
 import one.only.player.core.common.di.ApplicationScope
-import one.only.player.core.common.extensions.deleteFiles
 import one.only.player.core.common.extensions.subtitleCacheDir
 import one.only.player.core.data.remote.FtpClient
 import one.only.player.core.data.remote.SmbClient
@@ -1919,10 +1918,19 @@ class PlayerService : MediaSessionService() {
         }
         val remainingInstances = activeServiceInstanceCount.decrementAndGet().coerceAtLeast(0)
         val destroyGeneration = sessionGeneration.get()
+        val destroyStartedAtMs = System.currentTimeMillis()
         applicationScope.launch(ioDispatcher) {
             smbPlaybackSessions.close()
-            if (remainingInstances == 0 && activeServiceInstanceCount.get() == 0 && sessionGeneration.get() == destroyGeneration) {
-                subtitleCacheDir.deleteFiles()
+            if (remainingInstances != 0) return@launch
+            // 逐文件复核会话代次与修改时间，避免新会话刚写入的共享字幕被旧清理误删。
+            val files = subtitleCacheDir.listFiles() ?: return@launch
+            for (file in files) {
+                if (activeServiceInstanceCount.get() != 0 || sessionGeneration.get() != destroyGeneration) {
+                    return@launch
+                }
+                if (file.lastModified() <= destroyStartedAtMs) {
+                    runCatching { file.delete() }
+                }
             }
         }
         mediaParserRetried.clear()
