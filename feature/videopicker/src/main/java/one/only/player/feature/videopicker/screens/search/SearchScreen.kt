@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -73,6 +74,7 @@ import one.only.player.feature.videopicker.composables.MenuAction
 import one.only.player.feature.videopicker.composables.MenuActionsPopup
 import one.only.player.feature.videopicker.composables.RenameDialog
 import one.only.player.feature.videopicker.composables.VideoInfoDialog
+import one.only.player.feature.videopicker.composables.rememberIdleVisibleItemKeys
 import one.only.player.feature.videopicker.state.SelectedVideo
 import one.only.player.feature.videopicker.state.SelectionManager
 import one.only.player.feature.videopicker.state.rememberSelectionManager
@@ -388,8 +390,11 @@ private fun SuggestionsContent(
     } else {
         contentPadding
     }
+    val listState = rememberLazyListState()
+    val idleVisibleKeys by rememberIdleVisibleItemKeys(listState)
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        state = listState,
         contentPadding = PaddingValues(top = 8.dp) + listContentPadding,
     ) {
         if (searchHistory.isNotEmpty()) {
@@ -437,9 +442,10 @@ private fun SuggestionsContent(
             itemsIndexed(
                 items = popularFolders,
                 key = { _, folder -> "popular_${folder.path}" },
-            ) { index, folder ->
+            ) { _, folder ->
                 FolderItem(
                     folder = folder,
+                    shouldScrollName = "popular_${folder.path}" in idleVisibleKeys,
                     isRecentlyPlayedFolder = false,
                     preferences = preferences.copy(folderLayoutMode = MediaLayoutMode.LIST),
                     modifier = Modifier.padding(horizontal = 8.dp),

@@ -33,6 +33,7 @@ fun FolderItem(
     isRecentlyPlayedFolder: Boolean,
     preferences: ApplicationPreferences,
     layoutMode: MediaLayoutMode = preferences.folderLayoutMode,
+    shouldScrollName: Boolean = false,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
     isEnabled: Boolean = true,
@@ -44,6 +45,7 @@ fun FolderItem(
             folder = folder,
             isRecentlyPlayedFolder = isRecentlyPlayedFolder,
             preferences = preferences,
+            shouldScrollName = shouldScrollName,
             modifier = modifier,
             isSelected = isSelected,
             isEnabled = isEnabled,
@@ -54,6 +56,7 @@ fun FolderItem(
             folder = folder,
             isRecentlyPlayedFolder = isRecentlyPlayedFolder,
             preferences = preferences,
+            shouldScrollName = shouldScrollName,
             modifier = modifier,
             isSelected = isSelected,
             isEnabled = isEnabled,
@@ -68,6 +71,7 @@ private fun FolderListItem(
     folder: Folder,
     isRecentlyPlayedFolder: Boolean,
     preferences: ApplicationPreferences,
+    shouldScrollName: Boolean,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
     isEnabled: Boolean = true,
@@ -89,8 +93,9 @@ private fun FolderListItem(
             SelectionCheckIndicator(isSelected = isSelected)
         },
         content = {
-            MediaItemTitle(
+            FolderName(
                 text = folder.localizedName(),
+                shouldScroll = shouldScrollName,
                 color = folderTitleColor(isRecentlyPlayedFolder, preferences),
             )
         },
@@ -118,6 +123,7 @@ private fun FolderGridItem(
     folder: Folder,
     isRecentlyPlayedFolder: Boolean,
     preferences: ApplicationPreferences,
+    shouldScrollName: Boolean,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
     isEnabled: Boolean = true,
@@ -150,8 +156,9 @@ private fun FolderGridItem(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    MediaItemTitle(
+                    FolderName(
                         text = folder.localizedName(),
+                        shouldScroll = shouldScrollName,
                         color = folderTitleColor(isRecentlyPlayedFolder, preferences),
                         textAlign = TextAlign.Center,
                     )
@@ -199,9 +206,10 @@ private fun Folder.metaParts(preferences: ApplicationPreferences): List<String> 
 @Composable
 fun FolderItemRecentlyPlayedPreview() {
     OnlyPlayerTheme {
-        FolderListItem(
+        FolderItem(
             folder = Folder.sample,
             preferences = ApplicationPreferences(),
+            layoutMode = MediaLayoutMode.LIST,
             isRecentlyPlayedFolder = true,
         )
     }
@@ -211,9 +219,10 @@ fun FolderItemRecentlyPlayedPreview() {
 @Composable
 fun FolderItemPreview() {
     OnlyPlayerTheme {
-        FolderListItem(
+        FolderItem(
             folder = Folder.sample.copy(folderList = listOf(Folder.sample)),
             preferences = ApplicationPreferences(),
+            layoutMode = MediaLayoutMode.LIST,
             isRecentlyPlayedFolder = false,
         )
     }
@@ -223,9 +232,10 @@ fun FolderItemPreview() {
 @Composable
 fun FolderGridViewPreview() {
     OnlyPlayerTheme {
-        FolderGridItem(
+        FolderItem(
             folder = Folder.sample.copy(folderList = listOf(Folder.sample)),
             preferences = ApplicationPreferences(),
+            layoutMode = MediaLayoutMode.GRID,
             isRecentlyPlayedFolder = true,
         )
     }

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -46,8 +45,8 @@ import one.only.player.feature.videopicker.composables.LibraryEntryItem
 import one.only.player.feature.videopicker.composables.MediaItemContentPadding
 import one.only.player.feature.videopicker.composables.MediaMessageState
 import one.only.player.feature.videopicker.composables.MenuAction
+import one.only.player.feature.videopicker.composables.VideoName
 import one.only.player.feature.videopicker.composables.VideoThumbnail
-import one.only.player.feature.videopicker.composables.libraryListThumbWidth
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -241,7 +240,9 @@ private fun HistoryVideoItem(
     }
 
     LibraryEntryItem(
-        title = if (preferences.shouldShowExtensionField) video.nameWithExtension else video.displayName,
+        title = {
+            VideoName(text = if (preferences.shouldShowExtensionField) video.nameWithExtension else video.displayName)
+        },
         chips = chips,
         testTag = "history_item_${video.displayName}",
         onClick = onClick,
@@ -249,7 +250,6 @@ private fun HistoryVideoItem(
             VideoThumbnail(
                 video = video,
                 preferences = preferences,
-                modifier = Modifier.width(libraryListThumbWidth()),
             )
         },
         overflowActions = listOf(

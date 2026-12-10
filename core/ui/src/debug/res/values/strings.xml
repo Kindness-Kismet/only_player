@@ -1,18 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Only Player</string>
-    <string name="debug_media_size_tuning_title">Temporary size tuning</string>
-    <string name="debug_media_size_tuning_folder_icon">Folder icon: %1$d dp</string>
-    <string name="debug_media_size_tuning_video_preview">Video preview: %1$d dp</string>
-    <string name="debug_media_size_tuning_long_names">Long filename preview · Auto-scroll</string>
-    <string name="debug_media_size_tuning_filename_lines">Filename lines</string>
-    <plurals name="debug_media_size_tuning_line_count">
-        <item quantity="one">%1$d line</item>
-        <item quantity="other">%1$d lines</item>
-    </plurals>
-    <string name="debug_media_size_tuning_chinese">Chinese samples</string>
-    <string name="debug_media_size_tuning_english">English samples</string>
-    <string name="debug_media_size_tuning_reset">Reset temporary sizes</string>
-    <string name="debug_media_size_tuning_chinese_name" translatable="false">这是用于比较文件夹图标和视频预览大小的超长中文文件名示例</string>
-    <string name="debug_media_size_tuning_english_name" translatable="false">WWW_MMMM_Wide_Filename_2160p_BluRay_REMUX_10bit_HDR_</string>
 </resources>

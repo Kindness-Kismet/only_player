@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -38,6 +37,8 @@ import one.only.player.core.ui.theme.OnlyPlayerTheme
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+internal val VideoThumbnailWidth = 120.dp
 
 @Composable
 fun VideoItem(
@@ -98,14 +99,13 @@ private fun VideoListItem(
             VideoThumbnail(
                 video = video,
                 preferences = preferences,
-                modifier = Modifier.width(LocalMediaThumbnailSizes.current?.videoThumbnailWidth ?: libraryListThumbWidth()),
             )
         },
         trailingContent = {
             SelectionCheckIndicator(isSelected = isSelected)
         },
         content = {
-            MediaItemTitle(
+            VideoName(
                 text = if (preferences.shouldShowExtensionField) video.nameWithExtension else video.displayName,
                 color = videoTitleColor(isRecentlyPlayedVideo, preferences),
             )
@@ -148,16 +148,13 @@ private fun VideoGridItem(
                 VideoThumbnail(
                     video = video,
                     preferences = preferences,
-                    modifier = LocalMediaThumbnailSizes.current?.let {
-                        Modifier.widthIn(max = it.videoThumbnailWidth)
-                    } ?: Modifier,
                 )
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    MediaItemTitle(
+                    VideoName(
                         text = if (preferences.shouldShowExtensionField) video.nameWithExtension else video.displayName,
                         color = videoTitleColor(isRecentlyPlayedVideo, preferences),
                         textAlign = TextAlign.Center,
@@ -185,13 +182,13 @@ private fun videoTitleColor(
 
 @Composable
 internal fun VideoThumbnail(
-    modifier: Modifier = Modifier,
     video: Video,
     preferences: ApplicationPreferences,
 ) {
     val context = LocalContext.current
     Box(
-        modifier = modifier
+        modifier = Modifier
+            .width(VideoThumbnailWidth)
             .clip(RoundedCornerShape(8.dp))
             .background(MiuixTheme.colorScheme.surfaceContainerHigh)
             .aspectRatio(16f / 10f)
