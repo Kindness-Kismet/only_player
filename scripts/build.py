@@ -19,7 +19,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_support.concurrency import DEFAULT_JOBS, gradle_concurrency_args, parse_jobs
 from prebuild import MIN_JDK, Jdk, current_portable_jdk, detect_sdk, read_java_major
 
-SUPPORTED_ABIS = ("arm64-v8a", "x86_64")
 APK_OUTPUT_DIR = Path("build/apk")
 
 
@@ -140,12 +139,13 @@ def sanitize_file_part(value: str) -> str:
     return sanitized
 
 
-def resolve_abis(abi: str | None) -> list[str]:
-    if not abi:
-        return list(SUPPORTED_ABIS)
-    if abi not in SUPPORTED_ABIS:
-        fail(f"unsupported ABI: {abi} (supported: {', '.join(SUPPORTED_ABIS)})")
-    return [abi]
+def read_supported_abis() -> tuple[str, ...]:
+    properties_file = Path(__file__).resolve().parents[1] / "gradle.properties"
+    properties = properties_file.read_text(encoding="utf-8")
+    match = re.search(r"^onlyplayer\.supportedAbis\s*=\s*(.+)$", properties, re.MULTILINE)
+    if not match:
+        fail("onlyplayer.supportedAbis missing in gradle.properties")
+    return tuple(abi.strip() for abi in match.group(1).split(","))
 
 
 def gradlew_path(project_root: Path) -> Path:
@@ -245,7 +245,7 @@ def build_apk(args: argparse.Namespace) -> None:
     console = Console(args.verbose)
     project_root = resolve_project_root()
     app_info = read_app_info(project_root)
-    abis = resolve_abis(args.abi)
+    abis = [args.abi] if args.abi else list(args.supported_abis)
     build_type = args.build_type
 
     console.info(f"app={app_info.name} version={app_info.version_name} code={app_info.version_code} abi={', '.join(abis)} type={build_type} jobs={args.jobs}")
@@ -296,11 +296,12 @@ def build_parser() -> argparse.ArgumentParser:
         epilog="Name format: <app>-debug-<abi>-<version>.apk for debug, otherwise <app>-<abi>-<version>.apk.",
     )
     apk.add_argument("-v", "--verbose", action="store_true", help="Print Gradle output and command details")
-    apk.add_argument("--abi", choices=SUPPORTED_ABIS, help="Build only one ABI; default builds all supported ABIs")
+    supported_abis = read_supported_abis()
+    apk.add_argument("--abi", choices=supported_abis, help="Build only one ABI; default builds all supported ABIs")
     apk.add_argument("--build-type", default="release", choices=("debug", "release", "release-with-debug-signing"), help="Gradle build type; default: release")
     apk.add_argument("--clean", action="store_true", help="Remove old APK files from build/apk before building")
     apk.add_argument("--jobs", type=parse_jobs, default=DEFAULT_JOBS, help="Parallel build jobs, 1-64 (default: 12)")
-    apk.set_defaults(func=build_apk)
+    apk.set_defaults(func=build_apk, supported_abis=supported_abis)
     return parser
 
 

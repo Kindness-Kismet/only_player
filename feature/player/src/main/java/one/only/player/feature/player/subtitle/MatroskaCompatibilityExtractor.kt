@@ -8,6 +8,7 @@ import androidx.media3.extractor.ForwardingExtractor
 import androidx.media3.extractor.TrackOutput
 import androidx.media3.extractor.mkv.EbmlProcessor
 import androidx.media3.extractor.mkv.MatroskaExtractor
+import one.only.player.feature.player.service.decoder.windows.WindowsMediaFormat
 
 @UnstableApi
 internal class MatroskaCompatibilityExtractor(
@@ -22,19 +23,19 @@ internal class MatroskaCompatibilityExtractor(
         processorField.set(
             reader,
             object : EbmlProcessor by processor {
-                private var isDescriptionsTrack = false
+                private var trackCodecId: String? = null
 
                 override fun startMasterElement(
                     id: Int,
                     contentPosition: Long,
                     contentSize: Long,
                 ) {
-                    if (id == ID_TRACK_ENTRY) isDescriptionsTrack = false
+                    if (id == ID_TRACK_ENTRY) trackCodecId = null
                     processor.startMasterElement(id, contentPosition, contentSize)
                 }
 
                 override fun stringElement(id: Int, value: String) {
-                    if (id == ID_CODEC_ID) isDescriptionsTrack = value == WEBM_DESCRIPTIONS_CODEC_ID
+                    if (id == ID_CODEC_ID) trackCodecId = value
                     val codecId = if (id == ID_CODEC_ID && value == WEBM_DESCRIPTIONS_CODEC_ID) {
                         WEBM_CAPTIONS_CODEC_ID
                     } else {
@@ -44,15 +45,33 @@ internal class MatroskaCompatibilityExtractor(
                 }
 
                 override fun endMasterElement(id: Int) {
+                    val codecId = trackCodecId
                     // WebM descriptions 声明为 metadata，建轨前改为字幕才能触发 cues 转码。
-                    if (id == ID_TRACK_ENTRY && isDescriptionsTrack) {
+                    if (id == ID_TRACK_ENTRY && codecId == WEBM_DESCRIPTIONS_CODEC_ID) {
                         processor.integerElement(ID_TRACK_TYPE, MATROSKA_SUBTITLE_TRACK_TYPE)
                     }
+                    val legacyTrack = if (id == ID_TRACK_ENTRY &&
+                        (codecId == WindowsMediaFormat.VFW_CODEC_ID || codecId == WindowsMediaFormat.ACM_CODEC_ID)
+                    ) {
+                        currentTrackField.get(matroska)
+                    } else {
+                        null
+                    }
                     processor.endMasterElement(id)
+                    if (legacyTrack != null && codecId != null) {
+                        adaptWindowsMediaTrack(legacyTrack, codecId)
+                    }
                     if (id == ID_EDITION_ENTRY) publishChapterFormats()
                 }
             },
         )
+    }
+
+    private fun adaptWindowsMediaTrack(track: Any, codecId: String) {
+        val format = formatField.get(track) as? Format ?: return
+        val privateData = codecPrivateField.get(track) as? ByteArray ?: return
+        val adaptedFormat = WindowsMediaFormat.fromMatroska(format, codecId, privateData) ?: return
+        formatField.set(track, adaptedFormat)
     }
 
     private fun publishChapterFormats() {
@@ -87,6 +106,10 @@ internal class MatroskaCompatibilityExtractor(
             isAccessible = true
         }
         private val trackClass = Class.forName("androidx.media3.extractor.mkv.MatroskaExtractor\$Track")
+        private val currentTrackField = MatroskaExtractor::class.java.getDeclaredField("currentTrack").apply {
+            isAccessible = true
+        }
+        private val codecPrivateField = trackClass.getDeclaredField("codecPrivate").apply { isAccessible = true }
         private val formatField = trackClass.getDeclaredField("format").apply { isAccessible = true }
         private val outputField = trackClass.getDeclaredField("output").apply { isAccessible = true }
         private val waitingForDtsAnalysisField = trackClass.getDeclaredField("waitingForDtsAnalysis").apply {

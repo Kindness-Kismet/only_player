@@ -184,7 +184,7 @@ Android 本地视频播放器，使用 Kotlin、Jetpack Compose、Hilt、Media3�
 | 构建 Debug | `python scripts/build.py build-apk --abi arm64-v8a --build-type debug --jobs 12` |
 | 构建 Release | `python scripts/build.py build-apk --abi arm64-v8a --build-type release --jobs 12` |
 
-ABI 支持由构建脚本与应用模块配置定义。构建优先使用已准备的便携 JDK，CI 可使用符合要求的 `JAVA_HOME`；直接调用 wrapper 时也须选择符合项目要求的 JDK。Release 签名由构建脚本读取环境变量，发布工作流从仓库 Secret 提供；最终 APK 收纳至 `build/apk/`。
+APK、AAB 与原生库的支持 ABI 统一由 [gradle.properties](gradle.properties) 的 `onlyplayer.supportedAbis` 定义；构建脚本的 `--abi` 和 Gradle 的 `-PabiFilter` 可从中选择目标。构建优先使用已准备的便携 JDK，CI 可使用符合要求的 `JAVA_HOME`；直接调用 wrapper 时也须选择符合项目要求的 JDK。Release 签名由构建脚本读取环境变量，发布工作流从仓库 Secret 提供；最终 APK 收纳至 `build/apk/`。
 
 ### 验证范围
 

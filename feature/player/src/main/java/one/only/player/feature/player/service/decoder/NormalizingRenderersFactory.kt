@@ -21,12 +21,15 @@ import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegVideoRenderer
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 import io.github.anilbeesetti.nextlib.media3ext.renderer.NextTextRenderer
 import one.only.player.core.common.extensions.externalSubtitleFontFilesDir
+import one.only.player.feature.player.service.decoder.windows.WindowsMediaAudioRenderer
+import one.only.player.feature.player.service.decoder.windows.WindowsMediaVideoRenderer
 
 @OptIn(UnstableApi::class)
 class NormalizingRenderersFactory(
     context: Context,
     private val audioProcessors: Array<AudioProcessor>,
     private val shouldUseAudioExtensionFallback: Boolean,
+    private val shouldUseWindowsMediaFallback: Boolean,
 ) : NextRenderersFactory(context) {
 
     override fun buildVideoRenderers(
@@ -62,6 +65,16 @@ class NormalizingRenderersFactory(
         )
         out.add(effectsRenderer)
         out.add(directRenderer)
+        if (shouldUseWindowsMediaFallback) {
+            out.add(
+                WindowsMediaVideoRenderer(
+                    allowedVideoJoiningTimeMs,
+                    eventHandler,
+                    eventListener,
+                    MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY,
+                ),
+            )
+        }
         if (extensionRendererMode == EXTENSION_RENDERER_MODE_OFF) return
 
         val softwareRenderer = FfmpegVideoRenderer(
@@ -119,10 +132,13 @@ class NormalizingRenderersFactory(
             eventListener,
             out,
         )
-        if (!shouldUseAudioExtensionFallback || extensionRendererMode != EXTENSION_RENDERER_MODE_OFF) return
-
-        out.add(FfmpegAudioRenderer(eventHandler, eventListener, audioSink))
-        Log.i(TAG, "Loaded FfmpegAudioRenderer as audio fallback.")
+        if (shouldUseAudioExtensionFallback && extensionRendererMode == EXTENSION_RENDERER_MODE_OFF) {
+            out.add(FfmpegAudioRenderer(eventHandler, eventListener, audioSink))
+            Log.i(TAG, "Loaded FfmpegAudioRenderer as audio fallback.")
+        }
+        if (shouldUseWindowsMediaFallback) {
+            out.add(WindowsMediaAudioRenderer(eventHandler, eventListener, audioSink))
+        }
     }
 
     private companion object {

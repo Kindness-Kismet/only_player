@@ -2,11 +2,18 @@ package one.only.player.feature.player.extensions
 
 import android.content.pm.ActivityInfo
 import one.only.player.core.model.LastPlayerScreenOrientation
+import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.ScreenOrientation
 import one.only.player.core.model.VideoLandscapeOrientation
 
-fun LastPlayerScreenOrientation.toActivityOrientation(
-    landscapeOrientation: VideoLandscapeOrientation = VideoLandscapeOrientation.SENSOR,
+fun PlayerPreferences.rememberedActivityOrientation(): Int? = lastPlayerScreenOrientation
+    ?.takeIf { shouldRememberPlayerScreenOrientation }
+    ?.toActivityOrientation(playbackLandscapeOrientation())
+
+internal fun PlayerPreferences.playbackLandscapeOrientation(): VideoLandscapeOrientation = if (playerScreenOrientation == ScreenOrientation.VIDEO_ORIENTATION) videoLandscapeOrientation else VideoLandscapeOrientation.SENSOR
+
+internal fun LastPlayerScreenOrientation.toActivityOrientation(
+    landscapeOrientation: VideoLandscapeOrientation,
 ): Int = when (this) {
     LastPlayerScreenOrientation.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
     LastPlayerScreenOrientation.LANDSCAPE -> landscapeOrientation.toActivityOrientation()

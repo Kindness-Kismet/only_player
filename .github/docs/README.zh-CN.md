@@ -139,7 +139,8 @@ Only Player 是 Android 本地视频播放器，基于 Kotlin、Jetpack Compose�
 | 工具 | 要求 |
 |---|---|
 | JDK | `26`，`scripts/prebuild.py` 会下载便携版到 `build/jdk/` |
-| Android Studio 或 SDK 命令行工具 | Android SDK Platform `37` |
+| Android Studio 或 SDK 命令行工具 | Android SDK Platform `37`；NDK 和 CMake 版本见[版本目录](../../gradle/libs.versions.toml) |
+| Bash | Windows 使用 Git for Windows，Linux 和 macOS 使用系统 Bash |
 | Python | 构建脚本需要 `3.10+` |
 | Gradle | 使用仓库自带的包装脚本 |
 
@@ -156,7 +157,7 @@ python scripts/prebuild.py
 | `--force` | 替换已有的便携 JDK |
 | `--verbose` | 打印下载地址和探测到的 SDK 路径 |
 
-用 Android Studio 打开项目，将 Gradle 使用的 JDK 设为 26，然后同步项目。命令行构建时，通过 `local.properties` 中的 `sdk.dir` 或 `ANDROID_HOME` 配置 Android SDK 路径。
+用 Android Studio 打开项目，将 Gradle 使用的 JDK 设为 26，然后同步项目。命令行构建时，通过 `local.properties` 中的 `sdk.dir` 或 `ANDROID_HOME` 配置 Android SDK 路径。首次原生构建会下载并校验用于 WMV3 / WMA2 的 [FFmpeg 源码](../../feature/player/src/main/cpp/windows_media/README.md)。
 
 ### 架构
 

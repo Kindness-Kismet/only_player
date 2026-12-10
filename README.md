@@ -139,7 +139,8 @@ Confirm that the correct subtitle track or file is selected. Check text encoding
 | Tool | Requirement |
 |---|---|
 | JDK | `26`; `scripts/prebuild.py` downloads a portable one into `build/jdk/` |
-| Android Studio or SDK command-line tools | Android SDK Platform `37` |
+| Android Studio or SDK command-line tools | Android SDK Platform `37`; NDK and CMake versions are pinned in the [version catalog](gradle/libs.versions.toml) |
+| Bash | Git for Windows on Windows; system Bash on Linux and macOS |
 | Python | `3.10+` for the build scripts |
 | Gradle | Use the wrapper included in the repository |
 
@@ -156,7 +157,7 @@ python scripts/prebuild.py
 | `--force` | Replace the existing portable JDK |
 | `--verbose` | Print the download URL and detected SDK path |
 
-Open the project in Android Studio, select JDK 26 for Gradle, and sync the project. For command-line builds, configure the Android SDK path through `local.properties` (`sdk.dir`) or `ANDROID_HOME`.
+Open the project in Android Studio, select JDK 26 for Gradle, and sync the project. For command-line builds, configure the Android SDK path through `local.properties` (`sdk.dir`) or `ANDROID_HOME`. The first native build downloads and verifies the [FFmpeg source](feature/player/src/main/cpp/windows_media/README.md) for WMV3/WMA2.
 
 ### Architecture
 

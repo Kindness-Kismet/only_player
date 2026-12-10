@@ -8,11 +8,8 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-val configuredAbiFilter = providers.gradleProperty("abiFilter").orNull
-    ?.split(',')
-    ?.map { it.trim() }
-    ?.filter { it.isNotEmpty() }
-    .orEmpty()
+val androidAbis: List<String> by rootProject.extra
+val isBuildingBundle = gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
 
 android {
     namespace = "one.only.player"
@@ -26,8 +23,11 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         applicationId = "one.only.player"
-        versionCode = 307
-        versionName = "1.1.7"
+        versionCode = 308
+        versionName = "1.1.8"
+        if (isBuildingBundle) {
+            ndk.abiFilters.addAll(androidAbis)
+        }
     }
 
     buildFeatures {
@@ -71,12 +71,9 @@ android {
 
     splits {
         abi {
-            val isBuildingBundle = gradle.startParameter.taskNames.any { it.lowercase().contains("bundle") }
-            val abiTargets = if (configuredAbiFilter.isEmpty()) listOf("arm64-v8a", "x86_64") else configuredAbiFilter
-
             isEnable = !isBuildingBundle
             reset()
-            include(*abiTargets.toTypedArray())
+            include(*androidAbis.toTypedArray())
             isUniversalApk = false
         }
     }
@@ -96,6 +93,12 @@ android {
         includeInApk = false
         // 构建 Android App Bundle 时关闭依赖元数据写入
         includeInBundle = false
+    }
+}
+
+configure<com.mikepenz.aboutlibraries.plugin.AboutLibrariesExtension> {
+    collect {
+        configPath = file("about-libraries")
     }
 }
 

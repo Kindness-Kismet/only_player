@@ -10,10 +10,10 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import one.only.player.MainActivity
 import one.only.player.core.model.PlayerPreferences
-import one.only.player.core.model.ScreenOrientation
 import one.only.player.feature.player.LandscapePlayerActivity
 import one.only.player.feature.player.PlayerActivity
 import one.only.player.feature.player.PortraitPlayerActivity
+import one.only.player.feature.player.extensions.rememberedActivityOrientation
 import one.only.player.feature.player.extensions.toActivityOrientation
 import one.only.player.feature.player.service.PlayerService
 import one.only.player.feature.videopicker.navigation.MediaPickerRoute
@@ -184,16 +184,5 @@ private fun Int?.playerActivityClass(): Class<out PlayerActivity> = when (this) 
     else -> PlayerActivity::class.java
 }
 
-private fun resolveLaunchOrientation(playerPreferences: PlayerPreferences): Int? {
-    if (playerPreferences.playerScreenOrientation == ScreenOrientation.VIDEO_ORIENTATION) {
-        // 方向由 videoSize 事件驱动，启动阶段不预判
-        return null
-    }
-
-    val rememberedOrientation = playerPreferences.lastPlayerScreenOrientation
-        ?.takeIf { playerPreferences.shouldRememberPlayerScreenOrientation }
-        ?.toActivityOrientation()
-    if (rememberedOrientation != null) return rememberedOrientation
-
-    return playerPreferences.playerScreenOrientation.toActivityOrientation()
-}
+private fun resolveLaunchOrientation(playerPreferences: PlayerPreferences): Int? = playerPreferences.rememberedActivityOrientation()
+    ?: playerPreferences.playerScreenOrientation.toActivityOrientation().takeUnless { it == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }

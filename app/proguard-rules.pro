@@ -4,15 +4,17 @@
 
 -dontobfuscate
 
-# 保留 Matroska 章节发布和 WebM 描述字幕适配需要访问的字段。
+# 保留 Matroska 轨道适配和章节发布需要访问的字段。
 -keepclassmembers class androidx.media3.extractor.mkv.MatroskaExtractor {
     private androidx.media3.extractor.mkv.EbmlReader reader;
     private android.util.SparseArray tracks;
+    private androidx.media3.extractor.mkv.MatroskaExtractor$Track currentTrack;
 }
 -keep class androidx.media3.extractor.mkv.DefaultEbmlReader {
     private androidx.media3.extractor.mkv.EbmlProcessor processor;
 }
 -keep class androidx.media3.extractor.mkv.MatroskaExtractor$Track {
+    byte[] codecPrivate;
     androidx.media3.common.Format format;
     public androidx.media3.extractor.TrackOutput output;
     boolean waitingForDtsAnalysis;

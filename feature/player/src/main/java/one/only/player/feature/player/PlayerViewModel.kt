@@ -12,6 +12,7 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -262,7 +263,7 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun updateLastPlayerScreenOrientation(value: LastPlayerScreenOrientation) {
-        viewModelScope.launch {
+        applicationScope.launch(start = CoroutineStart.UNDISPATCHED) {
             preferencesRepository.updatePlayerPreferences { preferences ->
                 if (!preferences.shouldRememberPlayerScreenOrientation) return@updatePlayerPreferences preferences
                 preferences.copy(lastPlayerScreenOrientation = value)

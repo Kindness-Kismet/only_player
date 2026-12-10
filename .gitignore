@@ -36,6 +36,11 @@
 !/app/.gitignore
 !/app/build.gradle.kts
 !/app/*.pro
+!/app/about-libraries/
+!/app/about-libraries/libraries/
+!/app/about-libraries/libraries/ffmpeg.json
+!/app/about-libraries/licenses/
+!/app/about-libraries/licenses/lgpl-2.1-or-later.json
 !/app/src/
 !/app/src/**/
 !/app/src/**/*.kt
@@ -71,6 +76,12 @@
 !/feature/*/src/*/AndroidManifest.xml
 !/feature/*/src/*/res/**/*.xml
 !/feature/*/src/*/res/**/*.png
+!/feature/player/src/main/cpp/windows_media/.gitattributes
+!/feature/player/src/main/cpp/windows_media/CMakeLists.txt
+!/feature/player/src/main/cpp/windows_media/configure_ffmpeg.sh
+!/feature/player/src/main/cpp/windows_media/windows_media_decoder.c
+!/feature/player/src/main/cpp/windows_media/README.md
+!/feature/player/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/DrainingDecoderAdapter.java
 
 # Room schema
 !/core/database/schemas/

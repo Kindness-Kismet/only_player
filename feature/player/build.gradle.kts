@@ -1,3 +1,4 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -7,6 +8,8 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
+val androidAbis: List<String> by rootProject.extra
+
 android {
     namespace = "one.only.player.feature.player"
     compileSdk {
@@ -15,8 +18,19 @@ android {
         }
     }
 
+    ndkVersion = libs.versions.android.ndk.get()
     defaultConfig {
         minSdk = libs.versions.android.minSdk.get().toInt()
+        ndk {
+            abiFilters.addAll(androidAbis)
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/windows_media/CMakeLists.txt")
+            version = libs.versions.android.cmake.get()
+        }
     }
 
     compileOptions {
@@ -33,6 +47,26 @@ android {
     buildFeatures {
         viewBinding = true
         compose = true
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val decoderDependencies = setOf("androidx.media3:media3-extractor", "io.github.anilbeesetti:nextlib-media3ext")
+        val archives = variant.runtimeConfiguration.incoming.artifactView {
+            componentFilter { id -> id is ModuleComponentIdentifier && "${id.group}:${id.module}" in decoderDependencies }
+        }.files
+        val verifier = rootProject.file("scripts/build_support/check_windows_media_dependencies.py")
+
+        tasks.register<Exec>("checkWindowsMediaDependencies") {
+            group = "verification"
+            description = "Check the Media3 and Nextlib contracts used by Windows Media playback."
+            inputs.file(verifier)
+            inputs.files(archives)
+            doFirst {
+                commandLine(listOf("python", verifier.path, System.getProperty("java.home")) + archives.files.map { it.path })
+            }
+        }
     }
 }
 

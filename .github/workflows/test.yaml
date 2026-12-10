@@ -98,6 +98,10 @@ jobs:
         shell: bash
         run: git diff --exit-code
 
+      - name: 校验 Windows Media 依赖接口
+        shell: bash
+        run: bash ./gradlew --max-workers=12 :feature:player:checkWindowsMediaDependencies
+
       - name: 上传构建报告
         if: always()
         uses: actions/upload-artifact@v7

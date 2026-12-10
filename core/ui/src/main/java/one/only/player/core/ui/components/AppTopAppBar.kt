@@ -221,10 +221,9 @@ private fun HyperOsTopAppBar(
             title = title,
             // 保持未滚动时的按钮材质与图标可见，标题折叠仍跟随滚动。
             isContentScrolled = true,
-            modifier = modifier,
+            modifier = modifier.surfaceBlur(backdrop),
             expandable = isExpandable,
-            backdrop = backdrop,
-            progressiveBlur = backdrop != null,
+            backgroundAlpha = { if (backdrop == null) 1f else 0f },
             navigationIcon = navigationIcon,
             actions = actions,
             scrollBehavior = scrollBehavior,
