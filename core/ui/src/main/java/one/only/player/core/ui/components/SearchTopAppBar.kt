@@ -1,8 +1,12 @@
 package one.only.player.core.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
@@ -23,11 +27,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -44,6 +50,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.SearchBar
 import top.yukonga.miuix.kmp.basic.SearchBarDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -57,6 +64,7 @@ fun SearchTopAppBar(
     closeButtonTestTag: String = "${searchFieldTestTag}_close",
     onSearch: () -> Unit = {},
     isActive: Boolean = true,
+    isStandalonePage: Boolean = false,
 ) {
     var canFocus by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
@@ -72,82 +80,105 @@ fun SearchTopAppBar(
         onClose()
     }
 
-    LaunchedEffect(canInteract) {
-        if (canInteract) delay(300)
-        canFocus = canInteract
+    LaunchedEffect(canInteract, isStandalonePage) {
+        if (canInteract && !canFocus) {
+            delay(300)
+            canFocus = true
+        } else if (!canInteract && !isStandalonePage) {
+            canFocus = false
+        }
     }
-    MiuixNavigationGestureBlocker(isBlocked = canInteract)
 
-    MiuixInteractions {
-        SearchBar(
-            modifier = Modifier
-                .fillMaxWidth()
-                .surfaceBlur(topBarBackdrop)
-                .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                .padding(end = 16.dp),
-            expanded = canInteract,
-            onExpandedChange = { isExpanded ->
-                if (!isExpanded && canInteract) {
-                    if (isKeyboardVisible) keyboardController?.hide() else close()
+    val inputField: @Composable () -> Unit = {
+        InputField(
+            query = query,
+            onQueryChange = { if (canInteract) onQueryChange(it) },
+            onSearch = {
+                if (canInteract) {
+                    onSearch()
+                    keyboardController?.hide()
                 }
             },
-            inputField = {
-                InputField(
-                    query = query,
-                    onQueryChange = { if (canInteract) onQueryChange(it) },
-                    onSearch = {
-                        if (canInteract) {
-                            onSearch()
-                            keyboardController?.hide()
-                        }
-                    },
-                    expanded = canFocus && canInteract,
-                    onExpandedChange = {},
-                    enabled = canInteract,
-                    label = "",
+            expanded = canFocus && (isStandalonePage || canInteract),
+            onExpandedChange = {},
+            enabled = canInteract,
+            label = "",
+            modifier = Modifier
+                .testTag(searchFieldTestTag)
+                .semantics { contentDescription = placeholder },
+            leadingIcon = {
+                Icon(
+                    imageVector = AppIcons.Search,
+                    contentDescription = null,
                     modifier = Modifier
-                        .testTag(searchFieldTestTag)
-                        .semantics { contentDescription = placeholder },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = AppIcons.Search,
-                            contentDescription = null,
-                            modifier = Modifier
-                                .padding(start = SearchBarDefaults.LeadingIconStartPadding, end = SearchBarDefaults.LeadingIconEndPadding)
-                                .size(24.dp),
-                        )
-                    },
-                    trailingIcon = {
-                        AnimatedVisibility(visible = query.isNotEmpty()) {
-                            Icon(
-                                imageVector = AppIcons.Close,
-                                contentDescription = stringResource(R.string.clear_search),
-                                modifier = Modifier
-                                    .padding(start = SearchBarDefaults.TrailingIconStartPadding, end = SearchBarDefaults.TrailingIconEndPadding)
-                                    .size(24.dp)
-                                    .clip(CircleShape)
-                                    .clickable(enabled = canInteract, role = Role.Button) { onQueryChange("") }
-                                    .testTag(clearButtonTestTag),
-                            )
-                        }
-                    },
+                        .padding(start = SearchBarDefaults.LeadingIconStartPadding, end = SearchBarDefaults.LeadingIconEndPadding)
+                        .size(24.dp),
                 )
             },
-            outsideEndAction = {
-                CompositionLocalProvider(LocalGlassTopBar provides isGlassTopBar) {
-                    AppIconButton(
-                        onClick = close,
-                        isEnabled = canInteract,
-                        modifier = Modifier.size(if (isGlassTopBar) 44.dp else 40.dp).testTag(closeButtonTestTag),
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.Close,
-                            contentDescription = stringResource(R.string.close_search),
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
+            trailingIcon = {
+                AnimatedVisibility(visible = query.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_search_cleanup),
+                        contentDescription = stringResource(R.string.clear_search),
+                        modifier = Modifier
+                            .padding(start = SearchBarDefaults.TrailingIconStartPadding, end = SearchBarDefaults.TrailingIconEndPadding)
+                            .testTag(clearButtonTestTag)
+                            .clip(CircleShape)
+                            .clickable(enabled = canInteract, role = Role.Button) { onQueryChange("") },
+                        tint = MiuixTheme.colorScheme.onSurfaceContainerHighest,
+                    )
                 }
             },
-        ) {}
+        )
+    }
+    val closeButton: @Composable () -> Unit = {
+        CompositionLocalProvider(LocalGlassTopBar provides isGlassTopBar) {
+            AppIconButton(
+                onClick = close,
+                isEnabled = canInteract,
+                modifier = Modifier.size(if (isGlassTopBar) 44.dp else 40.dp).testTag(closeButtonTestTag),
+            ) {
+                Icon(
+                    imageVector = AppIcons.Close,
+                    contentDescription = stringResource(R.string.close_search),
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+    }
+    val modifier = Modifier
+        .fillMaxWidth()
+        .surfaceBlur(topBarBackdrop)
+        .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+        .padding(end = 16.dp)
+
+    MiuixInteractions {
+        if (isStandalonePage) {
+            // 独立搜索页的返回手势由导航宿主处理。
+            val insideMargin = SearchBarDefaults.InsideMargin
+            Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = insideMargin.width, vertical = insideMargin.height),
+                ) {
+                    inputField()
+                }
+                closeButton()
+            }
+        } else {
+            MiuixNavigationGestureBlocker(isBlocked = canInteract)
+            SearchBar(
+                modifier = modifier,
+                expanded = canInteract,
+                onExpandedChange = { isExpanded ->
+                    if (!isExpanded && canInteract) {
+                        if (isKeyboardVisible) keyboardController?.hide() else close()
+                    }
+                },
+                inputField = inputField,
+                outsideEndAction = closeButton,
+            ) {}
+        }
     }
 }

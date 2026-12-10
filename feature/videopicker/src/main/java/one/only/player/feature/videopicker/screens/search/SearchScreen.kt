@@ -162,6 +162,7 @@ internal fun SearchScreen(
                     onQueryChange = { onEvent(SearchUiEvent.OnQueryChange(it)) },
                     onSearch = { onEvent(SearchUiEvent.OnSearch(uiState.query)) },
                     onClose = onNavigateUp,
+                    isStandalonePage = true,
                 )
             } else {
                 AppSmallTopAppBar(

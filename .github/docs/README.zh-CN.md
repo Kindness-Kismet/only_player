@@ -55,8 +55,8 @@ Only Player 是 Android 本地视频播放器，基于 Kotlin、Jetpack Compose�
 
 | 设备架构 | 安装包 |
 |---|---|
-| ARM64 手机、平板 | `Only-Player-arm64-v8a-<version>.apk` |
-| x86-64 设备、模拟器 | `Only-Player-x86_64-<version>.apk` |
+| ARM64 手机、平板 | `Only-Player_<version>_arm64-v8a.apk` |
+| x86-64 设备、模拟器 | `Only-Player_<version>_x86_64.apk` |
 
 ### 系统要求
 
@@ -212,8 +212,9 @@ python scripts/build.py build-apk --abi arm64-v8a --build-type debug
 
 脚本将安装包保存到 `build/apk/`：
 
-- 调试版：`Only-Player-debug-<abi>-<version>.apk`
-- 发布版：`Only-Player-<abi>-<version>.apk`
+- 发布版：`Only-Player_<version>_<abi>.apk`
+- 调试版：`Only-Player_<version>_<abi>_debug.apk`
+- 使用调试密钥签名的发布版：`Only-Player_<version>_<abi>_release-with-debug-signing.apk`
 
 `release` 构建需要配置签名才能生成可安装的包。本地需要验证发布版优化效果时，可用 `--build-type release-with-debug-signing` 生成使用调试密钥签名的安装包。
 

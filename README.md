@@ -55,8 +55,8 @@ Download the latest stable APK from the **[Releases page](https://github.com/Kin
 
 | Device architecture | APK |
 |---|---|
-| ARM64 phones and tablets | `Only-Player-arm64-v8a-<version>.apk` |
-| x86-64 devices and emulators | `Only-Player-x86_64-<version>.apk` |
+| ARM64 phones and tablets | `Only-Player_<version>_arm64-v8a.apk` |
+| x86-64 devices and emulators | `Only-Player_<version>_x86_64.apk` |
 
 ### System Requirements
 
@@ -212,8 +212,9 @@ Run `python scripts/prebuild.py` first; the build script fails early when the po
 
 The script saves APKs to `build/apk/`:
 
-- Debug: `Only-Player-debug-<abi>-<version>.apk`
-- Release: `Only-Player-<abi>-<version>.apk`
+- Release: `Only-Player_<version>_<abi>.apk`
+- Debug: `Only-Player_<version>_<abi>_debug.apk`
+- Release with debug signing: `Only-Player_<version>_<abi>_release-with-debug-signing.apk`
 
 The `release` build type requires signing configuration to produce an installable APK. For local checks with release optimizations and a debug key, use `--build-type release-with-debug-signing`.
 
