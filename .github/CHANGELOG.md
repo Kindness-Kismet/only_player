@@ -1,29 +1,9 @@
-- Use compact folder icons and consistent video previews in list and grid layouts
-- Scroll long folder names when the item is fully visible and the list is still, and show video names on up to two lines
-- Show the large title at the top of Home, center compact titles, and move Quick Settings to the left
-- Speed up app launch, media scans, and browsing and selecting items in large libraries
-- Prevent moved or deleted videos from reappearing when their metadata finishes loading
-- Include folders and videos in search and popular-folder results even when stored paths differ in capitalization
-- Start playback from long queues faster and improve adding or removing many playlist items at once
-- Keep WebDAV listings current after refresh and use the file types reported by cloud servers
-- Fix switching back to the original tab when dragging the floating bottom bar, and apply the predictive back setting at startup on Android 16 and later
-- Save brightness and volume changes when leaving playback, and apply Android caption style changes during playback
-- Refresh Ambience mode after seeking while paused, and preserve SDR colors in screenshots and Ambience mode with direct video output
-- Prevent same-named external subtitles from showing text from a different file
-- Retain recent diagnostics in crash reports when writing to the log file fails
+- Restore the last manually selected playback orientation when reopening a video with Remember rotation enabled, including in Video Orientation mode
+- Play MKV files with WMV9 (WMV3) video and WMA2 audio alongside embedded subtitles
+- Use the standard background blur on HyperOS 4 top and bottom bars
 
 ---
 
-- 使用更紧凑的文件夹图标，统一列表和网格中的视频预览尺寸
-- 让较长的文件夹名称在条目完整可见且列表静止时滚动，视频名称最多显示两行
-- 在主页顶部显示大标题，将小标题居中，并把快捷设置移到左上角
-- 加快应用启动和媒体扫描，大型媒体库的浏览与选择更流畅
-- 防止已移动或删除的视频在读取完媒体信息后重新出现
-- 修复路径大小写不同时搜索和常用文件夹遗漏内容的问题
-- 加快长播放队列的起播速度，改善批量添加和移除播放列表条目的体验
-- 防止刷新 WebDAV 目录后显示旧内容，并采用云端服务器提供的文件类型
-- 修复拖动悬浮底栏回到原标签时的选择问题，在 Android 16 及以上版本启动时应用预测性返回设置
-- 离开播放时保存亮度和音量调整，在播放中应用 Android 字幕样式变更
-- 暂停时跳转进度也能刷新氛围模式，视频直出时让截图和氛围模式保留正确的 SDR 色彩
-- 防止同名外挂字幕显示其他文件的内容
-- 在日志文件写入失败时，将最近的诊断信息保留在崩溃报告中
+- 让「记住旋转方向」在重新打开视频时恢复上次手动选择的方向，「视频方向」模式也适用
+- 支持播放含 WMV9（WMV3）视频和 WMA2 音频的 MKV 文件，并正常显示内嵌字幕
+- 让 HyperOS 4 顶栏和底栏使用与标准样式相同的背景模糊
