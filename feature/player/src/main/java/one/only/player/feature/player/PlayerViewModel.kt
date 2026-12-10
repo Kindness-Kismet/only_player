@@ -8,8 +8,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -22,7 +24,10 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import one.only.player.core.common.Logger
+import one.only.player.core.common.di.ApplicationScope
 import one.only.player.core.common.extensions.round
 import one.only.player.core.data.repository.ExternalSubtitleFontSource
 import one.only.player.core.data.repository.MediaRepository
@@ -99,12 +104,19 @@ class PlayerViewModel @Inject constructor(
     private val downloadOnlineSubtitleUseCase: DownloadOnlineSubtitleUseCase,
     private val getSortedPlaylistUseCase: GetSortedPlaylistUseCase,
     private val subtitleExportRepository: SubtitleExportRepository,
+    @ApplicationScope private val applicationScope: CoroutineScope,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
     private companion object {
         const val TAG = "PlayerViewModel"
         const val PENDING_SUBTITLE_EXPORT = "pending_subtitle_export"
+
+        // 跨播放器实例共享序号与互斥锁，防止旧页面退出时的写入覆盖新页面设置。
+        val brightnessWriteSequence = AtomicLong(0L)
+        val brightnessWriteMutex = Mutex()
+        val volumeWriteSequence = AtomicLong(0L)
+        val volumeWriteMutex = Mutex()
     }
 
     var shouldPlayWhenReady: Boolean = true
@@ -202,8 +214,12 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun updatePlayerBrightness(value: Float) {
-        viewModelScope.launch {
-            preferencesRepository.updatePlayerPreferences { it.copy(playerBrightness = value) }
+        val sequence = brightnessWriteSequence.incrementAndGet()
+        applicationScope.launch {
+            brightnessWriteMutex.withLock {
+                if (brightnessWriteSequence.get() != sequence) return@withLock
+                preferencesRepository.updatePlayerPreferences { it.copy(playerBrightness = value) }
+            }
         }
     }
 
@@ -229,14 +245,18 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun updatePlayerVolume(percentage: Int) {
-        viewModelScope.launch {
-            val clampedPercentage = percentage.coerceIn(
-                minimumValue = 0,
-                maximumValue = PlayerPreferences.MAX_PLAYER_VOLUME_PERCENTAGE,
-            )
-            Logger.debug(TAG, "Remember player volume: percentage=$clampedPercentage")
-            preferencesRepository.updatePlayerPreferences {
-                it.copy(playerVolumePercentage = clampedPercentage)
+        val sequence = volumeWriteSequence.incrementAndGet()
+        applicationScope.launch {
+            volumeWriteMutex.withLock {
+                if (volumeWriteSequence.get() != sequence) return@withLock
+                val clampedPercentage = percentage.coerceIn(
+                    minimumValue = 0,
+                    maximumValue = PlayerPreferences.MAX_PLAYER_VOLUME_PERCENTAGE,
+                )
+                Logger.debug(TAG, "Remember player volume: percentage=$clampedPercentage")
+                preferencesRepository.updatePlayerPreferences {
+                    it.copy(playerVolumePercentage = clampedPercentage)
+                }
             }
         }
     }

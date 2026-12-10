@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -24,6 +23,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,8 +53,8 @@ import one.only.player.feature.videopicker.composables.LibraryIconThumb
 import one.only.player.feature.videopicker.composables.MediaItemContentPadding
 import one.only.player.feature.videopicker.composables.MediaMessageState
 import one.only.player.feature.videopicker.composables.MenuAction
+import one.only.player.feature.videopicker.composables.VideoName
 import one.only.player.feature.videopicker.composables.VideoThumbnail
-import one.only.player.feature.videopicker.composables.libraryListThumbWidth
 import one.only.player.feature.videopicker.composables.metaParts
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
@@ -318,7 +318,14 @@ private fun PlaylistCollectionItem(
     }
 
     LibraryEntryItem(
-        title = playlist.title,
+        title = {
+            Text(
+                text = playlist.title,
+                style = MiuixTheme.textStyles.title4,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
         chips = chips,
         testTag = "playlist_item_${playlist.id}",
         onClick = onClick,
@@ -354,7 +361,7 @@ private fun PlaylistMediaItem(
     val chips = video?.metaParts(preferences).orEmpty()
 
     LibraryEntryItem(
-        title = title,
+        title = { VideoName(text = title) },
         chips = chips,
         testTag = "playlist_media_${item.id}",
         onClick = onClick,
@@ -363,7 +370,6 @@ private fun PlaylistMediaItem(
                 VideoThumbnail(
                     video = video,
                     preferences = preferences,
-                    modifier = Modifier.width(libraryListThumbWidth()),
                 )
             } else {
                 LibraryIconThumb(icon = AppIcons.Video)

@@ -26,8 +26,8 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         applicationId = "one.only.player"
-        versionCode = 306
-        versionName = "1.1.6"
+        versionCode = 307
+        versionName = "1.1.7"
     }
 
     buildFeatures {

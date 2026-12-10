@@ -5,6 +5,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import one.only.player.core.common.extensions.canonicalPathOrSelf
+import one.only.player.core.database.DatabaseTransactionRunner
 import one.only.player.core.database.dao.PlaylistDao
 import one.only.player.core.database.entities.PlaylistEntity
 import one.only.player.core.database.entities.PlaylistItemEntity
@@ -16,6 +17,7 @@ import one.only.player.core.model.Video
 
 class LocalPlaylistRepository @Inject constructor(
     private val dao: PlaylistDao,
+    private val databaseTransactionRunner: DatabaseTransactionRunner,
 ) : PlaylistRepository {
 
     override fun observePlaylists(): Flow<List<Playlist>> = dao.observePlaylists().map { rows ->
@@ -75,38 +77,46 @@ class LocalPlaylistRepository @Inject constructor(
         videos: List<Video>,
     ): Int {
         if (playlistId <= 0L) return 0
-        dao.getById(playlistId) ?: return 0
-        val existingUris = dao.getItems(playlistId).mapTo(HashSet()) { it.mediaUri }
-        val baseTime = System.currentTimeMillis()
-        val toInsert = ArrayList<PlaylistItemEntity>()
-        videos.distinctBy(Video::uriString).forEachIndexed { index, video ->
-            if (video.uriString.isBlank() || video.isInRecycleBin) return@forEachIndexed
-            if (!existingUris.add(video.uriString)) return@forEachIndexed
-            val timestamp = baseTime + index
-            toInsert.add(
-                PlaylistItemEntity(
-                    playlistId = playlistId,
-                    mediaUri = video.uriString,
-                    mediaPath = video.path,
-                    title = video.nameWithExtension,
-                    sortOrder = timestamp,
-                    addedAt = timestamp,
-                ),
-            )
+        return databaseTransactionRunner.runInTransaction {
+            dao.getById(playlistId) ?: return@runInTransaction 0
+            val existingItems = dao.getItems(playlistId)
+            val existingUris = existingItems.mapTo(HashSet(existingItems.size)) { it.mediaUri }
+            val now = System.currentTimeMillis()
+            val maxExistingSortOrder = existingItems.maxOfOrNull(PlaylistItemEntity::sortOrder) ?: 0L
+            var nextSortOrder = maxOf(now, maxExistingSortOrder + 1L)
+            val toInsert = ArrayList<PlaylistItemEntity>()
+            videos.distinctBy(Video::uriString).forEach { video ->
+                if (video.uriString.isBlank() || video.isInRecycleBin) return@forEach
+                if (!existingUris.add(video.uriString)) return@forEach
+                toInsert.add(
+                    PlaylistItemEntity(
+                        playlistId = playlistId,
+                        mediaUri = video.uriString,
+                        mediaPath = video.path,
+                        title = video.nameWithExtension,
+                        sortOrder = nextSortOrder++,
+                        addedAt = now,
+                    ),
+                )
+            }
+            if (toInsert.isEmpty()) return@runInTransaction 0
+            val insertedIds = dao.insertItems(toInsert)
+            val addedCount = insertedIds.count { it > 0L }
+            if (addedCount > 0) {
+                dao.touch(playlistId, System.currentTimeMillis())
+            }
+            addedCount
         }
-        if (toInsert.isEmpty()) return 0
-        val insertedIds = dao.insertItems(toInsert)
-        val addedCount = insertedIds.count { it > 0L }
-        if (addedCount > 0) {
-            dao.touch(playlistId, System.currentTimeMillis())
-        }
-        return addedCount
     }
 
     override suspend fun removeItems(ids: List<Long>) {
         val safeIds = ids.distinct().filter { it > 0L }
         if (safeIds.isEmpty()) return
-        dao.deleteItems(safeIds)
+        databaseTransactionRunner.runInTransaction {
+            safeIds.chunked(SQLITE_VARIABLE_LIMIT).forEach { chunk ->
+                dao.deleteItems(chunk)
+            }
+        }
     }
 
     override suspend fun updateLocalVideoTarget(
@@ -134,7 +144,11 @@ class LocalPlaylistRepository @Inject constructor(
             )
             touchedPlaylists += current.playlistId
         }
-        if (duplicateIds.isNotEmpty()) dao.deleteItems(duplicateIds)
+        if (duplicateIds.isNotEmpty()) {
+            duplicateIds.chunked(SQLITE_VARIABLE_LIMIT).forEach { chunk ->
+                dao.deleteItems(chunk)
+            }
+        }
         if (updatedItems.isNotEmpty()) dao.updateItems(updatedItems)
         touchedPlaylists.forEach { playlistId -> dao.touch(playlistId, now) }
     }
@@ -174,6 +188,7 @@ class LocalPlaylistRepository @Inject constructor(
 
     private companion object {
         const val DEFAULT_PLAYLIST_TITLE = "Playlist"
+        const val SQLITE_VARIABLE_LIMIT = 900
     }
 }
 

@@ -18,8 +18,14 @@ import android.widget.TextView
 import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat.getSystemService
 import androidx.media3.common.Player
@@ -49,15 +55,42 @@ fun SubtitleView(
     val subtitleFontPolicy = decideSubtitleFontPolicy(
         shouldUseSystemCaptionStyle = configuration.shouldUseSystemCaptionStyle,
     )
+    val context = LocalContext.current
+    var systemCaptionStyleRevision by remember { mutableIntStateOf(0) }
+    DisposableEffect(context, configuration.shouldUseSystemCaptionStyle) {
+        val captioningManager = getSystemService(context, CaptioningManager::class.java)
+        if (captioningManager == null) {
+            onDispose {}
+        } else {
+            val listener = object : CaptioningManager.CaptioningChangeListener() {
+                override fun onUserStyleChanged(userStyle: CaptioningManager.CaptionStyle) {
+                    systemCaptionStyleRevision++
+                }
+
+                override fun onFontScaleChanged(fontScale: Float) {
+                    systemCaptionStyleRevision++
+                }
+
+                override fun onEnabledChanged(enabled: Boolean) {
+                    systemCaptionStyleRevision++
+                }
+            }
+            captioningManager.addCaptioningChangeListener(listener)
+            onDispose {
+                captioningManager.removeCaptioningChangeListener(listener)
+            }
+        }
+    }
 
     AndroidView(
         modifier = modifier.fillMaxSize(),
-        factory = { context ->
-            SubtitleContainer(context).apply {
+        factory = { viewContext ->
+            SubtitleContainer(viewContext).apply {
                 subtitleView.applyDefaultSubtitleStyle()
             }
         },
         update = { container ->
+            val currentSystemCaptionRevision = systemCaptionStyleRevision
             val subtitleView = container.subtitleView
             val cues = cuesState.cues
             val shouldUseTextSubtitleStyle = if (cues.isEmpty()) {
@@ -70,11 +103,17 @@ fun SubtitleView(
                 subtitleFontPolicy == SubtitleFontPolicy.ExternalOrFallback &&
                 configuration.shouldUseAdvancedEdgeStyle()
 
+            val systemCaptionStyleSignature = if (!shouldUseTextSubtitleStyle || subtitleFontPolicy == SubtitleFontPolicy.SystemCaptionStyle) {
+                readSystemCaptionStyleSignature(container.context, currentSystemCaptionRevision)
+            } else {
+                null
+            }
             val styleKey = AppliedSubtitleStyleKey(
                 shouldUseTextSubtitleStyle = shouldUseTextSubtitleStyle,
                 configuration = configuration,
                 subtitleFontPolicy = subtitleFontPolicy,
                 isInPictureInPictureMode = isInPictureInPictureMode,
+                systemCaptionStyleSignature = systemCaptionStyleSignature,
             )
             if (container.lastAppliedStyleKey != styleKey) {
                 container.lastAppliedStyleKey = styleKey
@@ -137,7 +176,35 @@ private data class AppliedSubtitleStyleKey(
     val configuration: SubtitleConfiguration,
     val subtitleFontPolicy: SubtitleFontPolicy,
     val isInPictureInPictureMode: Boolean,
+    val systemCaptionStyleSignature: SystemCaptionStyleSignature?,
 )
+
+private data class SystemCaptionStyleSignature(
+    val revision: Int,
+    val foregroundColor: Int,
+    val backgroundColor: Int,
+    val windowColor: Int,
+    val edgeType: Int,
+    val edgeColor: Int,
+    val typeface: Typeface?,
+)
+
+private fun readSystemCaptionStyleSignature(
+    context: Context,
+    revision: Int,
+): SystemCaptionStyleSignature? {
+    val captioningManager = getSystemService(context, CaptioningManager::class.java) ?: return null
+    val style = captioningManager.userStyle
+    return SystemCaptionStyleSignature(
+        revision = revision,
+        foregroundColor = style.foregroundColor,
+        backgroundColor = style.backgroundColor,
+        windowColor = style.windowColor,
+        edgeType = style.edgeType,
+        edgeColor = style.edgeColor,
+        typeface = style.typeface,
+    )
+}
 
 private class SubtitleContainer(context: Context) : FrameLayout(context) {
     val subtitleView = SubtitleView(context)

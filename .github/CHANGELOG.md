@@ -1,19 +1,29 @@
-- Restore complete playback queues for folders whose paths use different letter cases, and speed up opening large queues
-- Remember manually selected subtitles and the disabled state when reopening a video
-- Separate subtitle management and appearance into independently configurable playback controls, with settings shared across playback and the settings page
-- Show full subtitle filenames in track details, with save, remove, and undo actions that preserve the original files
-- Remember a subtitle folder for opening, matching, and saving subtitles, with automatic saving for online downloads and choices for duplicate filenames
-- Add custom HTTPS subtitle sources with configurable result fields and separate search status for each source
-- Keep multiple imported fonts, support importing a font folder, and preview subtitle appearance while adjusting it during playback
-- Keep playback settings and imported subtitle resources out of Android backups, and omit custom-source response contents and hostnames from error logs
+- Use compact folder icons and consistent video previews in list and grid layouts
+- Scroll long folder names when the item is fully visible and the list is still, and show video names on up to two lines
+- Show the large title at the top of Home, center compact titles, and move Quick Settings to the left
+- Speed up app launch, media scans, and browsing and selecting items in large libraries
+- Prevent moved or deleted videos from reappearing when their metadata finishes loading
+- Include folders and videos in search and popular-folder results even when stored paths differ in capitalization
+- Start playback from long queues faster and improve adding or removing many playlist items at once
+- Keep WebDAV listings current after refresh and use the file types reported by cloud servers
+- Fix switching back to the original tab when dragging the floating bottom bar, and apply the predictive back setting at startup on Android 16 and later
+- Save brightness and volume changes when leaving playback, and apply Android caption style changes during playback
+- Refresh Ambience mode after seeking while paused, and preserve SDR colors in screenshots and Ambience mode with direct video output
+- Prevent same-named external subtitles from showing text from a different file
+- Retain recent diagnostics in crash reports when writing to the log file fails
 
 ---
 
-- 修复目录路径大小写不同时播放列表显示不全的问题，加快大型播放列表的打开速度
-- 记住手动选择的字幕及关闭字幕状态，重新打开视频时自动恢复
-- 将字幕管理与字幕样式分为可独立编排的播放控件，并与设置页共用配置
-- 在字幕详情中显示完整文件名，支持保存、移除和撤销移除，保留原始字幕文件
-- 记住用于打开、匹配和保存字幕的目录，支持自动保存在线字幕，并在文件重名时选择处理方式
-- 支持添加自定义 HTTPS 字幕源、配置结果字段，并分别显示各来源的搜索状态
-- 保留多款导入字体，支持导入字体文件夹，并在播放中边调整边预览字幕样式
-- 将播放设置与导入的字幕资源排除在 Android 备份之外，避免错误日志记录自定义来源的响应内容和主机名
+- 使用更紧凑的文件夹图标，统一列表和网格中的视频预览尺寸
+- 让较长的文件夹名称在条目完整可见且列表静止时滚动，视频名称最多显示两行
+- 在主页顶部显示大标题，将小标题居中，并把快捷设置移到左上角
+- 加快应用启动和媒体扫描，大型媒体库的浏览与选择更流畅
+- 防止已移动或删除的视频在读取完媒体信息后重新出现
+- 修复路径大小写不同时搜索和常用文件夹遗漏内容的问题
+- 加快长播放队列的起播速度，改善批量添加和移除播放列表条目的体验
+- 防止刷新 WebDAV 目录后显示旧内容，并采用云端服务器提供的文件类型
+- 修复拖动悬浮底栏回到原标签时的选择问题，在 Android 16 及以上版本启动时应用预测性返回设置
+- 离开播放时保存亮度和音量调整，在播放中应用 Android 字幕样式变更
+- 暂停时跳转进度也能刷新氛围模式，视频直出时让截图和氛围模式保留正确的 SDR 色彩
+- 防止同名外挂字幕显示其他文件的内容
+- 在日志文件写入失败时，将最近的诊断信息保留在崩溃报告中

@@ -172,10 +172,6 @@ class CloudDocumentsProvider : DocumentsProvider() {
         if (isServerRootDocument(server, parsed.path)) return DocumentsContract.Document.MIME_TYPE_DIR
 
         val fileName = parsed.path.substringAfterLast('/')
-        if (!parsed.path.endsWith('/') && fileName.contains('.')) {
-            val inferredMime = resolveMimeType(fileName, null)
-            if (inferredMime != FALLBACK_VIDEO_MIME) return inferredMime
-        }
         val files = listFiles(server, parentPathOf(parsed.path))
         val file = files.firstOrNull { it.path.removeSuffix("/") == parsed.path.removeSuffix("/") }
         if (file?.isDirectory == true) return DocumentsContract.Document.MIME_TYPE_DIR

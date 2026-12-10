@@ -17,24 +17,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.CardListItem
 import one.only.player.core.ui.designsystem.AppIcons
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun LibraryEntryItem(
-    title: String,
+    title: @Composable () -> Unit,
     chips: List<String>,
     testTag: String,
     onClick: () -> Unit,
@@ -73,14 +68,7 @@ fun LibraryEntryItem(
                 }
             }
         },
-        content = {
-            Text(
-                text = title,
-                maxLines = 2,
-                style = MiuixTheme.textStyles.title4,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
+        content = title,
         supportingContent = chips.takeIf { it.isNotEmpty() }?.let {
             {
                 MediaMetaText(parts = chips)
@@ -90,16 +78,13 @@ fun LibraryEntryItem(
 }
 
 @Composable
-fun libraryListThumbWidth(): Dp = min(150.dp, LocalConfiguration.current.screenWidthDp.dp * 0.35f)
-
-@Composable
 fun LibraryIconThumb(
     icon: ImageVector,
     modifier: Modifier = Modifier,
 ) {
     Box(
         modifier = modifier
-            .width(libraryListThumbWidth())
+            .width(VideoThumbnailWidth)
             .clip(RoundedCornerShape(8.dp))
             .background(MiuixTheme.colorScheme.surfaceContainerHigh)
             .aspectRatio(16f / 10f),

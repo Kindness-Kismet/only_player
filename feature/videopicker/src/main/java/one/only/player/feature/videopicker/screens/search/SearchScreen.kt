@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -73,6 +73,7 @@ import one.only.player.feature.videopicker.composables.MenuAction
 import one.only.player.feature.videopicker.composables.MenuActionsPopup
 import one.only.player.feature.videopicker.composables.RenameDialog
 import one.only.player.feature.videopicker.composables.VideoInfoDialog
+import one.only.player.feature.videopicker.composables.rememberIdleVisibleItemKeys
 import one.only.player.feature.videopicker.state.SelectedVideo
 import one.only.player.feature.videopicker.state.SelectionManager
 import one.only.player.feature.videopicker.state.rememberSelectionManager
@@ -178,6 +179,22 @@ internal fun SearchScreen(
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
+                        if (selectionManager.isSingleVideoSelected) {
+                            IconButton(
+                                onClick = {
+                                    val video = selectedVideos.firstOrNull() ?: return@IconButton
+                                    showInfoActionFor = video
+                                    selectionManager.exitSelectionMode()
+                                },
+                                modifier = Modifier.testTag("btn_search_selection_info"),
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Info,
+                                    contentDescription = stringResource(id = R.string.info),
+                                    tint = MiuixTheme.colorScheme.onBackground,
+                                )
+                            }
+                        }
                     },
                     actions = {
                         IconButton(
@@ -203,22 +220,6 @@ internal fun SearchScreen(
                                 },
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
-                        }
-                        if (selectionManager.isSingleVideoSelected) {
-                            IconButton(
-                                onClick = {
-                                    val video = selectedVideos.firstOrNull() ?: return@IconButton
-                                    showInfoActionFor = video
-                                    selectionManager.exitSelectionMode()
-                                },
-                                modifier = Modifier.testTag("btn_search_selection_info"),
-                            ) {
-                                Icon(
-                                    imageVector = AppIcons.Info,
-                                    contentDescription = stringResource(id = R.string.info),
-                                    tint = MiuixTheme.colorScheme.onBackground,
-                                )
-                            }
                         }
                         val primaryActions = searchSelectionPrimaryActions(
                             selectionManager = selectionManager,
@@ -388,8 +389,11 @@ private fun SuggestionsContent(
     } else {
         contentPadding
     }
+    val listState = rememberLazyListState()
+    val idleVisibleKeys by rememberIdleVisibleItemKeys(listState)
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        state = listState,
         contentPadding = PaddingValues(top = 8.dp) + listContentPadding,
     ) {
         if (searchHistory.isNotEmpty()) {
@@ -435,14 +439,15 @@ private fun SuggestionsContent(
                     ),
                 )
             }
-            itemsIndexed(
+            items(
                 items = popularFolders,
-                key = { _, folder -> "popular_${folder.path}" },
-                contentType = { _, _ -> "popular_folder" },
-            ) { index, folder ->
+                key = { folder -> "popular_${folder.path}" },
+                contentType = { "popular_folder" },
+            ) { folder ->
                 FolderItem(
                     folder = folder,
                     layoutMode = MediaLayoutMode.LIST,
+                    shouldScrollName = "popular_${folder.path}" in idleVisibleKeys,
                     isRecentlyPlayedFolder = false,
                     preferences = preferences,
                     modifier = Modifier.padding(horizontal = 8.dp),

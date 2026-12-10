@@ -13,6 +13,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -35,6 +36,7 @@ class WebDavClient @Inject constructor(
 
     private val browseMutex = Mutex()
     private val directoryCache = LinkedHashMap<DirectoryCacheKey, DirectoryCacheEntry>()
+    private val activeDirectoryTokens = HashMap<DirectoryCacheKey, Any>()
     private val httpClients = LinkedHashMap<HttpClientKey, OkHttpClient>()
     private val playbackHttpClient = OkHttpClient.Builder()
         .followRedirects(true)
@@ -82,6 +84,7 @@ class WebDavClient @Inject constructor(
             directoryPath = normalizedPath,
         )
 
+        var requestToken: Any? = null
         val (cachedFiles, client) = browseMutex.withLock {
             if (forceRefresh) {
                 directoryCache.remove(cacheKey)
@@ -89,20 +92,37 @@ class WebDavClient @Inject constructor(
             val cached = directoryCache[cacheKey]
                 ?.takeIf { !forceRefresh && it.isFresh() }
                 ?.files
-            cached to getHttpClient(server)
+            val httpClient = getHttpClient(server)
+            if (cached == null) {
+                requestToken = Any().also { activeDirectoryTokens[cacheKey] = it }
+            }
+            cached to httpClient
         }
         if (cachedFiles != null) return@withContext cachedFiles
 
-        val files = requestDirectory(
-            client = client,
-            server = server,
-            baseUrl = baseUrl,
-            normalizedPath = normalizedPath,
-        )
-        browseMutex.withLock {
-            cacheDirectory(cacheKey, files)
+        try {
+            val files = requestDirectory(
+                client = client,
+                server = server,
+                baseUrl = baseUrl,
+                normalizedPath = normalizedPath,
+            )
+            browseMutex.withLock {
+                // 仅当前最新请求令牌可写入缓存，防止旧响应覆盖强制刷新结果。
+                if (activeDirectoryTokens[cacheKey] === requestToken) {
+                    cacheDirectory(cacheKey, files)
+                }
+            }
+            files
+        } finally {
+            withContext(NonCancellable) {
+                browseMutex.withLock {
+                    if (activeDirectoryTokens[cacheKey] === requestToken) {
+                        activeDirectoryTokens.remove(cacheKey)
+                    }
+                }
+            }
         }
-        files
     }
 
     private fun requestDirectory(

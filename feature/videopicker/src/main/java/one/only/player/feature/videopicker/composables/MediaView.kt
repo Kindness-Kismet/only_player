@@ -70,6 +70,7 @@ fun MediaView(
         preferences.withQuickSettings(null, preferences.resolveQuickSettings(layoutDirectory))
     }
     PreserveMediaLayoutScroll(layoutDirectory?.value.orEmpty(), layouts, lazyGridState)
+    val idleVisibleKeys by rememberIdleVisibleItemKeys(lazyGridState)
     BoxWithConstraints {
         val layoutDirection = LocalLayoutDirection.current
         val visualContentPadding = contentPadding.subtractBottomPadding(MediaItemContentPadding)
@@ -125,6 +126,7 @@ fun MediaView(
                 val isFolderSelected by remember { derivedStateOf { selectionManager.isFolderSelected(folder) } }
                 FolderItem(
                     folder = folder,
+                    shouldScrollName = folder.path in idleVisibleKeys,
                     layoutMode = layouts.folders.layout.mode,
                     modifier = Modifier.padding(horizontal = itemSpacing / 2),
                     isRecentlyPlayedFolder = rootFolder.isRecentlyPlayedVideo(folder.recentlyPlayedVideo),

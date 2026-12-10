@@ -81,6 +81,7 @@ import one.only.player.core.ui.extensions.subtractBottomPadding
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.navigation.MiuixBackHandler
 import one.only.player.feature.videopicker.composables.FolderGridThumbnail
+import one.only.player.feature.videopicker.composables.FolderName
 import one.only.player.feature.videopicker.composables.FolderThumbnail
 import one.only.player.feature.videopicker.composables.LocalNetworkPermissionMissingScreen
 import one.only.player.feature.videopicker.composables.MediaItemContentPadding
@@ -95,8 +96,10 @@ import one.only.player.feature.videopicker.composables.QuickSettingsTarget
 import one.only.player.feature.videopicker.composables.RequestLocalNetworkPermissionIfNeeded
 import one.only.player.feature.videopicker.composables.SelectionCheckIndicator
 import one.only.player.feature.videopicker.composables.VideoInfoDialog
-import one.only.player.feature.videopicker.composables.libraryListThumbWidth
+import one.only.player.feature.videopicker.composables.VideoName
+import one.only.player.feature.videopicker.composables.VideoThumbnailWidth
 import one.only.player.feature.videopicker.composables.mediaGridGeometry
+import one.only.player.feature.videopicker.composables.rememberIdleVisibleItemKeys
 import one.only.player.feature.videopicker.composables.rememberLocalNetworkPermissionState
 import one.only.player.feature.videopicker.composables.rememberPullToRefreshTexts
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
@@ -533,6 +536,7 @@ private fun CloudRemoteMediaView(
         settings.withQuickSettings(null, settings.resolveQuickSettings(directoryPath))
     }
     PreserveMediaLayoutScroll(directoryPath, layouts, lazyGridState)
+    val idleVisibleKeys by rememberIdleVisibleItemKeys(lazyGridState)
 
     BoxWithConstraints {
         val itemSpacing = CardItemGap
@@ -578,9 +582,10 @@ private fun CloudRemoteMediaView(
             ) { index, file ->
                 RemoteFileItem(
                     file = file,
-                    layoutMode = if (file.isDirectory) layouts.folders.layout.mode else layouts.videos.layout.mode,
+                    layoutMode = layouts.folders.layout.mode,
                     settings = displaySettings,
                     thumbnailUri = null,
+                    shouldScrollName = file.path in idleVisibleKeys,
                     shouldMarkLastPlayedMedia = shouldMarkLastPlayedMedia,
                     isRecentlyPlayed = false,
                     hasBeenPlayed = false,
@@ -629,7 +634,7 @@ private fun CloudRemoteMediaView(
                 }
                 RemoteFileItem(
                     file = file,
-                    layoutMode = if (file.isDirectory) layouts.folders.layout.mode else layouts.videos.layout.mode,
+                    layoutMode = layouts.videos.layout.mode,
                     settings = displaySettings,
                     thumbnailUri = thumbnailUri,
                     canLoadThumbnail = canLoadThumbnail,
@@ -681,6 +686,7 @@ private fun RemoteFileItem(
     thumbnailUri: Uri?,
     shouldMarkLastPlayedMedia: Boolean,
     canLoadThumbnail: Boolean = false,
+    shouldScrollName: Boolean = false,
     isRecentlyPlayed: Boolean = false,
     hasBeenPlayed: Boolean = false,
     isSelected: Boolean = false,
@@ -691,6 +697,7 @@ private fun RemoteFileItem(
         when (layoutMode) {
             MediaLayoutMode.LIST -> RemoteFileListItem(
                 file = file,
+                shouldScrollName = shouldScrollName,
                 settings = settings,
                 thumbnailUri = thumbnailUri,
                 canLoadThumbnail = canLoadThumbnail,
@@ -703,6 +710,7 @@ private fun RemoteFileItem(
             )
             MediaLayoutMode.GRID -> RemoteFileGridItem(
                 file = file,
+                shouldScrollName = shouldScrollName,
                 settings = settings,
                 thumbnailUri = thumbnailUri,
                 canLoadThumbnail = canLoadThumbnail,
@@ -720,6 +728,7 @@ private fun RemoteFileItem(
 @Composable
 private fun RemoteFileListItem(
     file: RemoteFile,
+    shouldScrollName: Boolean,
     settings: CloudQuickSettings,
     thumbnailUri: Uri?,
     canLoadThumbnail: Boolean,
@@ -752,7 +761,6 @@ private fun RemoteFileListItem(
                     thumbnailUri = thumbnailUri,
                     shouldShowThumbnail = settings.shouldShowThumbnailField,
                     canLoadThumbnail = canLoadThumbnail,
-                    modifier = Modifier.width(libraryListThumbWidth()),
                 )
             }
         },
@@ -760,12 +768,11 @@ private fun RemoteFileListItem(
             SelectionCheckIndicator(isSelected = isSelected)
         },
         content = {
-            Text(
-                text = file.displayName(settings),
-                maxLines = 2,
-                style = MiuixTheme.textStyles.title4,
+            RemoteFileName(
+                file = file,
+                settings = settings,
+                shouldScroll = shouldScrollName,
                 color = if (shouldHighlight) highlightColor else MiuixTheme.colorScheme.onSurface,
-                overflow = TextOverflow.Ellipsis,
             )
         },
         supportingContent = {
@@ -806,6 +813,7 @@ private fun RemoteFileListItem(
 @Composable
 private fun RemoteFileGridItem(
     file: RemoteFile,
+    shouldScrollName: Boolean,
     settings: CloudQuickSettings,
     thumbnailUri: Uri?,
     canLoadThumbnail: Boolean,
@@ -845,12 +853,11 @@ private fun RemoteFileGridItem(
                         canLoadThumbnail = canLoadThumbnail,
                     )
                 }
-                Text(
-                    text = file.displayName(settings),
-                    maxLines = 2,
-                    style = MiuixTheme.textStyles.title4,
+                RemoteFileName(
+                    file = file,
+                    settings = settings,
+                    shouldScroll = shouldScrollName,
                     color = if (shouldHighlight) highlightColor else MiuixTheme.colorScheme.onSurface,
-                    overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
                 if (!file.isDirectory && settings.shouldShowPlayedProgress && hasBeenPlayed) {
@@ -866,12 +873,27 @@ private fun RemoteFileGridItem(
 }
 
 @Composable
+private fun RemoteFileName(
+    file: RemoteFile,
+    settings: CloudQuickSettings,
+    shouldScroll: Boolean,
+    color: Color,
+    textAlign: TextAlign = TextAlign.Start,
+) {
+    val name = file.displayName(settings)
+    if (file.isDirectory) {
+        FolderName(text = name, shouldScroll = shouldScroll, color = color, textAlign = textAlign)
+    } else {
+        VideoName(text = name, color = color, textAlign = textAlign)
+    }
+}
+
+@Composable
 private fun RemoteThumbnailView(
     file: RemoteFile,
     thumbnailUri: Uri?,
     shouldShowThumbnail: Boolean,
     canLoadThumbnail: Boolean,
-    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val cacheKey = thumbnailUri?.let(file::remoteThumbnailCacheKey)
@@ -885,7 +907,8 @@ private fun RemoteThumbnailView(
             .build()
     }
     Box(
-        modifier = modifier
+        modifier = Modifier
+            .width(VideoThumbnailWidth)
             .clip(RoundedCornerShape(8.dp))
             .background(MiuixTheme.colorScheme.surfaceContainerHigh)
             .testTag("remote_thumbnail_${thumbnailUri?.scheme ?: "none"}")

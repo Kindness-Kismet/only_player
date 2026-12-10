@@ -12,9 +12,9 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,15 +53,17 @@ import one.only.player.core.ui.extensions.copy
 import one.only.player.core.ui.extensions.subtractBottomPadding
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.navigation.MiuixBackHandler
+import one.only.player.feature.videopicker.composables.FolderName
 import one.only.player.feature.videopicker.composables.FolderThumbnail
 import one.only.player.feature.videopicker.composables.LibraryEntryItem
 import one.only.player.feature.videopicker.composables.LibraryIconThumb
 import one.only.player.feature.videopicker.composables.MediaItemContentPadding
 import one.only.player.feature.videopicker.composables.MediaMessageState
 import one.only.player.feature.videopicker.composables.MenuAction
+import one.only.player.feature.videopicker.composables.VideoName
 import one.only.player.feature.videopicker.composables.VideoThumbnail
-import one.only.player.feature.videopicker.composables.libraryListThumbWidth
 import one.only.player.feature.videopicker.composables.metaParts
+import one.only.player.feature.videopicker.composables.rememberIdleVisibleItemKeys
 import one.only.player.feature.videopicker.composables.rememberStorageRootLabels
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
@@ -215,8 +217,11 @@ internal fun FavoritesScreen(
                     contentPadding = innerPadding.copy(top = PageContentTopPadding, start = 0.dp).withBottomFallback(),
                 )
             } else {
+                val listState = rememberLazyListState()
+                val idleVisibleKeys by rememberIdleVisibleItemKeys(listState)
                 val storageRootLabels = rememberStorageRootLabels()
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 16.dp),
@@ -232,6 +237,7 @@ internal fun FavoritesScreen(
                     ) { _, item ->
                         FavoriteListItem(
                             item = item,
+                            shouldScrollFolderName = item.id in idleVisibleKeys,
                             folderCounts = uiState.childCountsByParentId[item.id],
                             storageRootLabels = storageRootLabels,
                             preferences = uiState.preferences,
@@ -291,6 +297,7 @@ private fun EmptyFavoritesContent(contentPadding: PaddingValues) {
 @Composable
 private fun FavoriteListItem(
     item: FavoriteItem,
+    shouldScrollFolderName: Boolean,
     folderCounts: FavoriteFolderCounts?,
     storageRootLabels: Map<one.only.player.core.model.StoragePath, String>,
     preferences: ApplicationPreferences,
@@ -301,7 +308,19 @@ private fun FavoriteListItem(
     val chips = item.libraryChips(folderCounts, storageRootLabels, preferences)
 
     LibraryEntryItem(
-        title = item.displayTitle(preferences.shouldShowExtensionField, storageRootLabels),
+        title = {
+            val title = item.displayTitle(preferences.shouldShowExtensionField, storageRootLabels)
+            when (item.targetType) {
+                FavoriteTargetType.LOCAL_VIDEO,
+                FavoriteTargetType.REMOTE_FILE,
+                -> VideoName(text = title)
+                FavoriteTargetType.LOCAL_FOLDER,
+                FavoriteTargetType.FAVORITE_FOLDER,
+                FavoriteTargetType.REMOTE_DIRECTORY,
+                FavoriteTargetType.REMOTE_SERVER_ROOT,
+                -> FolderName(text = title, shouldScroll = shouldScrollFolderName)
+            }
+        },
         chips = chips,
         testTag = "favorite_item_${item.id}",
         onClick = onClick,
@@ -352,14 +371,13 @@ private fun FavoriteLeading(
                         shouldShowPlayedProgress = false,
                     )
                 },
-                modifier = Modifier.width(libraryListThumbWidth()),
             )
         }
         FavoriteTargetType.LOCAL_FOLDER,
         FavoriteTargetType.FAVORITE_FOLDER,
+        FavoriteTargetType.REMOTE_DIRECTORY,
         -> FolderThumbnail()
         FavoriteTargetType.REMOTE_FILE,
-        FavoriteTargetType.REMOTE_DIRECTORY,
         FavoriteTargetType.REMOTE_SERVER_ROOT,
         -> LibraryIconThumb(icon = AppIcons.Cloud)
     }

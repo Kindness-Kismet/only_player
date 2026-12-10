@@ -102,6 +102,27 @@ interface MediumDao {
     @Upsert
     fun upsertSubtitleStreamInfo(subtitleStreamInfoEntity: SubtitleStreamInfoEntity)
 
+    @Query(
+        """
+        UPDATE media
+        SET duration = CASE WHEN duration <= 0 AND :duration > 0 THEN :duration ELSE duration END,
+            width = CASE WHEN width <= 0 AND :width > 0 THEN :width ELSE width END,
+            height = CASE WHEN height <= 0 AND :height > 0 THEN :height ELSE height END,
+            format = COALESCE(format, :format)
+        WHERE uri = :uri AND path = :path AND last_modified = :modified AND size = :size
+        """,
+    )
+    suspend fun updateMetadataIfUnchanged(
+        uri: String,
+        path: String,
+        modified: Long,
+        size: Long,
+        duration: Long,
+        width: Int,
+        height: Int,
+        format: String?,
+    ): Int
+
     @Upsert
     suspend fun upsertVideoStreams(streams: List<VideoStreamInfoEntity>)
 
@@ -112,15 +133,44 @@ interface MediumDao {
     suspend fun upsertSubtitleStreams(streams: List<SubtitleStreamInfoEntity>)
 
     @Transaction
-    suspend fun upsertMediaWithStreams(
-        media: List<MediumEntity>,
-        videoStreams: List<VideoStreamInfoEntity>,
-        audioStreams: List<AudioStreamInfoEntity>,
-        subtitleStreams: List<SubtitleStreamInfoEntity>,
-    ) {
-        if (media.isNotEmpty()) upsertAll(media)
-        if (videoStreams.isNotEmpty()) upsertVideoStreams(videoStreams)
-        if (audioStreams.isNotEmpty()) upsertAudioStreams(audioStreams)
-        if (subtitleStreams.isNotEmpty()) upsertSubtitleStreams(subtitleStreams)
+    suspend fun updateMediaInfoWithStreams(updates: List<MediaMetadataUpdate>) {
+        if (updates.isEmpty()) return
+        val matchedVideoStreams = ArrayList<VideoStreamInfoEntity>(updates.size)
+        val matchedAudioStreams = ArrayList<AudioStreamInfoEntity>(updates.size * 2)
+        val matchedSubtitleStreams = ArrayList<SubtitleStreamInfoEntity>(updates.size * 2)
+        for (update in updates) {
+            val updatedRows = updateMetadataIfUnchanged(
+                uri = update.uriString,
+                path = update.path,
+                modified = update.modified,
+                size = update.size,
+                duration = update.duration,
+                width = update.width,
+                height = update.height,
+                format = update.format,
+            )
+            if (updatedRows > 0) {
+                update.videoStream?.let(matchedVideoStreams::add)
+                matchedAudioStreams.addAll(update.audioStreams)
+                matchedSubtitleStreams.addAll(update.subtitleStreams)
+            }
+        }
+        if (matchedVideoStreams.isNotEmpty()) upsertVideoStreams(matchedVideoStreams)
+        if (matchedAudioStreams.isNotEmpty()) upsertAudioStreams(matchedAudioStreams)
+        if (matchedSubtitleStreams.isNotEmpty()) upsertSubtitleStreams(matchedSubtitleStreams)
     }
 }
+
+data class MediaMetadataUpdate(
+    val uriString: String,
+    val path: String,
+    val modified: Long,
+    val size: Long,
+    val duration: Long,
+    val width: Int,
+    val height: Int,
+    val format: String?,
+    val videoStream: VideoStreamInfoEntity?,
+    val audioStreams: List<AudioStreamInfoEntity>,
+    val subtitleStreams: List<SubtitleStreamInfoEntity>,
+)

@@ -42,12 +42,10 @@ class OnlyPlayerApplication :
             context = applicationContext,
             mode = startupPreferences.themeConfig.toAppThemeMode(),
         )
-        if (startupPreferences.shouldEnablePredictiveBack) {
-            PredictiveBackSupport.setEnabled(
-                applicationInfo = applicationInfo,
-                isEnabled = true,
-            )
-        }
+        PredictiveBackSupport.setEnabled(
+            applicationInfo = applicationInfo,
+            isEnabled = startupPreferences.shouldEnablePredictiveBack,
+        )
         // 后台组件也会启动应用，初始化完成后不等待 Activity 首帧。
         StartupRecovery.markReady()
     }

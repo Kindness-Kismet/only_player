@@ -24,7 +24,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -38,8 +37,9 @@ import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.theme.OnlyPlayerTheme
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Surface
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+internal val VideoThumbnailWidth = 120.dp
 
 @Composable
 fun VideoItem(
@@ -49,6 +49,7 @@ fun VideoItem(
     layoutMode: MediaLayoutMode = preferences.videoLayoutMode,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
+    isEnabled: Boolean = true,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -59,6 +60,7 @@ fun VideoItem(
             preferences = preferences,
             modifier = modifier,
             isSelected = isSelected,
+            isEnabled = isEnabled,
             onClick = onClick,
             onLongClick = onLongClick,
         )
@@ -68,6 +70,7 @@ fun VideoItem(
             preferences = preferences,
             modifier = modifier,
             isSelected = isSelected,
+            isEnabled = isEnabled,
             onClick = onClick,
             onLongClick = onLongClick,
         )
@@ -81,12 +84,14 @@ private fun VideoListItem(
     preferences: ApplicationPreferences,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
+    isEnabled: Boolean = true,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
 ) {
     CardListItem(
         modifier = modifier.testTag("item_video_${video.displayName}"),
         isSelected = false,
+        isEnabled = isEnabled,
         containerColor = Color.Transparent,
         contentPadding = PaddingValues(MediaItemContentPadding),
         onClick = onClick,
@@ -95,18 +100,14 @@ private fun VideoListItem(
             VideoThumbnail(
                 video = video,
                 preferences = preferences,
-                modifier = Modifier.width(libraryListThumbWidth()),
             )
         },
         trailingContent = {
             SelectionCheckIndicator(isSelected = isSelected)
         },
         content = {
-            Text(
+            VideoName(
                 text = if (preferences.shouldShowExtensionField) video.nameWithExtension else video.displayName,
-                maxLines = 2,
-                style = MiuixTheme.textStyles.title4,
-                overflow = TextOverflow.Ellipsis,
                 color = videoTitleColor(isRecentlyPlayedVideo, preferences),
             )
         },
@@ -123,6 +124,7 @@ private fun VideoGridItem(
     preferences: ApplicationPreferences,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
+    isEnabled: Boolean = true,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -131,6 +133,7 @@ private fun VideoGridItem(
             .fillMaxWidth()
             .testTag("item_video_${video.displayName}"),
         isSelected = false,
+        isEnabled = isEnabled,
         containerColor = Color.Transparent,
         contentPadding = PaddingValues(MediaItemContentPadding),
         onClick = onClick,
@@ -152,13 +155,10 @@ private fun VideoGridItem(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(
+                    VideoName(
                         text = if (preferences.shouldShowExtensionField) video.nameWithExtension else video.displayName,
-                        maxLines = 2,
-                        style = MiuixTheme.textStyles.title4,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
                         color = videoTitleColor(isRecentlyPlayedVideo, preferences),
+                        textAlign = TextAlign.Center,
                     )
                     MediaMetaText(
                         parts = video.metaParts(preferences),
@@ -183,16 +183,17 @@ private fun videoTitleColor(
 
 @Composable
 internal fun VideoThumbnail(
-    modifier: Modifier = Modifier,
     video: Video,
     preferences: ApplicationPreferences,
 ) {
     val context = LocalContext.current
     Box(
-        modifier = modifier
+        modifier = Modifier
+            .width(VideoThumbnailWidth)
             .clip(RoundedCornerShape(8.dp))
             .background(MiuixTheme.colorScheme.surfaceContainerHigh)
-            .aspectRatio(16f / 10f),
+            .aspectRatio(16f / 10f)
+            .testTag("thumbnail_video"),
     ) {
         Icon(
             imageVector = AppIcons.Video,

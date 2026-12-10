@@ -45,6 +45,7 @@ import one.only.player.core.common.di.DispatchersModule
 import one.only.player.core.common.extensions.applyPrivacyProtection
 import one.only.player.core.datastore.readPersistedApplicationPreferences
 import one.only.player.core.ui.R
+import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.scaledAppContext
@@ -55,7 +56,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 class CrashActivity : AppCompatActivity() {
@@ -199,20 +199,9 @@ private fun CrashScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
+            AppTopAppBar(
                 title = stringResource(R.string.crash_screen_title),
-                actions = {
-                    IconButton(
-                        onClick = onShareCrashLogClick,
-                        enabled = isReportReady,
-                        modifier = Modifier.testTag("button_crash_share"),
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.Share,
-                            contentDescription = stringResource(R.string.crash_screen_share),
-                            tint = MiuixTheme.colorScheme.onBackground,
-                        )
-                    }
+                navigationIcon = {
                     IconButton(
                         onClick = onSaveCrashLogClick,
                         enabled = isReportReady,
@@ -231,6 +220,19 @@ private fun CrashScreen(
                         Icon(
                             imageVector = AppIcons.Copy,
                             contentDescription = stringResource(R.string.crash_screen_copy),
+                            tint = MiuixTheme.colorScheme.onBackground,
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(
+                        onClick = onShareCrashLogClick,
+                        enabled = isReportReady,
+                        modifier = Modifier.testTag("button_crash_share"),
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Share,
+                            contentDescription = stringResource(R.string.crash_screen_share),
                             tint = MiuixTheme.colorScheme.onBackground,
                         )
                     }

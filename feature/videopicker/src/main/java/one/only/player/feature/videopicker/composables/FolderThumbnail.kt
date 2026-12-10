@@ -13,13 +13,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import one.only.player.core.ui.designsystem.AppIcons
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // 圆角底板为正方形，列表布局左右留出间距避免紧贴边缘
-private val PlateSize = 75.dp
+private val PlateSize = 65.dp
 private val PlateHorizontalPadding = 15.dp
 private val PlateShape = RoundedCornerShape(percent = 30)
 private const val GLYPH_RATIO = 0.7f
@@ -33,7 +34,8 @@ internal fun FolderThumbnail(
     FolderPlate(
         modifier = modifier
             .padding(horizontal = PlateHorizontalPadding)
-            .size(PlateSize),
+            .size(PlateSize)
+            .testTag("thumbnail_folder"),
     )
 }
 
@@ -46,7 +48,8 @@ internal fun FolderGridThumbnail(
         modifier = modifier
             .widthIn(max = PlateSize)
             .fillMaxWidth()
-            .aspectRatio(1f),
+            .aspectRatio(1f)
+            .testTag("thumbnail_folder"),
     )
 }
 

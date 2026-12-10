@@ -53,6 +53,10 @@ object Logger {
 
     fun exportFile(content: String) = runCatching { fileLogStore?.exportFile(sanitize(content)) }.getOrNull()
 
+    fun flushPendingLogsForCrash(): String = runCatching {
+        sanitize(fileLogStore?.flushPendingBestEffort().orEmpty())
+    }.getOrDefault("")
+
     private fun writeToFile(
         level: String,
         tag: String,
