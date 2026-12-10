@@ -1,6 +1,8 @@
 package one.only.player.core.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -31,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -47,6 +50,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.SearchBar
 import top.yukonga.miuix.kmp.basic.SearchBarDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -112,16 +116,16 @@ fun SearchTopAppBar(
                 )
             },
             trailingIcon = {
-                AnimatedVisibility(visible = query.isNotEmpty()) {
+                AnimatedVisibility(visible = query.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
                     Icon(
-                        imageVector = AppIcons.Close,
+                        painter = painterResource(R.drawable.ic_search_cleanup),
                         contentDescription = stringResource(R.string.clear_search),
                         modifier = Modifier
                             .padding(start = SearchBarDefaults.TrailingIconStartPadding, end = SearchBarDefaults.TrailingIconEndPadding)
-                            .size(24.dp)
+                            .testTag(clearButtonTestTag)
                             .clip(CircleShape)
-                            .clickable(enabled = canInteract, role = Role.Button) { onQueryChange("") }
-                            .testTag(clearButtonTestTag),
+                            .clickable(enabled = canInteract, role = Role.Button) { onQueryChange("") },
+                        tint = MiuixTheme.colorScheme.onSurfaceContainerHighest,
                     )
                 }
             },

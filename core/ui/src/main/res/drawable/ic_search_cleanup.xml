@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2025, compose-miuix-ui contributors; SPDX-License-Identifier: Apache-2.0 -->
+<!-- 将 Miuix 0.9.5-rc02 的 SearchCleanup 转为 Android 矢量资源。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18.199984dp"
+    android:height="18.199984dp"
+    android:viewportWidth="68"
+    android:viewportHeight="68">
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.06"
+        android:pathData="M34,66 C51.6731,66 66,51.6731 66,34 C66,16.3269 51.6731,2 34,2 C16.3269,2 2,16.3269 2,34 C2,51.6731 16.3269,66 34,66 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.3"
+        android:fillType="evenOdd"
+        android:pathData="M44.6066,27.8492 C45.7782,26.6777 45.7782,24.7782 44.6066,23.6066 C43.435,22.435 41.5355,22.435 40.364,23.6066 L34,29.9706 L27.636,23.6066 C26.4645,22.435 24.565,22.435 23.3934,23.6066 C22.2218,24.7782 22.2218,26.6777 23.3934,27.8492 L29.7574,34.2132 L23.3934,40.5772 C22.2218,41.7487 22.2218,43.6482 23.3934,44.8198 C24.565,45.9914 26.4645,45.9914 27.636,44.8198 L34,38.4558 L40.364,44.8198 C41.5355,45.9914 43.435,45.9914 44.6066,44.8198 C45.7782,43.6482 45.7782,41.7487 44.6066,40.5772 L38.2426,34.2132 L44.6066,27.8492 Z" />
+</vector>
