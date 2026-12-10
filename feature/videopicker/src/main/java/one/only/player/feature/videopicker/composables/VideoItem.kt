@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -46,6 +47,7 @@ fun VideoItem(
     layoutMode: MediaLayoutMode = preferences.videoLayoutMode,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
+    isEnabled: Boolean = true,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -56,6 +58,7 @@ fun VideoItem(
             preferences = preferences,
             modifier = modifier,
             isSelected = isSelected,
+            isEnabled = isEnabled,
             onClick = onClick,
             onLongClick = onLongClick,
         )
@@ -65,6 +68,7 @@ fun VideoItem(
             preferences = preferences,
             modifier = modifier,
             isSelected = isSelected,
+            isEnabled = isEnabled,
             onClick = onClick,
             onLongClick = onLongClick,
         )
@@ -78,12 +82,14 @@ private fun VideoListItem(
     preferences: ApplicationPreferences,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
+    isEnabled: Boolean = true,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
 ) {
     CardListItem(
         modifier = modifier.testTag("item_video_${video.displayName}"),
         isSelected = false,
+        isEnabled = isEnabled,
         containerColor = Color.Transparent,
         contentPadding = PaddingValues(MediaItemContentPadding),
         onClick = onClick,
@@ -92,7 +98,7 @@ private fun VideoListItem(
             VideoThumbnail(
                 video = video,
                 preferences = preferences,
-                modifier = Modifier.width(libraryListThumbWidth()),
+                modifier = Modifier.width(LocalMediaThumbnailSizes.current?.videoThumbnailWidth ?: libraryListThumbWidth()),
             )
         },
         trailingContent = {
@@ -117,6 +123,7 @@ private fun VideoGridItem(
     preferences: ApplicationPreferences,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
+    isEnabled: Boolean = true,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -125,6 +132,7 @@ private fun VideoGridItem(
             .fillMaxWidth()
             .testTag("item_video_${video.displayName}"),
         isSelected = false,
+        isEnabled = isEnabled,
         containerColor = Color.Transparent,
         contentPadding = PaddingValues(MediaItemContentPadding),
         onClick = onClick,
@@ -140,6 +148,9 @@ private fun VideoGridItem(
                 VideoThumbnail(
                     video = video,
                     preferences = preferences,
+                    modifier = LocalMediaThumbnailSizes.current?.let {
+                        Modifier.widthIn(max = it.videoThumbnailWidth)
+                    } ?: Modifier,
                 )
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -183,7 +194,8 @@ internal fun VideoThumbnail(
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
             .background(MiuixTheme.colorScheme.surfaceContainerHigh)
-            .aspectRatio(16f / 10f),
+            .aspectRatio(16f / 10f)
+            .testTag("thumbnail_video"),
     ) {
         Icon(
             imageVector = AppIcons.Video,

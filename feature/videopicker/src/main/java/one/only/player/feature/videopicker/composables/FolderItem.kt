@@ -35,6 +35,7 @@ fun FolderItem(
     layoutMode: MediaLayoutMode = preferences.folderLayoutMode,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
+    isEnabled: Boolean = true,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -45,6 +46,7 @@ fun FolderItem(
             preferences = preferences,
             modifier = modifier,
             isSelected = isSelected,
+            isEnabled = isEnabled,
             onClick = onClick,
             onLongClick = onLongClick,
         )
@@ -54,6 +56,7 @@ fun FolderItem(
             preferences = preferences,
             modifier = modifier,
             isSelected = isSelected,
+            isEnabled = isEnabled,
             onClick = onClick,
             onLongClick = onLongClick,
         )
@@ -67,12 +70,14 @@ private fun FolderListItem(
     preferences: ApplicationPreferences,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
+    isEnabled: Boolean = true,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
 ) {
     CardListItem(
         modifier = modifier.testTag("item_folder_${folder.name}"),
         isSelected = false,
+        isEnabled = isEnabled,
         containerColor = Color.Transparent,
         contentPadding = PaddingValues(MediaItemContentPadding),
         onClick = onClick,
@@ -115,6 +120,7 @@ private fun FolderGridItem(
     preferences: ApplicationPreferences,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
+    isEnabled: Boolean = true,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -123,6 +129,7 @@ private fun FolderGridItem(
             .fillMaxWidth()
             .testTag("item_folder_${folder.name}"),
         isSelected = false,
+        isEnabled = isEnabled,
         containerColor = Color.Transparent,
         contentPadding = PaddingValues(MediaItemContentPadding),
         onClick = onClick,

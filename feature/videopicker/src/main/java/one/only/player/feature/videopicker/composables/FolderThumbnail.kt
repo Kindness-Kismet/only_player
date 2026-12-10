@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import one.only.player.core.ui.designsystem.AppIcons
 import top.yukonga.miuix.kmp.basic.Icon
@@ -33,7 +34,8 @@ internal fun FolderThumbnail(
     FolderPlate(
         modifier = modifier
             .padding(horizontal = PlateHorizontalPadding)
-            .size(PlateSize),
+            .size(LocalMediaThumbnailSizes.current?.folderIconSize ?: PlateSize)
+            .testTag("thumbnail_folder"),
     )
 }
 
@@ -44,9 +46,10 @@ internal fun FolderGridThumbnail(
 ) {
     FolderPlate(
         modifier = modifier
-            .widthIn(max = PlateSize)
+            .widthIn(max = LocalMediaThumbnailSizes.current?.folderIconSize ?: PlateSize)
             .fillMaxWidth()
-            .aspectRatio(1f),
+            .aspectRatio(1f)
+            .testTag("thumbnail_folder"),
     )
 }
 

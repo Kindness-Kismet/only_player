@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="debug_media_size_tuning_title">臨時尺寸調校</string>
+    <string name="debug_media_size_tuning_folder_icon">資料夾圖示：%1$d dp</string>
+    <string name="debug_media_size_tuning_video_preview">影片預覽：%1$d dp</string>
+    <string name="debug_media_size_tuning_long_names">長檔名預覽 · 自動捲動</string>
+    <string name="debug_media_size_tuning_filename_lines">檔名行數</string>
+    <plurals name="debug_media_size_tuning_line_count">
+        <item quantity="other">%1$d 行</item>
+    </plurals>
+    <string name="debug_media_size_tuning_chinese">中文範例</string>
+    <string name="debug_media_size_tuning_english">英文範例</string>
+    <string name="debug_media_size_tuning_reset">重設臨時尺寸</string>
+</resources>
