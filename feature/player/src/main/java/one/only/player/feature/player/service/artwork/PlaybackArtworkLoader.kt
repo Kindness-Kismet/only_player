@@ -30,6 +30,9 @@ internal class PlaybackArtworkLoader(
     @Volatile
     private var currentLoadJob: Job? = null
 
+    @Volatile
+    private var currentTargetMediaId: String? = null
+
     fun defaultArtworkUri(): Uri = Uri.Builder().apply {
         val defaultArtwork = R.drawable.artwork_default
         scheme(ContentResolver.SCHEME_ANDROID_RESOURCE)
@@ -42,23 +45,32 @@ internal class PlaybackArtworkLoader(
     fun loadForItem(mediaItem: MediaItem?) {
         val targetItem = mediaItem ?: return
         if (targetItem.mediaMetadata.artworkData != null) return
+        // 同一媒体项已在加载中时复用现有任务，避免起播与切项回调重复解码。
+        if (currentLoadJob?.isActive == true && currentTargetMediaId == targetItem.mediaId) return
 
         currentLoadJob?.cancel()
+        currentTargetMediaId = targetItem.mediaId
         currentLoadJob = scope.launch(Dispatchers.IO) {
-            val artworkData = loadArtworkForUri(targetItem.mediaId.toUri()) ?: return@launch
+            try {
+                val artworkData = loadArtworkForUri(targetItem.mediaId.toUri()) ?: return@launch
 
-            withContext(Dispatchers.Main) {
-                val (player, index, currentMediaItem) = findMediaItem(targetItem.mediaId) ?: return@withContext
-                if (currentMediaItem.mediaMetadata.artworkData != null) return@withContext
-                val updatedMediaItem = currentMediaItem.buildUpon()
-                    .setMediaMetadata(
-                        currentMediaItem.mediaMetadata.buildUpon()
-                            .setArtworkUri(null)
-                            .setArtworkData(artworkData, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
-                            .build(),
-                    )
-                    .build()
-                player.replaceMediaItem(index, updatedMediaItem)
+                withContext(Dispatchers.Main) {
+                    val (player, index, currentMediaItem) = findMediaItem(targetItem.mediaId) ?: return@withContext
+                    if (currentMediaItem.mediaMetadata.artworkData != null) return@withContext
+                    val updatedMediaItem = currentMediaItem.buildUpon()
+                        .setMediaMetadata(
+                            currentMediaItem.mediaMetadata.buildUpon()
+                                .setArtworkUri(null)
+                                .setArtworkData(artworkData, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+                                .build(),
+                        )
+                        .build()
+                    player.replaceMediaItem(index, updatedMediaItem)
+                }
+            } finally {
+                if (currentTargetMediaId == targetItem.mediaId) {
+                    currentTargetMediaId = null
+                }
             }
         }
     }

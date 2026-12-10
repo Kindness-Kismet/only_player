@@ -70,11 +70,17 @@ fun SubtitleView(
                 subtitleFontPolicy == SubtitleFontPolicy.ExternalOrFallback &&
                 configuration.shouldUseAdvancedEdgeStyle()
 
+            val systemCaptionStyleSignature = if (!shouldUseTextSubtitleStyle || subtitleFontPolicy == SubtitleFontPolicy.SystemCaptionStyle) {
+                readSystemCaptionStyleSignature(container.context)
+            } else {
+                null
+            }
             val styleKey = AppliedSubtitleStyleKey(
                 shouldUseTextSubtitleStyle = shouldUseTextSubtitleStyle,
                 configuration = configuration,
                 subtitleFontPolicy = subtitleFontPolicy,
                 isInPictureInPictureMode = isInPictureInPictureMode,
+                systemCaptionStyleSignature = systemCaptionStyleSignature,
             )
             if (container.lastAppliedStyleKey != styleKey) {
                 container.lastAppliedStyleKey = styleKey
@@ -137,7 +143,30 @@ private data class AppliedSubtitleStyleKey(
     val configuration: SubtitleConfiguration,
     val subtitleFontPolicy: SubtitleFontPolicy,
     val isInPictureInPictureMode: Boolean,
+    val systemCaptionStyleSignature: SystemCaptionStyleSignature?,
 )
+
+private data class SystemCaptionStyleSignature(
+    val foregroundColor: Int,
+    val backgroundColor: Int,
+    val windowColor: Int,
+    val edgeType: Int,
+    val edgeColor: Int,
+    val typeface: Typeface?,
+)
+
+private fun readSystemCaptionStyleSignature(context: Context): SystemCaptionStyleSignature? {
+    val captioningManager = getSystemService(context, CaptioningManager::class.java) ?: return null
+    val style = captioningManager.userStyle
+    return SystemCaptionStyleSignature(
+        foregroundColor = style.foregroundColor,
+        backgroundColor = style.backgroundColor,
+        windowColor = style.windowColor,
+        edgeType = style.edgeType,
+        edgeColor = style.edgeColor,
+        typeface = style.typeface,
+    )
+}
 
 private class SubtitleContainer(context: Context) : FrameLayout(context) {
     val subtitleView = SubtitleView(context)

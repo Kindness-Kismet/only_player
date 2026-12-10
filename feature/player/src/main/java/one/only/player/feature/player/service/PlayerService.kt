@@ -58,6 +58,8 @@ import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.withFfmpegSubtitles
 import io.github.anilbeesetti.nextlib.media3ext.renderer.subtitleDelayMilliseconds
 import io.github.anilbeesetti.nextlib.media3ext.renderer.subtitleSpeed
 import java.io.InputStream
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -172,6 +174,10 @@ class PlayerService : MediaSessionService() {
 
         // 拖动预览只求快：落到最近关键帧，避免逐帧解码追不上手指
         private val PREVIEW_SEEK_PARAMETERS = SeekParameters.CLOSEST_SYNC
+
+        // 追踪活跃服务实例数与代次，避免旧服务退出时误删新会话刚转码的共享字幕。
+        private val activeServiceInstanceCount = AtomicInteger(0)
+        private val sessionGeneration = AtomicLong(0L)
     }
 
     @Inject
@@ -1772,6 +1778,8 @@ class PlayerService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        activeServiceInstanceCount.incrementAndGet()
+        sessionGeneration.incrementAndGet()
         serviceScope.launch {
             preferencesRepository.playerPreferences
                 .distinctUntilChanged { old, new -> old.decoderPriority == new.decoderPriority }
@@ -1909,9 +1917,13 @@ class PlayerService : MediaSessionService() {
             release()
             mediaSession = null
         }
+        val remainingInstances = activeServiceInstanceCount.decrementAndGet().coerceAtLeast(0)
+        val destroyGeneration = sessionGeneration.get()
         applicationScope.launch(ioDispatcher) {
             smbPlaybackSessions.close()
-            subtitleCacheDir.deleteFiles()
+            if (remainingInstances == 0 && activeServiceInstanceCount.get() == 0 && sessionGeneration.get() == destroyGeneration) {
+                subtitleCacheDir.deleteFiles()
+            }
         }
         mediaParserRetried.clear()
         softwareDecoderRetried.clear()

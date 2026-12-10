@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -242,6 +243,9 @@ fun FloatingBottomBar(
         ).also { holder.instance = it }
     }
 
+    val latestSelectedIndex by rememberUpdatedState(selectedIndex)
+    val latestOnSelected by rememberUpdatedState(onSelected)
+
     LaunchedEffect(externalSelectedIndex) {
         currentIndex = externalSelectedIndex
         val target = externalSelectedIndex.toFloat()
@@ -255,8 +259,8 @@ fun FloatingBottomBar(
             if (dampedDragAnimation.targetValue != target) {
                 dampedDragAnimation.animateToValue(target)
             }
-            if (index != selectedIndex()) {
-                onSelected(index)
+            if (index != latestSelectedIndex()) {
+                latestOnSelected(index)
             }
         }
     }

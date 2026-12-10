@@ -4,6 +4,8 @@ import java.io.File
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
 import java.io.Serializable
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -26,6 +28,7 @@ class MediaPickerSnapshotCache(
 ) {
 
     private val snapshots = LinkedHashMap<SnapshotKey, Folder?>()
+    private val loadedFileNames = HashSet<String>()
     private val initialLoadCompleted = CompletableDeferred<Unit>()
     private val diskOperations = Channel<DiskOperation>(Channel.UNLIMITED)
 
@@ -144,13 +147,15 @@ class MediaPickerSnapshotCache(
     }
 
     private suspend fun loadSingleFromDisk(key: SnapshotKey): Folder? = withContext(ioDispatcher) {
-        val file = File(cacheDir, key.fileName())
+        val fileName = key.fileName()
+        val file = File(cacheDir, fileName)
         if (!file.isFile) return@withContext null
         try {
             ObjectInputStream(file.inputStream().buffered()).use { stream ->
                 val entry = stream.readObject() as? SnapshotEntry ?: return@withContext null
                 if (entry.key != key) return@withContext null
                 synchronized(this@MediaPickerSnapshotCache) {
+                    loadedFileNames.add(fileName)
                     if (!snapshots.containsKey(entry.key)) {
                         snapshots[entry.key] = entry.folder
                     }
@@ -169,10 +174,15 @@ class MediaPickerSnapshotCache(
 
         val files = cacheDir.listFiles { f -> f.extension == FILE_EXT } ?: return@withContext
         for (file in files) {
+            val alreadyLoaded = synchronized(this@MediaPickerSnapshotCache) {
+                file.name in loadedFileNames
+            }
+            if (alreadyLoaded) continue
             try {
                 ObjectInputStream(file.inputStream().buffered()).use { stream ->
                     val entry = stream.readObject() as? SnapshotEntry ?: return@use
                     synchronized(this@MediaPickerSnapshotCache) {
+                        loadedFileNames.add(file.name)
                         if (!snapshots.containsKey(entry.key)) {
                             snapshots[entry.key] = entry.folder
                         }
@@ -221,7 +231,48 @@ class MediaPickerSnapshotCache(
         hasAllFilesAccess = hasAllFilesAccess,
     )
 
-    private fun SnapshotKey.fileName(): String = "s_${hashCode().toUInt()}.$FILE_EXT"
+    // 使用跨进程稳定的内容摘要命名，避免枚举 identity hashCode 在重启后变化。
+    private fun SnapshotKey.fileName(): String {
+        val canonicalKey = buildString(128) {
+            append(folderPath.orEmpty())
+            append('|')
+            append(mediaViewMode.name)
+            append('|')
+            append(sortBy.name)
+            append('|')
+            append(sortOrder.name)
+            append('|')
+            append(shouldIgnoreNoMediaFiles)
+            append('|')
+            append(isRecycleBinEnabled)
+            append('|')
+            append(hasAllFilesAccess)
+            append('|')
+            directorySorts.entries.sortedBy { it.key }.forEach { (dir, sortPair) ->
+                append(dir)
+                append('=')
+                append(sortPair.first.name)
+                append(':')
+                append(sortPair.second.name)
+                append(';')
+            }
+            append('|')
+            excludeFolders.forEach { folder ->
+                append(folder)
+                append(';')
+            }
+        }
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(canonicalKey.toByteArray(StandardCharsets.UTF_8))
+        val hex = buildString(16) {
+            for (index in 0 until 8) {
+                val byte = digest[index].toInt() and 0xFF
+                append(HEX_CHARS[byte ushr 4])
+                append(HEX_CHARS[byte and 0x0F])
+            }
+        }
+        return "s_$hex.$FILE_EXT"
+    }
 
     internal data class SnapshotKey(
         val folderPath: String?,
@@ -259,6 +310,7 @@ class MediaPickerSnapshotCache(
     companion object {
         private const val TAG = "SnapshotCache"
         private const val FILE_EXT = "bin"
+        private const val HEX_CHARS = "0123456789abcdef"
         internal const val MAX_SNAPSHOT_COUNT = 32
     }
 }

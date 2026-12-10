@@ -10,6 +10,7 @@ import androidx.media3.common.MediaItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import one.only.player.core.common.Logger
+import one.only.player.core.common.di.ApplicationScope
 import one.only.player.core.common.extensions.round
 import one.only.player.core.data.repository.ExternalSubtitleFontSource
 import one.only.player.core.data.repository.MediaRepository
@@ -99,6 +101,7 @@ class PlayerViewModel @Inject constructor(
     private val downloadOnlineSubtitleUseCase: DownloadOnlineSubtitleUseCase,
     private val getSortedPlaylistUseCase: GetSortedPlaylistUseCase,
     private val subtitleExportRepository: SubtitleExportRepository,
+    @ApplicationScope private val applicationScope: CoroutineScope,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -202,7 +205,7 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun updatePlayerBrightness(value: Float) {
-        viewModelScope.launch {
+        applicationScope.launch {
             preferencesRepository.updatePlayerPreferences { it.copy(playerBrightness = value) }
         }
     }
@@ -229,7 +232,7 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun updatePlayerVolume(percentage: Int) {
-        viewModelScope.launch {
+        applicationScope.launch {
             val clampedPercentage = percentage.coerceIn(
                 minimumValue = 0,
                 maximumValue = PlayerPreferences.MAX_PLAYER_VOLUME_PERCENTAGE,

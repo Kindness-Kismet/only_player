@@ -3,14 +3,15 @@ package one.only.player.feature.player.datasource
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSourceException
 import androidx.media3.datasource.DataSpec
 import java.io.BufferedInputStream
 import java.io.IOException
 import java.io.InputStream
-import java.util.concurrent.ConcurrentHashMap
 import one.only.player.core.data.remote.FtpClient
 import org.apache.commons.net.ftp.FTPClient
 
@@ -18,7 +19,6 @@ import org.apache.commons.net.ftp.FTPClient
 class FtpDataSource private constructor(
     private val username: String,
     private val password: String,
-    private val fileSizeCache: ConcurrentHashMap<String, Long>,
 ) : BaseDataSource(true) {
 
     private var client: FTPClient? = null
@@ -36,7 +36,6 @@ class FtpDataSource private constructor(
         val host = dataSpec.uri.host ?: throw IOException("FTP URI missing host")
         val port = dataSpec.uri.port.takeIf { it > 0 } ?: FtpClient.DEFAULT_PORT
         val path = dataSpec.uri.path?.ifBlank { null } ?: throw IOException("FTP URI missing path")
-        val sizeCacheKey = "$host:$port$path"
 
         val ftpClient = FTPClient().apply {
             connectTimeout = FtpClient.CONNECT_TIMEOUT_MS
@@ -57,15 +56,10 @@ class FtpDataSource private constructor(
 
             ftpClient.enterLocalPassiveMode()
             ftpClient.setFileType(FTPClient.BINARY_FILE_TYPE)
-            val fileSize = fileSizeCache[sizeCacheKey]
-                ?: (ftpClient.mlistFile(path)?.size ?: C.LENGTH_UNSET.toLong()).also { resolvedSize ->
-                    if (resolvedSize > 0L) {
-                        if (fileSizeCache.size >= MAX_FILE_SIZE_CACHE_ENTRIES) {
-                            fileSizeCache.clear()
-                        }
-                        fileSizeCache[sizeCacheKey] = resolvedSize
-                    }
-                }
+            val fileSize = ftpClient.mlistFile(path)?.size ?: C.LENGTH_UNSET.toLong()
+            if (fileSize != C.LENGTH_UNSET.toLong() && dataSpec.position > fileSize) {
+                throw DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
+            }
             if (dataSpec.position > 0) {
                 ftpClient.setRestartOffset(dataSpec.position)
             }
@@ -74,7 +68,7 @@ class FtpDataSource private constructor(
             inputStream = BufferedInputStream(stream, FTP_BUFFER_SIZE_BYTES)
             bytesRemaining = when {
                 dataSpec.length != C.LENGTH_UNSET.toLong() -> dataSpec.length
-                fileSize != C.LENGTH_UNSET.toLong() -> fileSize - dataSpec.position
+                fileSize != C.LENGTH_UNSET.toLong() -> (fileSize - dataSpec.position).coerceAtLeast(0L)
                 else -> C.LENGTH_UNSET.toLong()
             }
 
@@ -146,17 +140,13 @@ class FtpDataSource private constructor(
         private val username: String,
         private val password: String,
     ) : DataSource.Factory {
-        private val fileSizeCache = ConcurrentHashMap<String, Long>()
-
         override fun createDataSource(): FtpDataSource = FtpDataSource(
             username = username,
             password = password,
-            fileSizeCache = fileSizeCache,
         )
     }
 
     private companion object {
         private const val FTP_BUFFER_SIZE_BYTES = 256 * 1024
-        private const val MAX_FILE_SIZE_CACHE_ENTRIES = 64
     }
 }

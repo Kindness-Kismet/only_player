@@ -406,9 +406,13 @@ internal fun MediaPlayerScreen(
         }
     }
 
+    var lastSavedBrightness by remember { mutableStateOf<Float?>(null) }
+
     LaunchedEffect(brightnessState.currentBrightness) {
         if (!playerPreferences.shouldRememberPlayerBrightness) return@LaunchedEffect
+        if (lastSavedBrightness == brightnessState.currentBrightness) return@LaunchedEffect
         delay(GESTURE_PREFERENCE_SAVE_DEBOUNCE_MS)
+        lastSavedBrightness = brightnessState.currentBrightness
         viewModel.updatePlayerBrightness(brightnessState.currentBrightness)
     }
 
@@ -425,6 +429,26 @@ internal fun MediaPlayerScreen(
         delay(GESTURE_PREFERENCE_SAVE_DEBOUNCE_MS)
         lastSavedVolumePercentage = volumeState.volumePercentage
         viewModel.updatePlayerVolume(volumeState.volumePercentage)
+    }
+
+    val latestShouldRememberBrightness by rememberUpdatedState(playerPreferences.shouldRememberPlayerBrightness)
+    val latestCurrentBrightness by rememberUpdatedState(brightnessState.currentBrightness)
+    val latestShouldRememberVolume by rememberUpdatedState(playerPreferences.shouldRememberPlayerVolume)
+    val latestVolumePercentage by rememberUpdatedState(volumeState.volumePercentage)
+    DisposableEffect(Unit) {
+        onDispose {
+            // 300ms 防抖窗口内退出播放器时立即落盘最后一次手势调节。
+            if (latestShouldRememberBrightness && lastSavedBrightness != latestCurrentBrightness) {
+                viewModel.updatePlayerBrightness(latestCurrentBrightness)
+            }
+            if (
+                latestShouldRememberVolume &&
+                pendingRestoredVolumePercentage != latestVolumePercentage &&
+                lastSavedVolumePercentage != latestVolumePercentage
+            ) {
+                viewModel.updatePlayerVolume(latestVolumePercentage)
+            }
+        }
     }
 
     val floatingPanelState = rememberFloatingPlayerPanelState()
@@ -1725,6 +1749,8 @@ private fun AmbienceBackground(
         var captureCount = 0
         var consecutiveNearBlackFrameCount = 0
         var isDisplayedFrameNearBlack = false
+        var lastCapturedPositionMs = C.TIME_UNSET
+        var lastCapturedRenderViewId = 0
         var didLogBuffering = false
         var didLogNearBlackFrame = false
         var didLogWaitingForRect = false
@@ -1744,7 +1770,17 @@ private fun AmbienceBackground(
             }
 
             didLogWaitingForRect = false
-            if (!currentIsPlaying.value && frameBitmap != null && !isDisplayedFrameNearBlack) {
+            val resolvedRenderView = renderViewRef.get()?.takeIf { it.isAttachedToWindow && it.isShown }
+                ?: rootView.findPlayerVideoRenderView()?.also { renderViewRef = WeakReference(it) }
+            val resolvedRenderViewId = System.identityHashCode(resolvedRenderView)
+            val currentPositionMs = currentPositionMsProvider.value()
+            if (
+                !currentIsPlaying.value &&
+                frameBitmap != null &&
+                !isDisplayedFrameNearBlack &&
+                currentPositionMs == lastCapturedPositionMs &&
+                resolvedRenderViewId == lastCapturedRenderViewId
+            ) {
                 delay(AMBIENCE_FRAME_CAPTURE_PAUSED_INTERVAL_MS)
                 continue
             }
@@ -1753,7 +1789,7 @@ private fun AmbienceBackground(
                     val reason = if (currentShouldPauseForSeek.value) "seek" else "buffering"
                     Logger.info(
                         TAG,
-                        "Ambience capture paused for $reason media=$mediaKey rect=${sourceRect.ambienceDebugString()} positionMs=${currentPositionMsProvider.value()} keepImage=${frameBitmap != null}",
+                        "Ambience capture paused for $reason media=$mediaKey rect=${sourceRect.ambienceDebugString()} positionMs=$currentPositionMs keepImage=${frameBitmap != null}",
                     )
                 }
                 didLogBuffering = true
@@ -1764,8 +1800,6 @@ private fun AmbienceBackground(
 
             didLogBuffering = false
             captureCount++
-            val resolvedRenderView = renderViewRef.get()?.takeIf { it.isAttachedToWindow && it.isShown }
-                ?: rootView.findPlayerVideoRenderView()?.also { renderViewRef = WeakReference(it) }
             when (
                 val result = capturePlayerFrame(
                     renderView = resolvedRenderView,
@@ -1775,6 +1809,8 @@ private fun AmbienceBackground(
                 )
             ) {
                 is AmbienceFrameCaptureResult.Success -> {
+                    lastCapturedPositionMs = currentPositionMs
+                    lastCapturedRenderViewId = resolvedRenderViewId
                     val isNearBlackFrame = result.luma.isNearBlackAmbienceFrame()
                     val shouldUpdateFrame = when {
                         !isNearBlackFrame -> {
