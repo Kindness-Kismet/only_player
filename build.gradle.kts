@@ -14,6 +14,13 @@ plugins {
     alias(libs.plugins.ktlint) apply false
 }
 
+fun String.toAbiList(): List<String> = split(',').map(String::trim).filter(String::isNotEmpty).distinct()
+
+val supportedAndroidAbis = providers.gradleProperty("onlyplayer.supportedAbis").get().toAbiList()
+val androidAbis by extra(providers.gradleProperty("abiFilter").orNull.orEmpty().toAbiList().ifEmpty { supportedAndroidAbis })
+val unsupportedAbis = androidAbis - supportedAndroidAbis.toSet()
+require(unsupportedAbis.isEmpty()) { "Unsupported Android ABIs: ${unsupportedAbis.joinToString()}" }
+
 versionCatalogUpdate {
     keep {
         versions.addAll(

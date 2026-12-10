@@ -7,12 +7,7 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
-val nativeAbis = providers.gradleProperty("abiFilter").orNull
-    ?.split(',')
-    ?.map { it.trim() }
-    ?.filter { it.isNotEmpty() }
-    .orEmpty()
-    .ifEmpty { listOf("arm64-v8a", "x86_64") }
+val androidAbis: List<String> by rootProject.extra
 
 android {
     namespace = "one.only.player.feature.player"
@@ -26,7 +21,7 @@ android {
     defaultConfig {
         minSdk = libs.versions.android.minSdk.get().toInt()
         ndk {
-            abiFilters.addAll(nativeAbis)
+            abiFilters.addAll(androidAbis)
         }
     }
 
