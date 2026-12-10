@@ -84,11 +84,8 @@ private fun FolderListItem(
             SelectionCheckIndicator(isSelected = isSelected)
         },
         content = {
-            Text(
+            MediaItemTitle(
                 text = folder.localizedName(),
-                maxLines = 2,
-                style = MiuixTheme.textStyles.title4,
-                overflow = TextOverflow.Ellipsis,
                 color = folderTitleColor(isRecentlyPlayedFolder, preferences),
             )
         },
@@ -146,11 +143,8 @@ private fun FolderGridItem(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(
+                    MediaItemTitle(
                         text = folder.localizedName(),
-                        maxLines = 2,
-                        style = MiuixTheme.textStyles.title4,
-                        overflow = TextOverflow.Ellipsis,
                         color = folderTitleColor(isRecentlyPlayedFolder, preferences),
                         textAlign = TextAlign.Center,
                     )

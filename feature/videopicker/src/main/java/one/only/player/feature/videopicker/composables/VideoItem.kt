@@ -23,7 +23,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -37,7 +36,6 @@ import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.theme.OnlyPlayerTheme
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Surface
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -101,11 +99,8 @@ private fun VideoListItem(
             SelectionCheckIndicator(isSelected = isSelected)
         },
         content = {
-            Text(
+            MediaItemTitle(
                 text = if (preferences.shouldShowExtensionField) video.nameWithExtension else video.displayName,
-                maxLines = 2,
-                style = MiuixTheme.textStyles.title4,
-                overflow = TextOverflow.Ellipsis,
                 color = videoTitleColor(isRecentlyPlayedVideo, preferences),
             )
         },
@@ -151,13 +146,10 @@ private fun VideoGridItem(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(
+                    MediaItemTitle(
                         text = if (preferences.shouldShowExtensionField) video.nameWithExtension else video.displayName,
-                        maxLines = 2,
-                        style = MiuixTheme.textStyles.title4,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
                         color = videoTitleColor(isRecentlyPlayedVideo, preferences),
+                        textAlign = TextAlign.Center,
                     )
                     MediaMetaText(
                         parts = video.metaParts(preferences),
