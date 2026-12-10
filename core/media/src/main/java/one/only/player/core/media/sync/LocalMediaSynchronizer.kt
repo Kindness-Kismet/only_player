@@ -58,25 +58,13 @@ private val EXCLUDED_DIRECTORY_NAMES = setOf(".globalTrash", "MIUI")
 private const val TARGETED_REFRESH_AUTOMATIC_SYNC_SUPPRESS_MILLIS = 8_000L
 private const val SQLITE_IN_CLAUSE_CHUNK_SIZE = 500
 
-// 同一同步轮次内按父目录缓存 canonicalPath，避免对同目录万级文件重复发起 FUSE realpath 系统调用。
+// 同一同步轮次内缓存完整路径的 canonicalPath 结果，避免重复解析并保留文件级符号链接规范化。
 private class CanonicalStoragePathCache {
-    private val canonicalParentCache = HashMap<String, String>()
     private val resolvedPathCache = HashMap<String, StoragePath>()
 
     fun resolve(rawPath: String): StoragePath {
         resolvedPathCache[rawPath]?.let { return it }
-        val lastSlash = rawPath.lastIndexOf(File.separatorChar)
-        val canonicalPath = if (lastSlash > 0 && lastSlash < rawPath.lastIndex) {
-            val parentRaw = rawPath.substring(0, lastSlash)
-            val fileName = rawPath.substring(lastSlash + 1)
-            val canonicalParent = canonicalParentCache.getOrPut(parentRaw) {
-                parentRaw.canonicalPathOrSelf()
-            }
-            if (canonicalParent == File.separator) "/$fileName" else "$canonicalParent/$fileName"
-        } else {
-            rawPath.canonicalPathOrSelf()
-        }
-        return StoragePath.of(canonicalPath).also { resolvedPathCache[rawPath] = it }
+        return StoragePath.of(rawPath.canonicalPathOrSelf()).also { resolvedPathCache[rawPath] = it }
     }
 }
 
@@ -117,6 +105,7 @@ class LocalMediaSynchronizer @Inject constructor(
     private val syncMutex = Mutex()
 
     override suspend fun refresh(path: String?): Boolean = withContext(dispatcher) {
+        mediaInfoSynchronizer.invalidateProbedCache()
         if (path != null) {
             suppressAutomaticSyncAfterTargetedRefresh()
         }
@@ -883,7 +872,12 @@ class LocalMediaSynchronizer @Inject constructor(
 
     private suspend fun upsertChangedDirectories(directories: List<DirectoryEntity>) {
         if (directories.isEmpty()) return
-        val existingByPath = directoryDao.getAllOnce().associateBy { StoragePath.of(it.path) }
+        val existingByPath = directories
+            .map(DirectoryEntity::path)
+            .distinct()
+            .chunked(SQLITE_IN_CLAUSE_CHUNK_SIZE)
+            .flatMap { chunk -> directoryDao.getAllByPaths(chunk) }
+            .associateBy { StoragePath.of(it.path) }
         val changed = directories.filter { directory ->
             existingByPath[StoragePath.of(directory.path)] != directory
         }

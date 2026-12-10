@@ -8,6 +8,8 @@ interface MediaInfoSynchronizer {
 
     fun syncAll(uris: List<Uri>)
 
+    fun invalidateProbedCache() {}
+
     suspend fun clearThumbnailsCache()
 
     suspend fun clearVideoCache()
