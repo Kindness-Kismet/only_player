@@ -7,7 +7,7 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Rect as AndroidRect
 import android.os.Handler
-import android.os.Looper
+import android.os.HandlerThread
 import android.view.KeyEvent
 import android.view.PixelCopy
 import android.view.SurfaceView
@@ -95,6 +95,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
+import java.lang.ref.WeakReference
 import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
@@ -106,6 +107,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import one.only.player.core.common.Logger
 import one.only.player.core.data.repository.ExternalSubtitleFontSource
+import one.only.player.core.model.DecoderPriority
 import one.only.player.core.model.PictureInPictureMode
 import one.only.player.core.model.PlaybackMark
 import one.only.player.core.model.PlayerControl
@@ -200,6 +202,7 @@ import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 
 private const val TAG = "MediaPlayerScreen"
 private const val AMBIENCE_FRAME_CAPTURE_MAX_SIZE = 240
+private const val GESTURE_PREFERENCE_SAVE_DEBOUNCE_MS = 300L
 private const val AMBIENCE_FRAME_CAPTURE_PLAYING_INTERVAL_MS = 300L
 private const val AMBIENCE_FRAME_CAPTURE_PAUSED_INTERVAL_MS = 1_000L
 private const val AMBIENCE_FRAME_CAPTURE_BUFFERING_RETRY_MS = 250L
@@ -208,6 +211,7 @@ private const val AMBIENCE_FRAME_CAPTURE_SEEK_RESUME_DELAY_MS = 350L
 private const val AMBIENCE_FRAME_NEAR_BLACK_CONFIRM_COUNT = 10
 private const val AMBIENCE_FRAME_NEAR_BLACK_AVERAGE_LUMA = 6f
 private const val AMBIENCE_FRAME_NEAR_BLACK_MAX_LUMA = 18f
+private const val AMBIENCE_SURFACE_COLOR_REFRESH_DELAY_MS = 150L
 private const val AMBIENCE_VISIBLE_ALPHA_THRESHOLD = 16
 private const val CHAPTER_SWITCH_FEEDBACK_DURATION_MS = 1_400L
 
@@ -402,10 +406,14 @@ internal fun MediaPlayerScreen(
         }
     }
 
+    var lastSavedBrightness by remember { mutableStateOf<Float?>(null) }
+
     LaunchedEffect(brightnessState.currentBrightness) {
-        if (playerPreferences.shouldRememberPlayerBrightness) {
-            viewModel.updatePlayerBrightness(brightnessState.currentBrightness)
-        }
+        if (!playerPreferences.shouldRememberPlayerBrightness) return@LaunchedEffect
+        if (lastSavedBrightness == brightnessState.currentBrightness) return@LaunchedEffect
+        delay(GESTURE_PREFERENCE_SAVE_DEBOUNCE_MS)
+        lastSavedBrightness = brightnessState.currentBrightness
+        viewModel.updatePlayerBrightness(brightnessState.currentBrightness)
     }
 
     LaunchedEffect(volumeState.volumePercentage) {
@@ -418,8 +426,31 @@ internal fun MediaPlayerScreen(
         pendingRestoredVolumePercentage = null
         if (lastSavedVolumePercentage == volumeState.volumePercentage) return@LaunchedEffect
 
+        delay(GESTURE_PREFERENCE_SAVE_DEBOUNCE_MS)
         lastSavedVolumePercentage = volumeState.volumePercentage
         viewModel.updatePlayerVolume(volumeState.volumePercentage)
+    }
+
+    val latestShouldRememberBrightness by rememberUpdatedState(playerPreferences.shouldRememberPlayerBrightness)
+    val latestShouldRememberVolume by rememberUpdatedState(playerPreferences.shouldRememberPlayerVolume)
+    DisposableEffect(brightnessState, volumeState) {
+        onDispose {
+            // 销毁时直接读取最新状态对象，避免同帧手势未重组导致写回旧值。
+            val finalBrightness = brightnessState.currentBrightness
+            if (latestShouldRememberBrightness && lastSavedBrightness != finalBrightness) {
+                lastSavedBrightness = finalBrightness
+                viewModel.updatePlayerBrightness(finalBrightness)
+            }
+            val finalVolume = volumeState.volumePercentage
+            if (
+                latestShouldRememberVolume &&
+                pendingRestoredVolumePercentage != finalVolume &&
+                lastSavedVolumePercentage != finalVolume
+            ) {
+                lastSavedVolumePercentage = finalVolume
+                viewModel.updatePlayerVolume(finalVolume)
+            }
+        }
     }
 
     val floatingPanelState = rememberFloatingPlayerPanelState()
@@ -936,13 +967,17 @@ internal fun MediaPlayerScreen(
                 if (shouldRenderAmbienceBackground) {
                     val ambienceMediaKey = player.currentAmbienceMediaKey()
                     AmbienceBackground(
+                        player = player,
                         mediaKey = ambienceMediaKey,
+                        videoOutputGeneration = videoOutputGeneration,
+                        decoderPriority = playerPreferences.decoderPriority,
+                        shouldApplyVideoFilters = playerPreferences.shouldApplyVideoFilters,
                         videoViewRect = pictureInPictureState.videoViewRect,
                         hasRenderedFirstFrame = mediaPresentationState.hasRenderedFirstFrame,
                         isPlaying = mediaPresentationState.isPlaying,
                         isBuffering = mediaPresentationState.isBuffering,
                         isSeeking = seekGestureState.isSeeking,
-                        positionMs = mediaPresentationState.position,
+                        positionMsProvider = { mediaPresentationState.position },
                         cachedFrameBitmap = viewModel.ambienceFrameFor(ambienceMediaKey)
                             ?: viewModel.latestAmbienceFrame(),
                         onFrameCaptured = viewModel::updateAmbienceFrame,
@@ -1633,13 +1668,17 @@ fun InfoView(
 
 @Composable
 private fun AmbienceBackground(
+    player: Player,
     mediaKey: String?,
+    videoOutputGeneration: Long,
+    decoderPriority: DecoderPriority,
+    shouldApplyVideoFilters: Boolean,
     videoViewRect: AndroidRect?,
     hasRenderedFirstFrame: Boolean,
     isPlaying: Boolean,
     isBuffering: Boolean,
     isSeeking: Boolean,
-    positionMs: Long,
+    positionMsProvider: () -> Long,
     cachedFrameBitmap: Bitmap?,
     onFrameCaptured: (String?, Bitmap) -> Unit,
     modifier: Modifier = Modifier,
@@ -1654,10 +1693,29 @@ private fun AmbienceBackground(
     val currentCaptureRect = rememberUpdatedState(captureRect)
     val currentIsBuffering = rememberUpdatedState(isBuffering)
     val currentIsPlaying = rememberUpdatedState(isPlaying)
-    val currentPositionMs = rememberUpdatedState(positionMs)
+    val currentPositionMsProvider = rememberUpdatedState(positionMsProvider)
     var shouldPauseForSeek by remember { mutableStateOf(isSeeking) }
     val currentShouldPauseForSeek = rememberUpdatedState(shouldPauseForSeek)
+    var shouldUseBt709ColorSpace by remember(player, mediaKey) { mutableStateOf(false) }
+    val currentShouldUseBt709ColorSpace = rememberUpdatedState(shouldUseBt709ColorSpace)
     var frameBitmap by remember(mediaKey) { mutableStateOf(cachedFrameBitmap) }
+    val cachedRenderViewRef = remember(rootView) { WeakReference<View>(null) }
+    var renderViewRef by remember(rootView) { mutableStateOf(cachedRenderViewRef) }
+
+    LaunchedEffect(
+        player,
+        mediaKey,
+        hasRenderedFirstFrame,
+        videoOutputGeneration,
+        decoderPriority,
+        shouldApplyVideoFilters,
+    ) {
+        val controller = player as? MediaController
+        shouldUseBt709ColorSpace = controller.shouldUseBt709ForSurfacePixelCopy()
+        // 滤镜预览存在防抖与轨道重选延迟，稍后复查实际直出状态
+        delay(AMBIENCE_SURFACE_COLOR_REFRESH_DELAY_MS)
+        shouldUseBt709ColorSpace = controller.shouldUseBt709ForSurfacePixelCopy()
+    }
 
     LaunchedEffect(isSeeking) {
         if (isSeeking) {
@@ -1693,6 +1751,8 @@ private fun AmbienceBackground(
         var captureCount = 0
         var consecutiveNearBlackFrameCount = 0
         var isDisplayedFrameNearBlack = false
+        var lastCapturedPositionMs = C.TIME_UNSET
+        var lastCapturedRenderViewId = 0
         var didLogBuffering = false
         var didLogNearBlackFrame = false
         var didLogWaitingForRect = false
@@ -1712,12 +1772,26 @@ private fun AmbienceBackground(
             }
 
             didLogWaitingForRect = false
+            val resolvedRenderView = renderViewRef.get()?.takeIf { it.isAttachedToWindow && it.isShown }
+                ?: rootView.findPlayerVideoRenderView()?.also { renderViewRef = WeakReference(it) }
+            val resolvedRenderViewId = System.identityHashCode(resolvedRenderView)
+            val currentPositionMs = currentPositionMsProvider.value()
+            if (
+                !currentIsPlaying.value &&
+                frameBitmap != null &&
+                !isDisplayedFrameNearBlack &&
+                currentPositionMs == lastCapturedPositionMs &&
+                resolvedRenderViewId == lastCapturedRenderViewId
+            ) {
+                delay(AMBIENCE_FRAME_CAPTURE_PAUSED_INTERVAL_MS)
+                continue
+            }
             if (currentIsBuffering.value || currentShouldPauseForSeek.value) {
                 if (!didLogBuffering) {
                     val reason = if (currentShouldPauseForSeek.value) "seek" else "buffering"
                     Logger.info(
                         TAG,
-                        "Ambience capture paused for $reason media=$mediaKey rect=${sourceRect.ambienceDebugString()} positionMs=${currentPositionMs.value} keepImage=${frameBitmap != null}",
+                        "Ambience capture paused for $reason media=$mediaKey rect=${sourceRect.ambienceDebugString()} positionMs=$currentPositionMs keepImage=${frameBitmap != null}",
                     )
                 }
                 didLogBuffering = true
@@ -1730,9 +1804,10 @@ private fun AmbienceBackground(
             captureCount++
             when (
                 val result = capturePlayerFrame(
-                    rootView = rootView,
+                    renderView = resolvedRenderView,
                     window = window,
                     sourceRect = sourceRect,
+                    shouldUseBt709ColorSpace = currentShouldUseBt709ColorSpace.value,
                 )
             ) {
                 is AmbienceFrameCaptureResult.Success -> {
@@ -1752,6 +1827,8 @@ private fun AmbienceBackground(
                     }
 
                     if (shouldUpdateFrame) {
+                        lastCapturedPositionMs = currentPositionMs
+                        lastCapturedRenderViewId = resolvedRenderViewId
                         didLogNearBlackFrame = false
                         frameBitmap = result.bitmap
                         onFrameCaptured(mediaKey, result.bitmap)
@@ -1759,12 +1836,12 @@ private fun AmbienceBackground(
                         if (isNearBlackFrame) {
                             Logger.info(
                                 TAG,
-                                "Ambience capture accepted stable near-black frame media=$mediaKey count=$captureCount nearBlackCount=$consecutiveNearBlackFrameCount rect=${sourceRect.ambienceDebugString()} positionMs=${currentPositionMs.value}",
+                                "Ambience capture accepted stable near-black frame media=$mediaKey count=$captureCount nearBlackCount=$consecutiveNearBlackFrameCount rect=${sourceRect.ambienceDebugString()} positionMs=${currentPositionMsProvider.value()}",
                             )
                         } else if (shouldLogNextSuccess || captureCount % 10 == 0) {
                             Logger.info(
                                 TAG,
-                                "Ambience capture success media=$mediaKey count=$captureCount source=${result.sourceDebug} rect=${sourceRect.ambienceDebugString()} capture=${result.size.width}x${result.size.height} avgLuma=${result.luma.average} maxLuma=${result.luma.max} visible=${result.luma.visiblePixelCount} positionMs=${currentPositionMs.value}",
+                                "Ambience capture success media=$mediaKey count=$captureCount source=${result.sourceDebug} rect=${sourceRect.ambienceDebugString()} capture=${result.size.width}x${result.size.height} avgLuma=${result.luma.average} maxLuma=${result.luma.max} visible=${result.luma.visiblePixelCount} positionMs=${currentPositionMsProvider.value()}",
                             )
                         }
                     } else {
@@ -1772,7 +1849,7 @@ private fun AmbienceBackground(
                         if (isNearBlackFrame && !isDisplayedFrameNearBlack && !didLogNearBlackFrame) {
                             Logger.info(
                                 TAG,
-                                "Ambience capture skipped media=$mediaKey count=$captureCount reason=unconfirmed_near_black_frame nearBlackCount=$consecutiveNearBlackFrameCount rect=${sourceRect.ambienceDebugString()} positionMs=${currentPositionMs.value} keepImage=${frameBitmap != null}",
+                                "Ambience capture skipped media=$mediaKey count=$captureCount reason=unconfirmed_near_black_frame nearBlackCount=$consecutiveNearBlackFrameCount rect=${sourceRect.ambienceDebugString()} positionMs=${currentPositionMsProvider.value()} keepImage=${frameBitmap != null}",
                             )
                         }
                     }
@@ -1786,7 +1863,7 @@ private fun AmbienceBackground(
                     shouldLogNextSuccess = true
                     Logger.info(
                         TAG,
-                        "Ambience capture skipped media=$mediaKey count=$captureCount reason=${result.reason} source=${result.sourceDebug} pixelCopy=${result.pixelCopyResult} rect=${sourceRect.ambienceDebugString()} positionMs=${currentPositionMs.value} keepImage=${frameBitmap != null}",
+                        "Ambience capture skipped media=$mediaKey count=$captureCount reason=${result.reason} source=${result.sourceDebug} pixelCopy=${result.pixelCopyResult} rect=${sourceRect.ambienceDebugString()} positionMs=${currentPositionMsProvider.value()} keepImage=${frameBitmap != null}",
                     )
                 }
             }
@@ -1818,31 +1895,41 @@ private fun AmbienceBackground(
     )
 }
 
+private val ambiencePixelCopyHandler: Handler by lazy {
+    val thread = HandlerThread("AmbiencePixelCopy").apply {
+        isDaemon = true
+        start()
+    }
+    Handler(thread.looper)
+}
+
 private suspend fun capturePlayerFrame(
-    rootView: View,
+    renderView: View?,
     window: Window?,
     sourceRect: AndroidRect,
-): AmbienceFrameCaptureResult {
-    val renderView = rootView.findPlayerVideoRenderView()
-    return when (renderView) {
-        is SurfaceView -> captureSurfaceViewFrame(renderView)
-        is TextureView -> captureTextureViewFrame(renderView)
-        null ->
-            window
-                ?.let { captureWindowFrame(window = it, sourceRect = sourceRect) }
-                ?: AmbienceFrameCaptureResult.Failure(
-                    reason = "render_view_missing",
-                    sourceDebug = "window_missing",
-                )
-        else -> AmbienceFrameCaptureResult.Failure(
-            reason = "unsupported_render_view",
-            sourceDebug = renderView.ambienceDebugString(),
-        )
-    }
+    shouldUseBt709ColorSpace: Boolean,
+): AmbienceFrameCaptureResult = when (renderView) {
+    is SurfaceView -> captureSurfaceViewFrame(
+        surfaceView = renderView,
+        shouldUseBt709ColorSpace = shouldUseBt709ColorSpace,
+    )
+    is TextureView -> captureTextureViewFrame(renderView)
+    null ->
+        window
+            ?.let { captureWindowFrame(window = it, sourceRect = sourceRect) }
+            ?: AmbienceFrameCaptureResult.Failure(
+                reason = "render_view_missing",
+                sourceDebug = "window_missing",
+            )
+    else -> AmbienceFrameCaptureResult.Failure(
+        reason = "unsupported_render_view",
+        sourceDebug = renderView.ambienceDebugString(),
+    )
 }
 
 private suspend fun captureSurfaceViewFrame(
     surfaceView: SurfaceView,
+    shouldUseBt709ColorSpace: Boolean,
 ): AmbienceFrameCaptureResult = suspendCancellableCoroutine { continuation ->
     val sourceDebug = surfaceView.ambienceDebugString()
     if (!surfaceView.canCaptureAmbienceFrame()) {
@@ -1864,10 +1951,10 @@ private suspend fun captureSurfaceViewFrame(
         )
         return@suspendCancellableCoroutine
     }
-    val bitmap = Bitmap.createBitmap(
-        captureSize.width,
-        captureSize.height,
-        Bitmap.Config.ARGB_8888,
+    val bitmap = createSurfacePixelCopyBitmap(
+        width = captureSize.width,
+        height = captureSize.height,
+        shouldUseBt709ColorSpace = shouldUseBt709ColorSpace,
     )
 
     try {
@@ -1877,6 +1964,7 @@ private suspend fun captureSurfaceViewFrame(
             { result ->
                 when (result) {
                     PixelCopy.SUCCESS -> {
+                        bitmap.finalizeSurfacePixelCopyColorSpace(shouldUseBt709ColorSpace)
                         val captureResult = bitmap.toAmbienceCaptureResult(
                             sourceDebug = sourceDebug,
                             captureSize = captureSize,
@@ -1902,7 +1990,7 @@ private suspend fun captureSurfaceViewFrame(
                     }
                 }
             },
-            Handler(Looper.getMainLooper()),
+            ambiencePixelCopyHandler,
         )
     } catch (exception: IllegalArgumentException) {
         bitmap.recycle()
@@ -2005,7 +2093,7 @@ private suspend fun captureWindowFrame(
                     }
                 }
             },
-            Handler(Looper.getMainLooper()),
+            ambiencePixelCopyHandler,
         )
     } catch (exception: IllegalArgumentException) {
         bitmap.recycle()

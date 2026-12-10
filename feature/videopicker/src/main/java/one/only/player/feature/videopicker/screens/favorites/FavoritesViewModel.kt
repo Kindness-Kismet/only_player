@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import one.only.player.core.common.Dispatcher
@@ -38,6 +39,7 @@ class FavoritesViewModel @Inject constructor(
     private val remoteMediaResolver: RemoteMediaResolver,
     private val preferencesRepository: PreferencesRepository,
     @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
+    @Dispatcher(DispatcherType.Default) private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
@@ -46,23 +48,30 @@ class FavoritesViewModel @Inject constructor(
     private val message = MutableStateFlow<String?>(null)
     private val initialPreferences = preferencesRepository.applicationPreferences.value
 
-    val uiState = combine(
-        combine(favoriteRepository.observeAll(), searchQuery, currentParentId, ::Triple),
-        combine(openTarget, message, preferencesRepository.applicationPreferences, ::Triple),
+    private val resolvedItemsFlow = combine(
+        favoriteRepository.observeAll(),
         mediaRepository.getVideosFlow(),
-    ) { itemsState, overlayState, videos ->
-        val (allItems, query, parentId) = itemsState
+    ) { allItems, videos ->
+        allItems.resolveLocalVideos(videos)
+    }.flowOn(defaultDispatcher)
+
+    val uiState = combine(
+        combine(resolvedItemsFlow, searchQuery, currentParentId, ::Triple),
+        combine(openTarget, message, preferencesRepository.applicationPreferences, ::Triple),
+    ) { itemsState, overlayState ->
+        val (resolvedItems, query, parentId) = itemsState
         val (target, message, preferences) = overlayState
-        val resolvedItems = allItems.resolveLocalVideos(videos)
         val normalizedQuery = query.trim()
         val visibleItems = if (normalizedQuery.isBlank()) {
             resolvedItems.filter { item -> item.parentId == parentId }
         } else {
             resolvedItems.filter { item -> item.matches(normalizedQuery) }
         }
+        val childCountsByParentId = buildChildCountsByParentId(resolvedItems)
         FavoritesUiState(
             allItems = resolvedItems,
             visibleItems = visibleItems,
+            childCountsByParentId = childCountsByParentId,
             searchQuery = query,
             currentParentId = parentId,
             currentTitle = resolvedItems.firstOrNull { it.id == parentId }?.title,
@@ -70,7 +79,7 @@ class FavoritesViewModel @Inject constructor(
             message = message,
             preferences = preferences,
         )
-    }.stateIn(
+    }.flowOn(defaultDispatcher).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = FavoritesUiState(preferences = initialPreferences),
@@ -245,10 +254,41 @@ private fun List<FavoriteItem>.resolveLocalVideos(videos: List<Video>): List<Fav
     }
 }
 
+private fun buildChildCountsByParentId(items: List<FavoriteItem>): Map<Long, FavoriteFolderCounts> {
+    val videoCounts = HashMap<Long, Int>()
+    val folderCounts = HashMap<Long, Int>()
+    for (item in items) {
+        val parentId = item.parentId ?: continue
+        val isVideo = item.targetType == FavoriteTargetType.LOCAL_VIDEO || item.targetType == FavoriteTargetType.REMOTE_FILE
+        if (isVideo) {
+            videoCounts[parentId] = (videoCounts[parentId] ?: 0) + 1
+        } else {
+            folderCounts[parentId] = (folderCounts[parentId] ?: 0) + 1
+        }
+    }
+    val parentIds = HashSet<Long>(videoCounts.size + folderCounts.size).apply {
+        addAll(videoCounts.keys)
+        addAll(folderCounts.keys)
+    }
+    return parentIds.associateWith { parentId ->
+        FavoriteFolderCounts(
+            videoCount = videoCounts[parentId] ?: 0,
+            folderCount = folderCounts[parentId] ?: 0,
+        )
+    }
+}
+
+@Stable
+data class FavoriteFolderCounts(
+    val videoCount: Int = 0,
+    val folderCount: Int = 0,
+)
+
 @Stable
 data class FavoritesUiState(
     val allItems: List<FavoriteItem> = emptyList(),
     val visibleItems: List<FavoriteItem> = emptyList(),
+    val childCountsByParentId: Map<Long, FavoriteFolderCounts> = emptyMap(),
     val searchQuery: String = "",
     val currentParentId: Long? = null,
     val currentTitle: String? = null,

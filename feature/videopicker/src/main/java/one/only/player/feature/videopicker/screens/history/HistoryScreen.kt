@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -222,12 +223,15 @@ private fun HistoryVideoItem(
     onClick: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    val relativeTime = video.lastPlayedAt?.time?.let { playedAt ->
-        DateUtils.getRelativeTimeSpanString(
-            playedAt,
-            System.currentTimeMillis(),
-            DateUtils.MINUTE_IN_MILLIS,
-        ).toString()
+    val playedAtMs = video.lastPlayedAt?.time
+    val relativeTime = remember(playedAtMs) {
+        playedAtMs?.let { playedAt ->
+            DateUtils.getRelativeTimeSpanString(
+                playedAt,
+                System.currentTimeMillis(),
+                DateUtils.MINUTE_IN_MILLIS,
+            ).toString()
+        }
     }
     val chips = buildList {
         relativeTime?.let(::add)

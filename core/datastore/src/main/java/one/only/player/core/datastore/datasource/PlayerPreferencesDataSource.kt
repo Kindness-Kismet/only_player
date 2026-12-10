@@ -4,10 +4,12 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import javax.inject.Singleton
 import one.only.player.core.common.Logger
 import one.only.player.core.datastore.readPersistedPlayerPreferences
 import one.only.player.core.model.PlayerPreferences
 
+@Singleton
 class PlayerPreferencesDataSource @Inject constructor(
     @ApplicationContext context: Context,
     private val preferencesDataStore: DataStore<PlayerPreferences>,

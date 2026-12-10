@@ -10,10 +10,12 @@ import androidx.media3.common.Player
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import coil3.size.Size
 import coil3.toBitmap
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import one.only.player.feature.player.R
@@ -25,6 +27,10 @@ internal class PlaybackArtworkLoader(
     private val findMediaItem: suspend (String) -> Triple<Player, Int, MediaItem>?,
 ) {
 
+    private val stateLock = Any()
+    private var currentLoadJob: Job? = null
+    private var currentTargetMediaId: String? = null
+
     fun defaultArtworkUri(): Uri = Uri.Builder().apply {
         val defaultArtwork = R.drawable.artwork_default
         scheme(ContentResolver.SCHEME_ANDROID_RESOURCE)
@@ -33,14 +39,25 @@ internal class PlaybackArtworkLoader(
         appendPath(context.resources.getResourceEntryName(defaultArtwork))
     }.build()
 
-    fun loadInBackground(mediaItems: List<MediaItem>) {
-        scope.launch(Dispatchers.Default) {
-            mediaItems.forEach { mediaItem ->
-                launch {
-                    val artworkData = loadArtworkForUri(mediaItem.mediaId.toUri()) ?: return@launch
+    // 仅异步加载当前播放项的 MediaSession 封面，避免 500 项列表触发并发解码与 Binder 替换风暴。
+    fun loadForItem(mediaItem: MediaItem?) {
+        val targetItem = mediaItem ?: return
+        if (targetItem.mediaMetadata.artworkData != null) return
+
+        var jobToCancel: Job? = null
+        var launchedJob: Job? = null
+        synchronized(stateLock) {
+            // 同一媒体项已在加载中时复用现有任务，避免起播与切项回调重复解码。
+            if (currentLoadJob?.isActive == true && currentTargetMediaId == targetItem.mediaId) return
+            jobToCancel = currentLoadJob
+            currentTargetMediaId = targetItem.mediaId
+            val newJob = scope.launch(Dispatchers.IO) {
+                try {
+                    val artworkData = loadArtworkForUri(targetItem.mediaId.toUri()) ?: return@launch
 
                     withContext(Dispatchers.Main) {
-                        val (player, index, currentMediaItem) = findMediaItem(mediaItem.mediaId) ?: return@withContext
+                        val (player, index, currentMediaItem) = findMediaItem(targetItem.mediaId) ?: return@withContext
+                        if (currentMediaItem.mediaMetadata.artworkData != null) return@withContext
                         val updatedMediaItem = currentMediaItem.buildUpon()
                             .setMediaMetadata(
                                 currentMediaItem.mediaMetadata.buildUpon()
@@ -51,15 +68,26 @@ internal class PlaybackArtworkLoader(
                             .build()
                         player.replaceMediaItem(index, updatedMediaItem)
                     }
+                } finally {
+                    synchronized(stateLock) {
+                        if (currentLoadJob === launchedJob) {
+                            currentLoadJob = null
+                            currentTargetMediaId = null
+                        }
+                    }
                 }
             }
+            launchedJob = newJob
+            currentLoadJob = newJob
         }
+        jobToCancel?.cancel()
     }
 
     private suspend fun loadArtworkForUri(uri: Uri): ByteArray? = try {
         val result = imageLoader.execute(
             ImageRequest.Builder(context)
                 .data(uri)
+                .size(Size(MAX_ARTWORK_DIMENSION_PX, MAX_ARTWORK_DIMENSION_PX))
                 .build(),
         )
         (result as? SuccessResult)?.image?.toBitmap()?.toByteArray()
@@ -69,8 +97,13 @@ internal class PlaybackArtworkLoader(
 
     private fun Bitmap.toByteArray(): ByteArray {
         val stream = ByteArrayOutputStream()
-        compress(Bitmap.CompressFormat.JPEG, 100, stream)
+        compress(Bitmap.CompressFormat.JPEG, ARTWORK_JPEG_QUALITY, stream)
         return stream.toByteArray()
+    }
+
+    private companion object {
+        private const val MAX_ARTWORK_DIMENSION_PX = 512
+        private const val ARTWORK_JPEG_QUALITY = 82
     }
 }
 

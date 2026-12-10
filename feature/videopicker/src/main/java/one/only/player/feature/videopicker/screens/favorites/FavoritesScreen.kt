@@ -219,6 +219,7 @@ internal fun FavoritesScreen(
             } else {
                 val listState = rememberLazyListState()
                 val idleVisibleKeys by rememberIdleVisibleItemKeys(listState)
+                val storageRootLabels = rememberStorageRootLabels()
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
@@ -232,11 +233,13 @@ internal fun FavoritesScreen(
                     itemsIndexed(
                         uiState.visibleItems,
                         key = { _, item -> item.id },
+                        contentType = { _, item -> item.targetType },
                     ) { _, item ->
                         FavoriteListItem(
                             item = item,
                             shouldScrollFolderName = item.id in idleVisibleKeys,
-                            allItems = uiState.allItems,
+                            folderCounts = uiState.childCountsByParentId[item.id],
+                            storageRootLabels = storageRootLabels,
                             preferences = uiState.preferences,
                             onClick = { onEvent(FavoritesUiEvent.OpenItem(item)) },
                             onMoveClick = { movingItem = item },
@@ -295,17 +298,18 @@ private fun EmptyFavoritesContent(contentPadding: PaddingValues) {
 private fun FavoriteListItem(
     item: FavoriteItem,
     shouldScrollFolderName: Boolean,
-    allItems: List<FavoriteItem>,
+    folderCounts: FavoriteFolderCounts?,
+    storageRootLabels: Map<one.only.player.core.model.StoragePath, String>,
     preferences: ApplicationPreferences,
     onClick: () -> Unit,
     onMoveClick: () -> Unit,
     onDeleteClick: () -> Unit,
 ) {
-    val chips = item.libraryChips(allItems, preferences)
+    val chips = item.libraryChips(folderCounts, storageRootLabels, preferences)
 
     LibraryEntryItem(
         title = {
-            val title = item.displayTitle(preferences.shouldShowExtensionField)
+            val title = item.displayTitle(preferences.shouldShowExtensionField, storageRootLabels)
             when (item.targetType) {
                 FavoriteTargetType.LOCAL_VIDEO,
                 FavoriteTargetType.REMOTE_FILE,
@@ -481,35 +485,35 @@ private fun DeleteFavoriteDialog(
 }
 
 @Composable
-private fun FavoriteItem.displayTitle(shouldShowExtension: Boolean): String {
-    val storageRootLabels = rememberStorageRootLabels()
-    return when (targetType) {
-        FavoriteTargetType.LOCAL_VIDEO -> video?.let { current ->
-            if (shouldShowExtension) current.nameWithExtension else current.displayName
-        } ?: title.substringBeforeLast('.')
-        FavoriteTargetType.LOCAL_FOLDER -> {
-            val storageRootLabel = remember(localPath, storageRootLabels) {
-                localPath?.let(storageRootLabels::storageRootLabelOf)
-            }
-            storageRootLabel ?: title
+private fun FavoriteItem.displayTitle(
+    shouldShowExtension: Boolean,
+    storageRootLabels: Map<one.only.player.core.model.StoragePath, String>,
+): String = when (targetType) {
+    FavoriteTargetType.LOCAL_VIDEO -> video?.let { current ->
+        if (shouldShowExtension) current.nameWithExtension else current.displayName
+    } ?: title.substringBeforeLast('.')
+    FavoriteTargetType.LOCAL_FOLDER -> {
+        val storageRootLabel = remember(localPath, storageRootLabels) {
+            localPath?.let(storageRootLabels::storageRootLabelOf)
         }
-        FavoriteTargetType.FAVORITE_FOLDER,
-        FavoriteTargetType.REMOTE_FILE,
-        FavoriteTargetType.REMOTE_DIRECTORY,
-        FavoriteTargetType.REMOTE_SERVER_ROOT,
-        -> title
+        storageRootLabel ?: title
     }
+    FavoriteTargetType.FAVORITE_FOLDER,
+    FavoriteTargetType.REMOTE_FILE,
+    FavoriteTargetType.REMOTE_DIRECTORY,
+    FavoriteTargetType.REMOTE_SERVER_ROOT,
+    -> title
 }
 
 @Composable
 private fun FavoriteItem.libraryChips(
-    allItems: List<FavoriteItem>,
+    folderCounts: FavoriteFolderCounts?,
+    storageRootLabels: Map<one.only.player.core.model.StoragePath, String>,
     preferences: ApplicationPreferences,
 ): List<String> {
     if (targetType == FavoriteTargetType.FAVORITE_FOLDER) {
-        val children = allItems.filter { child -> child.parentId == id }
-        val videoCount = children.count { child -> child.isVideoFavorite() }
-        val folderCount = children.count { child -> child.isFolderFavorite() }
+        val videoCount = folderCounts?.videoCount ?: 0
+        val folderCount = folderCounts?.folderCount ?: 0
         return buildList {
             if (videoCount > 0) {
                 add(
@@ -530,41 +534,27 @@ private fun FavoriteItem.libraryChips(
 
     return buildList {
         addAll(video?.metaParts(preferences).orEmpty())
-        locationLabel()?.let(::add)
+        locationLabel(storageRootLabels)?.let(::add)
     }
 }
-
-private fun FavoriteItem.isVideoFavorite(): Boolean = when (targetType) {
-    FavoriteTargetType.LOCAL_VIDEO,
-    FavoriteTargetType.REMOTE_FILE,
-    -> true
-    FavoriteTargetType.FAVORITE_FOLDER,
-    FavoriteTargetType.LOCAL_FOLDER,
-    FavoriteTargetType.REMOTE_DIRECTORY,
-    FavoriteTargetType.REMOTE_SERVER_ROOT,
-    -> false
-}
-
-private fun FavoriteItem.isFolderFavorite(): Boolean = !isVideoFavorite()
 
 @Composable
-private fun FavoriteItem.locationLabel(): String? {
-    val storageRootLabels = rememberStorageRootLabels()
-    return when (targetType) {
-        FavoriteTargetType.FAVORITE_FOLDER,
-        FavoriteTargetType.LOCAL_VIDEO,
-        -> null
-        FavoriteTargetType.LOCAL_FOLDER -> remember(localPath, storageRootLabels) {
-            localPath
-                ?.takeUnless(storageRootLabels::isStorageRoot)
-                ?.let { path -> File(path).parentFile }
-                ?.let { parent -> storageRootLabels.storageRootLabelOf(parent.path) ?: parent.name }
-        }
-        FavoriteTargetType.REMOTE_FILE,
-        FavoriteTargetType.REMOTE_DIRECTORY,
-        FavoriteTargetType.REMOTE_SERVER_ROOT,
-        -> remoteServerName?.takeIf { it.isNotBlank() }
+private fun FavoriteItem.locationLabel(
+    storageRootLabels: Map<one.only.player.core.model.StoragePath, String>,
+): String? = when (targetType) {
+    FavoriteTargetType.FAVORITE_FOLDER,
+    FavoriteTargetType.LOCAL_VIDEO,
+    -> null
+    FavoriteTargetType.LOCAL_FOLDER -> remember(localPath, storageRootLabels) {
+        localPath
+            ?.takeUnless(storageRootLabels::isStorageRoot)
+            ?.let { path -> File(path).parentFile }
+            ?.let { parent -> storageRootLabels.storageRootLabelOf(parent.path) ?: parent.name }
     }
+    FavoriteTargetType.REMOTE_FILE,
+    FavoriteTargetType.REMOTE_DIRECTORY,
+    FavoriteTargetType.REMOTE_SERVER_ROOT,
+    -> remoteServerName?.takeIf { it.isNotBlank() }
 }
 
 private fun FavoriteItem.descendantIds(allItems: List<FavoriteItem>): Set<Long> {

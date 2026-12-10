@@ -47,6 +47,7 @@ class InteractiveHighlight(
         } else {
             null
         }
+    private val shaderBrush: ShaderBrush? = shader?.let(::ShaderBrush)
 
     val modifier: Modifier =
         Modifier.drawWithContent {
@@ -57,7 +58,8 @@ class InteractiveHighlight(
                     blendMode = BlendMode.Plus,
                 )
                 val runtimeShader = shader
-                if (runtimeShader != null) {
+                val brush = shaderBrush
+                if (runtimeShader != null && brush != null) {
                     runtimeShader.apply {
                         val position = position(size, positionAnimation.value)
                         setFloatUniform("size", size.width, size.height)
@@ -70,7 +72,7 @@ class InteractiveHighlight(
                         )
                     }
                     drawRect(
-                        ShaderBrush(runtimeShader),
+                        brush,
                         blendMode = BlendMode.Plus,
                     )
                 }

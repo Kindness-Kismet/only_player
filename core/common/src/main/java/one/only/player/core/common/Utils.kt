@@ -11,9 +11,10 @@ import android.os.Environment
 import android.provider.Settings
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.core.content.ContextCompat
+import java.text.DecimalFormatSymbols
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+import kotlin.math.roundToLong
 
 val storagePermission = when {
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> Manifest.permission.READ_MEDIA_VIDEO
@@ -51,15 +52,18 @@ object Utils {
     fun pxToDp(px: Float): Float = px / Resources.getSystem().displayMetrics.density
 
     fun formatDurationMillis(millis: Long): String {
-        val hours = TimeUnit.MILLISECONDS.toHours(millis)
-        val minutes = TimeUnit.MILLISECONDS.toMinutes(millis) - TimeUnit.HOURS.toMinutes(hours)
-        val seconds = TimeUnit.MILLISECONDS.toSeconds(millis) -
-            TimeUnit.MINUTES.toSeconds(minutes) -
-            TimeUnit.HOURS.toSeconds(hours)
-        return if (hours > 0) {
-            String.format("%02d:%02d:%02d", hours, minutes, seconds)
-        } else {
-            String.format("%02d:%02d", minutes, seconds)
+        val totalSeconds = millis / 1000L
+        val hours = totalSeconds / 3600L
+        val minutes = (totalSeconds % 3600L) / 60L
+        val seconds = totalSeconds % 60L
+        return buildString(if (hours > 0L) 8 else 5) {
+            if (hours > 0L) {
+                appendTwoDigits(hours)
+                append(':')
+            }
+            appendTwoDigits(minutes)
+            append(':')
+            appendTwoDigits(seconds)
         }
     }
 
@@ -70,15 +74,12 @@ object Utils {
     }
 
     fun formatFileSize(size: Long): String {
-        val kb = 1024
-        val mb = kb * 1024
-        val gb = mb * 1024
-
+        if (size < KB_BYTES) return "$size B"
+        val decimalSeparator = DecimalFormatSymbols.getInstance().decimalSeparator
         return when {
-            size < kb -> "$size B"
-            size < mb -> "%.2f KB".format(size / kb.toDouble())
-            size < gb -> "%.2f MB".format(size / mb.toDouble())
-            else -> "%.2f GB".format(size / gb.toDouble())
+            size < MB_BYTES -> formatScaledTwoDecimals(size / KB_BYTES.toDouble(), decimalSeparator, " KB")
+            size < GB_BYTES -> formatScaledTwoDecimals(size / MB_BYTES.toDouble(), decimalSeparator, " MB")
+            else -> formatScaledTwoDecimals(size / GB_BYTES.toDouble(), decimalSeparator, " GB")
         }
     }
 
@@ -100,8 +101,36 @@ object Utils {
     }
 
     fun formatFrameRate(frameRate: Double): String = String.format(Locale.US, "%.3f fps", frameRate)
-        .replace(Regex("0+ fps$"), " fps")
+        .replace(TRAILING_ZERO_FPS_REGEX, " fps")
         .replace(". fps", " fps")
 
     fun formatLanguage(language: String?): String? = language?.let { lang -> Locale.forLanguageTag(lang).displayLanguage.takeIf { it.isNotEmpty() } }
+
+    private fun StringBuilder.appendTwoDigits(value: Long) {
+        if (value in 0L..9L) append('0')
+        append(value)
+    }
+
+    private fun formatScaledTwoDecimals(
+        value: Double,
+        decimalSeparator: Char,
+        suffix: String,
+    ): String {
+        val scaled = (value * 100.0).roundToLong()
+        val whole = scaled / 100L
+        val fraction = abs(scaled % 100L)
+        return buildString(12) {
+            if (scaled < 0L && whole == 0L) append('-')
+            append(whole)
+            append(decimalSeparator)
+            if (fraction < 10L) append('0')
+            append(fraction)
+            append(suffix)
+        }
+    }
+
+    private const val KB_BYTES = 1024L
+    private const val MB_BYTES = KB_BYTES * 1024L
+    private const val GB_BYTES = MB_BYTES * 1024L
+    private val TRAILING_ZERO_FPS_REGEX = Regex("0+ fps$")
 }

@@ -3,6 +3,7 @@ package one.only.player
 import android.net.Uri
 import coil3.disk.DiskCache
 import coil3.intercept.Interceptor
+import coil3.memory.MemoryCache
 import coil3.request.ImageResult
 import coil3.toAndroidUri
 import kotlinx.coroutines.CoroutineDispatcher
@@ -10,6 +11,7 @@ import kotlinx.coroutines.withContext
 import one.only.player.feature.player.ui.ChapterThumbnailPositionMsExtra
 
 internal class CloudThumbnailInterceptor(
+    private val memoryCache: MemoryCache,
     private val diskCache: DiskCache,
     private val thumbnailStrategy: () -> ThumbnailStrategy,
     private val ioDispatcher: CoroutineDispatcher,
@@ -26,6 +28,14 @@ internal class CloudThumbnailInterceptor(
         }
         if (uri?.scheme != "content" || uri.authority != "${request.context.packageName}.documents") {
             return chain.proceed()
+        }
+
+        // 先查内存缓存，滚动命中时避免切 IO 线程打开磁盘快照。
+        if (request.memoryCachePolicy.readEnabled) {
+            val memoryKey = request.memoryCacheKey ?: uri.toString()
+            if (memoryCache[MemoryCache.Key(memoryKey)] != null) {
+                return chain.proceed()
+            }
         }
 
         return withContext(ioDispatcher) {

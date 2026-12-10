@@ -9,7 +9,6 @@ import androidx.room.PrimaryKey
     tableName = "playlist_item",
     indices = [
         Index(value = ["playlist_id", "media_uri"], unique = true),
-        Index(value = ["playlist_id"]),
         Index(value = ["media_uri"]),
     ],
 )

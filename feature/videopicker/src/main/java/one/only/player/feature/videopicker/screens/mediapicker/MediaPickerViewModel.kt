@@ -652,12 +652,21 @@ data class MediaPickerMoveSelection(
 ) {
     val isEmpty: Boolean = videoUris.isEmpty() && folderPaths.isEmpty()
     val totalCount: Int = videoUris.distinct().size + folderPaths.distinct().size
+    private val normalizedVideoParentPaths: Set<String> by lazy {
+        videoParentPaths.mapTo(HashSet(videoParentPaths.size), String::normalizedMovePath)
+    }
+    private val normalizedFolderParentPaths: Set<String> by lazy {
+        folderParentPaths.mapTo(HashSet(folderParentPaths.size), String::normalizedMovePath)
+    }
+    private val normalizedFolderPaths: List<String> by lazy {
+        folderPaths.map(String::normalizedMovePath)
+    }
 
     fun canMoveTo(targetFolderPath: String): Boolean {
         val targetPath = targetFolderPath.normalizedMovePath()
-        if (targetPath in videoParentPaths.map(String::normalizedMovePath)) return false
-        if (targetPath in folderParentPaths.map(String::normalizedMovePath)) return false
-        return folderPaths.map(String::normalizedMovePath).none { folderPath ->
+        if (targetPath in normalizedVideoParentPaths) return false
+        if (targetPath in normalizedFolderParentPaths) return false
+        return normalizedFolderPaths.none { folderPath ->
             targetPath == folderPath || targetPath.startsWith("$folderPath/")
         }
     }

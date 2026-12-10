@@ -99,9 +99,11 @@ fun PreferenceItem(
     }
 }
 
+private val PreferenceCardShape = RoundedCornerShape(18.dp)
+
 // 独立卡片圆角：每个条目使用统一的完整圆角
 @Composable
-internal fun preferenceCardShape(): RoundedCornerShape = RoundedCornerShape(18.dp)
+internal fun preferenceCardShape(): RoundedCornerShape = PreferenceCardShape
 
 @Composable
 internal fun PreferenceIcon(

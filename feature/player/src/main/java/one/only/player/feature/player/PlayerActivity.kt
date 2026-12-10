@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -730,12 +731,6 @@ open class PlayerActivity : AppCompatActivity() {
 
         val playbackUri = resolvePlaybackUri(uri)
         val requestHeaders = buildRequestHeadersFromIntent()
-        if (uri.scheme == "file") {
-            uri.path?.let { path ->
-                mediaSynchronizer.registerManualVideoPath(path)
-                Logger.info(TAG, "playVideo registeredManualPath=${path.toPrivateLogSummary()}")
-            }
-        }
         val t1 = System.currentTimeMillis()
         Logger.info(TAG, "playVideo resolveUri=${t1 - t0}ms resolved=${playbackUri.toPrivateLogSummary()}")
 
@@ -758,6 +753,15 @@ open class PlayerActivity : AppCompatActivity() {
                 playWhenReady = viewModel.shouldPlayWhenReady
                 prepare()
                 Logger.info(TAG, "playVideo prepare total=${System.currentTimeMillis() - t0}ms")
+            }
+        }
+
+        if (uri.scheme == "file") {
+            uri.path?.let { path ->
+                lifecycleScope.launch(Dispatchers.IO) {
+                    mediaSynchronizer.registerManualVideoPath(path)
+                    Logger.info(TAG, "playVideo registeredManualPath=${path.toPrivateLogSummary()}")
+                }
             }
         }
 
@@ -1095,26 +1099,57 @@ open class PlayerActivity : AppCompatActivity() {
     private suspend fun saveCurrentFrameScreenshot(): Boolean = withContext(Dispatchers.Main) {
         val videoView = findPlayerVideoView() ?: return@withContext false
         val bitmap = when (videoView) {
-            is SurfaceView -> copySurfaceView(videoView)
+            is SurfaceView -> copySurfaceView(
+                surfaceView = videoView,
+                shouldUseBt709ColorSpace = mediaController.shouldUseBt709ForSurfacePixelCopy(),
+            )
             is TextureView -> copyTextureView(videoView)
             else -> null
         } ?: return@withContext false
 
-        withContext(Dispatchers.IO) {
-            saveScreenshotBitmap(bitmap)
+        try {
+            withContext(Dispatchers.IO) {
+                saveScreenshotBitmap(bitmap)
+            }
+        } finally {
+            bitmap.recycle()
         }
     }
 
-    private suspend fun copySurfaceView(surfaceView: SurfaceView): android.graphics.Bitmap? {
+    private suspend fun copySurfaceView(
+        surfaceView: SurfaceView,
+        shouldUseBt709ColorSpace: Boolean,
+    ): Bitmap? {
         if (surfaceView.width <= 0 || surfaceView.height <= 0) return null
+        if (!surfaceView.holder.surface.isValid) return null
 
-        val bitmap = createBitmap(surfaceView.width, surfaceView.height)
-        val copyResult = suspendCancellableCoroutine<Int> { continuation ->
-            PixelCopy.request(surfaceView, bitmap, { result ->
-                continuation.resume(result)
-            }, Handler(mainLooper))
+        val bitmap = createSurfacePixelCopyBitmap(
+            width = surfaceView.width,
+            height = surfaceView.height,
+            shouldUseBt709ColorSpace = shouldUseBt709ColorSpace,
+        )
+        return suspendCancellableCoroutine { continuation ->
+            try {
+                PixelCopy.request(
+                    surfaceView,
+                    bitmap,
+                    { result ->
+                        if (result == PixelCopy.SUCCESS) {
+                            bitmap.finalizeSurfacePixelCopyColorSpace(shouldUseBt709ColorSpace)
+                            continuation.resume(bitmap) { _, undelivered, _ -> undelivered?.recycle() }
+                        } else {
+                            bitmap.recycle()
+                            if (continuation.isActive) continuation.resume(null)
+                        }
+                    },
+                    Handler(mainLooper),
+                )
+            } catch (e: IllegalArgumentException) {
+                bitmap.recycle()
+                Logger.error(TAG, "Failed to copy surface frame for screenshot", e)
+                if (continuation.isActive) continuation.resume(null)
+            }
         }
-        return bitmap.takeIf { copyResult == PixelCopy.SUCCESS }
     }
 
     private fun copyTextureView(textureView: TextureView): android.graphics.Bitmap? {

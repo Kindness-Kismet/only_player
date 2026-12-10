@@ -36,14 +36,52 @@ data class MediaQuickSettings(
     )
 }
 
+fun ApplicationPreferences.resolveSort(directory: StoragePath? = null): Sort {
+    if (directory == null || directoryQuickSettings.isEmpty()) {
+        return Sort(sortBy, sortOrder)
+    }
+    var current: StoragePath? = directory
+    while (current != null) {
+        directoryQuickSettings[current]?.sort?.let { return it.toSort() }
+        current = current.parent
+    }
+    return Sort(sortBy, sortOrder)
+}
+
 fun ApplicationPreferences.resolveQuickSettings(directory: StoragePath? = null): MediaQuickSettings {
-    val ancestors = generateSequence(directory) { it.parent }.mapNotNull { directoryQuickSettings[it] }
     val layouts = resolveMediaLayouts(directory)
+    if (directory == null || directoryQuickSettings.isEmpty()) {
+        return MediaQuickSettings(
+            folders = layouts.folders.layout,
+            videos = layouts.videos.layout,
+            sort = MediaSortSettings(sortBy, sortOrder),
+            fields = MediaDisplayFields(
+                shouldShowDurationField = shouldShowDurationField,
+                shouldShowExtensionField = shouldShowExtensionField,
+                shouldShowPathField = shouldShowPathField,
+                shouldShowResolutionField = shouldShowResolutionField,
+                shouldShowSizeField = shouldShowSizeField,
+                shouldShowThumbnailField = shouldShowThumbnailField,
+                shouldShowPlayedProgress = shouldShowPlayedProgress,
+            ),
+        )
+    }
+    var resolvedSort: MediaSortSettings? = null
+    var resolvedFields: MediaDisplayFields? = null
+    var current: StoragePath? = directory
+    while (current != null && (resolvedSort == null || resolvedFields == null)) {
+        val override = directoryQuickSettings[current]
+        if (override != null) {
+            if (resolvedSort == null) resolvedSort = override.sort
+            if (resolvedFields == null) resolvedFields = override.fields
+        }
+        current = current.parent
+    }
     return MediaQuickSettings(
         folders = layouts.folders.layout,
         videos = layouts.videos.layout,
-        sort = ancestors.firstNotNullOfOrNull { it.sort } ?: MediaSortSettings(sortBy, sortOrder),
-        fields = ancestors.firstNotNullOfOrNull { it.fields } ?: MediaDisplayFields(
+        sort = resolvedSort ?: MediaSortSettings(sortBy, sortOrder),
+        fields = resolvedFields ?: MediaDisplayFields(
             shouldShowDurationField = shouldShowDurationField,
             shouldShowExtensionField = shouldShowExtensionField,
             shouldShowPathField = shouldShowPathField,

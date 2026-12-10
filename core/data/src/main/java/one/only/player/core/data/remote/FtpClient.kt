@@ -4,12 +4,16 @@ import android.net.Uri
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import one.only.player.core.common.Dispatcher
+import one.only.player.core.common.DispatcherType
 import one.only.player.core.common.di.ApplicationScope
 import one.only.player.core.model.RemoteFile
 import one.only.player.core.model.RemoteServer
@@ -20,6 +24,7 @@ import org.apache.commons.net.ftp.FTPFile
 @Singleton
 class FtpClient @Inject constructor(
     @ApplicationScope private val applicationScope: CoroutineScope,
+    @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
 ) {
 
     private val browseMutex = Mutex()
@@ -49,7 +54,7 @@ class FtpClient @Inject constructor(
         server: RemoteServer,
         directoryPath: String,
         forceRefresh: Boolean,
-    ): List<RemoteFile> {
+    ): List<RemoteFile> = withContext(ioDispatcher) {
         if (server.protocol != ServerProtocol.FTP) {
             error("FtpClient only supports FTP protocol")
         }
@@ -62,7 +67,7 @@ class FtpClient @Inject constructor(
             directoryPath = normalizedPath,
         )
 
-        return browseMutex.withLock {
+        browseMutex.withLock {
             if (forceRefresh) {
                 directoryCache.remove(cacheKey)
             }
@@ -141,7 +146,7 @@ class FtpClient @Inject constructor(
 
     private fun scheduleBrowseSessionClose(session: BrowseSession) {
         closeBrowseSessionJob?.cancel()
-        closeBrowseSessionJob = applicationScope.launch {
+        closeBrowseSessionJob = applicationScope.launch(ioDispatcher) {
             delay(BROWSE_SESSION_IDLE_TTL_MS)
             browseMutex.withLock {
                 if (browseSession === session && !session.isFresh()) {

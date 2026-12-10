@@ -53,6 +53,10 @@ object Logger {
 
     fun exportFile(content: String) = runCatching { fileLogStore?.exportFile(sanitize(content)) }.getOrNull()
 
+    fun flushPendingLogsForCrash(): String = runCatching {
+        sanitize(fileLogStore?.flushPendingBestEffort().orEmpty())
+    }.getOrDefault("")
+
     private fun writeToFile(
         level: String,
         tag: String,
@@ -69,14 +73,45 @@ object Logger {
         }
     }
 
-    fun sanitize(text: String): String = text
-        .replace(URL_PATTERN, "<url>")
-        .replace(ANDROID_PATH_PATTERN, "<path>")
-        .replace(WINDOWS_PATH_PATTERN, "<path>")
-        .replace(EMAIL_PATTERN, "<email>")
-        .replace(IPV4_PATTERN, "<ip>")
-        .replace(COLON_HOST_FIELD_PATTERN, "host=<host>")
-        .replace(HOST_FIELD_PATTERN, "host=<host>")
+    fun sanitize(text: String): String {
+        if (text.isEmpty()) return text
+
+        var sanitized = text
+        if (sanitized.contains("://")) {
+            sanitized = sanitized.replace(URL_PATTERN, "<url>")
+        }
+        if (sanitized.indexOf('/') >= 0) {
+            sanitized = sanitized.replace(ANDROID_PATH_PATTERN, "<path>")
+        }
+        if (sanitized.contains(":\\")) {
+            sanitized = sanitized.replace(WINDOWS_PATH_PATTERN, "<path>")
+        }
+        if (sanitized.indexOf('@') >= 0) {
+            sanitized = sanitized.replace(EMAIL_PATTERN, "<email>")
+        }
+        if (hasIpv4Candidate(sanitized)) {
+            sanitized = sanitized.replace(IPV4_PATTERN, "<ip>")
+        }
+        if (sanitized.contains("host=")) {
+            sanitized = sanitized.replace(HOST_FIELD_PATTERN, "host=<host>")
+        }
+        return sanitized
+    }
+
+    private fun hasIpv4Candidate(text: String): Boolean {
+        var dotCount = 0
+        var hasDigit = false
+        for (index in text.indices) {
+            val ch = text[index]
+            if (ch == '.') {
+                dotCount++
+                if (dotCount >= 3 && hasDigit) return true
+            } else if (ch in '0'..'9') {
+                hasDigit = true
+            }
+        }
+        return false
+    }
 
     private const val DEFAULT_LOG_PREVIEW_BYTES = 4L * 1024L
 
@@ -85,6 +120,5 @@ object Logger {
     private val WINDOWS_PATH_PATTERN = Regex("""(?i)\b[A-Z]:\\[^\s)\]}>,;]*""")
     private val EMAIL_PATTERN = Regex("""\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b""", RegexOption.IGNORE_CASE)
     private val IPV4_PATTERN = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}\b""")
-    private val COLON_HOST_FIELD_PATTERN = Regex("""\bhost=[^\s]*:[^\s]+""")
     private val HOST_FIELD_PATTERN = Regex("""\bhost=[^\s]+""")
 }

@@ -5,17 +5,22 @@ import androidx.core.net.toUri
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import one.only.player.core.common.Dispatcher
+import one.only.player.core.common.DispatcherType
 import one.only.player.core.common.Logger
 import one.only.player.core.common.extensions.canonicalPathOrSelf
 import one.only.player.core.common.extensions.toCanonicalFilePathOrNull
-import one.only.player.core.data.mappers.toFolder
 import one.only.player.core.data.mappers.toSubtitleCalibration
 import one.only.player.core.data.mappers.toVideo
 import one.only.player.core.data.mappers.toVideoState
 import one.only.player.core.data.models.RemotePlaybackInfo
 import one.only.player.core.data.models.VideoState
+import one.only.player.core.database.DatabaseTransactionRunner
 import one.only.player.core.database.converter.UriListConverter
 import one.only.player.core.database.dao.DirectoryDao
 import one.only.player.core.database.dao.MediumDao
@@ -23,7 +28,6 @@ import one.only.player.core.database.dao.MediumStateDao
 import one.only.player.core.database.dao.SubtitleCalibrationDao
 import one.only.player.core.database.entities.MediumStateEntity
 import one.only.player.core.database.entities.SubtitleCalibrationEntity
-import one.only.player.core.database.relations.DirectoryWithMedia
 import one.only.player.core.database.relations.MediumWithInfo
 import one.only.player.core.media.services.MediaMoveResult
 import one.only.player.core.media.services.MediaService
@@ -35,6 +39,7 @@ import one.only.player.core.model.Video
 import one.only.player.core.model.moveDirectoryLayouts
 
 class LocalMediaRepository @Inject constructor(
+    private val databaseTransactionRunner: DatabaseTransactionRunner,
     private val preferencesRepository: PreferencesRepository,
     private val mediumDao: MediumDao,
     private val mediumStateDao: MediumStateDao,
@@ -45,23 +50,47 @@ class LocalMediaRepository @Inject constructor(
     private val favoriteRepository: FavoriteRepository,
     private val playlistRepository: PlaylistRepository,
     private val playbackMarkRepository: PlaybackMarkRepository,
+    @Dispatcher(DispatcherType.Default) private val defaultDispatcher: CoroutineDispatcher,
 ) : MediaRepository {
 
     override fun getVideosFlow(): Flow<List<Video>> = mediumDao.getAllWithInfo().map { media ->
         media.map(MediumWithInfo::toVideo)
-    }
+    }.flowOn(defaultDispatcher)
 
     override fun getVideosFlowFromFolderPath(folderPath: String): Flow<List<Video>> = mediumDao
         .getAllWithInfoFromDirectory(folderPath)
         .map { media ->
             media.map(MediumWithInfo::toVideo)
         }
+        .flowOn(defaultDispatcher)
 
-    override fun getRecycleBinVideosFlow(): Flow<List<Video>> = mediumDao.getAllWithInfo().map { media ->
-        media.filter { it.isMarkedInRecycleBin() }.map(MediumWithInfo::toVideo)
-    }
+    override fun getRecycleBinVideosFlow(): Flow<List<Video>> = mediumDao.getRecycleBinWithInfo().map { media ->
+        media.map(MediumWithInfo::toVideo)
+    }.flowOn(defaultDispatcher)
 
-    override fun getFoldersFlow(): Flow<List<Folder>> = directoryDao.getAllWithMedia().map { it.map(DirectoryWithMedia::toFolder) }
+    override fun getWatchHistoryVideosFlow(): Flow<List<Video>> = mediumDao.getWatchHistoryWithInfo().map { media ->
+        media.map(MediumWithInfo::toVideo)
+    }.flowOn(defaultDispatcher)
+
+    override fun getFoldersFlow(): Flow<List<Folder>> = combine(
+        directoryDao.getAll(),
+        getVideosFlow(),
+    ) { directories, videos ->
+        // 按 StoragePath 聚合目录与视频，避免父路径大小写不同导致 Room @Relation 漏挂。
+        val videosByParent = HashMap<StoragePath, MutableList<Video>>(directories.size)
+        for (video in videos) {
+            videosByParent.getOrPut(StoragePath.of(video.parentPath)) { ArrayList() }.add(video)
+        }
+        directories.map { directory ->
+            Folder(
+                name = directory.name,
+                path = directory.path,
+                dateModified = directory.modified,
+                parentPath = directory.parentPath,
+                mediaList = videosByParent[StoragePath.of(directory.path)].orEmpty(),
+            )
+        }
+    }.flowOn(defaultDispatcher)
 
     override suspend fun getVideoByUri(uri: String): Video? = findMediumWithInfo(uri)?.toVideo()
 
@@ -70,7 +99,10 @@ class LocalMediaRepository @Inject constructor(
     override suspend fun getVideoState(uris: List<String>): VideoState? {
         val canonicalUris = uris.map { candidateUri -> resolveCanonicalMediaUri(candidateUri) }.distinct()
         if (canonicalUris.isEmpty()) return null
-        val stateByUri = mediumStateDao.getAll(canonicalUris).associateBy(MediumStateEntity::uriString)
+        val stateByUri = canonicalUris
+            .chunked(SQLITE_VARIABLE_LIMIT)
+            .flatMap { chunk -> mediumStateDao.getAll(chunk) }
+            .associateBy(MediumStateEntity::uriString)
         return canonicalUris.firstNotNullOfOrNull { canonicalUri ->
             stateByUri[canonicalUri]?.toVideoState()
         }
@@ -80,12 +112,16 @@ class LocalMediaRepository @Inject constructor(
 
     override suspend fun getRemotePlaybackStates(stateKeys: List<String>): Map<String, RemotePlaybackInfo> {
         if (stateKeys.isEmpty()) return emptyMap()
-        return mediumStateDao.getAll(stateKeys).associate { entity ->
-            entity.uriString to RemotePlaybackInfo(
-                playbackPosition = entity.playbackPosition,
-                lastPlayedTime = entity.lastPlayedTime,
-            )
-        }
+        return stateKeys
+            .distinct()
+            .chunked(SQLITE_VARIABLE_LIMIT)
+            .flatMap { chunk -> mediumStateDao.getAll(chunk) }
+            .associate { entity ->
+                entity.uriString to RemotePlaybackInfo(
+                    playbackPosition = entity.playbackPosition,
+                    lastPlayedTime = entity.lastPlayedTime,
+                )
+            }
     }
 
     override suspend fun updateMediumLastPlayedTime(uri: String, lastPlayedTime: Long) {
@@ -118,8 +154,19 @@ class LocalMediaRepository @Inject constructor(
         uris: List<String>,
         position: Long,
     ) {
-        uris.distinct().forEach { uri ->
-            mediumStateDao.update(resolveCanonicalMediaUri(uri)) { it.copy(playbackPosition = position) }
+        val canonicalUris = uris.distinct().map { uri -> resolveCanonicalMediaUri(uri) }.distinct()
+        if (canonicalUris.isEmpty()) return
+
+        databaseTransactionRunner.runInTransaction {
+            val existingByUri = canonicalUris
+                .chunked(SQLITE_VARIABLE_LIMIT)
+                .flatMap { chunk -> mediumStateDao.getAll(chunk) }
+                .associateBy(MediumStateEntity::uriString)
+            val updatedStates = canonicalUris.map { canonicalUri ->
+                (existingByUri[canonicalUri] ?: MediumStateEntity(uriString = canonicalUri))
+                    .copy(playbackPosition = position)
+            }
+            mediumStateDao.upsertAll(updatedStates)
         }
     }
 
@@ -246,47 +293,49 @@ class LocalMediaRepository @Inject constructor(
             val moved = mediaService.moveMediaToRecycleBin(uriString.toUri()) ?: return@forEach
             val movedUriString = moved.uri.toString()
 
-            if (movedUriString != uriString) {
-                mediumDao.delete(listOf(uriString))
-                mediumStateDao.delete(listOf(uriString))
+            databaseTransactionRunner.runInTransaction {
+                if (movedUriString != uriString) {
+                    mediumDao.delete(listOf(uriString))
+                    mediumStateDao.delete(listOf(uriString))
+                }
+
+                mediumDao.upsert(
+                    medium.copy(
+                        uriString = movedUriString,
+                        path = moved.path,
+                        parentPath = moved.parentPath,
+                        name = moved.fileName,
+                    ),
+                )
+
+                mediumStateDao.upsert(
+                    currentState.copy(
+                        uriString = movedUriString,
+                        isInRecycleBin = true,
+                        originalPath = currentState.originalPath ?: medium.path,
+                        originalParentPath = currentState.originalParentPath ?: medium.parentPath,
+                        originalFileName = currentState.originalFileName ?: medium.name,
+                    ),
+                )
+                restoreSubtitleCalibrations(calibrations, movedUriString)
+                playbackMarkRepository.updateMediaUri(
+                    oldMediaUri = uriString,
+                    newMediaUri = movedUriString,
+                )
+                favoriteRepository.updateLocalVideoTarget(
+                    oldLocalUri = uriString,
+                    newLocalUri = movedUriString,
+                    newLocalPath = moved.path,
+                    newTitle = moved.fileName,
+                    newMediaStoreId = medium.mediaStoreId,
+                )
+                playlistRepository.updateLocalVideoTarget(
+                    oldLocalUri = uriString,
+                    newLocalUri = movedUriString,
+                    newLocalPath = moved.path,
+                    newTitle = moved.fileName,
+                )
             }
-
-            mediumDao.upsert(
-                medium.copy(
-                    uriString = movedUriString,
-                    path = moved.path,
-                    parentPath = moved.parentPath,
-                    name = moved.fileName,
-                ),
-            )
-
-            mediumStateDao.upsert(
-                currentState.copy(
-                    uriString = movedUriString,
-                    isInRecycleBin = true,
-                    originalPath = currentState.originalPath ?: medium.path,
-                    originalParentPath = currentState.originalParentPath ?: medium.parentPath,
-                    originalFileName = currentState.originalFileName ?: medium.name,
-                ),
-            )
-            restoreSubtitleCalibrations(calibrations, movedUriString)
-            playbackMarkRepository.updateMediaUri(
-                oldMediaUri = uriString,
-                newMediaUri = movedUriString,
-            )
-            favoriteRepository.updateLocalVideoTarget(
-                oldLocalUri = uriString,
-                newLocalUri = movedUriString,
-                newLocalPath = moved.path,
-                newTitle = moved.fileName,
-                newMediaStoreId = medium.mediaStoreId,
-            )
-            playlistRepository.updateLocalVideoTarget(
-                oldLocalUri = uriString,
-                newLocalUri = movedUriString,
-                newLocalPath = moved.path,
-                newTitle = moved.fileName,
-            )
             movedPaths += StoragePath.of(moved.path.canonicalPathOrSelf())
             movedUris += movedUriString
         }
@@ -476,47 +525,49 @@ class LocalMediaRepository @Inject constructor(
             ) ?: return@forEach
             val restoredUriString = restored.uri.toString()
 
-            if (restoredUriString != uriString) {
-                mediumDao.delete(listOf(uriString))
-                mediumStateDao.delete(listOf(uriString))
+            databaseTransactionRunner.runInTransaction {
+                if (restoredUriString != uriString) {
+                    mediumDao.delete(listOf(uriString))
+                    mediumStateDao.delete(listOf(uriString))
+                }
+
+                mediumDao.upsert(
+                    medium.copy(
+                        uriString = restoredUriString,
+                        path = restored.path,
+                        parentPath = restored.parentPath,
+                        name = restored.fileName,
+                    ),
+                )
+
+                mediumStateDao.upsert(
+                    currentState.copy(
+                        uriString = restoredUriString,
+                        isInRecycleBin = false,
+                        originalPath = null,
+                        originalParentPath = null,
+                        originalFileName = null,
+                    ),
+                )
+                restoreSubtitleCalibrations(calibrations, restoredUriString)
+                playbackMarkRepository.updateMediaUri(
+                    oldMediaUri = uriString,
+                    newMediaUri = restoredUriString,
+                )
+                favoriteRepository.updateLocalVideoTarget(
+                    oldLocalUri = uriString,
+                    newLocalUri = restoredUriString,
+                    newLocalPath = restored.path,
+                    newTitle = restored.fileName,
+                    newMediaStoreId = medium.mediaStoreId,
+                )
+                playlistRepository.updateLocalVideoTarget(
+                    oldLocalUri = uriString,
+                    newLocalUri = restoredUriString,
+                    newLocalPath = restored.path,
+                    newTitle = restored.fileName,
+                )
             }
-
-            mediumDao.upsert(
-                medium.copy(
-                    uriString = restoredUriString,
-                    path = restored.path,
-                    parentPath = restored.parentPath,
-                    name = restored.fileName,
-                ),
-            )
-
-            mediumStateDao.upsert(
-                currentState.copy(
-                    uriString = restoredUriString,
-                    isInRecycleBin = false,
-                    originalPath = null,
-                    originalParentPath = null,
-                    originalFileName = null,
-                ),
-            )
-            restoreSubtitleCalibrations(calibrations, restoredUriString)
-            playbackMarkRepository.updateMediaUri(
-                oldMediaUri = uriString,
-                newMediaUri = restoredUriString,
-            )
-            favoriteRepository.updateLocalVideoTarget(
-                oldLocalUri = uriString,
-                newLocalUri = restoredUriString,
-                newLocalPath = restored.path,
-                newTitle = restored.fileName,
-                newMediaStoreId = medium.mediaStoreId,
-            )
-            playlistRepository.updateLocalVideoTarget(
-                oldLocalUri = uriString,
-                newLocalUri = restoredUriString,
-                newLocalPath = restored.path,
-                newTitle = restored.fileName,
-            )
             restoredPaths += StoragePath.of(restored.path.canonicalPathOrSelf())
             restoredUris += restoredUriString
         }
@@ -535,56 +586,60 @@ class LocalMediaRepository @Inject constructor(
         val calibrations = subtitleCalibrationDao.getByMediaUri(uriString)
         val movedUriString = moved.uri.toString()
 
-        if (movedUriString != uriString) {
-            mediumDao.delete(listOf(uriString))
-            mediumStateDao.delete(listOf(uriString))
-        }
+        databaseTransactionRunner.runInTransaction {
+            if (movedUriString != uriString) {
+                mediumDao.delete(listOf(uriString))
+                mediumStateDao.delete(listOf(uriString))
+            }
 
-        mediumDao.upsert(
-            medium.copy(
-                uriString = movedUriString,
-                path = moved.path,
-                parentPath = moved.parentPath,
-                name = moved.fileName,
-            ),
-        )
+            mediumDao.upsert(
+                medium.copy(
+                    uriString = movedUriString,
+                    path = moved.path,
+                    parentPath = moved.parentPath,
+                    name = moved.fileName,
+                ),
+            )
 
-        currentState?.let { state ->
-            mediumStateDao.upsert(state.copy(uriString = movedUriString))
-            restoreSubtitleCalibrations(calibrations, movedUriString)
+            currentState?.let { state ->
+                mediumStateDao.upsert(state.copy(uriString = movedUriString))
+                restoreSubtitleCalibrations(calibrations, movedUriString)
+            }
+            playbackMarkRepository.updateMediaUri(
+                oldMediaUri = uriString,
+                newMediaUri = movedUriString,
+            )
+            favoriteRepository.updateLocalVideoTarget(
+                oldLocalUri = uriString,
+                newLocalUri = movedUriString,
+                newLocalPath = moved.path,
+                newTitle = moved.fileName,
+                newMediaStoreId = medium.mediaStoreId,
+            )
+            playlistRepository.updateLocalVideoTarget(
+                oldLocalUri = uriString,
+                newLocalUri = movedUriString,
+                newLocalPath = moved.path,
+                newTitle = moved.fileName,
+            )
         }
-        playbackMarkRepository.updateMediaUri(
-            oldMediaUri = uriString,
-            newMediaUri = movedUriString,
-        )
-        favoriteRepository.updateLocalVideoTarget(
-            oldLocalUri = uriString,
-            newLocalUri = movedUriString,
-            newLocalPath = moved.path,
-            newTitle = moved.fileName,
-            newMediaStoreId = medium.mediaStoreId,
-        )
-        playlistRepository.updateLocalVideoTarget(
-            oldLocalUri = uriString,
-            newLocalUri = movedUriString,
-            newLocalPath = moved.path,
-            newTitle = moved.fileName,
-        )
     }
 
     private suspend fun findMediumWithInfo(uri: String): MediumWithInfo? {
         mediumDao.getWithInfo(uri)?.let { return it }
         val path = uri.toPathOrNull() ?: return null
         val canonicalPath = path.canonicalPathOrSelf()
-        return mediumDao.getByPath(canonicalPath)?.let { medium ->
-            mediumDao.getWithInfo(medium.uriString)
+        return mediumDao.getUriByPath(canonicalPath)?.let { canonicalUri ->
+            mediumDao.getWithInfo(canonicalUri)
         }
     }
 
     private suspend fun resolveCanonicalMediaUri(uri: String): String {
         if (uri.isRemotePlaybackStateKey()) return uri
-        val medium = findMediumWithInfo(uri) ?: return uri
-        return medium.mediumEntity.uriString
+        mediumDao.getUri(uri)?.let { return it }
+        val path = uri.toPathOrNull() ?: return uri
+        val canonicalPath = path.canonicalPathOrSelf()
+        return mediumDao.getUriByPath(canonicalPath) ?: uri
     }
 
     private fun String.toPathOrNull(): String? {
@@ -596,8 +651,6 @@ class LocalMediaRepository @Inject constructor(
         } ?: return null
         return File(rawPath).path
     }
-
-    private fun MediumWithInfo.isMarkedInRecycleBin(): Boolean = mediumStateEntity?.isInRecycleBin == true
 
     companion object {
         private const val TAG = "LocalMediaRepository"

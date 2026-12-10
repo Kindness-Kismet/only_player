@@ -8,7 +8,6 @@ import androidx.room.PrimaryKey
 @Entity(
     tableName = "media",
     indices = [
-        Index(value = ["uri"], unique = true),
         Index(value = ["path"]),
         Index(value = ["parent_path"]),
     ],
@@ -17,9 +16,9 @@ data class MediumEntity(
     @PrimaryKey
     @ColumnInfo(name = "uri")
     val uriString: String,
-    @ColumnInfo(name = "path") val path: String,
+    @ColumnInfo(name = "path", collate = ColumnInfo.NOCASE) val path: String,
     @ColumnInfo(name = "filename") val name: String,
-    @ColumnInfo(name = "parent_path") val parentPath: String,
+    @ColumnInfo(name = "parent_path", collate = ColumnInfo.NOCASE) val parentPath: String,
     @ColumnInfo(name = "last_modified") val modified: Long,
     @ColumnInfo(name = "size") val size: Long,
     @ColumnInfo(name = "width") val width: Int,

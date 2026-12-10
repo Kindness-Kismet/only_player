@@ -272,11 +272,17 @@ private fun ThumbnailView(
                 .fillMaxSize(0.5f),
         )
 
-        AsyncImage(
-            model = ImageRequest.Builder(context)
-                .data(mediaItem.mediaMetadata.artworkData ?: mediaItem.mediaMetadata.artworkUri)
+        val thumbnailData = mediaItem.mediaMetadata.artworkData
+            ?: mediaItem.localConfiguration?.uri
+            ?: mediaItem.mediaMetadata.artworkUri
+        val thumbnailRequest = remember(context, mediaItem.mediaId, thumbnailData) {
+            ImageRequest.Builder(context)
+                .data(thumbnailData)
                 .crossfade(true)
-                .build(),
+                .build()
+        }
+        AsyncImage(
+            model = thumbnailRequest,
             contentDescription = null,
             alignment = Alignment.Center,
             contentScale = ContentScale.Crop,

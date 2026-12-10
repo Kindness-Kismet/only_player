@@ -125,25 +125,32 @@ class LocalFavoriteRepository @Inject constructor(
         newPath: String,
     ) {
         val oldStoragePath = StoragePath.of(oldPath.canonicalPathOrSelf())
-        val targets = dao.getByTargetType(FavoriteTargetType.LOCAL_FOLDER.name)
-            .filter { entity ->
-                val localPath = entity.localPath ?: entity.targetKey.removePrefix(LOCAL_FOLDER_TARGET_PREFIX)
-                StoragePath.of(localPath.canonicalPathOrSelf()).isInside(oldStoragePath)
-            }
-        targets.forEach { current ->
+        val oldPrefixLength = oldStoragePath.value.length
+        val canonicalNewPath = newPath.canonicalPathOrSelf()
+        val now = System.currentTimeMillis()
+        dao.getByTargetType(FavoriteTargetType.LOCAL_FOLDER.name).forEach { current ->
             val currentPath = current.localPath ?: current.targetKey.removePrefix(LOCAL_FOLDER_TARGET_PREFIX)
-            val updatedPath = currentPath.replacePathPrefix(
-                oldPath = oldPath,
+            val canonicalPath = StoragePath.of(currentPath.canonicalPathOrSelf())
+            if (!canonicalPath.isInside(oldStoragePath)) return@forEach
+
+            val updatedPath = replacePathPrefix(
+                canonicalPath = canonicalPath,
+                oldPrefixLength = oldPrefixLength,
                 newPath = newPath,
+            )
+            val canonicalUpdatedPath = replacePathPrefix(
+                canonicalPath = canonicalPath,
+                oldPrefixLength = oldPrefixLength,
+                newPath = canonicalNewPath,
             )
             updateOrDeleteDuplicate(
                 current = current,
                 updated = current.copy(
-                    targetKey = LOCAL_FOLDER_TARGET_PREFIX + updatedPath.canonicalPathOrSelf(),
+                    targetKey = LOCAL_FOLDER_TARGET_PREFIX + canonicalUpdatedPath,
                     title = File(updatedPath).name,
                     subtitle = updatedPath,
                     localPath = updatedPath,
-                    updatedAt = System.currentTimeMillis(),
+                    updatedAt = now,
                 ),
             )
         }
@@ -198,13 +205,12 @@ class LocalFavoriteRepository @Inject constructor(
         return "local:video:$targetToken"
     }
 
-    private fun String.replacePathPrefix(
-        oldPath: String,
+    private fun replacePathPrefix(
+        canonicalPath: StoragePath,
+        oldPrefixLength: Int,
         newPath: String,
     ): String {
         // 大小写归一不改变长度，按前缀长度截取即可保留原路径的真实写法
-        val canonicalPath = StoragePath.of(canonicalPathOrSelf())
-        val oldPrefixLength = StoragePath.of(oldPath.canonicalPathOrSelf()).value.length
         val relativePath = canonicalPath.value.drop(oldPrefixLength).trimStart(StoragePath.SEPARATOR)
         if (relativePath.isBlank()) return newPath
         return File(newPath, relativePath).path

@@ -58,6 +58,8 @@ import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.withFfmpegSubtitles
 import io.github.anilbeesetti.nextlib.media3ext.renderer.subtitleDelayMilliseconds
 import io.github.anilbeesetti.nextlib.media3ext.renderer.subtitleSpeed
 import java.io.InputStream
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -77,8 +79,8 @@ import one.only.player.core.common.DispatcherType
 import one.only.player.core.common.Logger
 import one.only.player.core.common.audio.DolbyAudioCapabilities
 import one.only.player.core.common.di.ApplicationScope
-import one.only.player.core.common.extensions.deleteFiles
 import one.only.player.core.common.extensions.subtitleCacheDir
+import one.only.player.core.common.extensions.subtitleCacheLock
 import one.only.player.core.data.remote.FtpClient
 import one.only.player.core.data.remote.SmbClient
 import one.only.player.core.data.remote.WebDavClient
@@ -131,6 +133,7 @@ import one.only.player.feature.player.service.artwork.PlaybackArtworkLoader
 import one.only.player.feature.player.service.audio.AudioEffectsCoordinator
 import one.only.player.feature.player.service.audio.toAudioEqualizerSettings
 import one.only.player.feature.player.service.audio.toPlaybackAudioAttributes
+import one.only.player.feature.player.service.decoder.DirectVideoRenderer
 import one.only.player.feature.player.service.decoder.DolbyPreferringMediaCodecSelector
 import one.only.player.feature.player.service.decoder.NormalizingRenderersFactory
 import one.only.player.feature.player.service.decoder.extensionRendererMode
@@ -171,6 +174,10 @@ class PlayerService : MediaSessionService() {
 
         // 拖动预览只求快：落到最近关键帧，避免逐帧解码追不上手指
         private val PREVIEW_SEEK_PARAMETERS = SeekParameters.CLOSEST_SYNC
+
+        // 追踪活跃服务实例数与代次，避免旧服务退出时误删新会话刚转码的共享字幕。
+        private val activeServiceInstanceCount = AtomicInteger(0)
+        private val sessionGeneration = AtomicLong(0L)
     }
 
     @Inject
@@ -248,6 +255,7 @@ class PlayerService : MediaSessionService() {
     private val customCommands = CustomCommands.asSessionCommands()
 
     private var isMediaItemReady = false
+    private var lastReadyRecordedMediaId: String? = null
 
     private val audioEffectsCoordinator = AudioEffectsCoordinator()
     private val videoEffectsCoordinator = VideoEffectsCoordinator(
@@ -378,6 +386,7 @@ class PlayerService : MediaSessionService() {
             }
             preciseSeekCoordinator.resetForMediaItem(mediaItem?.mediaId)
             isMediaItemReady = false
+            lastReadyRecordedMediaId = null
             externalSubtitleLoadJob?.cancel()
             isPendingExternalSubAutoSelect = false
             appliedSubtitleCalibrationKey = null
@@ -386,6 +395,7 @@ class PlayerService : MediaSessionService() {
             pendingRememberedSubtitleSelection = null
             if (pendingExternalSubtitleSelection?.mediaId != mediaItem?.mediaId) pendingExternalSubtitleSelection = null
             if (mediaItem != null) {
+                artworkLoader.loadForItem(mediaItem)
                 serviceScope.launch {
                     val playbackStateUri = playbackStateCoordinator.resolvePlaybackStateUri(mediaItem)
                     mediaRepository.updateMediumLastPlayedTime(
@@ -645,14 +655,11 @@ class PlayerService : MediaSessionService() {
             if (playbackState == Player.STATE_READY) {
                 val player = mediaSession?.player ?: return
                 val currentMediaItem = player.currentMediaItem ?: return
-                serviceScope.launch {
-                    val playbackStateUri = playbackStateCoordinator.resolvePlaybackStateUri(currentMediaItem)
-                    mediaRepository.updateMediumLastPlayedTime(
-                        uri = playbackStateUri,
-                        lastPlayedTime = System.currentTimeMillis(),
-                    )
+                // 同一视频在 seek/缓冲恢复后重复进入 STATE_READY 时不重复写库，避免反复失效媒体库 Flow。
+                if (lastReadyRecordedMediaId != currentMediaItem.mediaId) {
+                    lastReadyRecordedMediaId = currentMediaItem.mediaId
+                    folderPlaybackAnchorUpdater.update(currentMediaItem)
                 }
-                folderPlaybackAnchorUpdater.update(currentMediaItem)
             }
         }
 
@@ -742,6 +749,8 @@ class PlayerService : MediaSessionService() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             super.onIsPlayingChanged(isPlaying)
             mediaSession?.run {
+                // 缓冲抖动引起的短暂 isPlaying 翻转不必写库，减少播放期间媒体库 Flow 刷新。
+                if (!isPlaying && player.playbackState == Player.STATE_BUFFERING) return@run
                 serviceScope.launch {
                     val currentMediaItem = player.currentMediaItem ?: return@launch
                     val playbackStateUri = playbackStateCoordinator.resolvePlaybackStateUri(currentMediaItem)
@@ -1399,7 +1408,8 @@ class PlayerService : MediaSessionService() {
             val updatedMediaItems = preciseSeekCoordinator.prepareCachedMediaItems(
                 updatedMediaItemsWithMetadata(mediaItems),
             )
-            artworkLoader.loadInBackground(updatedMediaItems)
+            val initialItem = updatedMediaItems.getOrNull(startIndex.coerceAtLeast(0)) ?: updatedMediaItems.firstOrNull()
+            artworkLoader.loadForItem(initialItem)
             return@future MediaSession.MediaItemsWithStartPosition(updatedMediaItems, startIndex, startPositionMs)
         }
 
@@ -1411,7 +1421,6 @@ class PlayerService : MediaSessionService() {
             val updatedMediaItems = preciseSeekCoordinator.prepareCachedMediaItems(
                 updatedMediaItemsWithMetadata(mediaItems, shouldPreparePlayback = false),
             )
-            artworkLoader.loadInBackground(updatedMediaItems)
             return@future updatedMediaItems.toMutableList()
         }
 
@@ -1575,6 +1584,15 @@ class PlayerService : MediaSessionService() {
 
                 CustomCommands.GET_VIDEO_FORMAT -> {
                     val format = videoEffectsCoordinator.currentFormat
+                    val directVideoRenderer = (mediaSession?.player as? ExoPlayer)?.activeDirectVideoRenderer()
+                    val isDirectVideoOutput = directVideoRenderer != null
+                    val colorTransfer = resolveVideoColorTransfer(
+                        inputColorTransfer = format?.colorInfo?.colorTransfer ?: C.INDEX_UNSET,
+                        outputColorTransfer = directVideoRenderer?.outputColorTransfer ?: C.INDEX_UNSET,
+                    )
+                    val isHdr = videoEffectsCoordinator.isCurrentHdr ||
+                        colorTransfer == C.COLOR_TRANSFER_ST2084 ||
+                        colorTransfer == C.COLOR_TRANSFER_HLG
                     return@future SessionResult(
                         SessionResult.RESULT_SUCCESS,
                         Bundle().apply {
@@ -1582,10 +1600,11 @@ class PlayerService : MediaSessionService() {
                             putString(CustomCommands.VIDEO_DECODER_NAME_KEY, videoEffectsCoordinator.currentDecoderName)
                             putInt(CustomCommands.VIDEO_WIDTH_KEY, format?.width ?: 0)
                             putInt(CustomCommands.VIDEO_HEIGHT_KEY, format?.height ?: 0)
-                            putInt(CustomCommands.VIDEO_COLOR_TRANSFER_KEY, format?.colorInfo?.colorTransfer ?: C.INDEX_UNSET)
+                            putInt(CustomCommands.VIDEO_COLOR_TRANSFER_KEY, colorTransfer)
                             putInt(CustomCommands.VIDEO_COLOR_STANDARD_KEY, format?.colorInfo?.colorSpace ?: C.INDEX_UNSET)
                             putInt(CustomCommands.VIDEO_COLOR_RANGE_KEY, format?.colorInfo?.colorRange ?: C.INDEX_UNSET)
-                            putBoolean(CustomCommands.IS_VIDEO_HDR_KEY, videoEffectsCoordinator.isCurrentHdr)
+                            putBoolean(CustomCommands.IS_VIDEO_HDR_KEY, isHdr)
+                            putBoolean(CustomCommands.IS_DIRECT_VIDEO_OUTPUT_KEY, isDirectVideoOutput)
                             putBoolean(CustomCommands.IS_VIDEO_EFFECTS_AVAILABLE_KEY, videoEffectsCoordinator.isAvailable())
                             putBoolean(CustomCommands.IS_VIDEO_EFFECTS_ACTIVE_KEY, videoEffectsCoordinator.isEffectActive)
                         },
@@ -1704,12 +1723,14 @@ class PlayerService : MediaSessionService() {
         val shouldEnableDecoderFallback = decoderPriority.shouldEnableDecoderFallback()
         val shouldUseAudioExtensionFallback = decoderPriority.shouldUseAudioExtensionFallback()
         val preferences = playerPreferences
-        val spatializer = DolbyAudioCapabilities.spatializerStatus(applicationContext)
-        val oemDolby = DolbyAudioCapabilities.oemDolbyProcessing(applicationContext)
-        Logger.info(
-            TAG,
-            "Create player decoder=${decoderPriority.logName()} policy=$decoderPriority extensionRendererMode=$extensionRendererMode decoderFallback=$shouldEnableDecoderFallback audioExtensionFallback=$shouldUseAudioExtensionFallback spatial=${preferences.isSpatialAudioEnabled} spatializer(supported=${spatializer.isSupported}, available=${spatializer.isAvailable}, enabled=${spatializer.isEnabled}) oemDolby(present=${oemDolby.isPresent}, implementer=${oemDolby.implementer}, effect=${oemDolby.effectName})",
-        )
+        serviceScope.launch(ioDispatcher) {
+            val spatializer = DolbyAudioCapabilities.spatializerStatus(applicationContext)
+            val oemDolby = DolbyAudioCapabilities.oemDolbyProcessing(applicationContext)
+            Logger.info(
+                TAG,
+                "Create player decoder=${decoderPriority.logName()} policy=$decoderPriority extensionRendererMode=$extensionRendererMode decoderFallback=$shouldEnableDecoderFallback audioExtensionFallback=$shouldUseAudioExtensionFallback spatial=${preferences.isSpatialAudioEnabled} spatializer(supported=${spatializer.isSupported}, available=${spatializer.isAvailable}, enabled=${spatializer.isEnabled}) oemDolby(present=${oemDolby.isPresent}, implementer=${oemDolby.implementer}, effect=${oemDolby.effectName})",
+            )
+        }
         val renderersFactory = NormalizingRenderersFactory(
             context = applicationContext,
             audioProcessors = audioEffectsCoordinator.createAudioProcessors(preferences),
@@ -1757,6 +1778,8 @@ class PlayerService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        activeServiceInstanceCount.incrementAndGet()
+        sessionGeneration.incrementAndGet()
         serviceScope.launch {
             preferencesRepository.playerPreferences
                 .distinctUntilChanged { old, new -> old.decoderPriority == new.decoderPriority }
@@ -1894,8 +1917,25 @@ class PlayerService : MediaSessionService() {
             release()
             mediaSession = null
         }
-        applicationScope.launch(ioDispatcher) { smbPlaybackSessions.close() }
-        subtitleCacheDir.deleteFiles()
+        val remainingInstances = activeServiceInstanceCount.decrementAndGet().coerceAtLeast(0)
+        val destroyGeneration = sessionGeneration.get()
+        val destroyStartedAtMs = System.currentTimeMillis()
+        applicationScope.launch(ioDispatcher) {
+            smbPlaybackSessions.close()
+            if (remainingInstances != 0) return@launch
+            // 逐文件复核会话代次与修改时间，避免新会话刚写入的共享字幕被旧清理误删。
+            val files = subtitleCacheDir.listFiles() ?: return@launch
+            for (file in files) {
+                synchronized(subtitleCacheLock) {
+                    if (activeServiceInstanceCount.get() != 0 || sessionGeneration.get() != destroyGeneration) {
+                        return@launch
+                    }
+                    if (file.lastModified() <= destroyStartedAtMs) {
+                        runCatching { file.delete() }
+                    }
+                }
+            }
+        }
         mediaParserRetried.clear()
         softwareDecoderRetried.clear()
         serviceScope.cancel()
@@ -2228,6 +2268,28 @@ private fun readFully(stream: InputStream, buffer: ByteArray): Boolean {
         pos += read
     }
     return true
+}
+
+@OptIn(UnstableApi::class)
+private fun ExoPlayer.activeDirectVideoRenderer(): DirectVideoRenderer? = (0 until rendererCount)
+    .asSequence()
+    .map(::getRenderer)
+    .filterIsInstance<DirectVideoRenderer>()
+    .firstOrNull(DirectVideoRenderer::isDirectOutputActive)
+
+private fun resolveVideoColorTransfer(
+    inputColorTransfer: Int,
+    outputColorTransfer: Int,
+): Int {
+    val validOutput = outputColorTransfer.takeIf { it > 0 }
+    val validInput = inputColorTransfer.takeIf { it > 0 }
+    if (validOutput == C.COLOR_TRANSFER_ST2084 || validOutput == C.COLOR_TRANSFER_HLG) {
+        return validOutput
+    }
+    if (validInput != null && validInput != C.COLOR_TRANSFER_SDR) {
+        return validInput
+    }
+    return validOutput ?: validInput ?: C.INDEX_UNSET
 }
 
 @get:UnstableApi

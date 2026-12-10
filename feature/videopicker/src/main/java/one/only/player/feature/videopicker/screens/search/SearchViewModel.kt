@@ -8,12 +8,10 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import javax.inject.Inject
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import one.only.player.core.common.extensions.canonicalPathOrSelf
@@ -116,14 +114,10 @@ class SearchViewModel @Inject constructor(
         }
     }
 
-    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+    @OptIn(FlowPreview::class)
     private fun collectSearchResults() {
         viewModelScope.launch {
-            searchQuery
-                .debounce(SEARCH_DEBOUNCE_MS)
-                .flatMapLatest { query ->
-                    searchMediaUseCase(query)
-                }
+            searchMediaUseCase(searchQuery.debounce(SEARCH_DEBOUNCE_MS))
                 .collect { results ->
                     uiStateInternal.update {
                         it.copy(

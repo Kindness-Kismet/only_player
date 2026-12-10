@@ -4,20 +4,19 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.database.ContentObserver
-import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
 import androidx.core.net.toUri
 import coil3.ImageLoader
+import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import kotlin.math.absoluteValue
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -57,10 +56,17 @@ import one.only.player.core.model.StoragePath
 
 private val EXCLUDED_DIRECTORY_NAMES = setOf(".globalTrash", "MIUI")
 private const val TARGETED_REFRESH_AUTOMATIC_SYNC_SUPPRESS_MILLIS = 8_000L
+private const val SQLITE_IN_CLAUSE_CHUNK_SIZE = 500
 
-private val MediaVideo.storagePath: StoragePath get() = StoragePath.of(data.canonicalPathOrSelf())
+// 同一同步轮次内缓存完整路径的 canonicalPath 结果，避免重复解析并保留文件级符号链接规范化。
+private class CanonicalStoragePathCache {
+    private val resolvedPathCache = HashMap<String, StoragePath>()
 
-private val MediumEntity.storagePath: StoragePath get() = StoragePath.of(path.canonicalPathOrSelf())
+    fun resolve(rawPath: String): StoragePath {
+        resolvedPathCache[rawPath]?.let { return it }
+        return StoragePath.of(rawPath.canonicalPathOrSelf()).also { resolvedPathCache[rawPath] = it }
+    }
+}
 
 private fun StoragePath.isInsideExcludedSystemDirectory(): Boolean = value.split(StoragePath.SEPARATOR).any { it in EXCLUDED_DIRECTORY_NAMES }
 
@@ -73,11 +79,16 @@ private data class AutomaticMediaSyncSettings(
     val scanFolderPaths: List<StoragePath>,
 )
 
+private data class RefreshScanSnapshot(
+    val mediaStoreVideos: List<MediaVideo>,
+    val additionalScanTargets: List<StoragePath>,
+)
+
 class LocalMediaSynchronizer @Inject constructor(
     private val mediumDao: MediumDao,
     private val mediumStateDao: MediumStateDao,
     private val directoryDao: DirectoryDao,
-    private val imageLoader: ImageLoader,
+    private val imageLoader: Lazy<ImageLoader>,
     private val appPreferencesDataSource: AppPreferencesDataSource,
     private val mediaInfoSynchronizer: MediaInfoSynchronizer,
     @ApplicationScope private val applicationScope: CoroutineScope,
@@ -86,11 +97,15 @@ class LocalMediaSynchronizer @Inject constructor(
 ) : MediaSynchronizer {
 
     private var mediaSyncingJob: Job? = null
+
+    @Volatile
     private var targetedRefreshSuppressUntilMillis: Long = 0L
     private var deferredAutomaticSyncJob: Job? = null
+    private var lastSyncedAutomaticSettings: AutomaticMediaSyncSettings? = null
     private val syncMutex = Mutex()
 
     override suspend fun refresh(path: String?): Boolean = withContext(dispatcher) {
+        mediaInfoSynchronizer.invalidateProbedCache()
         if (path != null) {
             suppressAutomaticSyncAfterTargetedRefresh()
         }
@@ -99,8 +114,12 @@ class LocalMediaSynchronizer @Inject constructor(
         val lockAcquiredMs: Long
         syncMutex.withLock {
             lockAcquiredMs = System.currentTimeMillis()
+            val pathCache = CanonicalStoragePathCache()
+            var preloadedMediaStoreVideos: List<MediaVideo>? = null
             val didScan = if (path != null) {
-                registerManualVideoPath(path)
+                if (File(path).exists()) {
+                    registerManualVideoPath(path)
+                }
                 mergePendingManualVideoPaths()
                 context.scanPaths(listOf(path))
             } else {
@@ -109,7 +128,9 @@ class LocalMediaSynchronizer @Inject constructor(
                 val pruneStartMs = System.currentTimeMillis()
                 pruneStaleManualVideoPaths()
                 val scanTargetsStartMs = System.currentTimeMillis()
-                val additionalScanTargets = buildRefreshScanTargets()
+                val scanSnapshot = buildRefreshScanTargets(pathCache)
+                preloadedMediaStoreVideos = scanSnapshot.mediaStoreVideos
+                val additionalScanTargets = scanSnapshot.additionalScanTargets
                 val registerStartMs = System.currentTimeMillis()
                 if (additionalScanTargets.isNotEmpty()) {
                     registerUnindexedPaths(additionalScanTargets)
@@ -128,7 +149,10 @@ class LocalMediaSynchronizer @Inject constructor(
             if (path != null) {
                 syncPathMedia(path)
             } else {
-                syncCurrentMedia()
+                syncCurrentMedia(
+                    preloadedMediaStoreVideos = preloadedMediaStoreVideos,
+                    pathCache = pathCache,
+                )
             }
             Logger.debug(
                 TAG,
@@ -166,13 +190,15 @@ class LocalMediaSynchronizer @Inject constructor(
     override suspend fun removeDeleted(uris: List<String>) = withContext(dispatcher) {
         val distinctUris = uris.distinct()
         if (distinctUris.isEmpty()) return@withContext
-        mediumDao.delete(distinctUris)
-        mediumStateDao.delete(distinctUris)
-        distinctUris.forEach { uri ->
-            runCatching {
-                imageLoader.diskCache?.remove(uri)
-            }.onFailure { throwable ->
-                Logger.error(TAG, "Failed to clear thumbnail cache for ${uri.toPrivateLogSummary()}", throwable)
+        deleteMediaAndStatesChunked(distinctUris)
+        val diskCache = imageLoader.get().diskCache
+        if (diskCache != null) {
+            distinctUris.forEach { uri ->
+                runCatching {
+                    diskCache.remove(uri)
+                }.onFailure { throwable ->
+                    Logger.error(TAG, "Failed to clear thumbnail cache for ${uri.toPrivateLogSummary()}", throwable)
+                }
             }
         }
     }
@@ -239,10 +265,14 @@ class LocalMediaSynchronizer @Inject constructor(
             emptyList()
         }
 
-        val survivingPaths = manualVideoPaths.filter { path ->
-            val isHidden = !preferences.shouldIgnoreNoMediaFiles && path.value.isInsideNoMediaDirectory()
+        val visiblePaths = if (preferences.shouldIgnoreNoMediaFiles) {
+            manualVideoPaths
+        } else {
+            manualVideoPaths.excludeNoMediaPaths()
+        }
+        val survivingPaths = visiblePaths.filter { path ->
             val isMissing = availableRoots.any { root -> path.isInside(root) } && !File(path.value).exists()
-            !isHidden && !isMissing
+            !isMissing
         }
         if (survivingPaths.size == manualVideoPaths.size) return
 
@@ -273,23 +303,30 @@ class LocalMediaSynchronizer @Inject constructor(
 
     private suspend fun syncAutomaticMediaSnapshot(settings: AutomaticMediaSyncSettings) = withContext(dispatcher) {
         syncMutex.withLock {
+            if (lastSyncedAutomaticSettings == settings) {
+                Logger.debug(TAG, "Skipped redundant automatic sync for already-synced settings")
+                return@withLock
+            }
             if (shouldSkipAutomaticSyncAfterTargetedRefresh()) {
                 Logger.info(TAG, "Skipped automatic sync after targeted refresh")
                 return@withLock
             }
 
+            val pathCache = CanonicalStoragePathCache()
             val media = mergeVisibleMedia(
                 mediaStoreVideos = getMediaVideo(selection = null, selectionArgs = null, sortOrder = null),
                 manuallyDiscoveredPaths = settings.manualVideoPaths,
                 shouldIgnoreNoMediaFiles = settings.shouldIgnoreNoMediaFiles,
                 scanFolderPaths = settings.scanFolderPaths,
+                pathCache = pathCache,
             )
             Logger.info(TAG, "Syncing ${media.size} media entries")
             if (shouldSkipEmptyMediaSnapshot(media)) return@withLock
 
-            updateDirectories(media)
-            updateMedia(media)
+            updateDirectories(media, pathCache)
+            updateMedia(media, pathCache)
             scheduleMediaInfoSync()
+            lastSyncedAutomaticSettings = settings
         }
     }
 
@@ -344,13 +381,26 @@ class LocalMediaSynchronizer @Inject constructor(
                 syncCurrentMedia()
                 return@withLock
             }
-            mediaStoreIds.filterNotNull().distinct().forEach { syncMediaStoreItem(it) }
+
+            val distinctIds = mediaStoreIds.filterNotNull().distinct()
+            var needsDirectoryPrune = false
+            val pathCache = CanonicalStoragePathCache()
+            for (mediaStoreId in distinctIds) {
+                if (syncMediaStoreItem(mediaStoreId, pathCache)) {
+                    needsDirectoryPrune = true
+                }
+            }
+            if (needsDirectoryPrune) {
+                pruneEmptyDirectories()
+            }
         }
     }
 
     override fun stopSync() {
         mediaSyncingJob?.cancel()
         mediaSyncingJob = null
+        deferredAutomaticSyncJob?.cancel()
+        deferredAutomaticSyncJob = null
         Logger.info(TAG, "Stopped media sync")
     }
 
@@ -393,14 +443,23 @@ class LocalMediaSynchronizer @Inject constructor(
         }
     }
 
-    private suspend fun syncCurrentMedia() {
+    private suspend fun syncCurrentMedia(
+        preloadedMediaStoreVideos: List<MediaVideo>? = null,
+        pathCache: CanonicalStoragePathCache = CanonicalStoragePathCache(),
+    ) {
         val startTime = System.currentTimeMillis()
         val preferences = appPreferencesDataSource.preferences.first()
-        val media = mergeVisibleMedia(
-            mediaStoreVideos = getMediaVideo(selection = null, selectionArgs = null, sortOrder = null),
-            manuallyDiscoveredPaths = preferences.manualVideoPaths.toSet(),
+        val settings = AutomaticMediaSyncSettings(
+            manualVideoPaths = preferences.manualVideoPaths.toSet(),
             shouldIgnoreNoMediaFiles = preferences.shouldIgnoreNoMediaFiles,
             scanFolderPaths = preferences.scanFolders,
+        )
+        val media = mergeVisibleMedia(
+            mediaStoreVideos = preloadedMediaStoreVideos ?: getMediaVideo(selection = null, selectionArgs = null, sortOrder = null),
+            manuallyDiscoveredPaths = settings.manualVideoPaths,
+            shouldIgnoreNoMediaFiles = settings.shouldIgnoreNoMediaFiles,
+            scanFolderPaths = settings.scanFolderPaths,
+            pathCache = pathCache,
         )
         Logger.info(TAG, "refresh syncing ${media.size} media entries")
         if (shouldSkipEmptyMediaSnapshot(media)) {
@@ -408,13 +467,14 @@ class LocalMediaSynchronizer @Inject constructor(
             return
         }
 
-        updateDirectories(media)
-        updateMedia(media)
+        updateDirectories(media, pathCache)
+        updateMedia(media, pathCache)
         scheduleMediaInfoSync()
+        lastSyncedAutomaticSettings = settings
         Logger.debug(TAG, "syncCurrentMedia elapsed=${System.currentTimeMillis() - startTime}ms")
     }
 
-    private suspend fun syncPathMedia(path: String) = withContext(Dispatchers.Default) {
+    private suspend fun syncPathMedia(path: String) = withContext(dispatcher) {
         val startTime = System.currentTimeMillis()
         val canonicalPath = path.canonicalPathOrSelf()
         val targetFile = File(canonicalPath)
@@ -432,7 +492,7 @@ class LocalMediaSynchronizer @Inject constructor(
 
         val preferences = appPreferencesDataSource.preferences.first()
         if (!preferences.isPathInsideScanFolders(StoragePath.of(canonicalPath))) {
-            val didDelete = deletePathMedia(canonicalPath)
+            val didDelete = existingByPathBeforeScan?.let { deleteMedium(it) } ?: false
             Logger.debug(
                 TAG,
                 "syncPathMedia path=${canonicalPath.toPrivateLogSummary()} outsideScanFolders deleted=$didDelete elapsed=${System.currentTimeMillis() - startTime}ms",
@@ -442,7 +502,7 @@ class LocalMediaSynchronizer @Inject constructor(
 
         val mediaVideo = findPathMediaVideo(canonicalPath)
         if (mediaVideo == null) {
-            val didDelete = deletePathMedia(canonicalPath)
+            val didDelete = existingByPathBeforeScan?.let { deleteMedium(it) } ?: false
             Logger.debug(
                 TAG,
                 "syncPathMedia path=${canonicalPath.toPrivateLogSummary()} missing deleted=$didDelete elapsed=${System.currentTimeMillis() - startTime}ms",
@@ -450,17 +510,23 @@ class LocalMediaSynchronizer @Inject constructor(
             return@withContext
         }
 
-        val existingByUri = mediumDao.get(mediaVideo.uri.toString())
-        val existingByPath = mediumDao.getByPath(canonicalPath)
-        if (existingByPath != null && existingByPath.uriString != mediaVideo.uri.toString()) {
-            mediumDao.delete(listOf(existingByPath.uriString))
-            mediumStateDao.delete(listOf(existingByPath.uriString))
+        val mediaUriString = mediaVideo.uri.toString()
+        val existingByUri = if (existingByPathBeforeScan?.uriString == mediaUriString) {
+            existingByPathBeforeScan
+        } else {
+            mediumDao.get(mediaUriString)
+        }
+        if (existingByPathBeforeScan != null && existingByPathBeforeScan.uriString != mediaUriString) {
+            mediumDao.delete(listOf(existingByPathBeforeScan.uriString))
+            mediumStateDao.delete(listOf(existingByPathBeforeScan.uriString))
         }
 
-        directoryDao.upsertAll(buildDirectoryEntities(listOf(mediaVideo)))
+        upsertChangedDirectories(buildDirectoryEntities(listOf(mediaVideo)))
         val mediumEntity = buildMediumEntity(mediaVideo, existingByUri)
         if (mediumEntity != null) {
-            mediumDao.upsert(mediumEntity)
+            if (mediumEntity != existingByUri) {
+                mediumDao.upsert(mediumEntity)
+            }
             if (mediumEntity.duration <= 0 || mediumEntity.width <= 0 || mediumEntity.height <= 0) {
                 mediaInfoSynchronizer.sync(mediumEntity.uriString.toUri())
             }
@@ -472,6 +538,7 @@ class LocalMediaSynchronizer @Inject constructor(
         directory: File,
         startTime: Long,
     ) {
+        val pathCache = CanonicalStoragePathCache()
         val directoryPath = directory.path
         val directoryPrefix = directoryPath.trimEnd(File.separatorChar) + File.separator
         val mediaStoreVideos = getMediaVideo(
@@ -480,10 +547,11 @@ class LocalMediaSynchronizer @Inject constructor(
             sortOrder = null,
         )
         val preferences = appPreferencesDataSource.preferences.first()
-        val indexedPaths = mediaStoreVideos.map(MediaVideo::storagePath).toSet()
+        val indexedPaths = mediaStoreVideos.mapTo(HashSet(mediaStoreVideos.size)) { pathCache.resolve(it.data) }
         val unindexedPaths = if (hasManageExternalStorageAccess()) {
-            directory.collectVisibleUnindexedVideoPaths(indexedPaths)
-                .filter { path -> preferences.isPathInsideScanFolders(path) }
+            val collected = ArrayList<StoragePath>()
+            directory.collectVisibleUnindexedVideoPathsInto(indexedPaths, pathCache, collected)
+            collected.filter { path -> preferences.isPathInsideScanFolders(path) }
         } else {
             emptyList()
         }
@@ -497,32 +565,46 @@ class LocalMediaSynchronizer @Inject constructor(
             .map { it.toBasicMediaVideo() }
             .toList()
         val media = (mediaStoreVideos + manualVideos)
-            .distinctBy(MediaVideo::storagePath)
-            .filter { mediaVideo -> preferences.isPathInsideScanFolders(mediaVideo.storagePath) }
+            .distinctBy { pathCache.resolve(it.data) }
+            .filter { mediaVideo -> preferences.isPathInsideScanFolders(pathCache.resolve(mediaVideo.data)) }
 
-        val existingMedia = mediumDao.getAll().first()
+        val existingMedia = mediumDao.getAllOnce()
         val existingMediaByUri = existingMedia.associateBy(MediumEntity::uriString)
-        val mediaPaths = media.map(MediaVideo::storagePath).toSet()
+        val mediaPaths = media.mapTo(HashSet(media.size)) { pathCache.resolve(it.data) }
         val directoryStoragePath = StoragePath.of(directoryPath)
-        val removableUris = existingMedia
-            .filter { medium -> medium.storagePath.isInside(directoryStoragePath) }
-            .filter { medium -> medium.storagePath !in mediaPaths }
-            .filterNot { medium -> mediumStateDao.get(medium.uriString)?.isInRecycleBin == true }
-            .map(MediumEntity::uriString)
-
-        if (removableUris.isNotEmpty()) {
-            mediumDao.delete(removableUris)
-            mediumStateDao.delete(removableUris)
+        val candidateRemovable = existingMedia.filter { medium ->
+            val mediumStoragePath = pathCache.resolve(medium.path)
+            mediumStoragePath.isInside(directoryStoragePath) && mediumStoragePath !in mediaPaths
+        }
+        val removableUris = if (candidateRemovable.isEmpty()) {
+            emptyList()
+        } else {
+            val candidateUris = candidateRemovable.map(MediumEntity::uriString)
+            val recycleBinUris = getStatesByUriChunked(candidateUris)
+                .values
+                .filter(MediumStateEntity::isInRecycleBin)
+                .mapTo(HashSet()) { it.uriString }
+            candidateUris.filterNot { it in recycleBinUris }
         }
 
-        directoryDao.upsertAll(buildDirectoryEntities(media))
+        if (removableUris.isNotEmpty()) {
+            deleteMediaAndStatesChunked(removableUris)
+        }
+
+        upsertChangedDirectories(buildDirectoryEntities(media, pathCache))
         val mediumEntities = media.mapNotNull { mediaVideo ->
             buildMediumEntity(
                 mediaVideo = mediaVideo,
                 existingEntity = existingMediaByUri[mediaVideo.uri.toString()],
+                pathCache = pathCache,
             )
         }
-        mediumDao.upsertAll(mediumEntities)
+        val changedMediumEntities = mediumEntities.filter { entity ->
+            existingMediaByUri[entity.uriString] != entity
+        }
+        if (changedMediumEntities.isNotEmpty()) {
+            mediumDao.upsertAll(changedMediumEntities)
+        }
         mediumEntities
             .filter { medium -> medium.duration <= 0 || medium.width <= 0 || medium.height <= 0 }
             .forEach { medium -> mediaInfoSynchronizer.sync(medium.uriString.toUri()) }
@@ -573,11 +655,6 @@ class LocalMediaSynchronizer @Inject constructor(
         return File.separator + realSegments.joinToString(File.separator)
     }
 
-    private suspend fun deletePathMedia(path: String): Boolean {
-        val medium = mediumDao.getByPath(path) ?: return false
-        return deleteMedium(medium)
-    }
-
     private suspend fun deleteMediaStoreItem(mediaStoreUri: Uri): Boolean {
         val medium = mediumDao.get(mediaStoreUri.toString()) ?: return false
         return deleteMedium(medium)
@@ -590,14 +667,17 @@ class LocalMediaSynchronizer @Inject constructor(
         mediumDao.delete(listOf(medium.uriString))
         mediumStateDao.delete(listOf(medium.uriString))
         runCatching {
-            imageLoader.diskCache?.remove(medium.uriString)
+            imageLoader.get().diskCache?.remove(medium.uriString)
         }.onFailure { throwable ->
             Logger.error(TAG, "Failed to clear thumbnail cache for ${medium.uriString.toPrivateLogSummary()}", throwable)
         }
         return true
     }
 
-    private suspend fun syncMediaStoreItem(mediaStoreId: Long) {
+    private suspend fun syncMediaStoreItem(
+        mediaStoreId: Long,
+        pathCache: CanonicalStoragePathCache,
+    ): Boolean {
         val startTime = System.currentTimeMillis()
         val mediaVideo = getMediaVideo(
             selection = "${MediaStore.Video.Media._ID} = ?",
@@ -607,45 +687,41 @@ class LocalMediaSynchronizer @Inject constructor(
         if (mediaVideo == null) {
             val mediaStoreUri = ContentUris.withAppendedId(VIDEO_COLLECTION_URI, mediaStoreId)
             val didDelete = deleteMediaStoreItem(mediaStoreUri)
-            if (didDelete) {
-                pruneEmptyDirectories()
-            }
             Logger.debug(TAG, "syncMediaStoreItem id=$mediaStoreId missing deleted=$didDelete elapsed=${System.currentTimeMillis() - startTime}ms")
-            return
+            return didDelete
         }
 
         val preferences = appPreferencesDataSource.preferences.first()
-        if (!preferences.isPathInsideScanFolders(mediaVideo.storagePath)) {
+        val videoStoragePath = pathCache.resolve(mediaVideo.data)
+        if (!preferences.isPathInsideScanFolders(videoStoragePath)) {
             val didDelete = deleteMediaStoreItem(mediaVideo.uri)
-            if (didDelete) {
-                pruneEmptyDirectories()
-            }
             Logger.debug(TAG, "syncMediaStoreItem id=$mediaStoreId outsideScanFolders deleted=$didDelete elapsed=${System.currentTimeMillis() - startTime}ms")
-            return
+            return didDelete
         }
 
-        val existingByUri = mediumDao.get(mediaVideo.uri.toString())
-        val existingByPath = mediumDao.getByPath(mediaVideo.data.canonicalPathOrSelf())
-        val pathConflict = existingByPath?.takeIf { it.uriString != mediaVideo.uri.toString() }
+        val mediaUriString = mediaVideo.uri.toString()
+        val existingByUri = mediumDao.get(mediaUriString)
+        val existingByPath = mediumDao.getByPath(videoStoragePath.value)
+        val pathConflict = existingByPath?.takeIf { it.uriString != mediaUriString }
         val didRemovePathConflict = if (pathConflict != null) deleteMedium(pathConflict) else false
-        val mediumEntity = buildMediumEntity(mediaVideo, existingByUri) ?: return
+        val mediumEntity = buildMediumEntity(mediaVideo, existingByUri, pathCache) ?: return didRemovePathConflict
 
-        directoryDao.upsertAll(buildDirectoryEntities(listOf(mediaVideo)))
-        mediumDao.upsert(mediumEntity)
+        upsertChangedDirectories(buildDirectoryEntities(listOf(mediaVideo), pathCache))
+        if (mediumEntity != existingByUri) {
+            mediumDao.upsert(mediumEntity)
+        }
         if (mediumEntity.duration <= 0 || mediumEntity.width <= 0 || mediumEntity.height <= 0) {
             mediaInfoSynchronizer.sync(mediumEntity.uriString.toUri())
         }
 
-        if (didRemovePathConflict || existingByUri?.parentPath != mediumEntity.parentPath) {
-            pruneEmptyDirectories()
-        }
         Logger.debug(TAG, "syncMediaStoreItem id=$mediaStoreId elapsed=${System.currentTimeMillis() - startTime}ms")
+        return didRemovePathConflict || (existingByUri != null && existingByUri.parentPath != mediumEntity.parentPath)
     }
 
     private suspend fun shouldSkipEmptyMediaSnapshot(media: List<MediaVideo>): Boolean {
         if (media.isNotEmpty()) return false
 
-        val existingCount = mediumDao.getAll().first().size
+        val existingCount = mediumDao.count()
         if (existingCount == 0) return false
 
         Logger.info(TAG, "Skipped empty media snapshot existing=$existingCount")
@@ -657,12 +733,17 @@ class LocalMediaSynchronizer @Inject constructor(
         manuallyDiscoveredPaths: Set<StoragePath>,
         shouldIgnoreNoMediaFiles: Boolean,
         scanFolderPaths: List<StoragePath>,
+        pathCache: CanonicalStoragePathCache,
     ): List<MediaVideo> = withContext(dispatcher) {
         val hasAllFilesAccess = hasManageExternalStorageAccess()
-        val scopedMediaStoreVideos = mediaStoreVideos.filter { mediaVideo ->
-            mediaVideo.storagePath.isInsideScanFolders(scanFolderPaths)
+        val scopedMediaStoreVideos = if (scanFolderPaths.isEmpty()) {
+            mediaStoreVideos
+        } else {
+            mediaStoreVideos.filter { mediaVideo ->
+                pathCache.resolve(mediaVideo.data).isInsideScanFolders(scanFolderPaths)
+            }
         }
-        val baseManualPaths = if (shouldIgnoreNoMediaFiles) {
+        val baseManualPaths = if (shouldIgnoreNoMediaFiles || manuallyDiscoveredPaths.isEmpty()) {
             manuallyDiscoveredPaths
         } else {
             manuallyDiscoveredPaths.excludeNoMediaPaths().toSet()
@@ -696,22 +777,26 @@ class LocalMediaSynchronizer @Inject constructor(
         )
         if (!shouldIgnoreNoMediaFiles || !hasAllFilesAccess) {
             return@withContext combinedVisibleMedia
-                .distinctBy(MediaVideo::storagePath)
+                .distinctBy { pathCache.resolve(it.data) }
                 .sortedBy(MediaVideo::data)
         }
 
-        val noMediaVideos = collectScanRoots(scanFolderPaths).flatMap { root ->
-            root.collectNoMediaVideos(hasNoMediaAncestor = root.isInsideNoMediaDirectory())
+        val noMediaVideos = ArrayList<MediaVideo>()
+        for (root in collectScanRoots(scanFolderPaths)) {
+            root.collectNoMediaVideosInto(
+                hasNoMediaAncestor = root.isInsideNoMediaDirectory(),
+                target = noMediaVideos,
+            )
         }
         if (noMediaVideos.isEmpty()) {
             return@withContext combinedVisibleMedia
-                .distinctBy(MediaVideo::storagePath)
+                .distinctBy { pathCache.resolve(it.data) }
                 .sortedBy(MediaVideo::data)
         }
 
         Logger.info(TAG, "Found ${noMediaVideos.size} videos inside .nomedia directories")
         return@withContext (combinedVisibleMedia + noMediaVideos)
-            .distinctBy(MediaVideo::storagePath)
+            .distinctBy { pathCache.resolve(it.data) }
             .sortedBy(MediaVideo::data)
     }
 
@@ -722,19 +807,27 @@ class LocalMediaSynchronizer @Inject constructor(
         scanFolderPaths.map { path -> File(path.value) }.filter(File::exists)
     }
 
-    private suspend fun buildRefreshScanTargets(): List<StoragePath> {
-        if (!hasManageExternalStorageAccess()) return emptyList()
-
+    private suspend fun buildRefreshScanTargets(
+        pathCache: CanonicalStoragePathCache,
+    ): RefreshScanSnapshot {
         val queryStartTime = System.currentTimeMillis()
-        val indexedPaths = getMediaVideo(selection = null, selectionArgs = null, sortOrder = null)
-            .map(MediaVideo::storagePath)
-            .toSet()
+        val mediaStoreVideos = getMediaVideo(selection = null, selectionArgs = null, sortOrder = null)
         val queryElapsed = System.currentTimeMillis() - queryStartTime
+        if (!hasManageExternalStorageAccess()) {
+            return RefreshScanSnapshot(
+                mediaStoreVideos = mediaStoreVideos,
+                additionalScanTargets = emptyList(),
+            )
+        }
+
+        val indexedPaths = mediaStoreVideos.mapTo(HashSet(mediaStoreVideos.size)) { pathCache.resolve(it.data) }
         val scanFolderPaths = appPreferencesDataSource.preferences.first().scanFolders
         val walkStartTime = System.currentTimeMillis()
-        val targets = collectScanRoots(scanFolderPaths).flatMap { root ->
-            root.collectVisibleUnindexedVideoPaths(indexedPaths)
-        }.distinct()
+        val collected = ArrayList<StoragePath>()
+        for (root in collectScanRoots(scanFolderPaths)) {
+            root.collectVisibleUnindexedVideoPathsInto(indexedPaths, pathCache, collected)
+        }
+        val targets = collected.distinct()
         Logger.debug(
             TAG,
             "buildRefreshScanTargets indexed=${indexedPaths.size} targets=${targets.size} queryElapsed=${queryElapsed}ms walkElapsed=${System.currentTimeMillis() - walkStartTime}ms",
@@ -743,45 +836,86 @@ class LocalMediaSynchronizer @Inject constructor(
         if (targets.isNotEmpty()) {
             Logger.info(TAG, "Refreshing ${targets.size} unindexed video files")
         }
-        return targets
+        return RefreshScanSnapshot(
+            mediaStoreVideos = mediaStoreVideos,
+            additionalScanTargets = targets,
+        )
     }
 
-    private suspend fun updateDirectories(media: List<MediaVideo>) = withContext(Dispatchers.Default) {
+    private suspend fun updateDirectories(
+        media: List<MediaVideo>,
+        pathCache: CanonicalStoragePathCache? = null,
+    ) = withContext(dispatcher) {
         val startTime = System.currentTimeMillis()
-        val directories = buildDirectoryEntities(media)
-        directoryDao.upsertAll(directories)
+        val directories = buildDirectoryEntities(media, pathCache)
+        val existingDirectories = directoryDao.getAllOnce()
+        val existingByPath = existingDirectories.associateBy { StoragePath.of(it.path) }
 
-        val currentDirectoryPaths = directories.map { directory -> StoragePath.of(directory.path) }.toSet()
-        val unwantedPaths = directoryDao.getAll().first()
+        val changedDirectories = directories.filter { directory ->
+            existingByPath[StoragePath.of(directory.path)] != directory
+        }
+        if (changedDirectories.isNotEmpty()) {
+            directoryDao.upsertAll(changedDirectories)
+        }
+
+        val currentDirectoryPaths = directories.mapTo(HashSet(directories.size)) { StoragePath.of(it.path) }
+        val unwantedPaths = existingDirectories
             .filterNot { directory -> StoragePath.of(directory.path) in currentDirectoryPaths }
             .map(DirectoryEntity::path)
 
-        directoryDao.delete(unwantedPaths)
-        Logger.debug(TAG, "updateDirectories media=${media.size} directories=${directories.size} elapsed=${System.currentTimeMillis() - startTime}ms")
+        if (unwantedPaths.isNotEmpty()) {
+            unwantedPaths.chunked(SQLITE_IN_CLAUSE_CHUNK_SIZE).forEach { chunk ->
+                directoryDao.delete(chunk)
+            }
+        }
+        Logger.debug(
+            TAG,
+            "updateDirectories media=${media.size} directories=${directories.size} changed=${changedDirectories.size} removed=${unwantedPaths.size} elapsed=${System.currentTimeMillis() - startTime}ms",
+        )
     }
 
-    private fun buildDirectoryEntities(media: List<MediaVideo>): List<DirectoryEntity> {
+    private suspend fun upsertChangedDirectories(directories: List<DirectoryEntity>) {
+        if (directories.isEmpty()) return
+        val existingByPath = directories
+            .map(DirectoryEntity::path)
+            .distinct()
+            .chunked(SQLITE_IN_CLAUSE_CHUNK_SIZE)
+            .flatMap { chunk -> directoryDao.getAllByPaths(chunk) }
+            .associateBy { StoragePath.of(it.path) }
+        val changed = directories.filter { directory ->
+            existingByPath[StoragePath.of(directory.path)] != directory
+        }
+        if (changed.isNotEmpty()) {
+            directoryDao.upsertAll(changed)
+        }
+    }
+
+    private fun buildDirectoryEntities(
+        media: List<MediaVideo>,
+        pathCache: CanonicalStoragePathCache? = null,
+    ): List<DirectoryEntity> {
         if (media.isEmpty()) return emptyList()
 
         val storageVolumes = context.getStorageVolumes()
-        val volumePaths = storageVolumes.map { StoragePath.of(it.path) }.toSet()
+        val volumePaths = storageVolumes.mapTo(HashSet(storageVolumes.size)) { StoragePath.of(it.path) }
 
-        // 键按大小写归一去重，值保留首次出现的真实写法
+        // 键按大小写归一去重，值保留规范化后的真实写法，与 MediumEntity.parentPath 对齐。
         val directoryPaths = LinkedHashMap<StoragePath, String>()
 
         media.forEach { mediaVideo ->
-            var currentPath = File(mediaVideo.data).parent ?: return@forEach
+            val resolvedMediaPath = pathCache?.resolve(mediaVideo.data)?.value ?: mediaVideo.data.canonicalPathOrSelf()
+            var currentPath = extractParentPath(resolvedMediaPath) ?: return@forEach
             while (currentPath != File.separator) {
                 val directoryPath = StoragePath.of(currentPath)
                 if (directoryPaths.putIfAbsent(directoryPath, currentPath) != null) break
                 if (directoryPath in volumePaths) break
-                currentPath = File(currentPath).parent ?: break
+                currentPath = extractParentPath(currentPath) ?: break
             }
         }
 
         return directoryPaths.map { (_, realPath) ->
             val directory = File(realPath)
-            val parentPath = directory.parent?.let { parent -> directoryPaths[StoragePath.of(parent)] } ?: "/"
+            val parentPath = extractParentPath(realPath)?.let { parent -> directoryPaths[StoragePath.of(parent)] } ?: "/"
             DirectoryEntity(
                 path = realPath,
                 name = directory.name,
@@ -792,52 +926,84 @@ class LocalMediaSynchronizer @Inject constructor(
     }
 
     private suspend fun pruneEmptyDirectories() {
-        val parentPaths = mediumDao.getAll().first().map { medium -> StoragePath.of(medium.parentPath) }.toSet()
-        val unusedPaths = directoryDao.getAll().first()
-            .filter { directory ->
-                val directoryPath = StoragePath.of(directory.path)
-                parentPaths.none { parentPath -> parentPath.isInside(directoryPath) }
+        val distinctParentPaths = mediumDao.getDistinctParentPaths()
+        val keptDirectories = HashSet<StoragePath>(distinctParentPaths.size * 3)
+        for (rawParent in distinctParentPaths) {
+            var current: StoragePath? = StoragePath.of(rawParent)
+            while (current != null) {
+                if (!keptDirectories.add(current)) break
+                current = current.parent
             }
+        }
+
+        val unusedPaths = directoryDao.getAllOnce()
+            .filterNot { directory -> StoragePath.of(directory.path) in keptDirectories }
             .map(DirectoryEntity::path)
         if (unusedPaths.isEmpty()) return
 
-        directoryDao.delete(unusedPaths)
+        unusedPaths.chunked(SQLITE_IN_CLAUSE_CHUNK_SIZE).forEach { chunk ->
+            directoryDao.delete(chunk)
+        }
         Logger.debug(TAG, "pruneEmptyDirectories removed=${unusedPaths.size}")
     }
 
     private fun buildMediumEntity(
         mediaVideo: MediaVideo,
         existingEntity: MediumEntity?,
+        pathCache: CanonicalStoragePathCache? = null,
     ): MediumEntity? {
-        val file = File(mediaVideo.data)
-        val parentPath = file.parent ?: return null
-        return existingEntity?.copy(
-            path = file.path,
-            name = file.name,
-            size = mediaVideo.size,
-            width = mediaVideo.width.takeIf { it > 0 } ?: existingEntity.width,
-            height = mediaVideo.height.takeIf { it > 0 } ?: existingEntity.height,
-            duration = mediaVideo.duration.takeIf { it > 0 } ?: existingEntity.duration,
-            mediaStoreId = mediaVideo.id,
-            modified = mediaVideo.dateModified,
-            parentPath = parentPath,
-        ) ?: MediumEntity(
+        val rawPath = pathCache?.resolve(mediaVideo.data)?.value ?: mediaVideo.data.canonicalPathOrSelf()
+        val parentPath = extractParentPath(rawPath) ?: return null
+        val fileName = extractFileName(rawPath)
+        val resolvedWidth = mediaVideo.width.takeIf { it > 0 } ?: existingEntity?.width ?: 0
+        val resolvedHeight = mediaVideo.height.takeIf { it > 0 } ?: existingEntity?.height ?: 0
+        val resolvedDuration = mediaVideo.duration.takeIf { it > 0 } ?: existingEntity?.duration ?: 0L
+
+        if (existingEntity != null) {
+            val isUnchanged = existingEntity.path == rawPath &&
+                existingEntity.name == fileName &&
+                existingEntity.parentPath == parentPath &&
+                existingEntity.size == mediaVideo.size &&
+                existingEntity.width == resolvedWidth &&
+                existingEntity.height == resolvedHeight &&
+                existingEntity.duration == resolvedDuration &&
+                existingEntity.mediaStoreId == mediaVideo.id &&
+                existingEntity.modified == mediaVideo.dateModified
+            if (isUnchanged) return existingEntity
+
+            return existingEntity.copy(
+                path = rawPath,
+                name = fileName,
+                size = mediaVideo.size,
+                width = resolvedWidth,
+                height = resolvedHeight,
+                duration = resolvedDuration,
+                mediaStoreId = mediaVideo.id,
+                modified = mediaVideo.dateModified,
+                parentPath = parentPath,
+            )
+        }
+
+        return MediumEntity(
             uriString = mediaVideo.uri.toString(),
-            path = mediaVideo.data,
-            name = file.name,
+            path = rawPath,
+            name = fileName,
             parentPath = parentPath,
             modified = mediaVideo.dateModified,
             size = mediaVideo.size,
-            width = mediaVideo.width,
-            height = mediaVideo.height,
-            duration = mediaVideo.duration,
+            width = resolvedWidth,
+            height = resolvedHeight,
+            duration = resolvedDuration,
             mediaStoreId = mediaVideo.id,
         )
     }
 
-    private suspend fun updateMedia(media: List<MediaVideo>) = withContext(Dispatchers.Default) {
+    private suspend fun updateMedia(
+        media: List<MediaVideo>,
+        pathCache: CanonicalStoragePathCache? = null,
+    ) = withContext(dispatcher) {
         val startTime = System.currentTimeMillis()
-        val allMedia = mediumDao.getAll().first()
+        val allMedia = mediumDao.getAllOnce()
         val existingMediaMap = allMedia.associateBy(MediumEntity::uriString)
 
         if (media.isEmpty() && allMedia.isNotEmpty()) {
@@ -845,24 +1011,33 @@ class LocalMediaSynchronizer @Inject constructor(
             return@withContext
         }
 
-        val mediumEntities = media.mapNotNull { mediaVideo ->
-            buildMediumEntity(
+        val mediumEntities = ArrayList<MediumEntity>(media.size)
+        val changedMediumEntities = ArrayList<MediumEntity>()
+        val currentMediaUris = HashSet<String>(media.size * 2)
+        for (mediaVideo in media) {
+            val uriString = mediaVideo.uri.toString()
+            val existing = existingMediaMap[uriString]
+            val entity = buildMediumEntity(
                 mediaVideo = mediaVideo,
-                existingEntity = existingMediaMap[mediaVideo.uri.toString()],
-            )
+                existingEntity = existing,
+                pathCache = pathCache,
+            ) ?: continue
+            mediumEntities.add(entity)
+            currentMediaUris.add(entity.uriString)
+            if (entity !== existing && entity != existing) {
+                changedMediumEntities.add(entity)
+            }
         }
 
-        val changedMediumEntities = mediumEntities.filter { entity ->
-            existingMediaMap[entity.uriString] != entity
-        }
         if (changedMediumEntities.isNotEmpty()) {
             mediumDao.upsertAll(changedMediumEntities)
         }
 
-        val currentMediaUris = mediumEntities.map { it.uriString }.toSet()
-        val unwantedMedia = allMedia.filterNot { it.uriString in currentMediaUris }
+        val unwantedMediaUris = allMedia
+            .filterNot { it.uriString in currentMediaUris }
+            .map(MediumEntity::uriString)
 
-        if (unwantedMedia.isEmpty()) {
+        if (unwantedMediaUris.isEmpty()) {
             Logger.debug(
                 TAG,
                 "updateMedia media=${media.size} existing=${allMedia.size} changed=${changedMediumEntities.size} removable=0 elapsed=${System.currentTimeMillis() - startTime}ms",
@@ -870,12 +1045,11 @@ class LocalMediaSynchronizer @Inject constructor(
             return@withContext
         }
 
-        val unwantedMediaUris = unwantedMedia.map(MediumEntity::uriString)
-        val stateByUri = mediumStateDao.getAll(unwantedMediaUris).associateBy(MediumStateEntity::uriString)
+        val stateByUri = getStatesByUriChunked(unwantedMediaUris)
         val recycleBinUnwantedMediaUris = stateByUri.values
             .filter(MediumStateEntity::isInRecycleBin)
-            .map(MediumStateEntity::uriString)
-        val removableMediaUris = unwantedMediaUris - recycleBinUnwantedMediaUris.toSet()
+            .mapTo(HashSet()) { it.uriString }
+        val removableMediaUris = unwantedMediaUris.filterNot { it in recycleBinUnwantedMediaUris }
 
         if (removableMediaUris.isEmpty()) {
             Logger.debug(
@@ -885,33 +1059,36 @@ class LocalMediaSynchronizer @Inject constructor(
             return@withContext
         }
 
-        mediumDao.delete(removableMediaUris)
-        mediumStateDao.delete(removableMediaUris)
+        deleteMediaAndStatesChunked(removableMediaUris)
 
-        unwantedMedia.filter { it.uriString in removableMediaUris }.forEach { mediumEntity ->
-            runCatching {
-                imageLoader.diskCache?.remove(mediumEntity.uriString)
-            }.onFailure { throwable ->
-                Logger.error(TAG, "Failed to clear thumbnail cache for ${mediumEntity.uriString.toPrivateLogSummary()}", throwable)
+        val diskCache = imageLoader.get().diskCache
+        if (diskCache != null) {
+            removableMediaUris.forEach { uriString ->
+                runCatching {
+                    diskCache.remove(uriString)
+                }.onFailure { throwable ->
+                    Logger.error(TAG, "Failed to clear thumbnail cache for ${uriString.toPrivateLogSummary()}", throwable)
+                }
             }
         }
 
-        launch {
-            val currentMediaExternalSubs = mediumEntities.flatMap {
-                val mediaState = mediumStateDao.get(it.uriString) ?: return@flatMap emptyList<String>()
-                UriListConverter.fromStringToList(mediaState.externalSubs)
-            }.toSet()
-
-            removableMediaUris.forEach { removableMediaUri ->
-                val mediumState = stateByUri[removableMediaUri] ?: return@forEach
-                for (sub in UriListConverter.fromStringToList(mediumState.externalSubs)) {
-                    if (sub in currentMediaExternalSubs) continue
-
-                    runCatching {
-                        context.contentResolver.releasePersistableUriPermission(sub, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }.onFailure { throwable ->
-                        Logger.error(TAG, "Failed to release subtitle permission for $sub", throwable)
-                    }
+        val candidateReleaseSubs = LinkedHashSet<Uri>()
+        for (removableMediaUri in removableMediaUris) {
+            val mediumState = stateByUri[removableMediaUri] ?: continue
+            if (mediumState.externalSubs.isEmpty()) continue
+            candidateReleaseSubs.addAll(UriListConverter.fromStringToList(mediumState.externalSubs))
+        }
+        if (candidateReleaseSubs.isNotEmpty()) {
+            val activeExternalSubs = HashSet<Uri>()
+            for (serializedSubs in mediumStateDao.getNonEmptyExternalSubs()) {
+                activeExternalSubs.addAll(UriListConverter.fromStringToList(serializedSubs))
+            }
+            for (sub in candidateReleaseSubs) {
+                if (sub in activeExternalSubs) continue
+                runCatching {
+                    context.contentResolver.releasePersistableUriPermission(sub, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }.onFailure { throwable ->
+                    Logger.error(TAG, "Failed to release subtitle permission for $sub", throwable)
                 }
             }
         }
@@ -921,23 +1098,33 @@ class LocalMediaSynchronizer @Inject constructor(
         )
     }
 
+    private suspend fun getStatesByUriChunked(uris: List<String>): Map<String, MediumStateEntity> {
+        if (uris.isEmpty()) return emptyMap()
+        val result = HashMap<String, MediumStateEntity>(uris.size)
+        uris.chunked(SQLITE_IN_CLAUSE_CHUNK_SIZE).forEach { chunk ->
+            mediumStateDao.getAll(chunk).forEach { state ->
+                result[state.uriString] = state
+            }
+        }
+        return result
+    }
+
+    private suspend fun deleteMediaAndStatesChunked(uris: List<String>) {
+        uris.chunked(SQLITE_IN_CLAUSE_CHUNK_SIZE).forEach { chunk ->
+            mediumDao.delete(chunk)
+            mediumStateDao.delete(chunk)
+        }
+    }
+
     // 只补齐列表必需元数据，避免全库 FFmpeg 流信息拖慢扫描。
     private suspend fun scheduleMediaInfoSync() {
         val startTime = System.currentTimeMillis()
-        val media = mediumDao.getAll().first()
-        val syncUris = media.mapNotNull { entity ->
-            val needsMetadata = entity.duration <= 0 || entity.width <= 0 || entity.height <= 0
-            if (needsMetadata) {
-                entity.uriString.toUri()
-            } else {
-                null
-            }
-        }
+        val syncUris = mediumDao.getUrisNeedingMetadata().map(String::toUri)
         if (syncUris.isNotEmpty()) {
             mediaInfoSynchronizer.syncAll(syncUris)
             Logger.info(TAG, "scheduleMediaInfoSync queued ${syncUris.size} items")
         }
-        Logger.debug(TAG, "scheduleMediaInfoSync media=${media.size} queued=${syncUris.size} elapsed=${System.currentTimeMillis() - startTime}ms")
+        Logger.debug(TAG, "scheduleMediaInfoSync queued=${syncUris.size} elapsed=${System.currentTimeMillis() - startTime}ms")
     }
 
     private fun Uri.isMediaStoreVideoItem(): Boolean {
@@ -971,10 +1158,12 @@ class LocalMediaSynchronizer @Inject constructor(
 
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idColumn)
+                val data = cursor.getString(dataColumn) ?: continue
+                if (!File(data).exists()) continue
                 mediaVideos.add(
                     MediaVideo(
                         id = id,
-                        data = cursor.getString(dataColumn),
+                        data = data,
                         duration = cursor.getLong(durationColumn),
                         uri = ContentUris.withAppendedId(VIDEO_COLLECTION_URI, id),
                         width = cursor.getInt(widthColumn),
@@ -985,70 +1174,73 @@ class LocalMediaSynchronizer @Inject constructor(
                 )
             }
         }
-        return mediaVideos.filter { File(it.data).exists() }
+        return mediaVideos
     }
 
-    private fun File.collectNoMediaVideos(hasNoMediaAncestor: Boolean = false): List<MediaVideo> {
-        if (!exists() || !isDirectory) return emptyList()
-        if (name in EXCLUDED_DIRECTORY_NAMES) return emptyList()
-
-        val children = runCatching { listFiles()?.toList().orEmpty() }
-            .getOrElse { return emptyList() }
+    private fun File.collectNoMediaVideosInto(
+        hasNoMediaAncestor: Boolean,
+        target: MutableList<MediaVideo>,
+    ) {
+        if (name in EXCLUDED_DIRECTORY_NAMES) return
+        val children = runCatching { listFiles() }.getOrNull() ?: return
         val isNoMediaDirectory = hasNoMediaAncestor ||
             children.any {
-                it.isFile && it.name.equals(NO_MEDIA_FILE_NAME, ignoreCase = true)
+                it.name.equals(NO_MEDIA_FILE_NAME, ignoreCase = true) && it.isFile
             }
 
-        val currentDirectoryVideos = if (isNoMediaDirectory) {
-            children.filter { it.isVisibleVideoFile() }.mapNotNull { it.toHiddenMediaVideo() }
-        } else {
-            emptyList()
+        for (child in children) {
+            if (child.isDirectory) {
+                child.collectNoMediaVideosInto(isNoMediaDirectory, target)
+            } else if (isNoMediaDirectory && child.isVisibleVideoFileName()) {
+                target.add(child.toHiddenMediaVideo())
+            }
         }
-        val nestedVideos = children.filter(File::isDirectory).flatMap { directory ->
-            directory.collectNoMediaVideos(isNoMediaDirectory)
-        }
-
-        return currentDirectoryVideos + nestedVideos
     }
 
-    private fun File.collectVisibleUnindexedVideoPaths(indexedPaths: Set<StoragePath>): List<StoragePath> {
-        if (!exists() || !isDirectory) return emptyList()
-        if (name.equals("Android", ignoreCase = true)) return emptyList()
-        if (name in EXCLUDED_DIRECTORY_NAMES) return emptyList()
+    private fun File.collectVisibleUnindexedVideoPathsInto(
+        indexedPaths: Set<StoragePath>,
+        pathCache: CanonicalStoragePathCache,
+        target: MutableList<StoragePath>,
+    ) {
+        if (name.equals("Android", ignoreCase = true)) return
+        if (name in EXCLUDED_DIRECTORY_NAMES) return
 
-        val children = runCatching { listFiles()?.toList().orEmpty() }
-            .getOrElse { return emptyList() }
-        val hasNoMedia = children.any {
-            it.isFile && it.name.equals(NO_MEDIA_FILE_NAME, ignoreCase = true)
+        val children = runCatching { listFiles() }.getOrNull() ?: return
+        if (children.any { it.name.equals(NO_MEDIA_FILE_NAME, ignoreCase = true) && it.isFile }) {
+            return
         }
-        if (hasNoMedia) return emptyList()
 
-        val currentPaths = children
-            .filter { it.isVisibleVideoFile() }
-            .map { child -> StoragePath.of(child.path) }
-            .filterNot { path -> path in indexedPaths }
-        val nestedPaths = children
-            .filter(File::isDirectory)
-            .flatMap { directory -> directory.collectVisibleUnindexedVideoPaths(indexedPaths) }
-
-        return currentPaths + nestedPaths
+        for (child in children) {
+            if (child.isDirectory) {
+                child.collectVisibleUnindexedVideoPathsInto(indexedPaths, pathCache, target)
+            } else if (child.isVisibleVideoFileName()) {
+                val storagePath = pathCache.resolve(child.path)
+                if (storagePath !in indexedPaths) {
+                    target.add(storagePath)
+                }
+            }
+        }
     }
 
-    private fun File.isVisibleVideoFile(): Boolean {
-        if (!isFile) return false
-        if (name.startsWith(".trashed-")) return false
+    private fun File.isVisibleVideoFile(): Boolean = isVisibleVideoFileName() && isFile
 
-        if (extension.equals(RECYCLE_BIN_EXTENSION, ignoreCase = true)) return true
+    private fun File.isVisibleVideoFileName(): Boolean {
+        val fileName = name
+        if (fileName.startsWith(".trashed-")) return false
 
-        val extensionName = extension.lowercase()
-        if (extensionName.isBlank()) return false
+        val dotIndex = fileName.lastIndexOf('.')
+        if (dotIndex < 0 || dotIndex == fileName.lastIndex) return false
+        val rawExtension = fileName.substring(dotIndex + 1)
+        if (rawExtension.equals(RECYCLE_BIN_EXTENSION, ignoreCase = true)) return true
+
+        val extensionName = rawExtension.lowercase()
         if (extensionName in KNOWN_VIDEO_EXTENSIONS) return true
 
         val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extensionName)
         return mimeType?.startsWith("video/") == true
     }
 
-    // 不使用 MediaMetadataRetriever，避免大文件解析阻塞
+    // 不使用 MediaMetadataRetriever，避免大文件解析阻塞；缺失元数据交由后台 MediaInfoSynchronizer 补齐。
     private fun File.toBasicMediaVideo(): MediaVideo = MediaVideo(
         id = -path.hashCode().toLong().absoluteValue,
         uri = toUri(),
@@ -1060,37 +1252,41 @@ class LocalMediaSynchronizer @Inject constructor(
         dateModified = lastModified(),
     )
 
-    private fun File.toHiddenMediaVideo(): MediaVideo? = toMediaVideo(
-        uri = toUri(),
-        errorMessage = "Failed to read hidden media metadata for $path",
-    )
-
-    private fun File.toMediaVideo(
-        uri: Uri,
-        errorMessage: String,
-    ): MediaVideo? {
-        val retriever = MediaMetadataRetriever()
-        return runCatching {
-            retriever.setDataSource(path)
-            MediaVideo(
-                id = -path.hashCode().toLong().absoluteValue,
-                uri = if (extension.equals(RECYCLE_BIN_EXTENSION, ignoreCase = true)) {
-                    context.getMediaFileContentUri(path) ?: toUri()
-                } else {
-                    uri
-                },
-                size = length(),
-                width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0,
-                height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0,
-                data = path,
-                duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L,
-                dateModified = lastModified(),
-            )
-        }.onFailure { throwable ->
-            Logger.error(TAG, errorMessage, throwable)
-        }.getOrNull().also {
-            retriever.release()
+    private fun File.toHiddenMediaVideo(): MediaVideo {
+        val uri = if (extension.equals(RECYCLE_BIN_EXTENSION, ignoreCase = true)) {
+            context.getMediaFileContentUri(path) ?: toUri()
+        } else {
+            toUri()
         }
+        return MediaVideo(
+            id = -path.hashCode().toLong().absoluteValue,
+            uri = uri,
+            size = length(),
+            width = 0,
+            height = 0,
+            data = path,
+            duration = 0L,
+            dateModified = lastModified(),
+        )
+    }
+
+    private fun extractParentPath(path: String): String? {
+        val normalized = if (path.length > 1 && path.endsWith(File.separatorChar)) {
+            path.trimEnd(File.separatorChar)
+        } else {
+            path
+        }
+        val lastSlash = normalized.lastIndexOf(File.separatorChar)
+        return when {
+            lastSlash < 0 -> null
+            lastSlash == 0 -> if (normalized.length == 1) null else File.separator
+            else -> normalized.substring(0, lastSlash)
+        }
+    }
+
+    private fun extractFileName(path: String): String {
+        val lastSlash = path.lastIndexOf(File.separatorChar)
+        return if (lastSlash >= 0) path.substring(lastSlash + 1) else path
     }
 
     companion object {

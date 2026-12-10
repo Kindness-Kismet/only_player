@@ -20,6 +20,12 @@ interface DirectoryDao {
     @Query("SELECT * FROM directories")
     fun getAll(): Flow<List<DirectoryEntity>>
 
+    @Query("SELECT * FROM directories")
+    suspend fun getAllOnce(): List<DirectoryEntity>
+
+    @Query("SELECT * FROM directories WHERE path IN (:paths)")
+    suspend fun getAllByPaths(paths: List<String>): List<DirectoryEntity>
+
     @Transaction
     @Query("SELECT * FROM directories")
     fun getAllWithMedia(): Flow<List<DirectoryWithMedia>>

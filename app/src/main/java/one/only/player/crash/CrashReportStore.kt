@@ -26,6 +26,12 @@ internal class CrashReportStore(private val context: Context) {
             appendLine("ABI: ${Build.SUPPORTED_ABIS.joinToString()}")
             appendLine("Process: ${Process.myPid()}")
             if (shouldIncludeThreads) appendThreadDump()
+            val unflushedLogs = Logger.flushPendingLogsForCrash()
+            if (unflushedLogs.isNotBlank()) {
+                appendLine()
+                appendLine("Pending logs before crash:")
+                append(unflushedLogs)
+            }
         }
         snapshotFile().writeText(Logger.sanitize(report))
     }.onFailure { exception ->

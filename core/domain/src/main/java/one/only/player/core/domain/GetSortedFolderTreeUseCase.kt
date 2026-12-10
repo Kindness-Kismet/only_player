@@ -14,8 +14,7 @@ import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.Folder
 import one.only.player.core.model.StoragePath
 import one.only.player.core.model.directorySortOverrides
-import one.only.player.core.model.resolveQuickSettings
-import one.only.player.core.model.withSortedContent
+import one.only.player.core.model.resolveSort
 
 class GetSortedFolderTreeUseCase @Inject constructor(
     private val mediaRepository: MediaRepository,
@@ -28,22 +27,29 @@ class GetSortedFolderTreeUseCase @Inject constructor(
             Triple((it.sortBy to it.sortOrder) to it.directorySortOverrides(), it.excludeFolders, it.isRecycleBinEnabled)
         },
     ) { folders, preferences ->
-        val currentFolder = folderPath?.let {
-            folders.find { it.path == folderPath } ?: return@combine null
+        val folderByPath = folders.associateBy(Folder::path)
+        val currentFolder = folderPath?.let { path ->
+            folderByPath[path] ?: return@combine null
         } ?: Folder.rootFolder
 
-        val visibleMedia = currentFolder.mediaList.filterNot { video ->
-            preferences.isRecycleBinEnabled && video.isInRecycleBin
-        }
+        val childrenByParent = folders.groupBy(Folder::parentPath)
+        val hasExclusions = preferences.excludeFolders.isNotEmpty()
+        val currentSort = preferences.resolveSort(StoragePath.of(currentFolder.path).takeUnless(StoragePath::isRoot))
+        val visibleMedia = currentFolder.mediaList
+            .filterVisible(preferences.isRecycleBinEnabled)
+            .sortedWith(currentSort.videoComparator())
+        val childFolders = buildSortedChildren(
+            parentPath = currentFolder.path,
+            childrenByParent = childrenByParent,
+            preferences = preferences,
+            hasExclusions = hasExclusions,
+        ).sortedWith(currentSort.folderComparator())
 
-        currentFolder.copy(
+        val result = currentFolder.copy(
             mediaList = visibleMedia,
-            folderList = folders.getFoldersFor(path = currentFolder.path, preferences = preferences),
-        ).withSortedContent { directory ->
-            preferences.resolveQuickSettings(StoragePath.of(directory.path).takeUnless(StoragePath::isRoot)).sort.toSort()
-        }.let { folder ->
-            if (folderPath == null) folder.getInitialFolderWithContent() else folder
-        }
+            folderList = childFolders,
+        )
+        if (folderPath == null) result.getInitialFolderWithContent() else result
     }.flowOn(defaultDispatcher)
 
     private fun Folder.getInitialFolderWithContent(): Folder = when {
@@ -51,28 +57,51 @@ class GetSortedFolderTreeUseCase @Inject constructor(
         else -> this
     }
 
-    private fun List<Folder>.getFoldersFor(
-        path: String,
+    private fun buildSortedChildren(
+        parentPath: String,
+        childrenByParent: Map<String?, List<Folder>>,
         preferences: ApplicationPreferences,
-    ): List<Folder> = mapNotNull { directory ->
-        if (directory.parentPath != path || preferences.isPathExcluded(StoragePath.of(directory.path))) {
-            return@mapNotNull null
-        }
+        hasExclusions: Boolean,
+    ): List<Folder> {
+        val directChildren = childrenByParent[parentPath] ?: return emptyList()
+        val result = ArrayList<Folder>(directChildren.size)
+        for (directory in directChildren) {
+            val directoryStoragePath = if (hasExclusions || preferences.directoryQuickSettings.isNotEmpty()) {
+                StoragePath.of(directory.path)
+            } else {
+                null
+            }
+            if (hasExclusions && directoryStoragePath != null && preferences.isPathExcluded(directoryStoragePath)) {
+                continue
+            }
 
-        val childFolders = getFoldersFor(path = directory.path, preferences = preferences)
-        val visibleMedia = directory.mediaList.filterNot { video ->
-            preferences.isRecycleBinEnabled && video.isInRecycleBin
-        }
-        if (visibleMedia.isEmpty() && childFolders.isEmpty()) {
-            return@mapNotNull null
-        }
+            val sort = preferences.resolveSort(directoryStoragePath?.takeUnless(StoragePath::isRoot))
+            val childFolders = buildSortedChildren(
+                parentPath = directory.path,
+                childrenByParent = childrenByParent,
+                preferences = preferences,
+                hasExclusions = hasExclusions,
+            )
+            val visibleMedia = directory.mediaList.filterVisible(preferences.isRecycleBinEnabled)
+            if (visibleMedia.isEmpty() && childFolders.isEmpty()) continue
 
-        Folder(
-            name = directory.name,
-            path = directory.path,
-            dateModified = directory.dateModified,
-            mediaList = visibleMedia,
-            folderList = childFolders,
-        )
+            result.add(
+                Folder(
+                    name = directory.name,
+                    path = directory.path,
+                    dateModified = directory.dateModified,
+                    mediaList = if (visibleMedia.size > 1) visibleMedia.sortedWith(sort.videoComparator()) else visibleMedia,
+                    folderList = if (childFolders.size > 1) childFolders.sortedWith(sort.folderComparator()) else childFolders,
+                ),
+            )
+        }
+        return result
+    }
+
+    private fun List<one.only.player.core.model.Video>.filterVisible(
+        isRecycleBinEnabled: Boolean,
+    ): List<one.only.player.core.model.Video> {
+        if (!isRecycleBinEnabled) return this
+        return filterNot { it.isInRecycleBin }
     }
 }

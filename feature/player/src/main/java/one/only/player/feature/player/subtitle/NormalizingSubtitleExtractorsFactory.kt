@@ -110,6 +110,9 @@ private class NormalizingAssTrackOutput(
         allowEndOfInput: Boolean,
     ): Int = sampleData(input, length, allowEndOfInput, TrackOutput.SAMPLE_DATA_PART_MAIN)
 
+    private val inputBuffer = ByteArray(INPUT_BUFFER_SIZE)
+    private val outputByteArray = ParsableByteArray()
+
     override fun sampleData(
         input: DataReader,
         length: Int,
@@ -119,13 +122,12 @@ private class NormalizingAssTrackOutput(
         if (sampleDataPart != TrackOutput.SAMPLE_DATA_PART_MAIN) stopNormalizingSamples()
         if (!shouldNormalizeAss) return delegate.sampleData(input, length, allowEndOfInput, sampleDataPart)
 
-        val bytes = ByteArray(minOf(length, INPUT_BUFFER_SIZE))
-        val count = input.read(bytes, 0, bytes.size)
+        val count = input.read(inputBuffer, 0, minOf(length, INPUT_BUFFER_SIZE))
         if (count == C.RESULT_END_OF_INPUT) {
             if (!allowEndOfInput) throw EOFException()
             return count
         }
-        pendingData.write(bytes, 0, count)
+        pendingData.write(inputBuffer, 0, count)
         return count
     }
 
@@ -163,13 +165,20 @@ private class NormalizingAssTrackOutput(
 
         val bytes = pendingData.toByteArray()
         val sampleEnd = bytes.size - offset
-        val sample = bytes.copyOfRange(sampleEnd - size, sampleEnd)
+        val sample = if (sampleEnd - size == 0 && sampleEnd == bytes.size) {
+            bytes
+        } else {
+            bytes.copyOfRange(sampleEnd - size, sampleEnd)
+        }
         val normalized = if (cryptoData == null) sample.normalizeAssSample() else sample
-        delegate.sampleData(ParsableByteArray(normalized), normalized.size)
+        outputByteArray.reset(normalized, normalized.size)
+        delegate.sampleData(outputByteArray, normalized.size)
         delegate.sampleMetadata(timeUs, flags, normalized.size, 0, cryptoData)
         pendingData.reset()
         // offset 指定的尾部数据属于后续样本，保留到对应的 metadata。
-        pendingData.write(bytes, sampleEnd, offset)
+        if (offset > 0) {
+            pendingData.write(bytes, sampleEnd, offset)
+        }
     }
 
     fun resetPendingData() = pendingData.reset()

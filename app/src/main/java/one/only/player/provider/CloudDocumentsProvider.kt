@@ -325,16 +325,19 @@ class CloudDocumentsProvider : DocumentsProvider() {
         emptyList()
     }
 
+    private val sharedWebDavProxyHttpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+    }
+
     private fun openWebDavDocument(
         server: RemoteServer,
         path: String,
         signal: CancellationSignal?,
     ): ParcelFileDescriptor {
         val targetUrl = webDavClient.buildFileUrl(server, path)
-        val httpClient = OkHttpClient.Builder()
-            .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            .build()
         val authHeaders = webDavClient.buildAuthHeaders(server)
         val fileSize = findRemoteFile(server, path)?.size ?: throw FileNotFoundException("File size not found")
         return openProxyDocument(signal) { onReleased ->
@@ -342,7 +345,7 @@ class CloudDocumentsProvider : DocumentsProvider() {
                 url = targetUrl,
                 authHeaders = authHeaders,
                 fileSize = fileSize,
-                httpClient = httpClient,
+                httpClient = sharedWebDavProxyHttpClient,
                 onReleased = onReleased,
             )
         }
@@ -777,23 +780,24 @@ class CloudDocumentsProvider : DocumentsProvider() {
             data: ByteArray,
         ): Int {
             val targetFile = file ?: return 0
-            val bytesToRead = readSizeAt(offset, size)
-            if (bytesToRead <= 0) return 0
-
             return try {
-                synchronized(targetFile) {
-                    var total = 0
-                    while (total < bytesToRead) {
-                        val read = targetFile.read(
-                            data,
-                            offset + total,
-                            total,
-                            bytesToRead - total,
-                        )
-                        if (read <= 0) break
-                        total += read
+                readCachedAt(offset, size, data) { blockOffset, blockSize ->
+                    val block = ByteArray(blockSize)
+                    val total = synchronized(targetFile) {
+                        var readTotal = 0
+                        while (readTotal < blockSize) {
+                            val read = targetFile.read(
+                                block,
+                                blockOffset + readTotal,
+                                readTotal,
+                                blockSize - readTotal,
+                            )
+                            if (read <= 0) break
+                            readTotal += read
+                        }
+                        readTotal
                     }
-                    total
+                    if (total == block.size) block else block.copyOf(total)
                 }
             } catch (exception: Exception) {
                 throw toErrnoException("onRead", exception)

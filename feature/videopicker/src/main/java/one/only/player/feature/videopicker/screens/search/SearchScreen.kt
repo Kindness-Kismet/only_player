@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -120,7 +119,7 @@ internal fun SearchScreen(
     var shouldShowDeleteConfirmation by rememberSaveable { mutableStateOf(false) }
     var shouldShowSelectionMenu by rememberSaveable { mutableStateOf(false) }
     var pendingPlaylistSelection by remember { mutableStateOf<Pair<List<Video>, List<Folder>>?>(null) }
-    val rootFolder = uiState.searchResults.asRootFolder()
+    val rootFolder = remember(uiState.searchResults) { uiState.searchResults.asRootFolder() }
     val selectedVideos = remember(selectionManager.selectedVideos, rootFolder) {
         selectionManager.selectedVideos.mapNotNull { selectedVideo ->
             rootFolder.allMediaList.firstOrNull { video -> video.uriString == selectedVideo.uriString }
@@ -201,8 +200,7 @@ internal fun SearchScreen(
                         IconButton(
                             onClick = {
                                 if (selectedItemsSize != totalItemsSize) {
-                                    rootFolder.folderList.forEach { selectionManager.selectFolder(it) }
-                                    rootFolder.mediaList.forEach { selectionManager.selectVideo(it) }
+                                    selectionManager.selectAll(rootFolder.folderList, rootFolder.mediaList)
                                 } else {
                                     selectionManager.exitSelectionMode()
                                 }
@@ -290,6 +288,7 @@ internal fun SearchScreen(
                 } else {
                     SearchResultsContent(
                         searchResults = uiState.searchResults,
+                        rootFolder = rootFolder,
                         preferences = uiState.preferences,
                         isSearching = uiState.isSearching,
                         contentPadding = updatedScaffoldPadding,
@@ -398,7 +397,7 @@ private fun SuggestionsContent(
         contentPadding = PaddingValues(top = 8.dp) + listContentPadding,
     ) {
         if (searchHistory.isNotEmpty()) {
-            item {
+            item(key = "header_history", contentType = "section_header") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -419,6 +418,7 @@ private fun SuggestionsContent(
             items(
                 items = searchHistory,
                 key = { "history_$it" },
+                contentType = { "search_history" },
             ) { query ->
                 SearchHistoryItem(
                     query = query,
@@ -429,7 +429,7 @@ private fun SuggestionsContent(
         }
 
         if (popularFolders.isNotEmpty()) {
-            item {
+            item(key = "header_popular_folders", contentType = "section_header") {
                 ListSectionTitle(
                     text = stringResource(R.string.popular_folders),
                     contentPadding = PaddingValues(
@@ -439,15 +439,17 @@ private fun SuggestionsContent(
                     ),
                 )
             }
-            itemsIndexed(
+            items(
                 items = popularFolders,
-                key = { _, folder -> "popular_${folder.path}" },
-            ) { _, folder ->
+                key = { folder -> "popular_${folder.path}" },
+                contentType = { "popular_folder" },
+            ) { folder ->
                 FolderItem(
                     folder = folder,
+                    layoutMode = MediaLayoutMode.LIST,
                     shouldScrollName = "popular_${folder.path}" in idleVisibleKeys,
                     isRecentlyPlayedFolder = false,
-                    preferences = preferences.copy(folderLayoutMode = MediaLayoutMode.LIST),
+                    preferences = preferences,
                     modifier = Modifier.padding(horizontal = 8.dp),
                     onClick = { onFolderClick(folder) },
                 )
@@ -500,6 +502,7 @@ private fun SearchHistoryItem(
 @Composable
 private fun SearchResultsContent(
     searchResults: SearchResults,
+    rootFolder: Folder,
     preferences: ApplicationPreferences,
     isSearching: Boolean,
     contentPadding: PaddingValues = PaddingValues(),
@@ -533,7 +536,6 @@ private fun SearchResultsContent(
                 contentPadding = contentPadding,
             )
         } else {
-            val rootFolder = searchResults.asRootFolder()
             MediaView(
                 rootFolder = rootFolder,
                 preferences = preferences,

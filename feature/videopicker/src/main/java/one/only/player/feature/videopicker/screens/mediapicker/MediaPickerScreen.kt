@@ -240,7 +240,8 @@ internal fun MediaPickerScreen(
         !isMoveMode &&
         pathEntries.size > 1
     val isPathPanelExpanded = shouldShowPathPanel && canOpenPathPanel
-    val pathPanelBackdrop = rememberPathPanelBackdrop()
+    // 仅在路径面板展开时挂载离屏 backdrop，避免常规列表滚动每帧多捕获一层全屏 GraphicsLayer。
+    val pathPanelBackdrop = if (isPathPanelExpanded) rememberPathPanelBackdrop() else null
     val isTitleLongPressHomeNavigationEnabled = shouldEnableTitleLongPressHomeNavigation(
         isInSelectionMode = selectionManager.isInSelectionMode || isMoveMode,
         folderName = uiState.folderName,
@@ -282,13 +283,15 @@ internal fun MediaPickerScreen(
         MediaPickerDeleteResult.DeleteFailed -> stringResource(R.string.delete_failed)
         null -> null
     }
-    val canMoveToCurrentFolder = when {
-        !isMoveMode -> false
-        uiState.folderPath == null -> false
-        (uiState.moveTargetDataState as? DataState.Success)?.value?.canMoveHere != true -> false
-        uiState.moveSpaceCheck?.hasEnoughSpace != true -> false
-        else -> uiState.moveSelection.canMoveTo(uiState.folderPath)
+    val canMoveToTargetFolder = remember(uiState.moveSelection, uiState.folderPath) {
+        val folderPath = uiState.folderPath
+        if (folderPath == null) false else uiState.moveSelection?.canMoveTo(folderPath) == true
     }
+    val canMoveToCurrentFolder = isMoveMode &&
+        uiState.folderPath != null &&
+        (uiState.moveTargetDataState as? DataState.Success)?.value?.canMoveHere == true &&
+        uiState.moveSpaceCheck?.hasEnoughSpace == true &&
+        canMoveToTargetFolder
     val moveProgress = uiState.moveProgress
 
     val selectedCountTitle = stringResource(R.string.m_n_selected, selectedItemsSize, totalItemsSize)
@@ -408,8 +411,7 @@ internal fun MediaPickerScreen(
                             onClick = {
                                 if (selectedItemsSize != totalItemsSize) {
                                     (uiState.mediaDataState as? DataState.Success)?.value?.let { folder ->
-                                        folder.folderList.forEach { selectionManager.selectFolder(it) }
-                                        folder.mediaList.forEach { selectionManager.selectVideo(it) }
+                                        selectionManager.selectAll(folder.folderList, folder.mediaList)
                                     }
                                 } else {
                                     selectionManager.exitSelectionMode()
@@ -431,30 +433,38 @@ internal fun MediaPickerScreen(
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
-                        val primaryActions = selectionPrimaryActions(
-                            isLibraryMode = isLibraryMode,
-                            isRecycleBinMode = isRecycleBinMode,
-                            selectionManager = selectionManager,
-                            uiState = uiState,
-                            onEvent = onEvent,
-                            onMoveSelectionStarted = onMoveSelectionStarted,
-                            onAddToPlaylist = { videos, folders ->
-                                pendingPlaylistSelection = videos to folders
-                            },
-                        )
-                        val overflowActions = selectionOverflowActions(
-                            isLibraryMode = isLibraryMode,
-                            isRecycleBinMode = isRecycleBinMode,
-                            selectionManager = selectionManager,
-                            uiState = uiState,
-                            onEvent = onEvent,
-                            onRenameRequest = { video -> showRenameActionFor = video },
-                        )
-                        val deleteMenuAction = selectionDeleteAction(
-                            isRecycleBinMode = isRecycleBinMode,
-                            deleteAction = deleteAction,
-                            onDeleteRequest = { shouldShowDeleteVideosConfirmation = true },
-                        )
+                        val selectionMenuGroups = if (shouldShowSelectionMenu) {
+                            listOf(
+                                selectionPrimaryActions(
+                                    isLibraryMode = isLibraryMode,
+                                    isRecycleBinMode = isRecycleBinMode,
+                                    selectionManager = selectionManager,
+                                    uiState = uiState,
+                                    onEvent = onEvent,
+                                    onMoveSelectionStarted = onMoveSelectionStarted,
+                                    onAddToPlaylist = { videos, folders ->
+                                        pendingPlaylistSelection = videos to folders
+                                    },
+                                ),
+                                selectionOverflowActions(
+                                    isLibraryMode = isLibraryMode,
+                                    isRecycleBinMode = isRecycleBinMode,
+                                    selectionManager = selectionManager,
+                                    uiState = uiState,
+                                    onEvent = onEvent,
+                                    onRenameRequest = { video -> showRenameActionFor = video },
+                                ),
+                                listOf(
+                                    selectionDeleteAction(
+                                        isRecycleBinMode = isRecycleBinMode,
+                                        deleteAction = deleteAction,
+                                        onDeleteRequest = { shouldShowDeleteVideosConfirmation = true },
+                                    ),
+                                ),
+                            )
+                        } else {
+                            emptyList()
+                        }
                         // 弹窗的定位节点留在按钮容器内，避免展开时改变操作栏间距。
                         Box {
                             IconButton(
@@ -471,7 +481,7 @@ internal fun MediaPickerScreen(
                             MenuActionsPopup(
                                 expanded = shouldShowSelectionMenu,
                                 onDismissRequest = { shouldShowSelectionMenu = false },
-                                groups = listOf(primaryActions, overflowActions, listOf(deleteMenuAction)),
+                                groups = selectionMenuGroups,
                             )
                         }
                     } else {
@@ -598,10 +608,13 @@ internal fun MediaPickerScreen(
                                 if (rootFolder == null || rootFolder.folderList.isEmpty() && rootFolder.mediaList.isEmpty()) {
                                     NoVideosFound(contentPadding = updatedScaffoldPadding)
                                 } else {
+                                    val layoutDirectory = remember(layoutDirectoryPath) {
+                                        layoutDirectoryPath?.let(StoragePath::of)
+                                    }
                                     MediaView(
                                         rootFolder = rootFolder,
                                         preferences = uiState.preferences,
-                                        layoutDirectory = layoutDirectoryPath?.let(StoragePath::of),
+                                        layoutDirectory = layoutDirectory,
                                         onFolderClick = {
                                             onEvent(MediaPickerUiEvent.CacheFolderSnapshot(it))
                                             onFolderClick(it.path, uiState.screenMode)

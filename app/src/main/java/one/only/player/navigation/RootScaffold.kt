@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -99,9 +100,10 @@ fun RootScaffold(
     content: @Composable (RootDestination) -> Unit,
 ) {
     val destinations = rootNavigationState.destinations
-    val currentPage = rootNavigationState.pagerState.currentPage
-    LaunchedEffect(currentPage) {
-        rootNavigationState.syncPage()
+    LaunchedEffect(rootNavigationState) {
+        snapshotFlow { rootNavigationState.pagerState.currentPage }.collect {
+            rootNavigationState.syncPage()
+        }
     }
     LaunchedEffect(destinations) {
         rootNavigationState.clampToDestinations()
@@ -297,9 +299,8 @@ private fun FloatingRootBottomBar(
     onTabSelected: (RootDestination) -> Unit,
 ) {
     val navigationBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    // isBlurEnabled 为 false 时 backdrop 不被采样，兜底一个空 backdrop 即可
-    val fallbackBackdrop = rememberLayerBackdrop { drawContent() }
-    val backdrop = blurBackdrop ?: fallbackBackdrop
+    // 仅在模糊关闭时创建空 backdrop，避免模糊开启时额外分配一层 GraphicsLayer。
+    val backdrop = blurBackdrop ?: rememberLayerBackdrop { drawContent() }
     val selectedIndex = destinations.indexOf(currentRoot).coerceAtLeast(0)
 
     FloatingBottomBar(
