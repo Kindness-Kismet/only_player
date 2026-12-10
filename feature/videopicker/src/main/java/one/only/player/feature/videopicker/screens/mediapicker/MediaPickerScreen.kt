@@ -365,28 +365,16 @@ internal fun MediaPickerScreen(
                             )
                         }
                     }
-                    if (isLibraryMode && !isMoveMode && !selectionManager.isInSelectionMode) {
+                    if (shouldShowRecycleBinEntry && !isMoveMode && !selectionManager.isInSelectionMode) {
                         IconButton(
-                            onClick = { shouldShowQuickSettingsDialog = true },
-                            modifier = Modifier.testTag("btn_quick_settings"),
+                            onClick = onRecycleBinClick,
+                            modifier = Modifier.testTag("btn_media_picker_recycle_bin"),
                         ) {
                             Icon(
-                                imageVector = AppIcons.DashBoard,
-                                contentDescription = stringResource(id = R.string.quick_settings),
+                                imageVector = AppIcons.DeleteSweep,
+                                contentDescription = stringResource(id = R.string.recycle_bin),
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
-                        }
-                        if (shouldShowRecycleBinEntry) {
-                            IconButton(
-                                onClick = onRecycleBinClick,
-                                modifier = Modifier.testTag("btn_media_picker_recycle_bin"),
-                            ) {
-                                Icon(
-                                    imageVector = AppIcons.DeleteSweep,
-                                    contentDescription = stringResource(id = R.string.recycle_bin),
-                                    tint = MiuixTheme.colorScheme.onBackground,
-                                )
-                            }
                         }
                     }
                 },
@@ -503,6 +491,7 @@ internal fun MediaPickerScreen(
                                     expanded = shouldShowMainMenu,
                                     onDismissRequest = { shouldShowMainMenu = false },
                                     groups = mainMenuActionGroups(
+                                        onQuickSettingsClick = { shouldShowQuickSettingsDialog = true },
                                         onHistoryClick = onHistoryClick,
                                         onPlaylistsClick = onPlaylistsClick,
                                         onOpenNetworkStream = { shouldShowUrlDialog = true },
@@ -1296,9 +1285,10 @@ private fun selectionOverflowActions(
     return actions
 }
 
-// 顶栏主菜单：打开入口为一组，退出单独一组，靠 miuix 分组分隔线区隔。
+// 主菜单按媒体库操作、打开操作和退出分组。
 @Composable
 private fun mainMenuActionGroups(
+    onQuickSettingsClick: () -> Unit,
     onHistoryClick: () -> Unit,
     onPlaylistsClick: () -> Unit,
     onOpenNetworkStream: () -> Unit,
@@ -1306,6 +1296,12 @@ private fun mainMenuActionGroups(
     onExit: () -> Unit,
 ): List<List<MenuAction>> {
     val libraryActions = listOf(
+        MenuAction(
+            text = stringResource(R.string.quick_settings),
+            icon = AppIcons.DashBoard,
+            testTag = "item_main_menu_quick_settings",
+            onClick = onQuickSettingsClick,
+        ),
         MenuAction(
             text = stringResource(id = R.string.watch_history),
             icon = AppIcons.History,
