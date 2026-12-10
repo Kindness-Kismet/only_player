@@ -93,6 +93,17 @@ fun LogsScreen(
                             contentDescription = stringResource(R.string.navigate_up),
                         )
                     }
+                    IconButton(
+                        onClick = { saveLogsLauncher.launch(LOG_EXPORT_FILE_NAME) },
+                        isEnabled = hasLogs,
+                        modifier = Modifier.testTag("button_logs_save"),
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Save,
+                            contentDescription = stringResource(R.string.save_logs),
+                            tint = MiuixTheme.colorScheme.onBackground,
+                        )
+                    }
                 },
                 actions = {
                     IconButton(
@@ -103,17 +114,6 @@ fun LogsScreen(
                         Icon(
                             imageVector = AppIcons.Share,
                             contentDescription = stringResource(R.string.share_logs),
-                            tint = MiuixTheme.colorScheme.onBackground,
-                        )
-                    }
-                    IconButton(
-                        onClick = { saveLogsLauncher.launch(LOG_EXPORT_FILE_NAME) },
-                        isEnabled = hasLogs,
-                        modifier = Modifier.testTag("button_logs_save"),
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.Save,
-                            contentDescription = stringResource(R.string.save_logs),
                             tint = MiuixTheme.colorScheme.onBackground,
                         )
                     }

@@ -1,19 +1,26 @@
 package one.only.player.core.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,8 +61,7 @@ fun Modifier.surfaceBlur(
     )
 }
 
-// 将居中避让边界放在视口外，使收起标题靠起始侧，同时保留正常文字宽度。
-private val StartAlignedTitleBoundary = Dp.Infinity
+private val GlassControlSpacing = 8.dp
 
 @Composable
 fun AppTopAppBar(
@@ -67,15 +73,30 @@ fun AppTopAppBar(
     scrollBehavior: ScrollBehavior? = null,
 ) {
     val backdrop = LocalTopBarBackdrop.current
-    val endActions: @Composable RowScope.() -> Unit = {
-        navigationIcon()
-        actions()
+    val isGlass = LocalTopBarStyle.current == TopBarStyle.HYPER_OS_4
+    val spacing = if (isGlass) GlassControlSpacing else 0.dp
+    var startWidth by remember { mutableIntStateOf(0) }
+    var endWidth by remember { mutableIntStateOf(0) }
+    // 两侧按较宽的一组预留空间，长标题截断后仍可居中。
+    val sideWidth = with(LocalDensity.current) { maxOf(startWidth, endWidth).toDp() }
+    val startControls: @Composable () -> Unit = {
+        Box(modifier = Modifier.widthIn(min = sideWidth)) {
+            TopBarControls(spacing, Modifier.onSizeChanged { startWidth = it.width }) {
+                navigationIcon()
+            }
+        }
     }
-    if (LocalTopBarStyle.current == TopBarStyle.HYPER_OS_4) {
+    val endControls: @Composable RowScope.() -> Unit = {
+        Box(modifier = Modifier.widthIn(min = sideWidth), contentAlignment = Alignment.CenterEnd) {
+            TopBarControls(spacing, Modifier.onSizeChanged { endWidth = it.width }, actions)
+        }
+    }
+    if (isGlass) {
         HyperOsTopAppBar(
             title = title,
             modifier = modifier,
-            actions = endActions,
+            navigationIcon = startControls,
+            actions = endControls,
             scrollBehavior = scrollBehavior,
         )
         return
@@ -84,10 +105,9 @@ fun AppTopAppBar(
         title = title,
         modifier = modifier.surfaceBlur(backdrop),
         color = if (backdrop != null) Color.Transparent else color,
-        navigationIconPadding = 0.dp,
-        actions = endActions,
+        navigationIcon = startControls,
+        actions = endControls,
         scrollBehavior = scrollBehavior,
-        centerObstructionStart = StartAlignedTitleBoundary,
     )
 }
 
@@ -100,24 +120,20 @@ fun AppSmallTopAppBar(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val backdrop = LocalTopBarBackdrop.current
+    val isGlass = LocalTopBarStyle.current == TopBarStyle.HYPER_OS_4
+    val spacing = if (isGlass) GlassControlSpacing else 0.dp
+    val controlPadding = if (isGlass) GlassTopAppBarDefaults.HorizontalPadding else TopAppBarDefaults.ActionIconPadding
     val barContent: @Composable RowScope.() -> Unit = {
-        Text(
-            text = title,
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = TopAppBarDefaults.TitlePadding, end = TopAppBarDefaults.TitleControlSpacing)
-                .then(titleModifier),
-            color = MiuixTheme.colorScheme.onSurface,
-            fontSize = MiuixTheme.textStyles.title3.fontSize,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
+        CenteredSmallTopBarContent(
+            title = title,
+            titleModifier = titleModifier,
+            controlPadding = controlPadding,
+            spacing = spacing,
+            navigationIcon = navigationIcon,
+            actions = actions,
         )
-        navigationIcon()
-        actions()
     }
-    if (LocalTopBarStyle.current == TopBarStyle.HYPER_OS_4) {
+    if (isGlass) {
         HyperOsTopAppBar(
             title = "",
             modifier = modifier,
@@ -135,22 +151,71 @@ fun AppSmallTopAppBar(
 }
 
 @Composable
+private fun CenteredSmallTopBarContent(
+    title: String,
+    titleModifier: Modifier,
+    controlPadding: Dp,
+    spacing: Dp,
+    navigationIcon: @Composable () -> Unit,
+    actions: @Composable RowScope.() -> Unit,
+) {
+    Layout(
+        // 原生操作槽已带尾侧内边距，补齐首侧以保持标题位于顶栏中央。
+        modifier = Modifier.fillMaxWidth().padding(start = controlPadding),
+        content = {
+            TopBarControls(spacing) { navigationIcon() }
+            TopBarControls(spacing, content = actions)
+            Text(
+                text = title,
+                modifier = titleModifier,
+                color = MiuixTheme.colorScheme.onSurface,
+                fontSize = MiuixTheme.textStyles.title3.fontSize,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+    ) { (start, end, titleText), constraints ->
+        val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+        val startControls = start.measure(looseConstraints)
+        val endControls = end.measure(looseConstraints)
+        val sideSpace = maxOf(startControls.width, endControls.width) + TopAppBarDefaults.TitleControlSpacing.roundToPx()
+        val width = constraints.maxWidth
+        val centeredTitle = titleText.measure(looseConstraints.copy(maxWidth = (width - 2 * sideSpace).coerceAtLeast(0)))
+        val height = maxOf(startControls.height, endControls.height, centeredTitle.height).coerceAtLeast(constraints.minHeight)
+        layout(width, height) {
+            startControls.placeRelative(x = 0, y = (height - startControls.height) / 2)
+            centeredTitle.placeRelative(x = (width - centeredTitle.width) / 2, y = (height - centeredTitle.height) / 2)
+            endControls.placeRelative(x = width - endControls.width, y = (height - endControls.height) / 2)
+        }
+    }
+}
+
+@Composable
+private fun TopBarControls(
+    spacing: Dp,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(spacing),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+@Composable
 private fun HyperOsTopAppBar(
     title: String,
     modifier: Modifier = Modifier,
     isExpandable: Boolean = true,
+    navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit,
     scrollBehavior: ScrollBehavior? = null,
 ) {
     val backdrop = LocalTopBarBackdrop.current
-    // 补齐玻璃顶栏的固定导航留白，按像素取整后仍与大标题同线。
-    val leadingSpace = with(LocalDensity.current) {
-        (
-            TopAppBarDefaults.TitlePadding.roundToPx() -
-                GlassTopAppBarDefaults.HorizontalPadding.roundToPx() -
-                TopAppBarDefaults.TitleControlSpacing.roundToPx()
-            ).toDp()
-    }
     CompositionLocalProvider(LocalGlassTopBar provides true) {
         GlassTopAppBar(
             title = title,
@@ -160,17 +225,8 @@ private fun HyperOsTopAppBar(
             expandable = isExpandable,
             backdrop = backdrop,
             progressiveBlur = backdrop != null,
-            navigationIcon = {
-                if (isExpandable) Spacer(Modifier.width(leadingSpace))
-            },
-            centerObstructionStart = StartAlignedTitleBoundary,
-            actions = {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    content = actions,
-                )
-            },
+            navigationIcon = navigationIcon,
+            actions = actions,
             scrollBehavior = scrollBehavior,
             buttonShadow = null,
         )

@@ -180,6 +180,22 @@ internal fun SearchScreen(
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
+                        if (selectionManager.isSingleVideoSelected) {
+                            IconButton(
+                                onClick = {
+                                    val video = selectedVideos.firstOrNull() ?: return@IconButton
+                                    showInfoActionFor = video
+                                    selectionManager.exitSelectionMode()
+                                },
+                                modifier = Modifier.testTag("btn_search_selection_info"),
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Info,
+                                    contentDescription = stringResource(id = R.string.info),
+                                    tint = MiuixTheme.colorScheme.onBackground,
+                                )
+                            }
+                        }
                     },
                     actions = {
                         IconButton(
@@ -206,22 +222,6 @@ internal fun SearchScreen(
                                 },
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
-                        }
-                        if (selectionManager.isSingleVideoSelected) {
-                            IconButton(
-                                onClick = {
-                                    val video = selectedVideos.firstOrNull() ?: return@IconButton
-                                    showInfoActionFor = video
-                                    selectionManager.exitSelectionMode()
-                                },
-                                modifier = Modifier.testTag("btn_search_selection_info"),
-                            ) {
-                                Icon(
-                                    imageVector = AppIcons.Info,
-                                    contentDescription = stringResource(id = R.string.info),
-                                    tint = MiuixTheme.colorScheme.onBackground,
-                                )
-                            }
                         }
                         val primaryActions = searchSelectionPrimaryActions(
                             selectionManager = selectionManager,

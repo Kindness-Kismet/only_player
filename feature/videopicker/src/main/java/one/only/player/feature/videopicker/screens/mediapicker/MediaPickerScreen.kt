@@ -63,8 +63,10 @@ import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AppIconButton as IconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppSmallTopAppBar
+import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.DoneButton
+import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.composables.PermissionMissingView
 import one.only.player.core.ui.composables.rememberRuntimePermissionState
 import one.only.player.core.ui.designsystem.AppIcons
@@ -98,7 +100,9 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.PullToRefresh
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -299,12 +303,13 @@ internal fun MediaPickerScreen(
         !isMoveMode &&
         isLibraryMode &&
         uiState.folderName == null
+    val homeScrollBehavior = MiuixScrollBehavior().takeIf { isLibraryHome }
 
     AppScaffold(
         topBar = {
             MediaPickerTopAppBar(
                 title = topBarTitle,
-                isLibraryHome = isLibraryHome,
+                homeScrollBehavior = homeScrollBehavior,
                 isTitleLongPressHomeNavigationEnabled = isTitleLongPressHomeNavigationEnabled,
                 onTitleLongPress = onNavigateHome,
                 canOpenPathPanel = canOpenPathPanel,
@@ -320,6 +325,24 @@ internal fun MediaPickerScreen(
                                 contentDescription = stringResource(id = R.string.navigate_up),
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
+                        }
+                        if (selectionManager.isSingleVideoSelected && !isRecycleBinMode) {
+                            IconButton(
+                                onClick = {
+                                    val selectedVideo = selectionManager.selectedVideos.firstOrNull() ?: return@IconButton
+                                    val video = (uiState.mediaDataState as? DataState.Success)?.value?.mediaList
+                                        ?.find { it.uriString == selectedVideo.uriString } ?: return@IconButton
+                                    showInfoActionFor = video
+                                    selectionManager.exitSelectionMode()
+                                },
+                                modifier = Modifier.testTag("btn_selection_info"),
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Info,
+                                    contentDescription = stringResource(id = R.string.info),
+                                    tint = MiuixTheme.colorScheme.onBackground,
+                                )
+                            }
                         }
                     } else if (uiState.folderName != null || isRecycleBinMode) {
                         IconButton(
@@ -337,6 +360,30 @@ internal fun MediaPickerScreen(
                                 contentDescription = stringResource(id = R.string.navigate_up),
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
+                        }
+                    }
+                    if (isLibraryMode && !isMoveMode && !selectionManager.isInSelectionMode) {
+                        IconButton(
+                            onClick = { shouldShowQuickSettingsDialog = true },
+                            modifier = Modifier.testTag("btn_quick_settings"),
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.DashBoard,
+                                contentDescription = stringResource(id = R.string.quick_settings),
+                                tint = MiuixTheme.colorScheme.onBackground,
+                            )
+                        }
+                        if (shouldShowRecycleBinEntry) {
+                            IconButton(
+                                onClick = onRecycleBinClick,
+                                modifier = Modifier.testTag("btn_media_picker_recycle_bin"),
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.DeleteSweep,
+                                    contentDescription = stringResource(id = R.string.recycle_bin),
+                                    tint = MiuixTheme.colorScheme.onBackground,
+                                )
+                            }
                         }
                     }
                 },
@@ -384,24 +431,6 @@ internal fun MediaPickerScreen(
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
-                        if (selectionManager.isSingleVideoSelected && !isRecycleBinMode) {
-                            IconButton(
-                                onClick = {
-                                    val selectedVideo = selectionManager.selectedVideos.firstOrNull() ?: return@IconButton
-                                    val video = (uiState.mediaDataState as? DataState.Success)?.value?.mediaList
-                                        ?.find { it.uriString == selectedVideo.uriString } ?: return@IconButton
-                                    showInfoActionFor = video
-                                    selectionManager.exitSelectionMode()
-                                },
-                                modifier = Modifier.testTag("btn_selection_info"),
-                            ) {
-                                Icon(
-                                    imageVector = AppIcons.Info,
-                                    contentDescription = stringResource(id = R.string.info),
-                                    tint = MiuixTheme.colorScheme.onBackground,
-                                )
-                            }
-                        }
                         val primaryActions = selectionPrimaryActions(
                             isLibraryMode = isLibraryMode,
                             isRecycleBinMode = isRecycleBinMode,
@@ -448,28 +477,6 @@ internal fun MediaPickerScreen(
                     } else {
                         if (isLibraryMode) {
                             MediaPickerSearchButton(onClick = onSearchClick)
-                            if (shouldShowRecycleBinEntry) {
-                                IconButton(
-                                    onClick = onRecycleBinClick,
-                                    modifier = Modifier.testTag("btn_media_picker_recycle_bin"),
-                                ) {
-                                    Icon(
-                                        imageVector = AppIcons.DeleteSweep,
-                                        contentDescription = stringResource(id = R.string.recycle_bin),
-                                        tint = MiuixTheme.colorScheme.onBackground,
-                                    )
-                                }
-                            }
-                            IconButton(
-                                onClick = { shouldShowQuickSettingsDialog = true },
-                                modifier = Modifier.testTag("btn_quick_settings"),
-                            ) {
-                                Icon(
-                                    imageVector = AppIcons.DashBoard,
-                                    contentDescription = stringResource(id = R.string.quick_settings),
-                                    tint = MiuixTheme.colorScheme.onBackground,
-                                )
-                            }
                             Box {
                                 IconButton(
                                     onClick = { shouldShowMainMenu = true },
@@ -536,7 +543,7 @@ internal fun MediaPickerScreen(
                         shouldShowRefreshIndicator = false
                     }
                     val updatedScaffoldPadding = scaffoldPadding.copy(
-                        top = 0.dp,
+                        top = if (isLibraryHome) PageContentTopPadding else 0.dp,
                         start = 0.dp,
                     ).withBottomFallback()
                     val refreshTexts = rememberPullToRefreshTexts()
@@ -546,6 +553,7 @@ internal fun MediaPickerScreen(
                             .testTag("media_picker_pull_refresh"),
                         isRefreshing = shouldShowRefreshIndicator,
                         onRefresh = { onEvent(MediaPickerUiEvent.Refresh) },
+                        topAppBarScrollBehavior = homeScrollBehavior,
                         refreshTexts = if (uiState.isRefreshing) {
                             refreshTexts.dropLast(1) + refreshTexts[2]
                         } else {
@@ -834,7 +842,7 @@ private fun MediaPickerSearchButton(onClick: () -> Unit) {
 @Composable
 private fun MediaPickerTopAppBar(
     title: String,
-    isLibraryHome: Boolean,
+    homeScrollBehavior: ScrollBehavior?,
     isTitleLongPressHomeNavigationEnabled: Boolean,
     onTitleLongPress: () -> Unit,
     canOpenPathPanel: Boolean,
@@ -842,6 +850,17 @@ private fun MediaPickerTopAppBar(
     navigationIcon: @Composable () -> Unit,
     actions: @Composable RowScope.() -> Unit,
 ) {
+    if (homeScrollBehavior != null) {
+        AppTopAppBar(
+            title = title,
+            modifier = Modifier.testTag("top_bar_media_picker_home"),
+            navigationIcon = navigationIcon,
+            actions = actions,
+            scrollBehavior = homeScrollBehavior,
+        )
+        return
+    }
+
     val titleGestureModifier = if (isTitleLongPressHomeNavigationEnabled || canOpenPathPanel) {
         Modifier.pointerInput(
             isTitleLongPressHomeNavigationEnabled,
@@ -860,7 +879,6 @@ private fun MediaPickerTopAppBar(
 
     AppSmallTopAppBar(
         title = title,
-        modifier = if (isLibraryHome) Modifier.testTag("top_bar_media_picker_home") else Modifier,
         titleModifier = titleGestureModifier.testTag("title_media_picker"),
         navigationIcon = navigationIcon,
         actions = actions,
