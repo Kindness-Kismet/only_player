@@ -12,18 +12,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,18 +30,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -63,7 +56,6 @@ import one.only.player.core.model.MediaLayoutMode
 import one.only.player.core.model.MediaViewMode
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.StoragePath
-import one.only.player.core.model.TopBarStyle
 import one.only.player.core.model.Video
 import one.only.player.core.ui.R
 import one.only.player.core.ui.base.DataState
@@ -73,9 +65,6 @@ import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppSmallTopAppBar
 import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.DoneButton
-import one.only.player.core.ui.components.LocalTopBarBackdrop
-import one.only.player.core.ui.components.LocalTopBarStyle
-import one.only.player.core.ui.components.surfaceBlur
 import one.only.player.core.ui.composables.PermissionMissingView
 import one.only.player.core.ui.composables.rememberRuntimePermissionState
 import one.only.player.core.ui.designsystem.AppIcons
@@ -114,7 +103,6 @@ import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -307,7 +295,7 @@ internal fun MediaPickerScreen(
             ?: uiState.folderName
             ?: stringResource(if (isRecycleBinMode) R.string.recycle_bin else R.string.app_name)
     }
-    val shouldUseDefaultTopBar = !selectionManager.isInSelectionMode &&
+    val isLibraryHome = !selectionManager.isInSelectionMode &&
         !isMoveMode &&
         isLibraryMode &&
         uiState.folderName == null
@@ -316,8 +304,7 @@ internal fun MediaPickerScreen(
         topBar = {
             MediaPickerTopAppBar(
                 title = topBarTitle,
-                shouldUseDefaultTitle = shouldUseDefaultTopBar,
-                titlePadding = 16.dp,
+                isLibraryHome = isLibraryHome,
                 isTitleLongPressHomeNavigationEnabled = isTitleLongPressHomeNavigationEnabled,
                 onTitleLongPress = onNavigateHome,
                 canOpenPathPanel = canOpenPathPanel,
@@ -326,9 +313,7 @@ internal fun MediaPickerScreen(
                     if (selectionManager.isInSelectionMode) {
                         IconButton(
                             onClick = { selectionManager.exitSelectionMode() },
-                            modifier = Modifier
-                                .padding(start = 12.dp)
-                                .testTag("btn_selection_exit"),
+                            modifier = Modifier.testTag("btn_selection_exit"),
                         ) {
                             Icon(
                                 imageVector = AppIcons.Close,
@@ -336,8 +321,6 @@ internal fun MediaPickerScreen(
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
-                    } else if (shouldUseDefaultTopBar) {
-                        MediaPickerSearchButton(onClick = onSearchClick)
                     } else if (uiState.folderName != null || isRecycleBinMode) {
                         IconButton(
                             onClick = {
@@ -347,9 +330,7 @@ internal fun MediaPickerScreen(
                                     onNavigateUp()
                                 }
                             },
-                            modifier = Modifier
-                                .padding(start = 12.dp)
-                                .testTag("btn_media_picker_back"),
+                            modifier = Modifier.testTag("btn_media_picker_back"),
                         ) {
                             Icon(
                                 imageVector = AppIcons.ArrowBack,
@@ -466,9 +447,7 @@ internal fun MediaPickerScreen(
                         }
                     } else {
                         if (isLibraryMode) {
-                            if (!shouldUseDefaultTopBar) {
-                                MediaPickerSearchButton(onClick = onSearchClick)
-                            }
+                            MediaPickerSearchButton(onClick = onSearchClick)
                             if (shouldShowRecycleBinEntry) {
                                 IconButton(
                                     onClick = onRecycleBinClick,
@@ -867,41 +846,7 @@ private fun MediaPickerSearchButton(onClick: () -> Unit) {
 @Composable
 private fun MediaPickerTopAppBar(
     title: String,
-    shouldUseDefaultTitle: Boolean,
-    titlePadding: Dp,
-    isTitleLongPressHomeNavigationEnabled: Boolean,
-    onTitleLongPress: () -> Unit,
-    canOpenPathPanel: Boolean,
-    onTitleClick: () -> Unit,
-    navigationIcon: @Composable () -> Unit,
-    actions: @Composable RowScope.() -> Unit,
-) {
-    if (shouldUseDefaultTitle) {
-        AppSmallTopAppBar(
-            title = title,
-            modifier = Modifier.testTag("top_bar_media_picker_home"),
-            navigationIcon = navigationIcon,
-            actions = actions,
-        )
-        return
-    }
-
-    MediaPickerSmallTitleTopAppBar(
-        title = title,
-        titlePadding = titlePadding,
-        isTitleLongPressHomeNavigationEnabled = isTitleLongPressHomeNavigationEnabled,
-        onTitleLongPress = onTitleLongPress,
-        canOpenPathPanel = canOpenPathPanel,
-        onTitleClick = onTitleClick,
-        navigationIcon = navigationIcon,
-        actions = actions,
-    )
-}
-
-@Composable
-private fun MediaPickerSmallTitleTopAppBar(
-    title: String,
-    titlePadding: Dp,
+    isLibraryHome: Boolean,
     isTitleLongPressHomeNavigationEnabled: Boolean,
     onTitleLongPress: () -> Unit,
     canOpenPathPanel: Boolean,
@@ -925,84 +870,14 @@ private fun MediaPickerSmallTitleTopAppBar(
         Modifier
     }
 
-    val topBarBackdrop = LocalTopBarBackdrop.current
-    if (LocalTopBarStyle.current == TopBarStyle.HYPER_OS_4) {
-        AppSmallTopAppBar(
-            title = "",
-            actions = {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    navigationIcon()
-                    MediaPickerTitle(title, 8.dp, titleGestureModifier)
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        content = actions,
-                    )
-                }
-            },
-        )
-        return
-    }
-    Surface(
-        color = if (topBarBackdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
-        modifier = Modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
-            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
-            .surfaceBlur(topBarBackdrop),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(MediaPickerSmallTopBarHeight),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(modifier = Modifier.padding(start = TopAppBarDefaults.NavigationIconPadding)) {
-                navigationIcon()
-            }
-            MediaPickerTitle(title, titlePadding, titleGestureModifier)
-            Row(
-                modifier = Modifier.padding(end = TopAppBarDefaults.ActionIconPadding),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-                content = actions,
-            )
-        }
-    }
+    AppSmallTopAppBar(
+        title = title,
+        modifier = if (isLibraryHome) Modifier.testTag("top_bar_media_picker_home") else Modifier,
+        titleModifier = titleGestureModifier.testTag("title_media_picker"),
+        navigationIcon = navigationIcon,
+        actions = actions,
+    )
 }
-
-@Composable
-private fun RowScope.MediaPickerTitle(
-    title: String,
-    titlePadding: Dp,
-    titleGestureModifier: Modifier,
-) {
-    Row(
-        modifier = Modifier
-            .weight(1f)
-            .padding(start = titlePadding)
-            .then(titleGestureModifier)
-            .testTag("title_media_picker"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = title,
-            modifier = Modifier.weight(1f, fill = false),
-            color = MiuixTheme.colorScheme.onSurface,
-            fontSize = MiuixTheme.textStyles.title3.fontSize,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            softWrap = false,
-        )
-    }
-}
-
-private val MediaPickerSmallTopBarHeight = 52.dp
 
 @Composable
 private fun MoveProgressButton(
