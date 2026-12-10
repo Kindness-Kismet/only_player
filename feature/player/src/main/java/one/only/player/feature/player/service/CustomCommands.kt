@@ -2,6 +2,7 @@ package one.only.player.feature.player.service
 
 import android.net.Uri
 import android.os.Bundle
+import androidx.media3.common.C
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
@@ -76,6 +77,7 @@ enum class CustomCommands(val customAction: String) {
         const val VIDEO_COLOR_STANDARD_KEY = "video_color_standard"
         const val VIDEO_COLOR_RANGE_KEY = "video_color_range"
         const val IS_VIDEO_HDR_KEY = "is_video_hdr"
+        const val IS_DIRECT_VIDEO_OUTPUT_KEY = "is_direct_video_output"
         const val IS_VIDEO_EFFECTS_AVAILABLE_KEY = "is_video_effects_available"
         const val IS_VIDEO_EFFECTS_ACTIVE_KEY = "is_video_effects_active"
         const val STALL_COUNT_KEY = "stall_count"
@@ -90,6 +92,8 @@ data class VideoFormatInfo(
     val width: Int,
     val height: Int,
     val isHdr: Boolean,
+    val colorTransfer: Int = C.INDEX_UNSET,
+    val isDirectMediaCodecOutput: Boolean = false,
 )
 
 data class PlaybackStallMetrics(
@@ -264,6 +268,8 @@ suspend fun MediaController.getVideoFormatInfo(): VideoFormatInfo? {
         width = result.extras.getInt(CustomCommands.VIDEO_WIDTH_KEY),
         height = result.extras.getInt(CustomCommands.VIDEO_HEIGHT_KEY),
         isHdr = result.extras.getBoolean(CustomCommands.IS_VIDEO_HDR_KEY),
+        colorTransfer = result.extras.getInt(CustomCommands.VIDEO_COLOR_TRANSFER_KEY, C.INDEX_UNSET),
+        isDirectMediaCodecOutput = result.extras.getBoolean(CustomCommands.IS_DIRECT_VIDEO_OUTPUT_KEY),
     )
 }
 

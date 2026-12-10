@@ -329,13 +329,14 @@ private suspend fun MediaController.videoFormatBundle(
     val standard = extras.getInt(CustomCommands.VIDEO_COLOR_STANDARD_KEY)
     val range = extras.getInt(CustomCommands.VIDEO_COLOR_RANGE_KEY)
     val isHdr = extras.getBoolean(CustomCommands.IS_VIDEO_HDR_KEY)
+    val isDirectOutput = extras.getBoolean(CustomCommands.IS_DIRECT_VIDEO_OUTPUT_KEY)
     val areEffectsAvailable = extras.getBoolean(CustomCommands.IS_VIDEO_EFFECTS_AVAILABLE_KEY)
     val areEffectsActive = extras.getBoolean(CustomCommands.IS_VIDEO_EFFECTS_ACTIVE_KEY)
     return Bundle(extras).apply {
         putAll(
             debugResult(
                 isOk = true,
-                message = "Video format: decoder=$decoderPriority/$decoderName size=${width}x$height transfer=$transfer standard=$standard range=$range hdr=$isHdr effectsAvailable=$areEffectsAvailable effectsActive=$areEffectsActive",
+                message = "Video format: decoder=$decoderPriority/$decoderName size=${width}x$height transfer=$transfer standard=$standard range=$range hdr=$isHdr directOutput=$isDirectOutput effectsAvailable=$areEffectsAvailable effectsActive=$areEffectsActive",
                 command = command,
                 target = target,
                 value = transfer.toString(),

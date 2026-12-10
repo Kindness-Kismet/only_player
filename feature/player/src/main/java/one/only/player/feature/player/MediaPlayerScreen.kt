@@ -107,6 +107,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import one.only.player.core.common.Logger
 import one.only.player.core.data.repository.ExternalSubtitleFontSource
+import one.only.player.core.model.DecoderPriority
 import one.only.player.core.model.PictureInPictureMode
 import one.only.player.core.model.PlaybackMark
 import one.only.player.core.model.PlayerControl
@@ -210,6 +211,7 @@ private const val AMBIENCE_FRAME_CAPTURE_SEEK_RESUME_DELAY_MS = 350L
 private const val AMBIENCE_FRAME_NEAR_BLACK_CONFIRM_COUNT = 10
 private const val AMBIENCE_FRAME_NEAR_BLACK_AVERAGE_LUMA = 6f
 private const val AMBIENCE_FRAME_NEAR_BLACK_MAX_LUMA = 18f
+private const val AMBIENCE_SURFACE_COLOR_REFRESH_DELAY_MS = 150L
 private const val AMBIENCE_VISIBLE_ALPHA_THRESHOLD = 16
 private const val CHAPTER_SWITCH_FEEDBACK_DURATION_MS = 1_400L
 
@@ -939,7 +941,11 @@ internal fun MediaPlayerScreen(
                 if (shouldRenderAmbienceBackground) {
                     val ambienceMediaKey = player.currentAmbienceMediaKey()
                     AmbienceBackground(
+                        player = player,
                         mediaKey = ambienceMediaKey,
+                        videoOutputGeneration = videoOutputGeneration,
+                        decoderPriority = playerPreferences.decoderPriority,
+                        shouldApplyVideoFilters = playerPreferences.shouldApplyVideoFilters,
                         videoViewRect = pictureInPictureState.videoViewRect,
                         hasRenderedFirstFrame = mediaPresentationState.hasRenderedFirstFrame,
                         isPlaying = mediaPresentationState.isPlaying,
@@ -1636,7 +1642,11 @@ fun InfoView(
 
 @Composable
 private fun AmbienceBackground(
+    player: Player,
     mediaKey: String?,
+    videoOutputGeneration: Long,
+    decoderPriority: DecoderPriority,
+    shouldApplyVideoFilters: Boolean,
     videoViewRect: AndroidRect?,
     hasRenderedFirstFrame: Boolean,
     isPlaying: Boolean,
@@ -1660,9 +1670,26 @@ private fun AmbienceBackground(
     val currentPositionMsProvider = rememberUpdatedState(positionMsProvider)
     var shouldPauseForSeek by remember { mutableStateOf(isSeeking) }
     val currentShouldPauseForSeek = rememberUpdatedState(shouldPauseForSeek)
+    var shouldUseBt709ColorSpace by remember(player, mediaKey) { mutableStateOf(false) }
+    val currentShouldUseBt709ColorSpace = rememberUpdatedState(shouldUseBt709ColorSpace)
     var frameBitmap by remember(mediaKey) { mutableStateOf(cachedFrameBitmap) }
     val cachedRenderViewRef = remember(rootView) { WeakReference<View>(null) }
     var renderViewRef by remember(rootView) { mutableStateOf(cachedRenderViewRef) }
+
+    LaunchedEffect(
+        player,
+        mediaKey,
+        hasRenderedFirstFrame,
+        videoOutputGeneration,
+        decoderPriority,
+        shouldApplyVideoFilters,
+    ) {
+        val controller = player as? MediaController
+        shouldUseBt709ColorSpace = controller.shouldUseBt709ForSurfacePixelCopy()
+        // 滤镜预览存在防抖与轨道重选延迟，稍后复查实际直出状态
+        delay(AMBIENCE_SURFACE_COLOR_REFRESH_DELAY_MS)
+        shouldUseBt709ColorSpace = controller.shouldUseBt709ForSurfacePixelCopy()
+    }
 
     LaunchedEffect(isSeeking) {
         if (isSeeking) {
@@ -1744,6 +1771,7 @@ private fun AmbienceBackground(
                     renderView = resolvedRenderView,
                     window = window,
                     sourceRect = sourceRect,
+                    shouldUseBt709ColorSpace = currentShouldUseBt709ColorSpace.value,
                 )
             ) {
                 is AmbienceFrameCaptureResult.Success -> {
@@ -1841,8 +1869,12 @@ private suspend fun capturePlayerFrame(
     renderView: View?,
     window: Window?,
     sourceRect: AndroidRect,
+    shouldUseBt709ColorSpace: Boolean,
 ): AmbienceFrameCaptureResult = when (renderView) {
-    is SurfaceView -> captureSurfaceViewFrame(renderView)
+    is SurfaceView -> captureSurfaceViewFrame(
+        surfaceView = renderView,
+        shouldUseBt709ColorSpace = shouldUseBt709ColorSpace,
+    )
     is TextureView -> captureTextureViewFrame(renderView)
     null ->
         window
@@ -1859,6 +1891,7 @@ private suspend fun capturePlayerFrame(
 
 private suspend fun captureSurfaceViewFrame(
     surfaceView: SurfaceView,
+    shouldUseBt709ColorSpace: Boolean,
 ): AmbienceFrameCaptureResult = suspendCancellableCoroutine { continuation ->
     val sourceDebug = surfaceView.ambienceDebugString()
     if (!surfaceView.canCaptureAmbienceFrame()) {
@@ -1880,10 +1913,10 @@ private suspend fun captureSurfaceViewFrame(
         )
         return@suspendCancellableCoroutine
     }
-    val bitmap = Bitmap.createBitmap(
-        captureSize.width,
-        captureSize.height,
-        Bitmap.Config.ARGB_8888,
+    val bitmap = createSurfacePixelCopyBitmap(
+        width = captureSize.width,
+        height = captureSize.height,
+        shouldUseBt709ColorSpace = shouldUseBt709ColorSpace,
     )
 
     try {
@@ -1893,6 +1926,7 @@ private suspend fun captureSurfaceViewFrame(
             { result ->
                 when (result) {
                     PixelCopy.SUCCESS -> {
+                        bitmap.finalizeSurfacePixelCopyColorSpace(shouldUseBt709ColorSpace)
                         val captureResult = bitmap.toAmbienceCaptureResult(
                             sourceDebug = sourceDebug,
                             captureSize = captureSize,
