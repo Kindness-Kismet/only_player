@@ -11,7 +11,9 @@ import one.only.player.core.common.DispatcherType
 import one.only.player.core.data.repository.MediaRepository
 import one.only.player.core.data.repository.PreferencesRepository
 import one.only.player.core.model.Folder
+import one.only.player.core.model.Sort
 import one.only.player.core.model.StoragePath
+import one.only.player.core.model.resolveSort
 
 class GetPopularFoldersUseCase @Inject constructor(
     private val mediaRepository: MediaRepository,
@@ -22,7 +24,12 @@ class GetPopularFoldersUseCase @Inject constructor(
     operator fun invoke(limit: Int = 5): Flow<List<Folder>> = combine(
         mediaRepository.getFoldersFlow(),
         preferencesRepository.applicationPreferences.distinctUntilChangedBy {
-            it.excludeFolders to it.isRecycleBinEnabled
+            PopularFoldersPreferencesKey(
+                excludeFolders = it.excludeFolders,
+                isRecycleBinEnabled = it.isRecycleBinEnabled,
+                sortBy = it.sortBy,
+                sortOrder = it.sortOrder,
+            )
         },
     ) { folders, preferences ->
         val hasExclusions = preferences.excludeFolders.isNotEmpty()
@@ -59,9 +66,21 @@ class GetPopularFoldersUseCase @Inject constructor(
             )
         }
 
-        rankedFolders.sortWith(RANKED_FOLDER_COMPARATOR)
+        val folderTieBreaker = preferences.resolveSort().folderComparator()
+        rankedFolders.sortWith(
+            RANKED_FOLDER_COMPARATOR.thenComparator { first, second ->
+                folderTieBreaker.compare(first.folder, second.folder)
+            },
+        )
         rankedFolders.take(limit).map(RankedFolder::folder)
     }.flowOn(defaultDispatcher)
+
+    private data class PopularFoldersPreferencesKey(
+        val excludeFolders: List<StoragePath>,
+        val isRecycleBinEnabled: Boolean,
+        val sortBy: Sort.By,
+        val sortOrder: Sort.Order,
+    )
 
     private data class RankedFolder(
         val folder: Folder,

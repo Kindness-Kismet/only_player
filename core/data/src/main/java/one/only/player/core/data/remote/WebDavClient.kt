@@ -35,6 +35,7 @@ class WebDavClient @Inject constructor(
 
     private val browseMutex = Mutex()
     private val directoryCache = LinkedHashMap<DirectoryCacheKey, DirectoryCacheEntry>()
+    private val directoryRequestGenerations = HashMap<DirectoryCacheKey, Long>()
     private val httpClients = LinkedHashMap<HttpClientKey, OkHttpClient>()
     private val playbackHttpClient = OkHttpClient.Builder()
         .followRedirects(true)
@@ -82,6 +83,7 @@ class WebDavClient @Inject constructor(
             directoryPath = normalizedPath,
         )
 
+        var requestGeneration = 0L
         val (cachedFiles, client) = browseMutex.withLock {
             if (forceRefresh) {
                 directoryCache.remove(cacheKey)
@@ -89,6 +91,10 @@ class WebDavClient @Inject constructor(
             val cached = directoryCache[cacheKey]
                 ?.takeIf { !forceRefresh && it.isFresh() }
                 ?.files
+            if (cached == null) {
+                requestGeneration = (directoryRequestGenerations[cacheKey] ?: 0L) + 1L
+                directoryRequestGenerations[cacheKey] = requestGeneration
+            }
             cached to getHttpClient(server)
         }
         if (cachedFiles != null) return@withContext cachedFiles
@@ -100,7 +106,10 @@ class WebDavClient @Inject constructor(
             normalizedPath = normalizedPath,
         )
         browseMutex.withLock {
-            cacheDirectory(cacheKey, files)
+            // 仅最新代次请求可写入缓存，防止早发晚到的旧响应覆盖强制刷新结果。
+            if (directoryRequestGenerations[cacheKey] == requestGeneration) {
+                cacheDirectory(cacheKey, files)
+            }
         }
         files
     }

@@ -11,9 +11,13 @@ import one.only.player.core.common.Dispatcher
 import one.only.player.core.common.DispatcherType
 import one.only.player.core.data.repository.MediaRepository
 import one.only.player.core.data.repository.PreferencesRepository
+import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.Folder
+import one.only.player.core.model.MediaQuickSettingsOverrides
+import one.only.player.core.model.Sort
 import one.only.player.core.model.StoragePath
 import one.only.player.core.model.Video
+import one.only.player.core.model.resolveSort
 
 data class SearchResults(
     val folders: List<Folder> = emptyList(),
@@ -45,18 +49,21 @@ class SearchMediaUseCase @Inject constructor(
 
         return combine(
             mediaRepository.getFoldersFlow(),
+            mediaRepository.getVideosFlow(),
             preferencesRepository.applicationPreferences.distinctUntilChangedBy {
-                it.excludeFolders to it.isRecycleBinEnabled
+                SearchPreferencesKey(
+                    excludeFolders = it.excludeFolders,
+                    isRecycleBinEnabled = it.isRecycleBinEnabled,
+                    sortBy = it.sortBy,
+                    sortOrder = it.sortOrder,
+                    directoryQuickSettings = it.directoryQuickSettings,
+                )
             },
-        ) { folders, preferences ->
-            searchInFolders(
+        ) { folders, videos, preferences ->
+            searchMedia(
                 folders = folders,
-                isRecycleBinEnabled = preferences.isRecycleBinEnabled,
-                isPathExcluded = if (preferences.excludeFolders.isEmpty()) {
-                    null
-                } else {
-                    { path -> preferences.isPathExcluded(StoragePath.of(path)) }
-                },
+                videos = videos,
+                preferences = preferences,
                 query = normalizedQuery,
             )
         }.flowOn(defaultDispatcher)
@@ -65,69 +72,94 @@ class SearchMediaUseCase @Inject constructor(
     operator fun invoke(queryFlow: Flow<String>): Flow<SearchResults> = combine(
         queryFlow,
         mediaRepository.getFoldersFlow(),
+        mediaRepository.getVideosFlow(),
         preferencesRepository.applicationPreferences.distinctUntilChangedBy {
-            it.excludeFolders to it.isRecycleBinEnabled
+            SearchPreferencesKey(
+                excludeFolders = it.excludeFolders,
+                isRecycleBinEnabled = it.isRecycleBinEnabled,
+                sortBy = it.sortBy,
+                sortOrder = it.sortOrder,
+                directoryQuickSettings = it.directoryQuickSettings,
+            )
         },
-    ) { query, folders, preferences ->
+    ) { query, folders, videos, preferences ->
         val normalizedQuery = query.trim()
         if (normalizedQuery.isBlank()) {
             SearchResults()
         } else {
-            searchInFolders(
+            searchMedia(
                 folders = folders,
-                isRecycleBinEnabled = preferences.isRecycleBinEnabled,
-                isPathExcluded = if (preferences.excludeFolders.isEmpty()) {
-                    null
-                } else {
-                    { path -> preferences.isPathExcluded(StoragePath.of(path)) }
-                },
+                videos = videos,
+                preferences = preferences,
                 query = normalizedQuery,
             )
         }
     }.flowOn(defaultDispatcher)
 
-    private fun searchInFolders(
+    private fun searchMedia(
         folders: List<Folder>,
-        isRecycleBinEnabled: Boolean,
-        isPathExcluded: ((String) -> Boolean)?,
+        videos: List<Video>,
+        preferences: ApplicationPreferences,
         query: String,
     ): SearchResults {
         val searchMatcher = SearchMatcher(query)
+        val hasExclusions = preferences.excludeFolders.isNotEmpty()
+        val isRecycleBinEnabled = preferences.isRecycleBinEnabled
         val scoredFolders = ArrayList<Pair<Folder, Int>>()
         val scoredVideos = ArrayList<Pair<Video, Int>>()
 
-        for (folder in folders) {
-            if (isPathExcluded != null && isPathExcluded(folder.path)) continue
+        // 按 StoragePath 聚合可见视频，避免目录与视频父路径大小写不同导致 Room 关系漏挂。
+        val visibleVideosByParent = HashMap<StoragePath, MutableList<Video>>(folders.size)
+        for (video in videos) {
+            if (isRecycleBinEnabled && video.isInRecycleBin) continue
+            val parentStoragePath = StoragePath.of(video.parentPath)
+            if (hasExclusions && preferences.isPathExcluded(parentStoragePath)) continue
 
-            val visibleMedia = if (isRecycleBinEnabled) {
-                folder.mediaList.filterNot { it.isInRecycleBin }
-            } else {
-                folder.mediaList
-            }
-            if (visibleMedia.isEmpty()) continue
-
-            val folderScore = searchMatcher.calculateScore(folder.name, folder.path)
-            if (folderScore > 0) {
-                val visibleFolder = if (visibleMedia === folder.mediaList) folder else folder.copy(mediaList = visibleMedia)
-                scoredFolders.add(visibleFolder to folderScore)
-            }
-
-            for (video in visibleMedia) {
-                val videoScore = searchMatcher.calculateScore(video.nameWithExtension, video.path)
-                if (videoScore > 0) {
-                    scoredVideos.add(video to videoScore)
-                }
+            visibleVideosByParent.getOrPut(parentStoragePath) { ArrayList() }.add(video)
+            val videoScore = searchMatcher.calculateScore(video.nameWithExtension, video.path)
+            if (videoScore > 0) {
+                scoredVideos.add(video to videoScore)
             }
         }
 
-        scoredFolders.sortByDescending { it.second }
-        scoredVideos.sortByDescending { it.second }
+        for (folder in folders) {
+            val folderStoragePath = StoragePath.of(folder.path)
+            if (hasExclusions && preferences.isPathExcluded(folderStoragePath)) continue
+
+            val visibleMedia = visibleVideosByParent[folderStoragePath] ?: continue
+            val folderScore = searchMatcher.calculateScore(folder.name, folder.path)
+            if (folderScore > 0) {
+                val folderVideoComparator = preferences.resolveSort(folderStoragePath).videoComparator()
+                val sortedFolderMedia = visibleMedia.sortedWith(folderVideoComparator)
+                scoredFolders.add(folder.copy(mediaList = sortedFolderMedia) to folderScore)
+            }
+        }
+
+        val defaultSort = preferences.resolveSort()
+        val folderTieBreaker = defaultSort.folderComparator()
+        val videoTieBreaker = defaultSort.videoComparator()
+        scoredFolders.sortWith(
+            compareByDescending<Pair<Folder, Int>> { it.second }
+                .thenComparator { first, second -> folderTieBreaker.compare(first.first, second.first) },
+        )
+        scoredVideos.sortWith(
+            compareByDescending<Pair<Video, Int>> { it.second }
+                .thenComparator { first, second -> videoTieBreaker.compare(first.first, second.first) },
+        )
 
         return SearchResults(
             folders = scoredFolders.map { it.first },
             videos = scoredVideos.map { it.first },
         )
     }
+
+    private data class SearchPreferencesKey(
+        val excludeFolders: List<StoragePath>,
+        val isRecycleBinEnabled: Boolean,
+        val sortBy: Sort.By,
+        val sortOrder: Sort.Order,
+        val directoryQuickSettings: Map<StoragePath, MediaQuickSettingsOverrides>,
+    )
 }
 
 internal class SearchMatcher(query: String) {
