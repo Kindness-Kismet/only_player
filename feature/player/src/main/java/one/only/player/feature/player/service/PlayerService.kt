@@ -1735,6 +1735,7 @@ class PlayerService : MediaSessionService() {
             context = applicationContext,
             audioProcessors = audioEffectsCoordinator.createAudioProcessors(preferences),
             shouldUseAudioExtensionFallback = shouldUseAudioExtensionFallback,
+            shouldUseWindowsMediaFallback = decoderPriority != DecoderPriority.DEVICE_ONLY,
         )
             .setMediaCodecSelector(DolbyPreferringMediaCodecSelector)
             .setEnableDecoderFallback(shouldEnableDecoderFallback)

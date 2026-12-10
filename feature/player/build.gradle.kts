@@ -7,6 +7,13 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
+val nativeAbis = providers.gradleProperty("abiFilter").orNull
+    ?.split(',')
+    ?.map { it.trim() }
+    ?.filter { it.isNotEmpty() }
+    .orEmpty()
+    .ifEmpty { listOf("arm64-v8a", "x86_64") }
+
 android {
     namespace = "one.only.player.feature.player"
     compileSdk {
@@ -15,8 +22,19 @@ android {
         }
     }
 
+    ndkVersion = libs.versions.android.ndk.get()
     defaultConfig {
         minSdk = libs.versions.android.minSdk.get().toInt()
+        ndk {
+            abiFilters.addAll(nativeAbis)
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/windows_media/CMakeLists.txt")
+            version = libs.versions.android.cmake.get()
+        }
     }
 
     compileOptions {
