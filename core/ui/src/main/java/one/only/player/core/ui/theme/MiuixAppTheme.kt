@@ -21,8 +21,8 @@ fun OnlyPlayerTheme(
     shouldUseDynamicColor: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    // 动态取色只跟随系统壁纸，Android 12 以下退回内置配色
-    val shouldUseMonet = shouldUseDynamicColor && supportsDynamicTheming()
+    // 动态取色只跟随系统壁纸
+    val shouldUseMonet = shouldUseDynamicColor
     val miuixController = remember(shouldUseDarkTheme, shouldUseMonet) {
         ThemeController(
             colorSchemeMode = when {

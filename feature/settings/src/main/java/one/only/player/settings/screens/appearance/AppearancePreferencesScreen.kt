@@ -41,7 +41,6 @@ import one.only.player.core.ui.components.RadioTextButton
 import one.only.player.core.ui.components.SettingsGroupGap
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.withBottomFallback
-import one.only.player.core.ui.theme.supportsDynamicTheming
 import one.only.player.settings.composables.OptionsDialog
 import one.only.player.settings.extensions.name
 import one.only.player.settings.utils.LocalesHelper
@@ -159,15 +158,13 @@ private fun AppearancePreferencesContent(
                         onEvent(AppearancePreferencesEvent.ShowDialog(AppearancePreferenceDialog.Theme))
                     },
                 )
-                if (supportsDynamicTheming()) {
-                    SwitchPreference(
-                        modifier = Modifier.testTag("switch_settings_appearance_dynamic_colors"),
-                        title = stringResource(id = R.string.dynamic_theme),
-                        startAction = { PrefIcon(AppIcons.Appearance) },
-                        checked = preferences.shouldUseDynamicColors,
-                        onCheckedChange = { onEvent(AppearancePreferencesEvent.ToggleUseDynamicColors) },
-                    )
-                }
+                SwitchPreference(
+                    modifier = Modifier.testTag("switch_settings_appearance_dynamic_colors"),
+                    title = stringResource(id = R.string.dynamic_theme),
+                    startAction = { PrefIcon(AppIcons.Appearance) },
+                    checked = preferences.shouldUseDynamicColors,
+                    onCheckedChange = { onEvent(AppearancePreferencesEvent.ToggleUseDynamicColors) },
+                )
             }
 
             Card(modifier = Modifier.fillMaxWidth()) {

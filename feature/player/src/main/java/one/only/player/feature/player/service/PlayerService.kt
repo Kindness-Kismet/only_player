@@ -98,7 +98,7 @@ import one.only.player.core.model.LoopMode
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.Resume
 import one.only.player.core.model.SubtitleCalibration
-import one.only.player.core.model.ThemeConfig
+import one.only.player.core.model.resolveIsDark
 import one.only.player.core.ui.R as coreUiR
 import one.only.player.feature.player.PlayerActivity
 import one.only.player.feature.player.datasource.FtpDataSource
@@ -1705,13 +1705,11 @@ class PlayerService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
-    private fun isCustomPipDarkTheme(): Boolean = when (preferencesRepository.applicationPreferences.value.themeConfig) {
-        ThemeConfig.SYSTEM -> {
-            val nightMask = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-            nightMask == Configuration.UI_MODE_NIGHT_YES
-        }
-        ThemeConfig.OFF -> false
-        ThemeConfig.ON -> true
+    private fun isCustomPipDarkTheme(): Boolean {
+        val nightMask = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        return preferencesRepository.applicationPreferences.value.themeConfig.resolveIsDark(
+            isSystemDarkTheme = nightMask == Configuration.UI_MODE_NIGHT_YES,
+        )
     }
 
     private fun createPlayer(
