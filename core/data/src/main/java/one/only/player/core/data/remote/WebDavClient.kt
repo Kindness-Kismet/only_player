@@ -13,6 +13,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -91,10 +92,11 @@ class WebDavClient @Inject constructor(
             val cached = directoryCache[cacheKey]
                 ?.takeIf { !forceRefresh && it.isFresh() }
                 ?.files
+            val httpClient = getHttpClient(server)
             if (cached == null) {
                 requestToken = Any().also { activeDirectoryTokens[cacheKey] = it }
             }
-            cached to getHttpClient(server)
+            cached to httpClient
         }
         if (cachedFiles != null) return@withContext cachedFiles
 
@@ -113,9 +115,11 @@ class WebDavClient @Inject constructor(
             }
             files
         } finally {
-            browseMutex.withLock {
-                if (activeDirectoryTokens[cacheKey] === requestToken) {
-                    activeDirectoryTokens.remove(cacheKey)
+            withContext(NonCancellable) {
+                browseMutex.withLock {
+                    if (activeDirectoryTokens[cacheKey] === requestToken) {
+                        activeDirectoryTokens.remove(cacheKey)
+                    }
                 }
             }
         }

@@ -314,8 +314,9 @@ private fun detectCharsetFromStream(inputStream: InputStream): Charset {
     }
 }
 
+val subtitleCacheLock = Any()
+
 private fun Context.convertLocalUriToUTF8(uri: Uri, sourceCharset: Charset): Uri {
-    val inputStream = contentResolver.openInputStream(uri) ?: return uri
     val fileName = getFilenameFromUri(uri)
     val file = buildUniqueUtf8SubtitleCacheFile(
         cacheDir = subtitleCacheDir,
@@ -323,14 +324,14 @@ private fun Context.convertLocalUriToUTF8(uri: Uri, sourceCharset: Charset): Uri
         sourceCharset = sourceCharset,
         fileName = fileName,
     )
-    val publishedFile = writeSubtitleAtomically(file) { writer ->
-        inputStream.use { stream ->
+    return contentResolver.openInputStream(uri)?.use { stream ->
+        val publishedFile = writeSubtitleAtomically(file) { writer ->
             stream.reader(sourceCharset).buffered().use { reader ->
                 reader.copyTo(writer)
             }
         }
-    }
-    return Uri.fromFile(publishedFile)
+        Uri.fromFile(publishedFile)
+    } ?: uri
 }
 
 private fun Context.convertNetworkUriToUTF8(url: URL, sourceCharset: Charset): Uri {
@@ -341,8 +342,8 @@ private fun Context.convertNetworkUriToUTF8(url: URL, sourceCharset: Charset): U
         sourceCharset = sourceCharset,
         fileName = fileName,
     )
-    val publishedFile = writeSubtitleAtomically(file) { writer ->
-        url.openStream().use { inputStream ->
+    val publishedFile = url.openStream().use { inputStream ->
+        writeSubtitleAtomically(file) { writer ->
             inputStream.reader(sourceCharset).buffered().use { reader ->
                 reader.copyTo(writer)
             }
@@ -381,8 +382,10 @@ private inline fun writeSubtitleAtomically(
         tempFile.outputStream().writer(StandardCharsets.UTF_8).buffered().use { writer ->
             writeContent(writer)
         }
-        if (tempFile.renameTo(targetFile)) {
-            return targetFile
+        synchronized(subtitleCacheLock) {
+            if (tempFile.renameTo(targetFile)) {
+                return targetFile
+            }
         }
         // 原子替换失败时不覆盖目标文件，保留已完整写入的临时文件返回以避免暴露半写内容。
         return tempFile

@@ -111,6 +111,12 @@ class PlayerViewModel @Inject constructor(
     private companion object {
         const val TAG = "PlayerViewModel"
         const val PENDING_SUBTITLE_EXPORT = "pending_subtitle_export"
+
+        // 跨播放器实例共享序号与互斥锁，防止旧页面退出时的写入覆盖新页面设置。
+        val brightnessWriteSequence = AtomicLong(0L)
+        val brightnessWriteMutex = Mutex()
+        val volumeWriteSequence = AtomicLong(0L)
+        val volumeWriteMutex = Mutex()
     }
 
     var shouldPlayWhenReady: Boolean = true
@@ -206,11 +212,6 @@ class PlayerViewModel @Inject constructor(
             mediaRepository.updateMediumZoom(uri, zoom)
         }
     }
-
-    private val brightnessWriteSequence = AtomicLong(0L)
-    private val brightnessWriteMutex = Mutex()
-    private val volumeWriteSequence = AtomicLong(0L)
-    private val volumeWriteMutex = Mutex()
 
     fun updatePlayerBrightness(value: Float) {
         val sequence = brightnessWriteSequence.incrementAndGet()

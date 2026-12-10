@@ -80,6 +80,7 @@ import one.only.player.core.common.Logger
 import one.only.player.core.common.audio.DolbyAudioCapabilities
 import one.only.player.core.common.di.ApplicationScope
 import one.only.player.core.common.extensions.subtitleCacheDir
+import one.only.player.core.common.extensions.subtitleCacheLock
 import one.only.player.core.data.remote.FtpClient
 import one.only.player.core.data.remote.SmbClient
 import one.only.player.core.data.remote.WebDavClient
@@ -1925,11 +1926,13 @@ class PlayerService : MediaSessionService() {
             // 逐文件复核会话代次与修改时间，避免新会话刚写入的共享字幕被旧清理误删。
             val files = subtitleCacheDir.listFiles() ?: return@launch
             for (file in files) {
-                if (activeServiceInstanceCount.get() != 0 || sessionGeneration.get() != destroyGeneration) {
-                    return@launch
-                }
-                if (file.lastModified() <= destroyStartedAtMs) {
-                    runCatching { file.delete() }
+                synchronized(subtitleCacheLock) {
+                    if (activeServiceInstanceCount.get() != 0 || sessionGeneration.get() != destroyGeneration) {
+                        return@launch
+                    }
+                    if (file.lastModified() <= destroyStartedAtMs) {
+                        runCatching { file.delete() }
+                    }
                 }
             }
         }

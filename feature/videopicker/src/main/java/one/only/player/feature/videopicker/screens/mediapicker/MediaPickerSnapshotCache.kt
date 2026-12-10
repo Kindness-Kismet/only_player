@@ -44,17 +44,20 @@ class MediaPickerSnapshotCache(
         }
         scope.launch {
             initialLoadCompleted.await()
-            val pendingWrites = LinkedHashMap<SnapshotKey, Folder?>()
+            val pendingWrites = LinkedHashMap<String, Pair<SnapshotKey, Folder?>>()
             val pendingDeleteFiles = LinkedHashSet<String>()
             for (operation in diskOperations) {
                 var shouldClear = false
                 fun record(op: DiskOperation) {
                     when (op) {
                         is DiskOperation.Write -> {
-                            pendingDeleteFiles.remove(op.key.fileName())
-                            pendingWrites[op.key] = op.folder
+                            val fileName = op.key.fileName()
+                            pendingDeleteFiles.remove(fileName)
+                            pendingWrites[fileName] = op.key to op.folder
                         }
                         is DiskOperation.DeleteFile -> {
+                            // 按文件名保留最后一次操作，避免同批旧写入把刚淘汰的文件写回磁盘。
+                            pendingWrites.remove(op.fileName)
                             pendingDeleteFiles.add(op.fileName)
                         }
                         DiskOperation.Clear -> {
@@ -78,7 +81,7 @@ class MediaPickerSnapshotCache(
                     pendingDeleteFiles.clear()
                 }
                 if (pendingWrites.isNotEmpty()) {
-                    pendingWrites.forEach { (key, folder) -> writeToDisk(key, folder) }
+                    pendingWrites.values.forEach { (key, folder) -> writeToDisk(key, folder) }
                     pendingWrites.clear()
                 }
             }
@@ -235,6 +238,7 @@ class MediaPickerSnapshotCache(
                 runCatching { file.delete() }
             }
         }
+        trimToMaxSize()
     }
 
     private suspend fun writeToDisk(key: SnapshotKey, folder: Folder?) = withContext(ioDispatcher) {

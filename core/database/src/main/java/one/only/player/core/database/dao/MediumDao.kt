@@ -105,10 +105,10 @@ interface MediumDao {
     @Query(
         """
         UPDATE media
-        SET duration = CASE WHEN :duration > 0 THEN :duration ELSE duration END,
-            width = CASE WHEN :width > 0 THEN :width ELSE width END,
-            height = CASE WHEN :height > 0 THEN :height ELSE height END,
-            format = COALESCE(:format, format)
+        SET duration = CASE WHEN duration <= 0 AND :duration > 0 THEN :duration ELSE duration END,
+            width = CASE WHEN width <= 0 AND :width > 0 THEN :width ELSE width END,
+            height = CASE WHEN height <= 0 AND :height > 0 THEN :height ELSE height END,
+            format = COALESCE(format, :format)
         WHERE uri = :uri AND path = :path AND last_modified = :modified AND size = :size
         """,
     )

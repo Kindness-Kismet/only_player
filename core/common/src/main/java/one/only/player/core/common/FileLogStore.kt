@@ -34,9 +34,12 @@ class FileLogStore(
     private var isParentDirReady = false
     private var trackedFileSizeBytes = -1L
 
-    // 保留正在写盘批次的有界尾部，避免写盘阻塞或失败时崩溃报告丢失最后一批日志。
+    // 保留正在写盘与此前写盘失败批次的有界尾部，避免写盘阻塞或失败时崩溃报告丢失最后几批日志。
     @Volatile
     private var inFlightBatchText: String = ""
+
+    @Volatile
+    private var failedBatchesTailText: String = ""
 
     fun append(
         level: String,
@@ -93,7 +96,7 @@ class FileLogStore(
                 }
             }.get(timeoutMs.coerceAtLeast(1L), TimeUnit.MILLISECONDS)
         }.isSuccess
-        if (flushed && pendingEntries.isEmpty() && inFlightBatchText.isEmpty()) return ""
+        if (flushed && pendingEntries.isEmpty() && inFlightBatchText.isEmpty() && failedBatchesTailText.isEmpty()) return ""
         return formatPendingSnapshot()
     }
 
@@ -125,6 +128,16 @@ class FileLogStore(
             }
         } catch (throwable: Throwable) {
             trackedFileSizeBytes = -1L
+            val failedBatch = inFlightBatchText
+            if (failedBatch.isNotEmpty()) {
+                val combined = failedBatchesTailText + failedBatch
+                failedBatchesTailText = if (combined.length > MAX_CRASH_IN_FLIGHT_SNAPSHOT_CHARS) {
+                    combined.takeLast(MAX_CRASH_IN_FLIGHT_SNAPSHOT_CHARS)
+                } else {
+                    combined
+                }
+                inFlightBatchText = ""
+            }
             // 写盘失败只写 Logcat，避免再次进入文件日志或触发全局崩溃处理器。
             runCatching { Log.e(LOG_TAG, "Failed to flush file logs", throwable) }
         } finally {
@@ -136,12 +149,16 @@ class FileLogStore(
     }
 
     private fun formatPendingSnapshot(): String {
+        val failedTail = failedBatchesTailText
         val inFlight = inFlightBatchText
         val entries = pendingEntries.toList()
-        if (inFlight.isEmpty() && entries.isEmpty()) return ""
+        if (failedTail.isEmpty() && inFlight.isEmpty() && entries.isEmpty()) return ""
         val snapshotDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
         val snapshotDate = Date()
-        return buildString(inFlight.length + INITIAL_BATCH_CAPACITY) {
+        return buildString(failedTail.length + inFlight.length + INITIAL_BATCH_CAPACITY) {
+            if (failedTail.isNotEmpty()) {
+                append(failedTail)
+            }
             if (inFlight.isNotEmpty()) {
                 append(inFlight)
             }
@@ -168,6 +185,7 @@ class FileLogStore(
             pendingCount.decrementAndGet()
         }
         inFlightBatchText = ""
+        failedBatchesTailText = ""
     }
 
     private fun drainPendingLocked() {
@@ -197,6 +215,7 @@ class FileLogStore(
             output.write(bytes)
         }
         inFlightBatchText = ""
+        failedBatchesTailText = ""
         trackedFileSizeBytes += bytes.size
         trimToMaxSizeLocked()
     }

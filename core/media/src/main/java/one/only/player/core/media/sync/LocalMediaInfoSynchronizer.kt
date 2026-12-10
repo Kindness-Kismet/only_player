@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -122,7 +123,6 @@ class LocalMediaInfoSynchronizer @Inject constructor(
 
     private suspend fun processPendingSyncs() {
         val workerCount = Runtime.getRuntime().availableProcessors().coerceIn(MIN_WORKERS, MAX_WORKERS)
-        var shouldRestart = false
         try {
             coroutineScope {
                 repeat(workerCount) {
@@ -139,20 +139,21 @@ class LocalMediaInfoSynchronizer @Inject constructor(
             } catch (throwable: Throwable) {
                 Logger.error(TAG, "Failed to flush final media info batch", throwable)
             } finally {
-                shouldRestart = withContext(NonCancellable) {
-                    mutex.withLock {
-                        if (pendingSyncUris.isEmpty()) {
+                // 在保证执行的 NonCancellable 路径内释放或交接所有权，避免异常/取消导致队列永久卡死。
+                withContext(NonCancellable) {
+                    val shouldRestart = mutex.withLock {
+                        if (pendingSyncUris.isEmpty() || !applicationScope.isActive) {
                             isProcessorRunning = false
                             false
                         } else {
                             true
                         }
                     }
+                    if (shouldRestart) {
+                        launchProcessor()
+                    }
                 }
             }
-        }
-        if (shouldRestart) {
-            launchProcessor()
         }
     }
 
@@ -170,9 +171,15 @@ class LocalMediaInfoSynchronizer @Inject constructor(
                 if (payload != null) {
                     enqueueWriteAndMaybeFlush(payload)
                 }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (throwable: Throwable) {
+                Logger.error(TAG, "Unexpected error while syncing media info", throwable)
             } finally {
-                mutex.withLock {
-                    activeSyncUris.remove(nextUriString)
+                withContext(NonCancellable) {
+                    mutex.withLock {
+                        activeSyncUris.remove(nextUriString)
+                    }
                 }
             }
         }
@@ -237,6 +244,9 @@ class LocalMediaInfoSynchronizer @Inject constructor(
         }
         if (wasAlreadyProbed) return null
 
+        // 在应用边界先确认输入可读，避免 nextlib 吞掉 FileNotFoundException 后再抛 NPE 被误判为持久格式错误。
+        if (!canOpenMediaSource(uri)) return null
+
         val mediaInfo = try {
             if (uri.scheme == "file") {
                 val path = uri.path ?: throw IllegalArgumentException("No path in file URI: ${uri.toPrivateLogSummary()}")
@@ -248,15 +258,11 @@ class LocalMediaInfoSynchronizer @Inject constructor(
             throw cancellation
         } catch (throwable: Throwable) {
             Logger.error(TAG, "Failed to read media info for ${uri.toPrivateLogSummary()}", throwable)
-            // 仅对可读文件上的持久化格式错误记负缓存，避免临时权限或挂载离线锁死重试。
-            if (isPersistentProbeFailure(mediumEntity.path, throwable)) {
-                recordProbedFingerprint(uriString, fingerprint, generationBeforeProbe)
-            }
             return null
         }
 
         if (mediaInfo == null) {
-            if (isReadableLocalFile(mediumEntity.path)) {
+            if (canOpenMediaSource(uri)) {
                 recordProbedFingerprint(uriString, fingerprint, generationBeforeProbe)
             }
             return null
@@ -320,15 +326,20 @@ class LocalMediaInfoSynchronizer @Inject constructor(
         }
     }
 
-    private fun isPersistentProbeFailure(path: String, throwable: Throwable): Boolean {
-        if (throwable is SecurityException || throwable is IOException) return false
-        return isReadableLocalFile(path)
+    private fun canOpenMediaSource(uri: Uri): Boolean = try {
+        if (uri.scheme == "file") {
+            val file = uri.path?.let(::File) ?: return false
+            file.isFile && file.canRead()
+        } else {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
+        }
+    } catch (_: SecurityException) {
+        false
+    } catch (_: IOException) {
+        false
+    } catch (_: Exception) {
+        false
     }
-
-    private fun isReadableLocalFile(path: String): Boolean = runCatching {
-        val file = File(path)
-        file.isFile && file.canRead()
-    }.getOrDefault(false)
 
     private suspend fun recordProbedFingerprint(
         uriString: String,

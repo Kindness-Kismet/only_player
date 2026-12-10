@@ -323,8 +323,8 @@ class LocalMediaSynchronizer @Inject constructor(
             Logger.info(TAG, "Syncing ${media.size} media entries")
             if (shouldSkipEmptyMediaSnapshot(media)) return@withLock
 
-            updateDirectories(media)
-            updateMedia(media)
+            updateDirectories(media, pathCache)
+            updateMedia(media, pathCache)
             scheduleMediaInfoSync()
             lastSyncedAutomaticSettings = settings
         }
@@ -467,8 +467,8 @@ class LocalMediaSynchronizer @Inject constructor(
             return
         }
 
-        updateDirectories(media)
-        updateMedia(media)
+        updateDirectories(media, pathCache)
+        updateMedia(media, pathCache)
         scheduleMediaInfoSync()
         lastSyncedAutomaticSettings = settings
         Logger.debug(TAG, "syncCurrentMedia elapsed=${System.currentTimeMillis() - startTime}ms")
@@ -591,7 +591,7 @@ class LocalMediaSynchronizer @Inject constructor(
             deleteMediaAndStatesChunked(removableUris)
         }
 
-        upsertChangedDirectories(buildDirectoryEntities(media))
+        upsertChangedDirectories(buildDirectoryEntities(media, pathCache))
         val mediumEntities = media.mapNotNull { mediaVideo ->
             buildMediumEntity(
                 mediaVideo = mediaVideo,
@@ -704,9 +704,9 @@ class LocalMediaSynchronizer @Inject constructor(
         val existingByPath = mediumDao.getByPath(videoStoragePath.value)
         val pathConflict = existingByPath?.takeIf { it.uriString != mediaUriString }
         val didRemovePathConflict = if (pathConflict != null) deleteMedium(pathConflict) else false
-        val mediumEntity = buildMediumEntity(mediaVideo, existingByUri) ?: return didRemovePathConflict
+        val mediumEntity = buildMediumEntity(mediaVideo, existingByUri, pathCache) ?: return didRemovePathConflict
 
-        upsertChangedDirectories(buildDirectoryEntities(listOf(mediaVideo)))
+        upsertChangedDirectories(buildDirectoryEntities(listOf(mediaVideo), pathCache))
         if (mediumEntity != existingByUri) {
             mediumDao.upsert(mediumEntity)
         }
@@ -842,9 +842,12 @@ class LocalMediaSynchronizer @Inject constructor(
         )
     }
 
-    private suspend fun updateDirectories(media: List<MediaVideo>) = withContext(dispatcher) {
+    private suspend fun updateDirectories(
+        media: List<MediaVideo>,
+        pathCache: CanonicalStoragePathCache? = null,
+    ) = withContext(dispatcher) {
         val startTime = System.currentTimeMillis()
-        val directories = buildDirectoryEntities(media)
+        val directories = buildDirectoryEntities(media, pathCache)
         val existingDirectories = directoryDao.getAllOnce()
         val existingByPath = existingDirectories.associateBy { StoragePath.of(it.path) }
 
@@ -887,17 +890,21 @@ class LocalMediaSynchronizer @Inject constructor(
         }
     }
 
-    private fun buildDirectoryEntities(media: List<MediaVideo>): List<DirectoryEntity> {
+    private fun buildDirectoryEntities(
+        media: List<MediaVideo>,
+        pathCache: CanonicalStoragePathCache? = null,
+    ): List<DirectoryEntity> {
         if (media.isEmpty()) return emptyList()
 
         val storageVolumes = context.getStorageVolumes()
         val volumePaths = storageVolumes.mapTo(HashSet(storageVolumes.size)) { StoragePath.of(it.path) }
 
-        // 键按大小写归一去重，值保留首次出现的真实写法
+        // 键按大小写归一去重，值保留规范化后的真实写法，与 MediumEntity.parentPath 对齐。
         val directoryPaths = LinkedHashMap<StoragePath, String>()
 
         media.forEach { mediaVideo ->
-            var currentPath = extractParentPath(mediaVideo.data) ?: return@forEach
+            val resolvedMediaPath = pathCache?.resolve(mediaVideo.data)?.value ?: mediaVideo.data.canonicalPathOrSelf()
+            var currentPath = extractParentPath(resolvedMediaPath) ?: return@forEach
             while (currentPath != File.separator) {
                 val directoryPath = StoragePath.of(currentPath)
                 if (directoryPaths.putIfAbsent(directoryPath, currentPath) != null) break
@@ -991,7 +998,10 @@ class LocalMediaSynchronizer @Inject constructor(
         )
     }
 
-    private suspend fun updateMedia(media: List<MediaVideo>) = withContext(dispatcher) {
+    private suspend fun updateMedia(
+        media: List<MediaVideo>,
+        pathCache: CanonicalStoragePathCache? = null,
+    ) = withContext(dispatcher) {
         val startTime = System.currentTimeMillis()
         val allMedia = mediumDao.getAllOnce()
         val existingMediaMap = allMedia.associateBy(MediumEntity::uriString)
@@ -1007,7 +1017,11 @@ class LocalMediaSynchronizer @Inject constructor(
         for (mediaVideo in media) {
             val uriString = mediaVideo.uri.toString()
             val existing = existingMediaMap[uriString]
-            val entity = buildMediumEntity(mediaVideo = mediaVideo, existingEntity = existing) ?: continue
+            val entity = buildMediumEntity(
+                mediaVideo = mediaVideo,
+                existingEntity = existing,
+                pathCache = pathCache,
+            ) ?: continue
             mediumEntities.add(entity)
             currentMediaUris.add(entity.uriString)
             if (entity !== existing && entity != existing) {
