@@ -23,13 +23,31 @@ internal object WindowsMediaNative {
         extraData: ByteArray,
     ): Long
 
-    external fun send(handle: Long, input: ByteBuffer?, offset: Int, size: Int, timeUs: Long): Int
+    external fun send(
+        handle: Long,
+        input: ByteBuffer?,
+        offset: Int,
+        size: Int,
+        timeUs: Long,
+    ): Int
 
-    external fun receive(handle: Long, frameInfo: LongArray): Int
+    external fun receive(
+        handle: Long,
+        frameInfo: LongArray,
+    ): Int
 
-    external fun copyAudio(handle: Long, output: ByteBuffer): Int
+    external fun copyAudio(
+        handle: Long,
+        output: ByteBuffer,
+    ): Int
 
-    external fun copyVideo(handle: Long, output: ByteBuffer, rotation: Int): Int
+    external fun copyVideo(
+        handle: Long,
+        output: ByteBuffer,
+        rotation: Int,
+        lumaStride: Int,
+        chromaStride: Int,
+    ): Int
 
     external fun drawVideo(
         handle: Long,
@@ -37,6 +55,8 @@ internal object WindowsMediaNative {
         pixels: ByteBuffer,
         width: Int,
         height: Int,
+        lumaStride: Int,
+        chromaStride: Int,
         colorSpace: Int,
         isFullRange: Boolean,
     ): Int

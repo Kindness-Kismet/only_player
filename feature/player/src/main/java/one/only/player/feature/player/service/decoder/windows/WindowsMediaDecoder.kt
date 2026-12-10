@@ -19,7 +19,7 @@ internal abstract class WindowsMediaDecoder<O : DecoderOutputBuffer>(
 ) : DrainingDecoderAdapter<O, WindowsMediaDecoderException>(bufferCount, outputType) {
     private val frameInfo = LongArray(4)
     private var isDraining = false
-    private var firstFramePending = false
+    private var isFirstFramePending = false
 
     override fun createInputBuffer(): DecoderInputBuffer = DecoderInputBuffer(DecoderInputBuffer.BUFFER_REPLACEMENT_MODE_DIRECT)
 
@@ -29,9 +29,9 @@ internal abstract class WindowsMediaDecoder<O : DecoderOutputBuffer>(
         if (reset) {
             WindowsMediaNative.flush(handle)
             isDraining = false
-            firstFramePending = false
+            isFirstFramePending = false
         }
-        firstFramePending = firstFramePending || input.isFirstSample
+        isFirstFramePending = isFirstFramePending || input.isFirstSample
         if (!isDraining) {
             val payload = if (input.isEndOfStream) null else checkNotNull(input.data)
             WindowsMediaNative.send(handle, payload, payload?.position() ?: 0, payload?.remaining() ?: 0, input.timeUs)
@@ -42,9 +42,9 @@ internal abstract class WindowsMediaDecoder<O : DecoderOutputBuffer>(
             WindowsMediaNative.FRAME -> {
                 val timeUs = frameInfo[0].takeUnless { it == Long.MIN_VALUE } ?: input.timeUs
                 copyFrame(output, timeUs, frameInfo)
-                if (firstFramePending) {
+                if (isFirstFramePending) {
                     output.addFlag(C.BUFFER_FLAG_FIRST_SAMPLE)
-                    firstFramePending = false
+                    isFirstFramePending = false
                 }
                 true
             }

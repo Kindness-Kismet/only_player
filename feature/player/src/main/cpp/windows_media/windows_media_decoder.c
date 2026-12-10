@@ -12,6 +12,7 @@
 
 #define JNI_METHOD(name) Java_one_only_player_feature_player_service_decoder_windows_WindowsMediaNative_##name
 #define RGBA_FORMAT AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM
+#define SWS_PLANE_PADDING_BYTES 16
 
 enum ReceiveResult { NEED_INPUT, FRAME, END };
 // 与 Media3 的 VideoDecoderOutputBuffer 色彩空间值对应。
@@ -154,35 +155,56 @@ JNIEXPORT jint JNICALL JNI_METHOD(copyAudio)(JNIEnv *env, jobject owner, jlong h
     return samples < 0 ? samples : samples * channels * (int)sizeof(int16_t);
 }
 
-static void copy_plane(uint8_t *dst, const uint8_t *src, int stride, int width, int height, int rotation) {
+static int fill_video_planes(
+    JNIEnv *env, jobject buffer, int width, int height, const int strides[4], uint8_t *planes[4]
+) {
+    if (width <= 0 || height <= 0 ||
+        strides[0] - (int64_t)width < SWS_PLANE_PADDING_BYTES ||
+        strides[1] - ((int64_t)width + 1) / 2 < SWS_PLANE_PADDING_BYTES) {
+        return AVERROR(EINVAL);
+    }
+    uint8_t *data = (*env)->GetDirectBufferAddress(env, buffer);
+    int needed = av_image_fill_pointers(planes, AV_PIX_FMT_YUV420P, height, NULL, strides);
+    if (!data || needed < 0 || needed > (*env)->GetDirectBufferCapacity(env, buffer)) return AVERROR(EINVAL);
+    return av_image_fill_pointers(planes, AV_PIX_FMT_YUV420P, height, data, strides);
+}
+
+static void copy_plane(
+    uint8_t *dst, int dst_stride, const uint8_t *src, int src_stride, int width, int height, int rotation
+) {
     if (rotation == 0) {
-        for (int y = 0; y < height; ++y) memcpy(dst + (ptrdiff_t)y * width, src + (ptrdiff_t)y * stride, width);
+        av_image_copy_plane(dst, dst_stride, src, src_stride, width, height);
         return;
     }
     for (int y = 0; y < height; ++y) {
-        const uint8_t *row = src + (ptrdiff_t)y * stride;
+        const uint8_t *row = src + (ptrdiff_t)y * src_stride;
         for (int x = 0; x < width; ++x) {
-            ptrdiff_t target = rotation == 90 ? (ptrdiff_t)x * height + height - 1 - y
-                : rotation == 180 ? (ptrdiff_t)(height - 1 - y) * width + width - 1 - x
-                : (ptrdiff_t)(width - 1 - x) * height + y;
+            ptrdiff_t target = rotation == 90 ? (ptrdiff_t)x * dst_stride + height - 1 - y
+                : rotation == 180 ? (ptrdiff_t)(height - 1 - y) * dst_stride + width - 1 - x
+                : (ptrdiff_t)(width - 1 - x) * dst_stride + y;
             dst[target] = row[x];
         }
     }
 }
 
-JNIEXPORT jint JNICALL JNI_METHOD(copyVideo)(JNIEnv *env, jobject owner, jlong handle, jobject output, jint rotation) {
+JNIEXPORT jint JNICALL JNI_METHOD(copyVideo)(
+    JNIEnv *env, jobject owner, jlong handle, jobject output, jint rotation, jint luma_stride, jint chroma_stride
+) {
     (void)owner;
     const AVFrame *frame = decoder_from(handle)->frame;
     if (frame->format != AV_PIX_FMT_YUV420P) return AVERROR(ENOSYS);
-    uint8_t *data = (*env)->GetDirectBufferAddress(env, output);
-    int needed = av_image_get_buffer_size(AV_PIX_FMT_YUV420P, frame->width, frame->height, 1);
-    if (!data || needed < 0 || needed > (*env)->GetDirectBufferCapacity(env, output)) return AVERROR(EINVAL);
 
     int width = frame->width;
     int height = frame->height;
+    int swaps_dimensions = rotation == 90 || rotation == 270;
+    int strides[4] = {luma_stride, chroma_stride, chroma_stride, 0};
+    uint8_t *planes[4];
+    int result = fill_video_planes(env, output, swaps_dimensions ? height : width,
+        swaps_dimensions ? width : height, strides, planes);
+    if (result < 0) return result;
+
     for (int plane = 0; plane < 3; ++plane) {
-        copy_plane(data, frame->data[plane], frame->linesize[plane], width, height, rotation);
-        data += (ptrdiff_t)width * height;
+        copy_plane(planes[plane], strides[plane], frame->data[plane], frame->linesize[plane], width, height, rotation);
         if (plane == 0) {
             width = (width + 1) / 2;
             height = (height + 1) / 2;
@@ -193,13 +215,14 @@ JNIEXPORT jint JNICALL JNI_METHOD(copyVideo)(JNIEnv *env, jobject owner, jlong h
 
 JNIEXPORT jint JNICALL JNI_METHOD(drawVideo)(
     JNIEnv *env, jobject owner, jlong handle, jobject surface, jobject pixels,
-    jint width, jint height, jint color_space, jboolean full_range
+    jint width, jint height, jint luma_stride, jint chroma_stride, jint color_space, jboolean full_range
 ) {
     (void)owner;
     Decoder *decoder = decoder_from(handle);
-    const uint8_t *data = (*env)->GetDirectBufferAddress(env, pixels);
-    int needed = av_image_get_buffer_size(AV_PIX_FMT_YUV420P, width, height, 1);
-    if (!data || needed < 0 || needed > (*env)->GetDirectBufferCapacity(env, pixels)) return AVERROR(EINVAL);
+    int strides[4] = {luma_stride, chroma_stride, chroma_stride, 0};
+    uint8_t *planes[4];
+    int result = fill_video_planes(env, pixels, width, height, strides, planes);
+    if (result < 0) return result;
 
     ANativeWindow *window = ANativeWindow_fromSurface(env, surface);
     if (!window) return AVERROR(EINVAL);
@@ -211,7 +234,7 @@ JNIEXPORT jint JNICALL JNI_METHOD(drawVideo)(
     }
     if (ANativeWindow_getWidth(window) != width || ANativeWindow_getHeight(window) != height ||
         ANativeWindow_getFormat(window) != RGBA_FORMAT) {
-        int result = ANativeWindow_setBuffersGeometry(window, width, height, RGBA_FORMAT);
+        result = ANativeWindow_setBuffersGeometry(window, width, height, RGBA_FORMAT);
         if (result < 0) return result;
     }
     decoder->scaler = sws_getCachedContext(
@@ -220,12 +243,9 @@ JNIEXPORT jint JNICALL JNI_METHOD(drawVideo)(
     if (!decoder->scaler) return AVERROR(ENOMEM);
     const int *matrix = sws_getCoefficients(color_space == BT709 ? SWS_CS_ITU709
         : color_space == BT2020 ? SWS_CS_BT2020 : SWS_CS_ITU601);
-    int result = sws_setColorspaceDetails(decoder->scaler, matrix, full_range, matrix, 1, 0, 1 << 16, 1 << 16);
+    result = sws_setColorspaceDetails(decoder->scaler, matrix, full_range, matrix, 1, 0, 1 << 16, 1 << 16);
     if (result < 0) return result;
 
-    uint8_t *planes[4];
-    int strides[4];
-    av_image_fill_arrays(planes, strides, data, AV_PIX_FMT_YUV420P, width, height, 1);
     ANativeWindow_Buffer buffer;
     result = ANativeWindow_lock(window, &buffer, NULL);
     if (result < 0) return result;
