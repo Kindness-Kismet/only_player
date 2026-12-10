@@ -326,10 +326,7 @@ internal fun MediaPlayerScreen(
     )
     val rotationState = rememberRotationState(
         player = player,
-        screenOrientation = playerPreferences.playerScreenOrientation,
-        videoLandscapeOrientation = playerPreferences.videoLandscapeOrientation,
-        shouldRememberScreenOrientation = playerPreferences.shouldRememberPlayerScreenOrientation,
-        lastScreenOrientation = playerPreferences.lastPlayerScreenOrientation,
+        preferences = playerPreferences,
         onLastScreenOrientationChange = viewModel::updateLastPlayerScreenOrientation,
     )
     var restoredVolumeMediaItemIndex by remember { mutableIntStateOf(Int.MIN_VALUE) }

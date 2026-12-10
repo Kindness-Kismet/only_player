@@ -92,7 +92,6 @@ import one.only.player.core.media.container.isMpegTsStream
 import one.only.player.core.media.sync.MediaSynchronizer
 import one.only.player.core.model.AppScale
 import one.only.player.core.model.PictureInPictureMode
-import one.only.player.core.model.ScreenOrientation
 import one.only.player.core.model.StoragePath
 import one.only.player.core.model.ThemeConfig
 import one.only.player.core.ui.components.AppDialogHost
@@ -103,6 +102,7 @@ import one.only.player.feature.player.extensions.copy
 import one.only.player.feature.player.extensions.isAtEndOfCurrentMediaItem
 import one.only.player.feature.player.extensions.isCurrentMediaItemLast
 import one.only.player.feature.player.extensions.registerForSuspendActivityResult
+import one.only.player.feature.player.extensions.rememberedActivityOrientation
 import one.only.player.feature.player.extensions.setExtras
 import one.only.player.feature.player.extensions.toActivityOrientation
 import one.only.player.feature.player.extensions.toOnlineSubtitleMessageResId
@@ -1263,13 +1263,8 @@ open class PlayerActivity : AppCompatActivity() {
 
     private fun applyConfiguredOrientation() {
         val prefs = playerPreferences ?: return
-        if (prefs.playerScreenOrientation == ScreenOrientation.VIDEO_ORIENTATION) return
-
-        val orientation = prefs.lastPlayerScreenOrientation
-            ?.takeIf { prefs.shouldRememberPlayerScreenOrientation }
-            ?.toActivityOrientation()
-            ?: prefs.playerScreenOrientation.toActivityOrientation()
-        applyRequestedOrientation(orientation)
+        val orientation = prefs.rememberedActivityOrientation() ?: prefs.playerScreenOrientation.toActivityOrientation()
+        if (orientation != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) applyRequestedOrientation(orientation)
     }
 
     private fun Intent.launchOrientationExtra(): Int? = getIntExtra(
