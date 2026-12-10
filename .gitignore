@@ -82,6 +82,7 @@
 !/feature/player/src/main/cpp/windows_media/CMakeLists.txt
 !/feature/player/src/main/cpp/windows_media/configure_ffmpeg.sh
 !/feature/player/src/main/cpp/windows_media/windows_media_decoder.c
+!/feature/player/src/main/cpp/windows_media/windows_media_thumbnail.c
 !/feature/player/src/main/cpp/windows_media/README.md
 !/feature/player/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/DrainingDecoderAdapter.java
 

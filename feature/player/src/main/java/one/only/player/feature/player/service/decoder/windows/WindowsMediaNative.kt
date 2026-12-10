@@ -61,6 +61,15 @@ internal object WindowsMediaNative {
         isFullRange: Boolean,
     ): Int
 
+    external fun thumbnailPixels(
+        fd: Int,
+        startOffset: Long,
+        length: Long,
+        timeMs: Long,
+        fraction: Float,
+        maxSize: Int,
+    ): IntArray?
+
     external fun flush(handle: Long)
 
     external fun close(handle: Long)

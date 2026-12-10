@@ -26,6 +26,7 @@ import io.github.anilbeesetti.nextlib.mediainfo.MediaInfo
 import io.github.anilbeesetti.nextlib.mediainfo.MediaInfoBuilder
 import io.github.anilbeesetti.nextlib.mediainfo.MediaThumbnailRetriever
 import java.io.FileInputStream
+import java.io.IOException
 import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlinx.coroutines.sync.Semaphore
@@ -36,6 +37,7 @@ import one.only.player.core.media.container.MpegTsProgramMapPidFix
 import one.only.player.core.media.container.detectMpegTsProgramMapPidFix
 import one.only.player.core.media.container.patchMpegTsProgramMapPid
 import one.only.player.core.media.container.toMpegTsPidHex
+import one.only.player.feature.player.service.decoder.windows.WindowsMediaThumbnails
 import one.only.player.feature.player.ui.ChapterThumbnailPositionMsExtra
 
 private const val MPEG_TS_PACKET_SIZE_BYTES = 188
@@ -333,8 +335,64 @@ class VideoThumbnailDecoder(
             tryDecodeMediaInfoThumbnail(shouldRejectNearBlack = false)?.let { return it }
         }
 
+        if (mimeType.isLargeContainerMimeType()) {
+            val frame = if (isCloudDocumentSource()) {
+                getWindowsMediaThumbnail()
+            } else {
+                mediaInfoSemaphore.withPermit { getWindowsMediaThumbnail() }
+            }
+            if (frame != null) {
+                logThumbnail { "windowsMediaThumbnail ok strategy=${strategy.logName} key=$key" }
+                return DecodeResult(
+                    image = writeToDiskCache(frame).toDrawable(options.context.resources).asImage(),
+                    isSampled = true,
+                )
+            }
+        }
+
         logThumbnail { "decode fail strategy=${strategy.logName} key=$key" }
         throw IllegalStateException("Failed to get video thumbnail for key=$key")
+    }
+
+    private fun getWindowsMediaThumbnail(): Bitmap? {
+        fun decode(descriptor: ParcelFileDescriptor, startOffset: Long, length: Long): Bitmap? {
+            fun frameAt(timeMs: Long, fraction: Float = 0f) = WindowsMediaThumbnails.readFrame(
+                descriptor = descriptor,
+                startOffset = startOffset,
+                length = length,
+                timeMs = timeMs,
+                fraction = fraction,
+                maxSize = MAX_THUMBNAIL_SIZE,
+            )
+
+            return when (strategy) {
+                ThumbnailStrategy.FirstFrame -> frameAt(0L)
+                is ThumbnailStrategy.FrameAtPercentage -> frameAt(-1L, strategy.percentage)
+                is ThumbnailStrategy.FrameAtTime -> frameAt(strategy.timeMs.coerceAtLeast(0L))
+                is ThumbnailStrategy.Hybrid -> {
+                    val first = frameAt(0L)
+                    if (first != null && !isSolidColor(first)) return first
+                    val candidate = frameAt(-1L, strategy.percentage) ?: return first
+                    first?.recycle()
+                    candidate
+                }
+            }
+        }
+
+        val metadata = source.metadata
+        if (metadata is ContentMetadata) {
+            val asset = metadata.assetFileDescriptor
+            return decode(asset.parcelFileDescriptor, asset.startOffset, asset.length)
+        }
+        if (source.fileSystem !== FileSystem.SYSTEM) return null
+        return try {
+            ParcelFileDescriptor.open(source.file().toFile(), ParcelFileDescriptor.MODE_READ_ONLY).use {
+                decode(it, 0L, it.statSize)
+            }
+        } catch (e: IOException) {
+            logThumbnail { "windowsMediaThumbnail failed to open source: ${e.message}" }
+            null
+        }
     }
 
     // 复用 Coil 的描述符；普通列表取缩小后的关键帧，章节预览保留指定时间。
