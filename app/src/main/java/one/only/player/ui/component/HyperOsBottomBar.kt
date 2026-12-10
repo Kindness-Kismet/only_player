@@ -3,6 +3,7 @@
 package one.only.player.ui.component
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -14,6 +15,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import one.only.player.core.ui.components.surfaceBlur
 import one.only.player.navigation.RootDestination
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -60,15 +62,22 @@ fun HyperOsBottomBar(
             )
         }
     }
-    GlassNavigationBar(
-        items = items,
-        selectedIndex = destinations.indexOf(currentRoot).coerceAtLeast(0),
-        onSelect = { index -> onTabSelected(destinations[index]) },
-        backdrop = backdrop,
-        modifier = modifier.onSizeChanged { onHeightChange(with(density) { it.height.toDp() }) },
-        defaultWindowInsetsPadding = false,
-        height = minimumHeight,
-    )
+    val colors = MiuixTheme.colorScheme
+    // 模糊开启时由共享模糊绘制胶囊底色，原生底栏继续处理选中状态。
+    val barColors = if (backdrop == null) colors else colors.copy(surfaceContainer = Color.Transparent)
+    MiuixTheme(colors = barColors) {
+        GlassNavigationBar(
+            items = items,
+            selectedIndex = destinations.indexOf(currentRoot).coerceAtLeast(0),
+            onSelect = { index -> onTabSelected(destinations[index]) },
+            backdrop = null,
+            modifier = modifier
+                .surfaceBlur(backdrop, shape = CircleShape)
+                .onSizeChanged { onHeightChange(with(density) { it.height.toDp() }) },
+            defaultWindowInsetsPadding = false,
+            height = minimumHeight,
+        )
+    }
 }
 
 // beta03 的 ColorProducer 缓存会漏画，使用普通 Icon 并抵消徽标槽位偏移。

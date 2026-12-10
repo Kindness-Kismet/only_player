@@ -50,7 +50,6 @@ fun AppIconButton(
     }
     GlassIconButton(
         onClick = { if (isEnabled) onClick() },
-        backdrop = LocalTopBarBackdrop.current,
         modifier = modifier
             .then(disabledModifier)
             .graphicsLayer { alpha = if (isEnabled) 1f else 0.38f },
