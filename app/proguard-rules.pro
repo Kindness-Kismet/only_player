@@ -20,6 +20,14 @@
     boolean waitingForDtsAnalysis;
 }
 
+# 保留 QuickTime PCM 音频描述适配需要访问的字段。
+-keepclassmembers class androidx.media3.extractor.mp4.Mp4Extractor {
+    private androidx.media3.common.util.ParsableByteArray atomData;
+}
+-keepclassmembers class androidx.media3.extractor.mp4.FragmentedMp4Extractor {
+    private androidx.media3.common.util.ParsableByteArray atomData;
+}
+
 -dontwarn javax.el.BeanELResolver
 -dontwarn javax.el.ELContext
 -dontwarn javax.el.ELResolver

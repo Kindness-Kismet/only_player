@@ -20,6 +20,7 @@ set(ffmpeg_script "${CMAKE_CURRENT_LIST_DIR}/configure_ffmpeg.sh")
 set(ffmpeg_prefix "${CMAKE_CURRENT_BINARY_DIR}/ffmpeg")
 set(ffmpeg_install "${ffmpeg_prefix}/install")
 set(ffmpeg_libraries
+    "${ffmpeg_install}/lib/libavformat.a"
     "${ffmpeg_install}/lib/libavcodec.a"
     "${ffmpeg_install}/lib/libswscale.a"
     "${ffmpeg_install}/lib/libswresample.a"
@@ -38,7 +39,7 @@ ExternalProject_Add(windows_media_ffmpeg
     INSTALL_COMMAND "")
 ExternalProject_Add_StepDependencies(windows_media_ffmpeg configure "${ffmpeg_script}")
 
-add_library(onlyplayer_windows_media SHARED windows_media_decoder.c)
+add_library(onlyplayer_windows_media SHARED windows_media_decoder.c windows_media_thumbnail.c)
 add_dependencies(onlyplayer_windows_media windows_media_ffmpeg)
 target_include_directories(onlyplayer_windows_media PRIVATE "${ffmpeg_install}/include")
 target_compile_options(onlyplayer_windows_media PRIVATE -Wall -Wextra -fvisibility=hidden)

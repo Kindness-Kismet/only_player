@@ -188,11 +188,7 @@ fun rememberRootBlurBackdrop(
 ): LayerBackdrop? {
     if (!navigationBarStyle.canBlurBackground || !shouldBlurNavigationBar || !isRuntimeShaderSupported()) return null
 
-    val surfaceColor = MiuixTheme.colorScheme.surface
-    return rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        drawContent()
-    }
+    return rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
 }
 
 @Composable
@@ -300,7 +296,7 @@ private fun FloatingRootBottomBar(
 ) {
     val navigationBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // 仅在模糊关闭时创建空 backdrop，避免模糊开启时额外分配一层 GraphicsLayer。
-    val backdrop = blurBackdrop ?: rememberLayerBackdrop { drawContent() }
+    val backdrop = blurBackdrop ?: rememberLayerBackdrop()
     val selectedIndex = destinations.indexOf(currentRoot).coerceAtLeast(0)
 
     FloatingBottomBar(

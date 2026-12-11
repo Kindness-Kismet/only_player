@@ -39,5 +39,5 @@ exec ./configure \
     --cc="$cc" --host-cc="$cc" \
     --ar="llvm-ar$suffix" --ranlib="llvm-ranlib$suffix" --nm="llvm-nm$suffix" --strip="llvm-strip$suffix" \
     --disable-everything --disable-autodetect --disable-programs --disable-doc --disable-network \
-    --disable-avdevice --disable-avfilter --disable-avformat --disable-asm --disable-debug --disable-hardcoded-tables \
-    --enable-pic --enable-decoder=wmv3,wmav2
+    --disable-avdevice --disable-avfilter --disable-asm --disable-debug --disable-hardcoded-tables \
+    --enable-pic --enable-decoder=wmv3,wmav2 --enable-demuxer=matroska

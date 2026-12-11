@@ -26,6 +26,7 @@ import io.github.anilbeesetti.nextlib.mediainfo.MediaInfo
 import io.github.anilbeesetti.nextlib.mediainfo.MediaInfoBuilder
 import io.github.anilbeesetti.nextlib.mediainfo.MediaThumbnailRetriever
 import java.io.FileInputStream
+import java.io.IOException
 import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlinx.coroutines.sync.Semaphore
@@ -36,6 +37,7 @@ import one.only.player.core.media.container.MpegTsProgramMapPidFix
 import one.only.player.core.media.container.detectMpegTsProgramMapPidFix
 import one.only.player.core.media.container.patchMpegTsProgramMapPid
 import one.only.player.core.media.container.toMpegTsPidHex
+import one.only.player.feature.player.service.decoder.windows.WindowsMediaThumbnails
 import one.only.player.feature.player.ui.ChapterThumbnailPositionMsExtra
 
 private const val MPEG_TS_PACKET_SIZE_BYTES = 188
@@ -177,7 +179,7 @@ class VideoThumbnailDecoder(
         return uri.authority == "${options.context.packageName}.documents"
     }
 
-    // 优先使用系统缩略图服务，质量优于 FFmpeg 提取帧
+    // 非 MP4 容器沿用原有的系统预览链路。
     private fun tryLoadSystemThumbnail(): Bitmap? {
         val uri = when (val metadata = source.metadata) {
             is ContentMetadata -> metadata.uri.toAndroidUri()
@@ -235,8 +237,14 @@ class VideoThumbnailDecoder(
             }
         }
 
+    private val shouldUseTimedMp4Frames: Boolean
+        get() = mimeType.equals("video/mp4", ignoreCase = true) && !isCloudDocumentSource() && strategy !is ThumbnailStrategy.FrameAtTime
+
     private val diskCacheKey: String
-        get() = videoThumbnailDiskCacheKey(sourceCacheKey, strategy, isCloudDocumentSource())
+        get() {
+            val key = videoThumbnailDiskCacheKey(sourceCacheKey, strategy, isCloudDocumentSource())
+            return if (shouldUseTimedMp4Frames) "$key:mp4TimedFrames=1" else key
+        }
 
     private fun primaryCandidateTimeMs(duration: Long): Long = strategy.primaryTimeMs(duration)
 
@@ -301,20 +309,27 @@ class VideoThumbnailDecoder(
                 mpegTsProgramMapPidFix = mpegTsProgramMapPidFix,
             )?.let { return it }
         } else {
-            tryLoadSystemThumbnail()?.takeUnless { systemBitmap ->
-                val isNearBlackThumbnail = isNearBlackFrame(systemBitmap)
+            val thumbnail = if (shouldUseTimedMp4Frames) {
+                mediaInfoSemaphore.withPermit { tryLoadPlatformThumbnail(shouldSkipArtwork = true) }
+            } else {
+                tryLoadSystemThumbnail()
+            }
+            thumbnail?.takeUnless { bitmap ->
+                val isNearBlackThumbnail = isNearBlackFrame(bitmap)
                 if (isNearBlackThumbnail && mimeType.shouldSniffMpegTsAfterBlackThumbnail()) {
                     mpegTsProgramMapPidFix = detectMpegTsProgramMapPidFix()
                 }
                 val isBlackMpegTsThumbnail = mpegTsProgramMapPidFix != null && isNearBlackThumbnail
                 if (isBlackMpegTsThumbnail) {
-                    logThumbnail { "systemThumbnail skip nearBlack patchedTs key=$key" }
-                    systemBitmap.recycle()
+                    logThumbnail { "thumbnail skip nearBlack patchedTs key=$key" }
+                    bitmap.recycle()
                 }
                 isBlackMpegTsThumbnail
-            }?.let { systemBitmap ->
-                logThumbnail { "systemThumbnail ok strategy=${strategy.logName} key=$key" }
-                val bitmap = writeToDiskCache(systemBitmap)
+            }?.let { frame ->
+                if (!shouldUseTimedMp4Frames) {
+                    logThumbnail { "systemThumbnail ok strategy=${strategy.logName} key=$key" }
+                }
+                val bitmap = writeToDiskCache(frame)
                 return DecodeResult(
                     image = bitmap.toDrawable(options.context.resources).asImage(),
                     isSampled = true,
@@ -333,17 +348,84 @@ class VideoThumbnailDecoder(
             tryDecodeMediaInfoThumbnail(shouldRejectNearBlack = false)?.let { return it }
         }
 
+        if (mimeType.isLargeContainerMimeType()) {
+            val frame = if (isCloudDocumentSource()) {
+                getWindowsMediaThumbnail()
+            } else {
+                mediaInfoSemaphore.withPermit { getWindowsMediaThumbnail() }
+            }
+            if (frame != null) {
+                logThumbnail { "windowsMediaThumbnail ok strategy=${strategy.logName} key=$key" }
+                return DecodeResult(
+                    image = writeToDiskCache(frame).toDrawable(options.context.resources).asImage(),
+                    isSampled = true,
+                )
+            }
+        }
+
         logThumbnail { "decode fail strategy=${strategy.logName} key=$key" }
         throw IllegalStateException("Failed to get video thumbnail for key=$key")
     }
 
-    // 复用 Coil 的描述符；普通列表取缩小后的关键帧，章节预览保留指定时间。
+    private fun getWindowsMediaThumbnail(): Bitmap? {
+        fun decode(descriptor: ParcelFileDescriptor, startOffset: Long, length: Long): Bitmap? {
+            fun frameAt(timeMs: Long, fraction: Float = 0f) = WindowsMediaThumbnails.readFrame(
+                descriptor = descriptor,
+                startOffset = startOffset,
+                length = length,
+                timeMs = timeMs,
+                fraction = fraction,
+                maxSize = MAX_THUMBNAIL_SIZE,
+            )
+
+            return when (strategy) {
+                ThumbnailStrategy.FirstFrame -> frameAt(0L)
+                is ThumbnailStrategy.FrameAtPercentage -> frameAt(-1L, strategy.percentage)
+                is ThumbnailStrategy.FrameAtTime -> frameAt(strategy.timeMs.coerceAtLeast(0L))
+                is ThumbnailStrategy.Hybrid -> {
+                    val first = frameAt(0L)
+                    if (first != null && !isSolidColor(first)) return first
+                    val candidate = frameAt(-1L, strategy.percentage) ?: return first
+                    first?.recycle()
+                    candidate
+                }
+            }
+        }
+
+        val metadata = source.metadata
+        if (metadata is ContentMetadata) {
+            val asset = metadata.assetFileDescriptor
+            return decode(asset.parcelFileDescriptor, asset.startOffset, asset.length)
+        }
+        if (source.fileSystem !== FileSystem.SYSTEM) return null
+        return try {
+            ParcelFileDescriptor.open(source.file().toFile(), ParcelFileDescriptor.MODE_READ_ONLY).use {
+                decode(it, 0L, it.statSize)
+            }
+        } catch (e: IOException) {
+            logThumbnail { "windowsMediaThumbnail failed to open source: ${e.message}" }
+            null
+        }
+    }
+
+    // 本地 MP4 按时间取帧，云端列表用关键帧减少读取量。
     private fun tryLoadPlatformThumbnail(shouldSkipArtwork: Boolean): Bitmap? {
-        val metadata = source.metadata as? ContentMetadata ?: return null
         val retriever = MediaMetadataRetriever()
         val start = System.currentTimeMillis()
         return try {
-            retriever.setDataSource(metadata.assetFileDescriptor.fileDescriptor)
+            val metadata = source.metadata
+            when {
+                metadata is ContentMetadata -> {
+                    val asset = metadata.assetFileDescriptor
+                    if (shouldUseTimedMp4Frames && asset.declaredLength >= 0L) {
+                        retriever.setDataSource(asset.fileDescriptor, asset.startOffset, asset.declaredLength)
+                    } else {
+                        retriever.setDataSource(asset.fileDescriptor)
+                    }
+                }
+                source.fileSystem === FileSystem.SYSTEM -> retriever.setDataSource(source.file().toFile().path)
+                else -> return null
+            }
             if (!shouldSkipArtwork) {
                 retriever.embeddedPicture?.let { data ->
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -361,16 +443,23 @@ class VideoThumbnailDecoder(
             val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                 ?.toLongOrNull()
                 ?: 0L
-            fun frameAt(timeMs: Long): Bitmap? = retriever.getScaledFrameAtTime(
-                timeMs.coerceAtLeast(0L) * 1_000L,
-                if (strategy is ThumbnailStrategy.FrameAtTime) {
-                    MediaMetadataRetriever.OPTION_CLOSEST
-                } else {
-                    MediaMetadataRetriever.OPTION_CLOSEST_SYNC
-                },
-                MAX_THUMBNAIL_SIZE,
-                MAX_THUMBNAIL_SIZE,
-            )
+            val frameOption = if (shouldUseTimedMp4Frames || strategy is ThumbnailStrategy.FrameAtTime) {
+                MediaMetadataRetriever.OPTION_CLOSEST
+            } else {
+                MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+            }
+            val lastTimeMs = if (shouldUseTimedMp4Frames && duration > 0L) duration - 1L else Long.MAX_VALUE
+            fun frameAt(timeMs: Long): Bitmap? {
+                val targetTimeMs = timeMs.coerceIn(0L, lastTimeMs)
+                return retriever.getScaledFrameAtTime(
+                    targetTimeMs * 1_000L,
+                    frameOption,
+                    MAX_THUMBNAIL_SIZE,
+                    MAX_THUMBNAIL_SIZE,
+                ).also {
+                    logThumbnail { "platformThumbnail frame timeMs=$targetTimeMs result=${it != null} key=$diskCacheKey" }
+                }
+            }
             val frame = if (strategy is ThumbnailStrategy.Hybrid) {
                 val firstFrame = frameAt(0L)
                 if (firstFrame == null || isSolidColor(firstFrame)) {

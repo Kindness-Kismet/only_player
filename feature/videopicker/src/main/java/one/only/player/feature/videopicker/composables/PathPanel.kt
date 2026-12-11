@@ -163,11 +163,7 @@ internal fun buildMediaPickerPathEntries(
 internal fun rememberPathPanelBackdrop(): LayerBackdrop? {
     if (!isRuntimeShaderSupported()) return null
 
-    val surfaceColor = MiuixTheme.colorScheme.surface
-    return rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        drawContent()
-    }
+    return rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
 }
 
 @Composable

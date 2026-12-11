@@ -37,12 +37,8 @@ fun AppScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val shouldBlur = LocalTopBarBlur.current && isRuntimeShaderSupported()
-    val surfaceColor = MiuixTheme.colorScheme.surface
     val backdrop = if (shouldBlur) {
-        rememberLayerBackdrop {
-            drawRect(surfaceColor)
-            drawContent()
-        }
+        rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
     } else {
         null
     }
