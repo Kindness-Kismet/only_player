@@ -58,6 +58,7 @@ import one.only.player.core.model.ThemeConfig
 import one.only.player.core.model.TopBarStyle
 import one.only.player.core.ui.R as UiR
 import one.only.player.core.ui.components.AppDialog
+import one.only.player.core.ui.components.AppDialogHost
 import one.only.player.core.ui.components.AppUpdateDialog
 import one.only.player.core.ui.components.LocalTopBarBlur
 import one.only.player.core.ui.components.LocalTopBarStyle
@@ -106,6 +107,7 @@ import one.only.player.settings.navigation.navigateToPlayerControlsCustomize
 import one.only.player.settings.navigation.navigateToPlayerPreferences
 import one.only.player.settings.navigation.navigateToSubtitlePreferences
 import one.only.player.settings.navigation.navigateToThumbnailPreferencesScreen
+import one.only.player.settings.screens.about.AppUpdateViewModel
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
@@ -136,6 +138,7 @@ class MainActivity : AppCompatActivity() {
     lateinit var mediaService: MediaService
 
     private val viewModel: MainViewModel by viewModels()
+    private val appUpdateViewModel: AppUpdateViewModel by viewModels()
     private var pendingDebugPageRoute by mutableStateOf<DebugPageRoute?>(null)
     private var pendingDebugPlayerIntent by mutableStateOf<Intent?>(null)
 
@@ -415,9 +418,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        if (storagePermissionState.isGranted && hasAllFilesAccess) {
-            StartupUpdateDialog(viewModel = viewModel)
-        }
+        AppUpdateDialogHost(viewModel = appUpdateViewModel)
 
         val mainNavController = rememberMiuixNavController()
         val rootDestinations = rememberVisibleRootDestinations(shouldShowCloudTab = shouldShowCloudTab)
@@ -494,7 +495,10 @@ class MainActivity : AppCompatActivity() {
                     context = this@MainActivity,
                     navController = mainNavController,
                 )
-                settingsDetailNavGraph(navController = mainNavController)
+                settingsDetailNavGraph(
+                    navController = mainNavController,
+                    appUpdateViewModel = appUpdateViewModel,
+                )
             }
         }
     }
@@ -616,12 +620,12 @@ private fun AllFilesAccessDialog(
 }
 
 @Composable
-private fun StartupUpdateDialog(viewModel: MainViewModel) {
-    val updateInfo by viewModel.updateInfo.collectAsStateWithLifecycle()
-    val info = updateInfo ?: return
-
-    AppUpdateDialog(
-        info = info,
-        onDismissRequest = viewModel::dismissUpdate,
-    )
+private fun AppUpdateDialogHost(viewModel: AppUpdateViewModel) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    AppDialogHost(dialog = uiState.updateDialogInfo) { info ->
+        AppUpdateDialog(
+            info = info,
+            onDismissRequest = viewModel::dismissUpdate,
+        )
+    }
 }
