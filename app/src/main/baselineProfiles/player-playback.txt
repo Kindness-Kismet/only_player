@@ -1,0 +1,17 @@
+# Player playback, Media3 pipeline, video effects, and track selection baseline rules
+HSPLone/only/player/feature/player/PlayerActivity;->**(**)**
+HSPLone/only/player/feature/player/PlayerViewModel;->**(**)**
+HSPLone/only/player/feature/player/MediaPlayerScreenKt;->**(**)**
+HSPLone/only/player/feature/player/PlayerContentFrameKt;->**(**)**
+HSPLone/only/player/feature/player/YouTube2AmbienceKt;->**(**)**
+HSPLone/only/player/feature/player/SurfacePixelCopyKt;->**(**)**
+HSPLone/only/player/feature/player/service/**;->**(**)**
+HSPLone/only/player/feature/player/service/effects/**;->**(**)**
+HSPLone/only/player/feature/player/service/subtitle/**;->**(**)**
+HSPLone/only/player/feature/player/state/**;->**(**)**
+HSPLone/only/player/feature/player/ui/**;->**(**)**
+HSPLandroidx/media3/exoplayer/**;->**(**)**
+HSPLandroidx/media3/effect/**;->**(**)**
+HSPLandroidx/media3/session/**;->**(**)**
+HSPLandroidx/media3/ui/**;->**(**)**
+HSPLandroidx/media3/common/**;->**(**)**

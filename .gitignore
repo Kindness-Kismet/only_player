@@ -47,6 +47,8 @@
 !/app/src/**/
 !/app/src/**/*.kt
 !/app/src/*/AndroidManifest.xml
+!/app/src/*/baselineProfiles/
+!/app/src/*/baselineProfiles/*.txt
 !/app/src/*/res/**/*.xml
 !/app/src/*/res/**/*.png
 !/app/src/main/ic_launcher-playstore.png

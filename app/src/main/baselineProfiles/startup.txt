@@ -1,0 +1,23 @@
+# App startup, DI, navigation, preferences, and UI shell baseline rules
+HSPLone/only/player/OnlyPlayerApplication;->**(**)**
+HSPLone/only/player/MainActivity;->**(**)**
+HSPLone/only/player/MainViewModel;->**(**)**
+HSPLone/only/player/StartupPreferences;->**(**)**
+HSPLone/only/player/AppForegroundTracker;->**(**)**
+HSPLone/only/player/navigation/**;->**(**)**
+HSPLone/only/player/ui/**;->**(**)**
+HSPLone/only/player/core/datastore/**;->**(**)**
+HSPLone/only/player/core/data/**;->**(**)**
+HSPLone/only/player/core/database/**;->**(**)**
+HSPLone/only/player/core/model/**;->**(**)**
+HSPLone/only/player/core/ui/**;->**(**)**
+HSPLone/only/player/feature/videopicker/**;->**(**)**
+HSPLone/only/player/settings/**;->**(**)**
+HSPLtop/yukonga/miuix/**;->**(**)**
+HSPLandroidx/compose/runtime/**;->**(**)**
+HSPLandroidx/compose/ui/**;->**(**)**
+HSPLandroidx/compose/foundation/**;->**(**)**
+HSPLandroidx/navigation/**;->**(**)**
+HSPLandroidx/datastore/**;->**(**)**
+HSPLandroidx/room/**;->**(**)**
+HSPLdagger/hilt/**;->**(**)**
