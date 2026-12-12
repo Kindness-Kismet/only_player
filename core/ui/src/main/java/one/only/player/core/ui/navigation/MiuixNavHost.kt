@@ -16,7 +16,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph
@@ -139,6 +141,10 @@ private fun MiuixEntryContent(
     canNavigateBack: Boolean,
     onNavigateBack: () -> Unit,
 ) {
+    val lifecycleState by entry.lifecycle.currentStateAsState()
+    // 离栈条目可能被转场缓存重放，生命周期结束后禁止再次提供 ViewModel Owner。
+    if (lifecycleState == Lifecycle.State.DESTROYED || entry.lifecycle.currentState == Lifecycle.State.DESTROYED) return
+
     val transitionScope = LocalNavTransitionScope.current
     LaunchedEffect(navigator, entry, transitionScope) {
         snapshotFlow { transitionScope.gesture != null }.collect { hasGesture ->
