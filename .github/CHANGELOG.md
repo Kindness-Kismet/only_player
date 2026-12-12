@@ -1,15 +1,13 @@
-- Restore the media library preview when swiping back from search with the keyboard hidden
-- Use a smaller clear button that fades in and out in search fields
-- Restore sound in MOV videos with legacy high-bit-depth PCM audio
-- Show thumbnails for WMV3-encoded MKV videos
-- Move Quick Settings to the top-right menu in the local media library
-- Apply the selected thumbnail generation setting to MP4 videos
+- Keep startup and manual update checks in sync and avoid duplicate checks
+- Remove extra space below the standard bottom bar when system navigation is hidden
+- Restore full-width video thumbnails in local and cloud grids
+- Add a portrait option to the player screen orientation settings
+- Fix an intermittent crash when switching pages or navigating back
 
 ---
 
-- 让媒体搜索在键盘收起后侧滑返回时恢复媒体库预览
-- 缩小搜索框里的清除按钮，并让它淡入淡出
-- 恢复使用旧式高位深 PCM 音轨的部分 MOV 视频的声音
-- 为 WMV3 编码的 MKV 视频显示缩略图
-- 将本地媒体库的快捷设置移到右上角菜单
-- 让 MP4 视频的缩略图按选定的方式取帧
+- 让启动时和手动检查更新保持同步，避免重复检查
+- 去掉系统导航栏隐藏时标准底栏下方的多余留白
+- 让本地和云端视频网格的缩略图铺满卡片宽度
+- 新增播放器屏幕方向的竖屏选项
+- 修复切换页面或返回时偶发的崩溃
