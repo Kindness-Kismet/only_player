@@ -27,6 +27,7 @@ internal fun VideoLandscapeOrientation.toActivityOrientation(): Int = when (this
 
 fun ScreenOrientation.toActivityOrientation(videoOrientation: Int? = null): Int = when (this) {
     ScreenOrientation.AUTOMATIC -> ActivityInfo.SCREEN_ORIENTATION_SENSOR
+    ScreenOrientation.PORTRAIT_FIXED -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     ScreenOrientation.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
     ScreenOrientation.LANDSCAPE_REVERSE -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
     ScreenOrientation.LANDSCAPE_AUTO -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE

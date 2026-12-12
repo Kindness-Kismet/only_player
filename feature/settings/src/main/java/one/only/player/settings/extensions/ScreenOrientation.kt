@@ -9,6 +9,7 @@ import one.only.player.core.ui.R
 fun ScreenOrientation.name(): String {
     val stringRes = when (this) {
         ScreenOrientation.AUTOMATIC -> R.string.automatic
+        ScreenOrientation.PORTRAIT_FIXED -> R.string.portrait
         ScreenOrientation.LANDSCAPE_AUTO -> R.string.landscape_auto
         ScreenOrientation.LANDSCAPE -> R.string.landscape
         ScreenOrientation.LANDSCAPE_REVERSE -> R.string.landscape_reverse

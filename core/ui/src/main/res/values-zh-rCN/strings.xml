@@ -170,6 +170,7 @@
     <string name="add_folder">添加目录</string>
     <string name="screen_rotation">屏幕旋转</string>
     <string name="automatic">自动（传感器）</string>
+    <string name="portrait">竖屏</string>
     <string name="landscape">横向（顶部优先）</string>
     <string name="landscape_reverse">横向（底部优先）</string>
     <string name="player_screen_orientation">播放器屏幕方向</string>
