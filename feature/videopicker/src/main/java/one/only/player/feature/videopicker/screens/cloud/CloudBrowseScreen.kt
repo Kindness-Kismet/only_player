@@ -761,6 +761,7 @@ private fun RemoteFileListItem(
                     thumbnailUri = thumbnailUri,
                     shouldShowThumbnail = settings.shouldShowThumbnailField,
                     canLoadThumbnail = canLoadThumbnail,
+                    modifier = Modifier.width(VideoThumbnailWidth),
                 )
             }
         },
@@ -851,6 +852,7 @@ private fun RemoteFileGridItem(
                         thumbnailUri = thumbnailUri,
                         shouldShowThumbnail = settings.shouldShowThumbnailField,
                         canLoadThumbnail = canLoadThumbnail,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 RemoteFileName(
@@ -894,6 +896,7 @@ private fun RemoteThumbnailView(
     thumbnailUri: Uri?,
     shouldShowThumbnail: Boolean,
     canLoadThumbnail: Boolean,
+    modifier: Modifier,
 ) {
     val context = LocalContext.current
     val cacheKey = thumbnailUri?.let(file::remoteThumbnailCacheKey)
@@ -907,8 +910,7 @@ private fun RemoteThumbnailView(
             .build()
     }
     Box(
-        modifier = Modifier
-            .width(VideoThumbnailWidth)
+        modifier = modifier
             .clip(RoundedCornerShape(8.dp))
             .background(MiuixTheme.colorScheme.surfaceContainerHigh)
             .testTag("remote_thumbnail_${thumbnailUri?.scheme ?: "none"}")

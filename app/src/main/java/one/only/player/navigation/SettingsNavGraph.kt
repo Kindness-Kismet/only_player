@@ -35,6 +35,7 @@ import one.only.player.settings.navigation.playerPreferencesScreen
 import one.only.player.settings.navigation.scanFolderPreferencesScreen
 import one.only.player.settings.navigation.subtitlePreferencesScreen
 import one.only.player.settings.navigation.thumbnailPreferencesScreen
+import one.only.player.settings.screens.about.AppUpdateViewModel
 
 @Composable
 fun SettingsRootPage(
@@ -48,6 +49,7 @@ fun SettingsRootPage(
 
 fun NavGraphBuilder.settingsDetailNavGraph(
     navController: NavHostController,
+    appUpdateViewModel: AppUpdateViewModel,
 ) {
     appearancePreferencesScreen(
         onNavigateUp = navController::navigateUp,
@@ -90,6 +92,7 @@ fun NavGraphBuilder.settingsDetailNavGraph(
         onNavigateUp = navController::navigateUp,
     )
     aboutPreferencesScreen(
+        viewModel = appUpdateViewModel,
         onLibrariesClick = navController::navigateToLibraries,
         onLogsClick = navController::navigateToLogs,
         onNavigateUp = navController::navigateUp,

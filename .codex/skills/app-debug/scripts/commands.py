@@ -219,7 +219,7 @@ VALUE_HELP = {
     "cloud.media.open": "Extra server_id or id required; path is a file, directory_path supplies context for name/index selection.",
     "favorite.add": "Extra type: FAVORITE_FOLDER, LOCAL_VIDEO, LOCAL_FOLDER, REMOTE_SERVER_ROOT, REMOTE_DIRECTORY or REMOTE_FILE. Extras: name, path, server_id, parent_id.",
     "playlist.add": "Extra id: playlist ID; type: video|folder (default video); select with value, name or path.",
-    "settings.set": "--enabled true|false for switches; --value for strings, enums and numbers. Supported targets and ranges are in guides/settings.md.",
+    "settings.set": "--enabled true|false for switches; --value for strings, enums and numbers. player.screen_orientation: AUTOMATIC|PORTRAIT_FIXED|LANDSCAPE_AUTO|LANDSCAPE|LANDSCAPE_REVERSE|VIDEO_ORIENTATION. Other targets and ranges are in guides/settings.md.",
     "settings.toggle": "Target: a Boolean settings key; enum and numeric preferences require settings.set.",
     "settings.action": "Target: a maintenance action listed in guides/settings.md; named presets use --value NAME.",
     "quick_settings.set": "Targets: view_mode (VIDEOS|FOLDERS|FOLDER_TREE), layout_mode (LIST|GRID), layout_scale (0.75..1.5), sort_by (TITLE|LENGTH|DATE|SIZE|PATH), sort_order (ASCENDING|DESCENDING), field.* and independent. Use extra directory for overrides.",

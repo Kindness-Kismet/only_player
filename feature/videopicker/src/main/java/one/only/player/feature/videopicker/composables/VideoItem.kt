@@ -149,6 +149,7 @@ private fun VideoGridItem(
                 VideoThumbnail(
                     video = video,
                     preferences = preferences,
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -185,11 +186,11 @@ private fun videoTitleColor(
 internal fun VideoThumbnail(
     video: Video,
     preferences: ApplicationPreferences,
+    modifier: Modifier = Modifier.width(VideoThumbnailWidth),
 ) {
     val context = LocalContext.current
     Box(
-        modifier = Modifier
-            .width(VideoThumbnailWidth)
+        modifier = modifier
             .clip(RoundedCornerShape(8.dp))
             .background(MiuixTheme.colorScheme.surfaceContainerHigh)
             .aspectRatio(16f / 10f)

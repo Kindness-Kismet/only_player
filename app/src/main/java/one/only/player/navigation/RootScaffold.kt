@@ -1,11 +1,13 @@
 package one.only.player.navigation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -57,8 +60,8 @@ import top.yukonga.miuix.kmp.basic.DividerDefaults
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarDefaults
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
@@ -151,27 +154,24 @@ fun rememberRootBottomBarPadding(
 ): PaddingValues {
     // 内容区底部预留：系统导航栏 + 底栏高度，避免导航栏遮挡内容。
     val navigationBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val bottomInset = if (navigationBarStyle == NavigationBarStyle.HYPER_OS_4) {
-        WindowInsets.navigationBars
-            .union(WindowInsets.displayCutout)
-            .union(WindowInsets.captionBar)
-            .asPaddingValues()
-            .calculateBottomPadding()
-    } else {
-        navigationBarsBottom
-    }
-    val captionBarBottom = if (navigationBarStyle == NavigationBarStyle.FLOATING) {
-        0.dp
-    } else {
-        WindowInsets.captionBar.asPaddingValues().calculateBottomPadding()
+    val bottomInset = when (navigationBarStyle) {
+        NavigationBarStyle.STANDARD -> standardBottomBarInsets().asPaddingValues().calculateBottomPadding()
+        NavigationBarStyle.HYPER_OS_4 ->
+            WindowInsets.navigationBars
+                .union(WindowInsets.displayCutout)
+                .union(WindowInsets.captionBar)
+                .asPaddingValues()
+                .calculateBottomPadding()
+        NavigationBarStyle.FLOATING, NavigationBarStyle.MIUIX -> navigationBarsBottom
     }
     val navigationBarHeight = when (navigationBarStyle) {
-        NavigationBarStyle.STANDARD -> NAV_BAR_CONTENT_HEIGHT + DividerDefaults.Thickness + captionBarBottom
+        NavigationBarStyle.STANDARD -> NAV_BAR_CONTENT_HEIGHT + DividerDefaults.Thickness
         NavigationBarStyle.FLOATING -> FLOATING_NAV_BAR_RESERVED_HEIGHT
         NavigationBarStyle.HYPER_OS_4 -> hyperOsMeasuredHeight + 22.dp
         NavigationBarStyle.MIUIX -> {
             // 最小高度和底部间距与 Miuix 0.9.4 原生悬浮栏一致。
             val bottomSpacing = if (navigationBarsBottom > 0.dp) 26.dp else 36.dp
+            val captionBarBottom = WindowInsets.captionBar.asPaddingValues().calculateBottomPadding()
             val contentHeight = FloatingNavigationBarDefaults.IconSize + FloatingNavigationBarDefaults.IconPadding * 2
             maxOf(52.dp, contentHeight + captionBarBottom) + bottomSpacing
         }
@@ -247,21 +247,38 @@ fun RootBottomBar(
         return
     }
 
-    val isBlurEnabled = floatingBlurBackdrop != null
-    val barColor = if (isBlurEnabled) Color.Transparent else MiuixTheme.colorScheme.surface
-    NavigationBar(
-        modifier = modifier.surfaceBlur(floatingBlurBackdrop),
-        color = barColor,
+    val barColor = if (floatingBlurBackdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .surfaceBlur(floatingBlurBackdrop)
+            .background(barColor)
+            .windowInsetsPadding(standardBottomBarInsets()),
     ) {
-        destinations.forEach { target ->
-            RootNavigationBarItem(
-                destination = target,
-                isSelected = currentRoot == target,
-                onClick = { onTabSelected(target) },
-            )
+        HorizontalDivider()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.Horizontal))
+                .selectableGroup(),
+        ) {
+            destinations.forEach { target ->
+                RootNavigationBarItem(
+                    destination = target,
+                    isSelected = currentRoot == target,
+                    onClick = { onTabSelected(target) },
+                )
+            }
         }
     }
 }
+
+// 标准底栏只消费系统实际占用的空间，导航栏隐藏时不补最小间距。
+@Composable
+private fun standardBottomBarInsets(): WindowInsets = WindowInsets.navigationBars
+    .union(WindowInsets.displayCutout)
+    .union(WindowInsets.captionBar)
+    .only(WindowInsetsSides.Bottom)
 
 @Composable
 private fun MiuixFloatingRootBottomBar(

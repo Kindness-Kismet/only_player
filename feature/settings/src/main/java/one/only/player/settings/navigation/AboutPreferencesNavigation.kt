@@ -6,6 +6,7 @@ import androidx.navigation.NavOptions
 import androidx.navigation.navOptions
 import one.only.player.core.ui.navigation.miuixComposable
 import one.only.player.settings.screens.about.AboutPreferencesScreen
+import one.only.player.settings.screens.about.AppUpdateViewModel
 import one.only.player.settings.screens.about.LibrariesScreen
 import one.only.player.settings.screens.about.LogsScreen
 
@@ -26,12 +27,14 @@ fun NavController.navigateToLogs(navOptions: NavOptions? = navOptions { launchSi
 }
 
 fun NavGraphBuilder.aboutPreferencesScreen(
+    viewModel: AppUpdateViewModel,
     onLibrariesClick: () -> Unit,
     onLogsClick: () -> Unit,
     onNavigateUp: () -> Unit,
 ) {
     miuixComposable(route = aboutPreferencesNavigationRoute) {
         AboutPreferencesScreen(
+            viewModel = viewModel,
             onLibrariesClick = onLibrariesClick,
             onLogsClick = onLogsClick,
             onNavigateUp = onNavigateUp,

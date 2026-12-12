@@ -29,7 +29,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,7 +51,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,7 +59,6 @@ import one.only.player.core.model.TopBarStyle
 import one.only.player.core.model.UpdateChannel
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialogHost
-import one.only.player.core.ui.components.AppUpdateDialog
 import one.only.player.core.ui.components.ClickablePreferenceItem
 import one.only.player.core.ui.components.LocalTopBarBlur
 import one.only.player.core.ui.components.LocalTopBarStyle
@@ -90,10 +91,10 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun AboutPreferencesScreen(
+    viewModel: AppUpdateViewModel,
     onLibrariesClick: () -> Unit,
     onLogsClick: () -> Unit,
     onNavigateUp: () -> Unit,
-    viewModel: AboutPreferencesViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -152,7 +153,6 @@ fun AboutPreferencesScreen(
             Spacer(Modifier.height(AboutLayoutDefaults.CardSpacing))
             UpdateSection(
                 uiState = uiState,
-                currentVersionName = currentVersionName,
                 onEvent = viewModel::onEvent,
                 backdrop = backdrop,
                 isDarkTheme = isDarkTheme,
@@ -241,13 +241,12 @@ private val AboutPanelDark = listOf(
 
 @Composable
 private fun UpdateSection(
-    uiState: AboutPreferencesUiState,
-    currentVersionName: String,
-    onEvent: (AboutPreferencesUiEvent) -> Unit,
+    uiState: AppUpdateUiState,
+    onEvent: (AppUpdateUiEvent) -> Unit,
     backdrop: LayerBackdrop?,
     isDarkTheme: Boolean,
 ) {
-    val updateChannels = remember { UpdateChannel.entries }
+    var isUpdateChannelDialogOpen by rememberSaveable { mutableStateOf(false) }
 
     AboutPanel(
         backdrop = backdrop,
@@ -260,18 +259,7 @@ private fun UpdateSection(
             description = if (uiState.updateState == UpdateState.Idle) null else updateStatusText(uiState.updateState),
             isEnabled = uiState.updateState != UpdateState.Checking,
             icon = AppIcons.Update,
-            onClick = {
-                when (val state = uiState.updateState) {
-                    is UpdateState.UpdateAvailable -> {
-                        onEvent(AboutPreferencesUiEvent.ShowDialog(AboutPreferenceDialog.Update(state.info)))
-                    }
-                    UpdateState.Checking -> {}
-                    UpdateState.Idle,
-                    UpdateState.UpToDate,
-                    UpdateState.Error,
-                    -> onEvent(AboutPreferencesUiEvent.CheckForUpdates(currentVersionName))
-                }
-            },
+            onClick = { onEvent(AppUpdateUiEvent.CheckForUpdates) },
         )
         BasicComponent(
             modifier = Modifier.squircleClip(16.dp).testTag("item_settings_about_update_channel"),
@@ -288,43 +276,32 @@ private fun UpdateSection(
             endActions = {
                 DropdownArrowEndAction(actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions)
             },
-            holdDownState = uiState.showDialog == AboutPreferenceDialog.UpdateChannel,
-            onClick = {
-                onEvent(AboutPreferencesUiEvent.ShowDialog(AboutPreferenceDialog.UpdateChannel))
-            },
+            holdDownState = isUpdateChannelDialogOpen,
+            onClick = { isUpdateChannelDialogOpen = true },
         )
         PreferenceSwitch(
             modifier = Modifier.testTag("switch_settings_about_check_updates_on_startup"),
             title = stringResource(R.string.check_updates_on_startup),
             isChecked = uiState.shouldCheckForUpdatesOnStartup,
-            onClick = { onEvent(AboutPreferencesUiEvent.ToggleCheckOnStartup) },
+            onClick = { onEvent(AppUpdateUiEvent.ToggleCheckOnStartup) },
         )
     }
 
-    AppDialogHost(dialog = uiState.showDialog) { dialog ->
-        when (dialog) {
-            is AboutPreferenceDialog.Update -> AppUpdateDialog(
-                info = dialog.info,
-                onDismissRequest = { onEvent(AboutPreferencesUiEvent.ShowDialog(null)) },
-            )
-            AboutPreferenceDialog.UpdateChannel -> {
-                OptionsDialog(
-                    text = stringResource(R.string.update_channel),
-                    onDismissClick = { onEvent(AboutPreferencesUiEvent.ShowDialog(null)) },
-                ) {
-                    items(updateChannels) { channel ->
-                        RadioTextButton(
-                            modifier = Modifier.testTag(
-                                "option_settings_about_update_channel_${channel.name.lowercase()}",
-                            ),
-                            text = channel.name(),
-                            isSelected = channel == uiState.updateChannel,
-                            onClick = {
-                                onEvent(AboutPreferencesUiEvent.SetUpdateChannel(channel))
-                            },
-                        )
-                    }
-                }
+    AppDialogHost(dialog = Unit.takeIf { isUpdateChannelDialogOpen }) {
+        OptionsDialog(
+            text = stringResource(R.string.update_channel),
+            onDismissClick = { isUpdateChannelDialogOpen = false },
+        ) {
+            items(UpdateChannel.entries) { channel ->
+                RadioTextButton(
+                    modifier = Modifier.testTag("option_settings_about_update_channel_${channel.name.lowercase()}"),
+                    text = channel.name(),
+                    isSelected = channel == uiState.updateChannel,
+                    onClick = {
+                        isUpdateChannelDialogOpen = false
+                        onEvent(AppUpdateUiEvent.SetUpdateChannel(channel))
+                    },
+                )
             }
         }
     }
