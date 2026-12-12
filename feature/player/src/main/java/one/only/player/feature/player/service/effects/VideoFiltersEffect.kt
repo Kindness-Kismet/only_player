@@ -107,6 +107,8 @@ internal class VideoFiltersEffect(
             glProgram.setFloatUniform("uGamma", filters.gamma)
             val sharpness = kotlin.math.sqrt(filters.sharpening.coerceAtLeast(0f)) * SHARPNESS_SCALE
             glProgram.setFloatUniform("uSharpness", sharpness)
+            val lineArt = filters.lineArt.coerceIn(0f, 1f) * LINE_ART_MAX_PARAM
+            glProgram.setFloatUniform("uLineArt", lineArt)
         }
 
         private fun createGlProgram(): GlProgram = try {
@@ -137,6 +139,7 @@ internal class VideoFiltersEffect(
         private const val POSITION_COMPONENT_COUNT = 4
         private const val VERTEX_COUNT = 4
         private const val SHARPNESS_SCALE = 1.0f
+        private const val LINE_ART_MAX_PARAM = 5.0f
 
         private const val VERTEX_SHADER = """
             #version 100
@@ -164,6 +167,7 @@ internal class VideoFiltersEffect(
             uniform float uHue;
             uniform float uGamma;
             uniform float uSharpness;
+            uniform float uLineArt;
             varying vec2 vTexSamplingCoord;
 
             vec3 rotateHue(vec3 color, float hue) {
@@ -209,9 +213,75 @@ internal class VideoFiltersEffect(
               return color;
             }
 
+            // 9-tap 扩展 FSR RCAS + Luma USM + Valley Darken（源自 mpv line art 锐化补丁）
+            vec3 applyLineArtSharpen(vec3 baseRgb, float param) {
+              vec3 tc = texture2D(uTexSampler, vTexSamplingCoord + vec2(0.0, -uTexelSize.y)).rgb;
+              vec3 ml = texture2D(uTexSampler, vTexSamplingCoord + vec2(-uTexelSize.x, 0.0)).rgb;
+              vec3 mr = texture2D(uTexSampler, vTexSamplingCoord + vec2(uTexelSize.x, 0.0)).rgb;
+              vec3 bc = texture2D(uTexSampler, vTexSamplingCoord + vec2(0.0, uTexelSize.y)).rgb;
+              vec3 tl = texture2D(uTexSampler, vTexSamplingCoord + vec2(-uTexelSize.x, -uTexelSize.y)).rgb;
+              vec3 tr = texture2D(uTexSampler, vTexSamplingCoord + vec2(uTexelSize.x, -uTexelSize.y)).rgb;
+              vec3 bl = texture2D(uTexSampler, vTexSamplingCoord + vec2(-uTexelSize.x, uTexelSize.y)).rgb;
+              vec3 br = texture2D(uTexSampler, vTexSamplingCoord + vec2(uTexelSize.x, uTexelSize.y)).rgb;
+
+              const vec3 lumaCoeff = vec3(0.299, 0.587, 0.114);
+              float e  = dot(baseRgb, lumaCoeff);
+              float b  = dot(tc, lumaCoeff);
+              float d  = dot(ml, lumaCoeff);
+              float f  = dot(mr, lumaCoeff);
+              float h  = dot(bc, lumaCoeff);
+              float g1 = dot(tl, lumaCoeff);
+              float g2 = dot(tr, lumaCoeff);
+              float g3 = dot(bl, lumaCoeff);
+              float g4 = dot(br, lumaCoeff);
+
+              float mnC = min(min(b, d), min(f, h));
+              float mxC = max(max(b, d), max(f, h));
+              float mnD = min(min(g1, g2), min(g3, g4));
+              float mxD = max(max(g1, g2), max(g3, g4));
+              float mn1 = min(mnC, mnD);
+              float mx1 = max(mxC, mxD);
+
+              // 分母减 1e-5 防止 mn1 接近 1.0 时符号反转导致纯白高光失真
+              float hitMinL = min(mn1, e) / (6.0 * mx1 + 1e-5);
+              float hitMaxL = (1.0 - max(mx1, e)) / (6.0 * mn1 - 6.0 - 1e-5);
+              float lobeL = max(-hitMinL, hitMaxL);
+              float lobe = max(-0.125, min(lobeL, 0.0)) * clamp(param * 0.2, 0.0, 1.0);
+
+              float avg8 = (b + d + f + h + g1 + g2 + g3 + g4) * 0.125;
+              float nz = avg8 - e;
+              float nzRange = mx1 - mn1;
+              nz = clamp(abs(nz) / (nzRange + 1e-5), 0.0, 1.0);
+              nz = -0.5 * nz + 1.0;
+              lobe *= nz;
+
+              float rcpL = 1.0 / (6.0 * lobe + 1.0);
+              vec3 cardSum = tc + ml + mr + bc;
+              vec3 diagSum = tl + tr + bl + br;
+              vec3 outRgb = clamp((lobe * (cardSum + 0.5 * diagSum) + baseRgb) * rcpL, 0.0, 1.0);
+
+              float blur9 = (b + d + f + h + g1 + g2 + g3 + g4 + e) * (1.0 / 9.0);
+              float usmDetail = e - blur9;
+              float usmStr = param * 0.3;
+              float rcasLuma = dot(outRgb, lumaCoeff);
+              float sharpLuma = clamp(rcasLuma + usmDetail * usmStr, 0.0, 1.0);
+              outRgb = (rcasLuma > 1e-3) ? clamp(outRgb * (sharpLuma / rcasLuma), 0.0, 1.0) : outRgb;
+
+              float midLuma = (mn1 + mx1) * 0.5;
+              float valley = clamp((midLuma - e) * 8.0 / max(mx1, 0.1), 0.0, 1.0);
+              float lumaGate = 1.0 - smoothstep(0.08, 0.88, e);
+              float delta = min(param * 0.12 * valley * e * lumaGate, e * 0.35);
+              outRgb *= clamp((e - delta) / max(e, 1e-5), 0.0, 1.0);
+              return outRgb;
+            }
+
             void main() {
               vec4 center = texture2D(uTexSampler, vTexSamplingCoord);
               vec3 sourceColor = center.rgb;
+
+              if (uLineArt > 0.0) {
+                sourceColor = applyLineArtSharpen(sourceColor, uLineArt);
+              }
 
               if (uSharpness > 0.0) {
                 vec3 north = texture2D(uTexSampler, vTexSamplingCoord + vec2(0.0, -uTexelSize.y)).rgb;
@@ -222,8 +292,8 @@ internal class VideoFiltersEffect(
                 vec3 northeast = texture2D(uTexSampler, vTexSamplingCoord + vec2(uTexelSize.x, -uTexelSize.y)).rgb;
                 vec3 southwest = texture2D(uTexSampler, vTexSamplingCoord + vec2(-uTexelSize.x, uTexelSize.y)).rgb;
                 vec3 southeast = texture2D(uTexSampler, vTexSamplingCoord + vec2(uTexelSize.x, uTexelSize.y)).rgb;
-                vec3 blur = center.rgb * 0.25 + (north + south + west + east) * 0.125 + (northwest + northeast + southwest + southeast) * 0.0625;
-                sourceColor = clamp(center.rgb + (center.rgb - blur) * uSharpness, 0.0, 1.0);
+                vec3 blur = sourceColor * 0.25 + (north + south + west + east) * 0.125 + (northwest + northeast + southwest + southeast) * 0.0625;
+                sourceColor = clamp(sourceColor + (sourceColor - blur) * uSharpness, 0.0, 1.0);
               }
 
               gl_FragColor = vec4(applyColorFilters(sourceColor), center.a);

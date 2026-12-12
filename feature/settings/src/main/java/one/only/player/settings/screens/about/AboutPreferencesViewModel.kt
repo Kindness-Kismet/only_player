@@ -23,6 +23,7 @@ class AboutPreferencesViewModel @Inject constructor(
 
     private val uiStateInternal = MutableStateFlow(
         AboutPreferencesUiState(
+            shouldEnableLogging = preferencesRepository.applicationPreferences.value.shouldEnableLogging,
             shouldCheckForUpdatesOnStartup = preferencesRepository.applicationPreferences.value.shouldCheckForUpdatesOnStartup,
             updateChannel = preferencesRepository.applicationPreferences.value.updateChannel,
         ),
@@ -34,6 +35,7 @@ class AboutPreferencesViewModel @Inject constructor(
             preferencesRepository.applicationPreferences.collect { prefs ->
                 uiStateInternal.update {
                     it.copy(
+                        shouldEnableLogging = prefs.shouldEnableLogging,
                         shouldCheckForUpdatesOnStartup = prefs.shouldCheckForUpdatesOnStartup,
                         updateChannel = prefs.updateChannel,
                     )
@@ -45,9 +47,18 @@ class AboutPreferencesViewModel @Inject constructor(
     fun onEvent(event: AboutPreferencesUiEvent) {
         when (event) {
             is AboutPreferencesUiEvent.CheckForUpdates -> checkForUpdates(event.currentVersion)
+            AboutPreferencesUiEvent.ToggleLogging -> toggleLogging()
             AboutPreferencesUiEvent.ToggleCheckOnStartup -> toggleCheckOnStartup()
             is AboutPreferencesUiEvent.ShowDialog -> showDialog(event.value)
             is AboutPreferencesUiEvent.SetUpdateChannel -> setUpdateChannel(event.channel)
+        }
+    }
+
+    private fun toggleLogging() {
+        viewModelScope.launch {
+            preferencesRepository.updateApplicationPreferences {
+                it.copy(shouldEnableLogging = !it.shouldEnableLogging)
+            }
         }
     }
 
@@ -106,6 +117,7 @@ class AboutPreferencesViewModel @Inject constructor(
 
 @Stable
 data class AboutPreferencesUiState(
+    val shouldEnableLogging: Boolean = true,
     val updateState: UpdateState = UpdateState.Idle,
     val shouldCheckForUpdatesOnStartup: Boolean = false,
     val updateChannel: UpdateChannel = UpdateChannel.STABLE,
@@ -122,6 +134,7 @@ sealed interface UpdateState {
 
 sealed interface AboutPreferencesUiEvent {
     data class CheckForUpdates(val currentVersion: String) : AboutPreferencesUiEvent
+    data object ToggleLogging : AboutPreferencesUiEvent
     data object ToggleCheckOnStartup : AboutPreferencesUiEvent
     data class ShowDialog(val value: AboutPreferenceDialog?) : AboutPreferencesUiEvent
     data class SetUpdateChannel(val channel: UpdateChannel) : AboutPreferencesUiEvent

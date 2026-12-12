@@ -18,6 +18,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import one.only.player.core.model.PlayerPreferences
+import one.only.player.core.model.withVideoColorTemperature
+import one.only.player.core.model.withVideoDeband
+import one.only.player.core.model.withVideoDenoise
+import one.only.player.core.model.withVideoLineArt
 import one.only.player.core.model.withVideoSharpening
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
@@ -60,6 +64,20 @@ fun VideoFiltersPanel(
                     onValueChangeFinished = commitDraft,
                 )
             }
+            PreferenceSwitch(
+                modifier = Modifier.testTag("switch_video_spline36_scaler"),
+                title = stringResource(R.string.video_spline36_scaler),
+                description = stringResource(R.string.video_spline36_scaler_description),
+                icon = AppIcons.Frame,
+                isEnabled = draftPreferences.shouldApplyVideoFilters,
+                isChecked = draftPreferences.shouldUseSpline36Scaler,
+                onClick = {
+                    draftPreferences = draftPreferences.copy(
+                        shouldUseSpline36Scaler = !draftPreferences.shouldUseSpline36Scaler,
+                    )
+                    commitDraft()
+                },
+            )
         }
     }
 }
@@ -107,6 +125,14 @@ val VIDEO_GAMMA_INT_RANGE =
     (PlayerPreferences.MIN_VIDEO_GAMMA * 100).roundToInt()..(PlayerPreferences.MAX_VIDEO_GAMMA * 100).roundToInt()
 val VIDEO_SHARPENING_INT_RANGE =
     PlayerPreferences.DEFAULT_VIDEO_SHARPENING.roundToInt()..(PlayerPreferences.MAX_VIDEO_SHARPENING * 100).roundToInt()
+val VIDEO_LINE_ART_INT_RANGE =
+    PlayerPreferences.DEFAULT_VIDEO_LINE_ART.roundToInt()..(PlayerPreferences.MAX_VIDEO_LINE_ART * 100).roundToInt()
+val VIDEO_DEBAND_INT_RANGE =
+    PlayerPreferences.DEFAULT_VIDEO_DEBAND.roundToInt()..(PlayerPreferences.MAX_VIDEO_DEBAND * 100).roundToInt()
+val VIDEO_DENOISE_INT_RANGE =
+    PlayerPreferences.DEFAULT_VIDEO_DENOISE.roundToInt()..(PlayerPreferences.MAX_VIDEO_DENOISE * 100).roundToInt()
+val VIDEO_COLOR_TEMPERATURE_INT_RANGE =
+    PlayerPreferences.DEFAULT_VIDEO_COLOR_TEMPERATURE.roundToInt()..(PlayerPreferences.MAX_VIDEO_COLOR_TEMPERATURE * 100).roundToInt()
 
 fun IntRange.sliderStepCount(): Int = (last - first - 1).coerceAtLeast(0)
 
@@ -211,6 +237,70 @@ private fun videoFilterSliderSpecs(
             onCommit()
         },
         onIntValueChange = { onAdjust(preferences.withVideoSharpening(it / 100f)) },
+    ),
+    VideoFilterSliderSpec(
+        title = stringResource(R.string.video_line_art),
+        icon = AppIcons.Sensitivity,
+        intValue = (preferences.videoLineArt * 100).roundToInt(),
+        intRange = VIDEO_LINE_ART_INT_RANGE,
+        valueText = stringResource(R.string.percent, (preferences.videoLineArt * 100).roundToInt()),
+        testTag = "slider_video_line_art",
+        resetTestTag = "btn_reset_video_line_art",
+        resetContentDescription = stringResource(R.string.reset_video_line_art),
+        isEnabled = preferences.shouldApplyVideoFilters,
+        onReset = {
+            onAdjust(preferences.withVideoLineArt(PlayerPreferences.DEFAULT_VIDEO_LINE_ART))
+            onCommit()
+        },
+        onIntValueChange = { onAdjust(preferences.withVideoLineArt(it / 100f)) },
+    ),
+    VideoFilterSliderSpec(
+        title = stringResource(R.string.video_deband),
+        icon = AppIcons.ColorFilter,
+        intValue = (preferences.videoDeband * 100).roundToInt(),
+        intRange = VIDEO_DEBAND_INT_RANGE,
+        valueText = stringResource(R.string.percent, (preferences.videoDeband * 100).roundToInt()),
+        testTag = "slider_video_deband",
+        resetTestTag = "btn_reset_video_deband",
+        resetContentDescription = stringResource(R.string.reset_video_deband),
+        isEnabled = preferences.shouldApplyVideoFilters,
+        onReset = {
+            onAdjust(preferences.withVideoDeband(PlayerPreferences.DEFAULT_VIDEO_DEBAND))
+            onCommit()
+        },
+        onIntValueChange = { onAdjust(preferences.withVideoDeband(it / 100f)) },
+    ),
+    VideoFilterSliderSpec(
+        title = stringResource(R.string.video_denoise),
+        icon = AppIcons.ColorFilter,
+        intValue = (preferences.videoDenoise * 100).roundToInt(),
+        intRange = VIDEO_DENOISE_INT_RANGE,
+        valueText = stringResource(R.string.percent, (preferences.videoDenoise * 100).roundToInt()),
+        testTag = "slider_video_denoise",
+        resetTestTag = "btn_reset_video_denoise",
+        resetContentDescription = stringResource(R.string.reset_video_denoise),
+        isEnabled = preferences.shouldApplyVideoFilters,
+        onReset = {
+            onAdjust(preferences.withVideoDenoise(PlayerPreferences.DEFAULT_VIDEO_DENOISE))
+            onCommit()
+        },
+        onIntValueChange = { onAdjust(preferences.withVideoDenoise(it / 100f)) },
+    ),
+    VideoFilterSliderSpec(
+        title = stringResource(R.string.video_color_temperature),
+        icon = AppIcons.Brightness,
+        intValue = (preferences.videoColorTemperature * 100).roundToInt(),
+        intRange = VIDEO_COLOR_TEMPERATURE_INT_RANGE,
+        valueText = stringResource(R.string.percent, (preferences.videoColorTemperature * 100).roundToInt()),
+        testTag = "slider_video_color_temperature",
+        resetTestTag = "btn_reset_video_color_temperature",
+        resetContentDescription = stringResource(R.string.reset_video_color_temperature),
+        isEnabled = preferences.shouldApplyVideoFilters,
+        onReset = {
+            onAdjust(preferences.withVideoColorTemperature(PlayerPreferences.DEFAULT_VIDEO_COLOR_TEMPERATURE))
+            onCommit()
+        },
+        onIntValueChange = { onAdjust(preferences.withVideoColorTemperature(it / 100f)) },
     ),
 )
 

@@ -42,10 +42,14 @@ import one.only.player.core.model.withAudioEqualizerPresetApplied
 import one.only.player.core.model.withAudioEqualizerPresetDeleted
 import one.only.player.core.model.withAudioEqualizerPresetSaved
 import one.only.player.core.model.withControlMoved
+import one.only.player.core.model.withVideoColorTemperature
+import one.only.player.core.model.withVideoDeband
+import one.only.player.core.model.withVideoDenoise
 import one.only.player.core.model.withVideoFilterAdjustment
 import one.only.player.core.model.withVideoFilterPresetApplied
 import one.only.player.core.model.withVideoFilterPresetDeleted
 import one.only.player.core.model.withVideoFilterPresetSaved
+import one.only.player.core.model.withVideoLineArt
 import one.only.player.core.model.withVideoSharpening
 
 internal fun Context.runSettingsCommand(
@@ -305,6 +309,43 @@ internal suspend fun DebugCommandEntryPoint.setSetting(
                 ),
             )
         }
+        "decoder.line_art" -> updatePlayerFloat(value) { preferences, floatValue ->
+            preferences.withVideoLineArt(
+                floatValue.coerceIn(
+                    PlayerPreferences.DEFAULT_VIDEO_LINE_ART,
+                    PlayerPreferences.MAX_VIDEO_LINE_ART,
+                ),
+            )
+        }
+        "decoder.deband" -> updatePlayerFloat(value) { preferences, floatValue ->
+            preferences.withVideoDeband(
+                floatValue.coerceIn(
+                    PlayerPreferences.DEFAULT_VIDEO_DEBAND,
+                    PlayerPreferences.MAX_VIDEO_DEBAND,
+                ),
+            )
+        }
+        "decoder.denoise" -> updatePlayerFloat(value) { preferences, floatValue ->
+            preferences.withVideoDenoise(
+                floatValue.coerceIn(
+                    PlayerPreferences.DEFAULT_VIDEO_DENOISE,
+                    PlayerPreferences.MAX_VIDEO_DENOISE,
+                ),
+            )
+        }
+        "decoder.color_temperature" -> updatePlayerFloat(value) { preferences, floatValue ->
+            preferences.withVideoColorTemperature(
+                floatValue.coerceIn(
+                    PlayerPreferences.DEFAULT_VIDEO_COLOR_TEMPERATURE,
+                    PlayerPreferences.MAX_VIDEO_COLOR_TEMPERATURE,
+                ),
+            )
+        }
+        "decoder.spline36" -> updatePlayerBoolean(value) { preferences, isEnabled ->
+            preferences.withVideoFilterAdjustment {
+                it.copy(shouldUseSpline36Scaler = isEnabled)
+            }
+        }
         "audio.language" -> updatePlayerString(value) { preferences, stringValue -> preferences.copy(preferredAudioLanguage = stringValue) }
         "audio.require_focus" -> updatePlayerBoolean(value) { preferences, isEnabled -> preferences.copy(shouldRequireAudioFocus = isEnabled) }
         "audio.pause_on_headset_disconnect" -> updatePlayerBoolean(value) { preferences, isEnabled -> preferences.copy(shouldPauseOnHeadsetDisconnect = isEnabled) }
@@ -378,6 +419,7 @@ internal suspend fun DebugCommandEntryPoint.setSetting(
         }
         "privacy.prevent_screenshots" -> updateApplicationBoolean(value) { preferences, isEnabled -> preferences.copy(shouldPreventScreenshots = isEnabled) }
         "privacy.hide_in_recents" -> updateApplicationBoolean(value) { preferences, isEnabled -> preferences.copy(shouldHideInRecents = isEnabled) }
+        "about.logging" -> updateApplicationBoolean(value) { preferences, isEnabled -> preferences.copy(shouldEnableLogging = isEnabled) }
         "about.check_updates_on_startup" -> updateApplicationBoolean(value) { preferences, isEnabled -> preferences.copy(shouldCheckForUpdatesOnStartup = isEnabled) }
         "about.update_channel" -> {
             val updateChannel = enumValue<UpdateChannel>(value.requiredString(EXTRA_VALUE))
@@ -420,6 +462,11 @@ internal suspend fun DebugCommandEntryPoint.toggleSetting(target: String?) {
         "gesture.zoom" -> togglePlayer { it.copy(shouldUseZoomControls = !it.shouldUseZoomControls) }
         "gesture.pan" -> togglePlayer { it.copy(isPanGestureEnabled = !it.isPanGestureEnabled && it.shouldUseZoomControls) }
         "decoder.video_filters" -> togglePlayer { it.copy(shouldApplyVideoFilters = !it.shouldApplyVideoFilters) }
+        "decoder.spline36" -> togglePlayer { preferences ->
+            preferences.withVideoFilterAdjustment {
+                it.copy(shouldUseSpline36Scaler = !it.shouldUseSpline36Scaler)
+            }
+        }
         "audio.require_focus" -> togglePlayer { it.copy(shouldRequireAudioFocus = !it.shouldRequireAudioFocus) }
         "audio.pause_on_headset_disconnect" -> togglePlayer { it.copy(shouldPauseOnHeadsetDisconnect = !it.shouldPauseOnHeadsetDisconnect) }
         "audio.system_volume_panel" -> togglePlayer { it.copy(shouldShowSystemVolumePanel = !it.shouldShowSystemVolumePanel) }
@@ -437,6 +484,7 @@ internal suspend fun DebugCommandEntryPoint.toggleSetting(target: String?) {
         "subtitle.system_caption_style" -> togglePlayer { it.copy(shouldUseSystemCaptionStyle = !it.shouldUseSystemCaptionStyle) }
         "privacy.prevent_screenshots" -> toggleApplication { it.copy(shouldPreventScreenshots = !it.shouldPreventScreenshots) }
         "privacy.hide_in_recents" -> toggleApplication { it.copy(shouldHideInRecents = !it.shouldHideInRecents) }
+        "about.logging" -> toggleApplication { it.copy(shouldEnableLogging = !it.shouldEnableLogging) }
         "about.check_updates_on_startup" -> toggleApplication { it.copy(shouldCheckForUpdatesOnStartup = !it.shouldCheckForUpdatesOnStartup) }
         else -> error("Unknown toggle target: $target")
     }

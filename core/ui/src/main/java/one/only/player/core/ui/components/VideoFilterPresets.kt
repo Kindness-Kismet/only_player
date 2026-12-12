@@ -96,4 +96,9 @@ private fun PlayerPreferences.matchesVideoFilterPreset(preset: VideoFilterPreset
     videoSaturation == preset.saturation &&
     videoHue == preset.hue &&
     videoGamma == preset.gamma &&
-    videoSharpening == preset.sharpening
+    videoSharpening == preset.sharpening &&
+    videoLineArt == preset.lineArt &&
+    videoDeband == preset.deband &&
+    videoDenoise == preset.denoise &&
+    videoColorTemperature == preset.colorTemperature &&
+    shouldUseSpline36Scaler == preset.shouldUseSpline36Scaler

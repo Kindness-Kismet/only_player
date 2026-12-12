@@ -38,9 +38,13 @@ import one.only.player.core.ui.components.ResetIconButton
 import one.only.player.core.ui.components.SavePresetNameDialog
 import one.only.player.core.ui.components.SettingsGroupGap
 import one.only.player.core.ui.components.VIDEO_BRIGHTNESS_INT_RANGE
+import one.only.player.core.ui.components.VIDEO_COLOR_TEMPERATURE_INT_RANGE
 import one.only.player.core.ui.components.VIDEO_CONTRAST_INT_RANGE
+import one.only.player.core.ui.components.VIDEO_DEBAND_INT_RANGE
+import one.only.player.core.ui.components.VIDEO_DENOISE_INT_RANGE
 import one.only.player.core.ui.components.VIDEO_GAMMA_INT_RANGE
 import one.only.player.core.ui.components.VIDEO_HUE_INT_RANGE
+import one.only.player.core.ui.components.VIDEO_LINE_ART_INT_RANGE
 import one.only.player.core.ui.components.VIDEO_SATURATION_INT_RANGE
 import one.only.player.core.ui.components.VIDEO_SHARPENING_INT_RANGE
 import one.only.player.core.ui.components.VideoFilterPresetPickerDialog
@@ -348,6 +352,115 @@ private fun VideoFiltersSettings(
                     contentDescription = stringResource(id = R.string.reset_video_sharpening),
                 )
             },
+        )
+        PreferenceSlider(
+            modifier = Modifier.testTag("item_settings_video_line_art"),
+            title = stringResource(R.string.video_line_art),
+            description = stringResource(R.string.percent, (draftPreferences.videoLineArt * 100).roundToInt()),
+            icon = AppIcons.Sensitivity,
+            isEnabled = preferences.shouldApplyVideoFilters,
+            value = draftPreferences.videoLineArt,
+            valueRange = PlayerPreferences.DEFAULT_VIDEO_LINE_ART..PlayerPreferences.MAX_VIDEO_LINE_ART,
+            steps = VIDEO_LINE_ART_INT_RANGE.sliderStepCount(),
+            onValueChange = { draftPreferences = draftPreferences.copy(videoLineArt = it) },
+            onValueChangeFinished = {
+                onEvent(DecoderPreferencesUiEvent.UpdateVideoLineArt(draftPreferences.videoLineArt))
+            },
+            trailingContent = {
+                ResetIconButton(
+                    modifier = Modifier.testTag("btn_reset_settings_video_line_art"),
+                    enabled = preferences.shouldApplyVideoFilters,
+                    onClick = {
+                        onEvent(DecoderPreferencesUiEvent.UpdateVideoLineArt(PlayerPreferences.DEFAULT_VIDEO_LINE_ART))
+                    },
+                    contentDescription = stringResource(id = R.string.reset_video_line_art),
+                )
+            },
+        )
+        PreferenceSlider(
+            modifier = Modifier.testTag("item_settings_video_deband"),
+            title = stringResource(R.string.video_deband),
+            description = stringResource(R.string.percent, (draftPreferences.videoDeband * 100).roundToInt()),
+            icon = AppIcons.ColorFilter,
+            isEnabled = preferences.shouldApplyVideoFilters,
+            value = draftPreferences.videoDeband,
+            valueRange = PlayerPreferences.DEFAULT_VIDEO_DEBAND..PlayerPreferences.MAX_VIDEO_DEBAND,
+            steps = VIDEO_DEBAND_INT_RANGE.sliderStepCount(),
+            onValueChange = { draftPreferences = draftPreferences.copy(videoDeband = it) },
+            onValueChangeFinished = {
+                onEvent(DecoderPreferencesUiEvent.UpdateVideoDeband(draftPreferences.videoDeband))
+            },
+            trailingContent = {
+                ResetIconButton(
+                    modifier = Modifier.testTag("btn_reset_settings_video_deband"),
+                    enabled = preferences.shouldApplyVideoFilters,
+                    onClick = {
+                        onEvent(DecoderPreferencesUiEvent.UpdateVideoDeband(PlayerPreferences.DEFAULT_VIDEO_DEBAND))
+                    },
+                    contentDescription = stringResource(id = R.string.reset_video_deband),
+                )
+            },
+        )
+        PreferenceSlider(
+            modifier = Modifier.testTag("item_settings_video_denoise"),
+            title = stringResource(R.string.video_denoise),
+            description = stringResource(R.string.percent, (draftPreferences.videoDenoise * 100).roundToInt()),
+            icon = AppIcons.ColorFilter,
+            isEnabled = preferences.shouldApplyVideoFilters,
+            value = draftPreferences.videoDenoise,
+            valueRange = PlayerPreferences.DEFAULT_VIDEO_DENOISE..PlayerPreferences.MAX_VIDEO_DENOISE,
+            steps = VIDEO_DENOISE_INT_RANGE.sliderStepCount(),
+            onValueChange = { draftPreferences = draftPreferences.copy(videoDenoise = it) },
+            onValueChangeFinished = {
+                onEvent(DecoderPreferencesUiEvent.UpdateVideoDenoise(draftPreferences.videoDenoise))
+            },
+            trailingContent = {
+                ResetIconButton(
+                    modifier = Modifier.testTag("btn_reset_settings_video_denoise"),
+                    enabled = preferences.shouldApplyVideoFilters,
+                    onClick = {
+                        onEvent(DecoderPreferencesUiEvent.UpdateVideoDenoise(PlayerPreferences.DEFAULT_VIDEO_DENOISE))
+                    },
+                    contentDescription = stringResource(id = R.string.reset_video_denoise),
+                )
+            },
+        )
+        PreferenceSlider(
+            modifier = Modifier.testTag("item_settings_video_color_temperature"),
+            title = stringResource(R.string.video_color_temperature),
+            description = stringResource(R.string.percent, (draftPreferences.videoColorTemperature * 100).roundToInt()),
+            icon = AppIcons.Brightness,
+            isEnabled = preferences.shouldApplyVideoFilters,
+            value = draftPreferences.videoColorTemperature,
+            valueRange = PlayerPreferences.DEFAULT_VIDEO_COLOR_TEMPERATURE..PlayerPreferences.MAX_VIDEO_COLOR_TEMPERATURE,
+            steps = VIDEO_COLOR_TEMPERATURE_INT_RANGE.sliderStepCount(),
+            onValueChange = { draftPreferences = draftPreferences.copy(videoColorTemperature = it) },
+            onValueChangeFinished = {
+                onEvent(DecoderPreferencesUiEvent.UpdateVideoColorTemperature(draftPreferences.videoColorTemperature))
+            },
+            trailingContent = {
+                ResetIconButton(
+                    modifier = Modifier.testTag("btn_reset_settings_video_color_temperature"),
+                    enabled = preferences.shouldApplyVideoFilters,
+                    onClick = {
+                        onEvent(
+                            DecoderPreferencesUiEvent.UpdateVideoColorTemperature(
+                                PlayerPreferences.DEFAULT_VIDEO_COLOR_TEMPERATURE,
+                            ),
+                        )
+                    },
+                    contentDescription = stringResource(id = R.string.reset_video_color_temperature),
+                )
+            },
+        )
+        PreferenceSwitch(
+            modifier = Modifier.testTag("switch_settings_video_spline36_scaler"),
+            title = stringResource(R.string.video_spline36_scaler),
+            description = stringResource(R.string.video_spline36_scaler_description),
+            icon = AppIcons.Frame,
+            isEnabled = preferences.shouldApplyVideoFilters,
+            isChecked = preferences.shouldUseSpline36Scaler,
+            onClick = { onEvent(DecoderPreferencesUiEvent.ToggleSpline36Scaler) },
         )
     }
 }

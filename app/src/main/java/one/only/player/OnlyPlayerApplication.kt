@@ -8,9 +8,15 @@ import coil3.SingletonImageLoader
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import one.only.player.core.common.AppThemeModeManager
 import one.only.player.core.common.Logger
 import one.only.player.core.common.PredictiveBackSupport
+import one.only.player.core.common.di.ApplicationScope
+import one.only.player.core.data.repository.PreferencesRepository
 import one.only.player.crash.CRASH_PROCESS_SUFFIX
 import one.only.player.crash.GlobalExceptionHandler
 import one.only.player.crash.StartupRecovery
@@ -23,6 +29,13 @@ class OnlyPlayerApplication :
 
     @Inject
     lateinit var imageLoader: Lazy<ImageLoader>
+
+    @Inject
+    lateinit var preferencesRepository: Lazy<PreferencesRepository>
+
+    @Inject
+    @ApplicationScope
+    lateinit var applicationScope: Lazy<CoroutineScope>
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
@@ -38,6 +51,7 @@ class OnlyPlayerApplication :
         super.onCreate()
         AppForegroundTracker.register(this)
         val startupPreferences = StartupPreferencesCache.initialize(context = this)
+        Logger.setEnabled(startupPreferences.shouldEnableLogging)
         AppThemeModeManager.applyPlatformToCurrent(
             context = applicationContext,
             mode = startupPreferences.themeConfig.toAppThemeMode(),
@@ -46,6 +60,12 @@ class OnlyPlayerApplication :
             applicationInfo = applicationInfo,
             isEnabled = startupPreferences.shouldEnablePredictiveBack,
         )
+        applicationScope.get().launch {
+            preferencesRepository.get().applicationPreferences
+                .map { it.shouldEnableLogging }
+                .distinctUntilChanged()
+                .collect(Logger::setEnabled)
+        }
         // 后台组件也会启动应用，初始化完成后不等待 Activity 首帧。
         StartupRecovery.markReady()
     }

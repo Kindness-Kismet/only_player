@@ -16,10 +16,14 @@ import one.only.player.core.model.DecoderPriority
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.VideoFilterPreset
 import one.only.player.core.model.toVideoFilterPreset
+import one.only.player.core.model.withVideoColorTemperature
+import one.only.player.core.model.withVideoDeband
+import one.only.player.core.model.withVideoDenoise
 import one.only.player.core.model.withVideoFilterAdjustment
 import one.only.player.core.model.withVideoFilterPresetApplied
 import one.only.player.core.model.withVideoFilterPresetDeleted
 import one.only.player.core.model.withVideoFilterPresetSaved
+import one.only.player.core.model.withVideoLineArt
 import one.only.player.core.model.withVideoSharpening
 
 @HiltViewModel
@@ -59,6 +63,11 @@ class DecoderPreferencesViewModel @Inject constructor(
             is DecoderPreferencesUiEvent.UpdateVideoHue -> updateVideoHue(event.value)
             is DecoderPreferencesUiEvent.UpdateVideoGamma -> updateVideoGamma(event.value)
             is DecoderPreferencesUiEvent.UpdateVideoSharpening -> updateVideoSharpening(event.value)
+            is DecoderPreferencesUiEvent.UpdateVideoLineArt -> updateVideoLineArt(event.value)
+            is DecoderPreferencesUiEvent.UpdateVideoDeband -> updateVideoDeband(event.value)
+            is DecoderPreferencesUiEvent.UpdateVideoDenoise -> updateVideoDenoise(event.value)
+            is DecoderPreferencesUiEvent.UpdateVideoColorTemperature -> updateVideoColorTemperature(event.value)
+            DecoderPreferencesUiEvent.ToggleSpline36Scaler -> toggleSpline36Scaler()
             is DecoderPreferencesUiEvent.ApplyVideoFilterPreset -> applyVideoFilterPreset(event.preset)
             is DecoderPreferencesUiEvent.SaveVideoFilterPreset -> saveVideoFilterPreset(event.name)
             is DecoderPreferencesUiEvent.DeleteVideoFilterPreset -> deleteVideoFilterPreset(event.preset)
@@ -144,6 +153,35 @@ class DecoderPreferencesViewModel @Inject constructor(
         updateVideoFilter("sharpening=$normalizedValue") { it.withVideoSharpening(normalizedValue) }
     }
 
+    private fun updateVideoLineArt(value: Float) {
+        val normalizedValue = value.coerceIn(PlayerPreferences.DEFAULT_VIDEO_LINE_ART, PlayerPreferences.MAX_VIDEO_LINE_ART).round(2)
+        updateVideoFilter("lineArt=$normalizedValue") { it.withVideoLineArt(normalizedValue) }
+    }
+
+    private fun updateVideoDeband(value: Float) {
+        val normalizedValue = value.coerceIn(PlayerPreferences.DEFAULT_VIDEO_DEBAND, PlayerPreferences.MAX_VIDEO_DEBAND).round(2)
+        updateVideoFilter("deband=$normalizedValue") { it.withVideoDeband(normalizedValue) }
+    }
+
+    private fun updateVideoDenoise(value: Float) {
+        val normalizedValue = value.coerceIn(PlayerPreferences.DEFAULT_VIDEO_DENOISE, PlayerPreferences.MAX_VIDEO_DENOISE).round(2)
+        updateVideoFilter("denoise=$normalizedValue") { it.withVideoDenoise(normalizedValue) }
+    }
+
+    private fun updateVideoColorTemperature(value: Float) {
+        val normalizedValue = value.coerceIn(
+            PlayerPreferences.DEFAULT_VIDEO_COLOR_TEMPERATURE,
+            PlayerPreferences.MAX_VIDEO_COLOR_TEMPERATURE,
+        ).round(2)
+        updateVideoFilter("colorTemperature=$normalizedValue") { it.withVideoColorTemperature(normalizedValue) }
+    }
+
+    private fun toggleSpline36Scaler() {
+        updateVideoFilter("toggleSpline36") {
+            it.copy(shouldUseSpline36Scaler = !it.shouldUseSpline36Scaler)
+        }
+    }
+
     private fun updateVideoFilter(
         debugValue: String,
         transform: (PlayerPreferences) -> PlayerPreferences,
@@ -179,6 +217,11 @@ sealed interface DecoderPreferencesUiEvent {
     data class UpdateVideoHue(val value: Float) : DecoderPreferencesUiEvent
     data class UpdateVideoGamma(val value: Float) : DecoderPreferencesUiEvent
     data class UpdateVideoSharpening(val value: Float) : DecoderPreferencesUiEvent
+    data class UpdateVideoLineArt(val value: Float) : DecoderPreferencesUiEvent
+    data class UpdateVideoDeband(val value: Float) : DecoderPreferencesUiEvent
+    data class UpdateVideoDenoise(val value: Float) : DecoderPreferencesUiEvent
+    data class UpdateVideoColorTemperature(val value: Float) : DecoderPreferencesUiEvent
+    data object ToggleSpline36Scaler : DecoderPreferencesUiEvent
     data class ApplyVideoFilterPreset(val preset: VideoFilterPreset) : DecoderPreferencesUiEvent
     data class SaveVideoFilterPreset(val name: String) : DecoderPreferencesUiEvent
     data class DeleteVideoFilterPreset(val preset: VideoFilterPreset) : DecoderPreferencesUiEvent

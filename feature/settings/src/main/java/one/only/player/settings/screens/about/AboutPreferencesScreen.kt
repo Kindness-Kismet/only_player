@@ -148,6 +148,13 @@ fun AboutPreferencesScreen(
                     icon = AppIcons.BugReport,
                     onClick = onLogsClick,
                 )
+                PreferenceSwitch(
+                    modifier = Modifier.testTag("switch_settings_about_logging"),
+                    title = stringResource(R.string.enable_logs),
+                    description = stringResource(R.string.enable_logs_description),
+                    isChecked = uiState.shouldEnableLogging,
+                    onClick = { viewModel.onEvent(AboutPreferencesUiEvent.ToggleLogging) },
+                )
             }
             Spacer(Modifier.height(AboutLayoutDefaults.CardSpacing))
             UpdateSection(

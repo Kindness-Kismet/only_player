@@ -78,6 +78,25 @@ internal class PreciseSeekCoordinator(
         mediaItem.copy(isApproximateSeekEnabled = false)
     }
 
+    /**
+     * 当 MKV 需要从断点恢复且已有已知时长时，在起播前预解析 Cues，避免先从 0s 起播再重建媒体源。
+     */
+    suspend fun prepareStartupMediaItem(
+        mediaItem: MediaItem,
+        resumePositionMs: Long?,
+    ): MediaItem {
+        if (!mediaItem.mediaMetadata.isApproximateSeekEnabled) return mediaItem
+        if (mediaItem.mediaId in preciseSeekMediaIds) return mediaItem.copy(isApproximateSeekEnabled = false)
+        val targetResumeMs = resumePositionMs?.takeIf { it >= STARTUP_PRECISE_RESUME_THRESHOLD_MS } ?: return mediaItem
+        if (mediaItem.mediaMetadata.durationMs == null) return mediaItem
+
+        val seekMap = withContext(Dispatchers.IO) { scheduleCueCache(mediaItem).await() } ?: return mediaItem
+        seekMapCache[mediaItem.mediaId] = seekMap
+        preciseSeekMediaIds.add(mediaItem.mediaId)
+        Logger.info(TAG, "Prepared startup precise-seek media=${mediaLogSummary(mediaItem.mediaId)} position=$targetResumeMs")
+        return mediaItem.copy(isApproximateSeekEnabled = false)
+    }
+
     fun prepareStartup(
         mediaItem: MediaItem,
         resumePositionMs: Long?,

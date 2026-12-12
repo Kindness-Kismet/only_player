@@ -34,7 +34,7 @@ enum class CustomCommands(val customAction: String) {
     SET_LOUDNESS_GAIN(customAction = "SET_LOUDNESS_GAIN"),
     GET_LOUDNESS_GAIN(customAction = "GET_LOUDNESS_GAIN"),
     PREVIEW_VIDEO_FILTERS(customAction = "PREVIEW_VIDEO_FILTERS"),
-    SET_AMBIENCE_MODE_ENABLED(customAction = "SET_AMBIENCE_MODE_ENABLED"),
+    SET_VIDEO_VIEWPORT_SIZE(customAction = "SET_VIDEO_VIEWPORT_SIZE"),
     GET_VIDEO_FORMAT(customAction = "GET_VIDEO_FORMAT"),
     GET_STALL_METRICS(customAction = "GET_STALL_METRICS"),
     GET_VIDEO_CHAPTERS(customAction = "GET_VIDEO_CHAPTERS"),
@@ -67,8 +67,13 @@ enum class CustomCommands(val customAction: String) {
         const val VIDEO_HUE_KEY = "video_hue"
         const val VIDEO_GAMMA_KEY = "video_gamma"
         const val VIDEO_SHARPENING_KEY = "video_sharpening"
-        const val IS_AMBIENCE_MODE_ENABLED_KEY = "is_ambience_mode_enabled"
-        const val AMBIENCE_TARGET_ASPECT_RATIO_KEY = "ambience_target_aspect_ratio"
+        const val VIDEO_LINE_ART_KEY = "video_line_art"
+        const val VIDEO_DEBAND_KEY = "video_deband"
+        const val VIDEO_DENOISE_KEY = "video_denoise"
+        const val VIDEO_COLOR_TEMPERATURE_KEY = "video_color_temperature"
+        const val SHOULD_USE_SPLINE36_SCALER_KEY = "should_use_spline36_scaler"
+        const val VIDEO_VIEWPORT_WIDTH_KEY = "video_viewport_width"
+        const val VIDEO_VIEWPORT_HEIGHT_KEY = "video_viewport_height"
         const val VIDEO_DECODER_PRIORITY_KEY = "video_decoder_priority"
         const val VIDEO_DECODER_NAME_KEY = "video_decoder_name"
         const val VIDEO_WIDTH_KEY = "video_width"
@@ -228,19 +233,24 @@ fun MediaController.previewVideoFilters(preferences: PlayerPreferences) {
         putFloat(CustomCommands.VIDEO_HUE_KEY, preferences.videoHue)
         putFloat(CustomCommands.VIDEO_GAMMA_KEY, preferences.videoGamma)
         putFloat(CustomCommands.VIDEO_SHARPENING_KEY, preferences.videoSharpening)
+        putFloat(CustomCommands.VIDEO_LINE_ART_KEY, preferences.videoLineArt)
+        putFloat(CustomCommands.VIDEO_DEBAND_KEY, preferences.videoDeband)
+        putFloat(CustomCommands.VIDEO_DENOISE_KEY, preferences.videoDenoise)
+        putFloat(CustomCommands.VIDEO_COLOR_TEMPERATURE_KEY, preferences.videoColorTemperature)
+        putBoolean(CustomCommands.SHOULD_USE_SPLINE36_SCALER_KEY, preferences.shouldUseSpline36Scaler)
     }
     sendCustomCommand(CustomCommands.PREVIEW_VIDEO_FILTERS.sessionCommand, args)
 }
 
-fun MediaController.setPlayerAmbienceModeEnabled(
-    isEnabled: Boolean,
-    targetAspectRatio: Float,
+fun MediaController.setVideoViewportSize(
+    width: Int,
+    height: Int,
 ) {
     val args = Bundle().apply {
-        putBoolean(CustomCommands.IS_AMBIENCE_MODE_ENABLED_KEY, isEnabled)
-        putFloat(CustomCommands.AMBIENCE_TARGET_ASPECT_RATIO_KEY, targetAspectRatio)
+        putInt(CustomCommands.VIDEO_VIEWPORT_WIDTH_KEY, width)
+        putInt(CustomCommands.VIDEO_VIEWPORT_HEIGHT_KEY, height)
     }
-    sendCustomCommand(CustomCommands.SET_AMBIENCE_MODE_ENABLED.sessionCommand, args)
+    sendCustomCommand(CustomCommands.SET_VIDEO_VIEWPORT_SIZE.sessionCommand, args)
 }
 
 suspend fun MediaController.getVideoFormatDebugInfo(): SessionResult = sendCustomCommand(

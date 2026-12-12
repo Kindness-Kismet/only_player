@@ -6,17 +6,26 @@ import android.util.Log
 object Logger {
     private var fileLogStore: FileLogStore? = null
 
+    @Volatile
+    private var isEnabled: Boolean = true
+
     fun initialize(context: Context) {
         fileLogStore = FileLogStore(context)
     }
 
+    fun setEnabled(enabled: Boolean) {
+        isEnabled = enabled
+    }
+
     fun debug(tag: String, message: String) {
+        if (!isEnabled) return
         val sanitizedMessage = sanitize(message)
         runCatching { Log.d("Logger - $tag", sanitizedMessage) }
         writeToFile("D", tag, sanitizedMessage)
     }
 
     fun info(tag: String, message: String) {
+        if (!isEnabled) return
         val sanitizedMessage = sanitize(message)
         runCatching { Log.i("Logger - $tag", sanitizedMessage) }
         writeToFile("I", tag, sanitizedMessage)
@@ -28,6 +37,7 @@ object Logger {
         throwable: Throwable? = null,
         shouldWriteToFile: Boolean = true,
     ) {
+        if (!isEnabled) return
         val sanitizedMessage = sanitize(message)
         val sanitizedThrowable = throwable?.stackTraceToString()?.let(::sanitize)
         val logcatMessage = buildString {

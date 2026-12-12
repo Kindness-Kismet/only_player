@@ -112,7 +112,12 @@ object PlayerPreferencesSerializer : Serializer<PlayerPreferences> {
         videoSaturation != PlayerPreferences.DEFAULT_VIDEO_SATURATION ||
         videoHue != PlayerPreferences.DEFAULT_VIDEO_HUE ||
         videoGamma != PlayerPreferences.DEFAULT_VIDEO_GAMMA ||
-        videoSharpening != PlayerPreferences.DEFAULT_VIDEO_SHARPENING
+        videoSharpening != PlayerPreferences.DEFAULT_VIDEO_SHARPENING ||
+        videoLineArt != PlayerPreferences.DEFAULT_VIDEO_LINE_ART ||
+        videoDeband != PlayerPreferences.DEFAULT_VIDEO_DEBAND ||
+        videoDenoise != PlayerPreferences.DEFAULT_VIDEO_DENOISE ||
+        videoColorTemperature != PlayerPreferences.DEFAULT_VIDEO_COLOR_TEMPERATURE ||
+        shouldUseSpline36Scaler
 
     private fun JsonObject.containsLegacyPlayerPreferences(): Boolean {
         if (keys.any(legacyKeys::contains)) return true

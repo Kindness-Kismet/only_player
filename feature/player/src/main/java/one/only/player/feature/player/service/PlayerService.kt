@@ -169,7 +169,6 @@ class PlayerService : MediaSessionService() {
 
     companion object {
         private const val TAG = "PlayerService"
-        private const val DEFAULT_AMBIENCE_TARGET_ASPECT_RATIO = 16f / 9f
         private val EXACT_SEEK_PARAMETERS = SeekParameters.DEFAULT
 
         // 拖动预览只求快：落到最近关键帧，避免逐帧解码追不上手指
@@ -263,8 +262,6 @@ class PlayerService : MediaSessionService() {
         currentPreferencesProvider = ::playerPreferences,
         currentPlayerProvider = { mediaSession?.player as? ExoPlayer },
     )
-    private var isAmbienceModeEnabled = false
-    private var ambienceTargetAspectRatio = DEFAULT_AMBIENCE_TARGET_ASPECT_RATIO
     private val subtitleTrackSelector = SubtitleTrackSelector { playerPreferences.preferredSubtitleLanguage }
     private val subtitleCalibrationCoordinator by lazy {
         SubtitleCalibrationCoordinator(
@@ -425,8 +422,11 @@ class PlayerService : MediaSessionService() {
                     return
                 }
 
-                resumePositionMs?.let {
-                    mediaSession?.player?.seekTo(it)
+                resumePositionMs?.let { targetMs ->
+                    val player = mediaSession?.player ?: return@let
+                    if (kotlin.math.abs(player.currentPosition - targetMs) > 1_000L) {
+                        player.seekTo(targetMs)
+                    }
                 }
             }
         }
@@ -534,8 +534,15 @@ class PlayerService : MediaSessionService() {
 
             val player = mediaSession?.player ?: return
             val metadata = player.currentMediaItem?.mediaMetadata ?: return
-            if (playerPreferences.shouldRememberAudioTrack) {
-                metadata.audioTrackIndex?.let { player.switchTrack(C.TRACK_TYPE_AUDIO, it) }
+            val rememberedAudioIndex = metadata.audioTrackIndex?.takeIf { playerPreferences.shouldRememberAudioTrack }
+            if (rememberedAudioIndex != null) {
+                player.switchTrack(C.TRACK_TYPE_AUDIO, rememberedAudioIndex)
+            } else {
+                SmartTrackFilter.selectBestAudioTrack(
+                    player = player,
+                    tracks = tracks,
+                    preferredAudioLanguage = playerPreferences.preferredAudioLanguage,
+                )
             }
 
             if (!playerPreferences.isSubtitleAutoLoadEnabled) {
@@ -865,7 +872,6 @@ class PlayerService : MediaSessionService() {
         failedPlayer.stop()
         failedPlayer.release()
         videoEffectsCoordinator.updateAvailability(retryPlayer)
-        applyAmbienceModeToPlayer(retryPlayer)
         return true
     }
 
@@ -921,7 +927,6 @@ class PlayerService : MediaSessionService() {
             currentPlayer.removeAnalyticsListener(startupAnalyticsListener)
             session.replacePlayer(nextPlayer)
             currentPlayer.release()
-            applyAmbienceModeToPlayer(nextPlayer)
             return
         }
 
@@ -967,7 +972,6 @@ class PlayerService : MediaSessionService() {
         currentPlayer.stop()
         currentPlayer.release()
         videoEffectsCoordinator.updateAvailability(nextPlayer)
-        applyAmbienceModeToPlayer(nextPlayer)
     }
 
     private fun MediaSession.replacePlayer(nextPlayer: ExoPlayer) {
@@ -979,14 +983,6 @@ class PlayerService : MediaSessionService() {
         }
         customPictureInPictureOverlay?.replacePlayer(nextPlayer)
         Logger.info(TAG, "Rebind video output generation=$videoOutputGeneration decoder=${activeDecoderPriority.logName()}")
-    }
-
-    private fun applyAmbienceModeToPlayer(player: ExoPlayer?) {
-        videoEffectsCoordinator.setAmbientMode(
-            player = player,
-            isEnabled = isAmbienceModeEnabled,
-            targetAspectRatio = ambienceTargetAspectRatio,
-        )
     }
 
     private fun isHardwareVideoDecoderError(error: PlaybackException): Boolean {
@@ -1350,6 +1346,11 @@ class PlayerService : MediaSessionService() {
         videoHue = getFloat(CustomCommands.VIDEO_HUE_KEY, PlayerPreferences.DEFAULT_VIDEO_HUE),
         videoGamma = getFloat(CustomCommands.VIDEO_GAMMA_KEY, PlayerPreferences.DEFAULT_VIDEO_GAMMA),
         videoSharpening = getFloat(CustomCommands.VIDEO_SHARPENING_KEY, PlayerPreferences.DEFAULT_VIDEO_SHARPENING),
+        videoLineArt = getFloat(CustomCommands.VIDEO_LINE_ART_KEY, PlayerPreferences.DEFAULT_VIDEO_LINE_ART),
+        videoDeband = getFloat(CustomCommands.VIDEO_DEBAND_KEY, PlayerPreferences.DEFAULT_VIDEO_DEBAND),
+        videoDenoise = getFloat(CustomCommands.VIDEO_DENOISE_KEY, PlayerPreferences.DEFAULT_VIDEO_DENOISE),
+        videoColorTemperature = getFloat(CustomCommands.VIDEO_COLOR_TEMPERATURE_KEY, PlayerPreferences.DEFAULT_VIDEO_COLOR_TEMPERATURE),
+        shouldUseSpline36Scaler = getBoolean(CustomCommands.SHOULD_USE_SPLINE36_SCALER_KEY, false),
     )
 
     private fun String.toLogSummary(): String = Uri.parse(this).toLogSummary()
@@ -1397,10 +1398,27 @@ class PlayerService : MediaSessionService() {
             preciseSeekCoordinator.clearPreciseMediaIds()
             val updatedMediaItems = preciseSeekCoordinator.prepareCachedMediaItems(
                 updatedMediaItemsWithMetadata(mediaItems),
-            )
-            val initialItem = updatedMediaItems.getOrNull(startIndex.coerceAtLeast(0)) ?: updatedMediaItems.firstOrNull()
-            artworkLoader.loadForItem(initialItem)
-            return@future MediaSession.MediaItemsWithStartPosition(updatedMediaItems, startIndex, startPositionMs)
+            ).toMutableList()
+            val resolvedIndex = startIndex.coerceAtLeast(0).coerceAtMost((updatedMediaItems.size - 1).coerceAtLeast(0))
+            val initialItem = updatedMediaItems.getOrNull(resolvedIndex)
+            val resumePositionMs = initialItem?.mediaMetadata?.positionMs?.takeIf {
+                startPositionMs == C.TIME_UNSET && playerPreferences.resume == Resume.YES
+            }
+            val preparedInitialItem = if (initialItem != null) {
+                preciseSeekCoordinator.prepareStartupMediaItem(initialItem, resumePositionMs)
+            } else {
+                null
+            }
+            if (preparedInitialItem != null && preparedInitialItem !== initialItem) {
+                updatedMediaItems[resolvedIndex] = preparedInitialItem
+            }
+            val effectiveStartPositionMs = if (startPositionMs != C.TIME_UNSET) {
+                startPositionMs
+            } else {
+                resumePositionMs ?: C.TIME_UNSET
+            }
+            artworkLoader.loadForItem(preparedInitialItem ?: initialItem)
+            return@future MediaSession.MediaItemsWithStartPosition(updatedMediaItems, startIndex, effectiveStartPositionMs)
         }
 
         override fun onAddMediaItems(
@@ -1562,13 +1580,10 @@ class PlayerService : MediaSessionService() {
                     return@future SessionResult(SessionResult.RESULT_SUCCESS)
                 }
 
-                CustomCommands.SET_AMBIENCE_MODE_ENABLED -> {
-                    isAmbienceModeEnabled = args.getBoolean(CustomCommands.IS_AMBIENCE_MODE_ENABLED_KEY)
-                    val targetAspectRatio = args.getFloat(CustomCommands.AMBIENCE_TARGET_ASPECT_RATIO_KEY, 0f)
-                    ambienceTargetAspectRatio = targetAspectRatio
-                        .takeIf { it.isFinite() && it > 0f }
-                        ?: DEFAULT_AMBIENCE_TARGET_ASPECT_RATIO
-                    applyAmbienceModeToPlayer(mediaSession?.player as? ExoPlayer)
+                CustomCommands.SET_VIDEO_VIEWPORT_SIZE -> {
+                    val width = args.getInt(CustomCommands.VIDEO_VIEWPORT_WIDTH_KEY, 0)
+                    val height = args.getInt(CustomCommands.VIDEO_VIEWPORT_HEIGHT_KEY, 0)
+                    videoEffectsCoordinator.setViewportSize(mediaSession?.player as? ExoPlayer, width, height)
                     return@future SessionResult(SessionResult.RESULT_SUCCESS)
                 }
 

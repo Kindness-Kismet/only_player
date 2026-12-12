@@ -23,6 +23,11 @@ data class PlayerPreferences(
     val videoHue: Float = DEFAULT_VIDEO_HUE,
     val videoGamma: Float = DEFAULT_VIDEO_GAMMA,
     val videoSharpening: Float = DEFAULT_VIDEO_SHARPENING,
+    val videoLineArt: Float = DEFAULT_VIDEO_LINE_ART,
+    val videoDeband: Float = DEFAULT_VIDEO_DEBAND,
+    val videoDenoise: Float = DEFAULT_VIDEO_DENOISE,
+    val videoColorTemperature: Float = DEFAULT_VIDEO_COLOR_TEMPERATURE,
+    val shouldUseSpline36Scaler: Boolean = false,
     val videoFilterPresets: List<VideoFilterPreset> = emptyList(),
     val shouldAutoPlay: Boolean = true,
     val shouldPauseAtEndOfQueue: Boolean = false,
@@ -120,6 +125,14 @@ data class PlayerPreferences(
         const val MAX_VIDEO_GAMMA = 3f
         const val DEFAULT_VIDEO_SHARPENING = 0f
         const val MAX_VIDEO_SHARPENING = 1f
+        const val DEFAULT_VIDEO_LINE_ART = 0f
+        const val MAX_VIDEO_LINE_ART = 1f
+        const val DEFAULT_VIDEO_DEBAND = 0f
+        const val MAX_VIDEO_DEBAND = 1f
+        const val DEFAULT_VIDEO_DENOISE = 0f
+        const val MAX_VIDEO_DENOISE = 1f
+        const val DEFAULT_VIDEO_COLOR_TEMPERATURE = 0f
+        const val MAX_VIDEO_COLOR_TEMPERATURE = 1f
         const val MIN_LONG_PRESS_CONTROLS_SPEED = 0.2f
         const val MAX_LONG_PRESS_CONTROLS_SPEED = 4.0f
         const val DEFAULT_SUBTITLE_TEXT_SIZE = 16f
@@ -177,6 +190,11 @@ fun PlayerPreferences.withVideoFiltersFrom(preferences: PlayerPreferences): Play
     videoHue = preferences.videoHue,
     videoGamma = preferences.videoGamma,
     videoSharpening = preferences.videoSharpening,
+    videoLineArt = preferences.videoLineArt,
+    videoDeband = preferences.videoDeband,
+    videoDenoise = preferences.videoDenoise,
+    videoColorTemperature = preferences.videoColorTemperature,
+    shouldUseSpline36Scaler = preferences.shouldUseSpline36Scaler,
     videoFilterPresets = preferences.videoFilterPresets,
 )
 
@@ -194,6 +212,42 @@ fun PlayerPreferences.withVideoSharpening(value: Float): PlayerPreferences {
         maximumValue = PlayerPreferences.MAX_VIDEO_SHARPENING,
     )
     return copy(videoSharpening = normalizedValue)
+}
+
+fun PlayerPreferences.withVideoLineArt(value: Float): PlayerPreferences {
+    if (!shouldApplyVideoFilters) return this
+    val normalizedValue = value.coerceIn(
+        minimumValue = PlayerPreferences.DEFAULT_VIDEO_LINE_ART,
+        maximumValue = PlayerPreferences.MAX_VIDEO_LINE_ART,
+    )
+    return copy(videoLineArt = normalizedValue)
+}
+
+fun PlayerPreferences.withVideoDeband(value: Float): PlayerPreferences {
+    if (!shouldApplyVideoFilters) return this
+    val normalizedValue = value.coerceIn(
+        minimumValue = PlayerPreferences.DEFAULT_VIDEO_DEBAND,
+        maximumValue = PlayerPreferences.MAX_VIDEO_DEBAND,
+    )
+    return copy(videoDeband = normalizedValue)
+}
+
+fun PlayerPreferences.withVideoDenoise(value: Float): PlayerPreferences {
+    if (!shouldApplyVideoFilters) return this
+    val normalizedValue = value.coerceIn(
+        minimumValue = PlayerPreferences.DEFAULT_VIDEO_DENOISE,
+        maximumValue = PlayerPreferences.MAX_VIDEO_DENOISE,
+    )
+    return copy(videoDenoise = normalizedValue)
+}
+
+fun PlayerPreferences.withVideoColorTemperature(value: Float): PlayerPreferences {
+    if (!shouldApplyVideoFilters) return this
+    val normalizedValue = value.coerceIn(
+        minimumValue = PlayerPreferences.DEFAULT_VIDEO_COLOR_TEMPERATURE,
+        maximumValue = PlayerPreferences.MAX_VIDEO_COLOR_TEMPERATURE,
+    )
+    return copy(videoColorTemperature = normalizedValue)
 }
 
 fun PlayerPreferences.withVideoFilterPresetApplied(preset: VideoFilterPreset): PlayerPreferences = copy(
@@ -222,6 +276,23 @@ fun PlayerPreferences.withVideoFilterPresetApplied(preset: VideoFilterPreset): P
         PlayerPreferences.DEFAULT_VIDEO_SHARPENING,
         PlayerPreferences.MAX_VIDEO_SHARPENING,
     ),
+    videoLineArt = preset.lineArt.coerceIn(
+        PlayerPreferences.DEFAULT_VIDEO_LINE_ART,
+        PlayerPreferences.MAX_VIDEO_LINE_ART,
+    ),
+    videoDeband = preset.deband.coerceIn(
+        PlayerPreferences.DEFAULT_VIDEO_DEBAND,
+        PlayerPreferences.MAX_VIDEO_DEBAND,
+    ),
+    videoDenoise = preset.denoise.coerceIn(
+        PlayerPreferences.DEFAULT_VIDEO_DENOISE,
+        PlayerPreferences.MAX_VIDEO_DENOISE,
+    ),
+    videoColorTemperature = preset.colorTemperature.coerceIn(
+        PlayerPreferences.DEFAULT_VIDEO_COLOR_TEMPERATURE,
+        PlayerPreferences.MAX_VIDEO_COLOR_TEMPERATURE,
+    ),
+    shouldUseSpline36Scaler = preset.shouldUseSpline36Scaler,
 )
 
 fun PlayerPreferences.toVideoFilterPreset(name: String, id: Long): VideoFilterPreset = VideoFilterPreset(
@@ -233,6 +304,11 @@ fun PlayerPreferences.toVideoFilterPreset(name: String, id: Long): VideoFilterPr
     hue = videoHue,
     gamma = videoGamma,
     sharpening = videoSharpening,
+    lineArt = videoLineArt,
+    deband = videoDeband,
+    denoise = videoDenoise,
+    colorTemperature = videoColorTemperature,
+    shouldUseSpline36Scaler = shouldUseSpline36Scaler,
 )
 
 fun PlayerPreferences.withVideoFilterPresetSaved(preset: VideoFilterPreset): PlayerPreferences = copy(

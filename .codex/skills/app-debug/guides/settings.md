@@ -69,6 +69,11 @@
 | `settings.set` | `decoder.hue` | 设置色相滤镜值 |
 | `settings.set` | `decoder.gamma` | 设置 Gamma 滤镜值 |
 | `settings.set` | `decoder.sharpening` | 设置锐化滤镜值 |
+| `settings.set` | `decoder.line_art` | 设置线条锐化滤镜值 |
+| `settings.set` | `decoder.deband` | 设置去色带滤镜值 |
+| `settings.set` | `decoder.denoise` | 设置降噪滤镜值 |
+| `settings.set` | `decoder.color_temperature` | 设置色温滤镜值 |
+| `settings.set` | `decoder.spline36` | 设置 Spline36 缩放开关 |
 | `settings.set` | `audio.language` | 设置首选音频语言 |
 | `settings.set` | `audio.require_focus` | 设置播放时是否抢占声音输出 |
 | `settings.set` | `audio.pause_on_headset_disconnect` | 设置拔掉耳机后是否暂停 |
@@ -100,6 +105,7 @@
 | `settings.set` | `subtitle.scale` | 设置 ASS/PGS 字幕缩放：`0.5..3.0` |
 | `settings.set` | `privacy.prevent_screenshots` | 设置防截图 |
 | `settings.set` | `privacy.hide_in_recents` | 设置最近任务隐藏 |
+| `settings.set` | `about.logging` | 设置是否启用应用日志记录 |
 | `settings.set` | `about.check_updates_on_startup` | 设置启动时检查更新 |
 | `settings.set` | `about.update_channel` | 设置更新通道：`STABLE`/`TEST` |
 

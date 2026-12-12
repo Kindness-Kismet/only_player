@@ -5,7 +5,7 @@ import one.only.player.core.model.DecoderPriority
 internal data class VideoEffectsState(
     val filters: VideoFilterPreferences,
     val decoderPriority: DecoderPriority,
-    val isAmbientEnabled: Boolean = false,
-    val ambientTargetAspectRatio: Float = 0f,
+    val viewportWidth: Int = 0,
+    val viewportHeight: Int = 0,
     val isPipelineInitialized: Boolean = false,
 )

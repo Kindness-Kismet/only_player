@@ -59,6 +59,9 @@ data class ApplicationPreferences(
     // 应用更新
     val shouldCheckForUpdatesOnStartup: Boolean = false,
     val updateChannel: UpdateChannel = UpdateChannel.STABLE,
+
+    // 调试日志
+    val shouldEnableLogging: Boolean = true,
     val manualVideoPaths: List<StoragePath> = emptyList(),
     val pendingExternalVideoPaths: List<StoragePath> = emptyList(),
 ) {

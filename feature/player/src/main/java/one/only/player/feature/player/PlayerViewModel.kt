@@ -1,6 +1,5 @@
 package one.only.player.feature.player
 
-import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.SavedStateHandle
@@ -88,9 +87,21 @@ private fun Float.normalizeVideoFilter(
 internal fun normalizeVideoSharpening(value: Float): Float = value
     .normalizeVideoFilter(PlayerPreferences.DEFAULT_VIDEO_SHARPENING, PlayerPreferences.MAX_VIDEO_SHARPENING)
 
-private data class AmbienceFrame(
+internal fun normalizeVideoLineArt(value: Float): Float = value
+    .normalizeVideoFilter(PlayerPreferences.DEFAULT_VIDEO_LINE_ART, PlayerPreferences.MAX_VIDEO_LINE_ART)
+
+internal fun normalizeVideoDeband(value: Float): Float = value
+    .normalizeVideoFilter(PlayerPreferences.DEFAULT_VIDEO_DEBAND, PlayerPreferences.MAX_VIDEO_DEBAND)
+
+internal fun normalizeVideoDenoise(value: Float): Float = value
+    .normalizeVideoFilter(PlayerPreferences.DEFAULT_VIDEO_DENOISE, PlayerPreferences.MAX_VIDEO_DENOISE)
+
+internal fun normalizeVideoColorTemperature(value: Float): Float = value
+    .normalizeVideoFilter(PlayerPreferences.DEFAULT_VIDEO_COLOR_TEMPERATURE, PlayerPreferences.MAX_VIDEO_COLOR_TEMPERATURE)
+
+private data class AmbiencePaletteEntry(
     val mediaKey: String,
-    val bitmap: Bitmap,
+    val palette: YouTube2AmbientPalette,
 )
 
 @HiltViewModel
@@ -156,8 +167,8 @@ class PlayerViewModel @Inject constructor(
     private var hasEditedSubtitleQuery = false
     private val playbackMarkMediaUri = MutableStateFlow<String?>(null)
 
-    // 仅保留当前媒体有效帧，供界面重建后继续显示。
-    private var ambienceFrame: AmbienceFrame? = null
+    // 仅保留当前媒体有效四象限色板，供界面重建后继续显示。
+    private var ambiencePaletteEntry: AmbiencePaletteEntry? = null
     private var playbackMarkMediaUriRequestId = 0L
     val playbackMarks = playbackMarkMediaUri
         .flatMapLatest { mediaUri ->
@@ -176,7 +187,7 @@ class PlayerViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             preferencesRepository.playerPreferences.collect { prefs ->
-                if (!prefs.isAmbienceModeEnabled) ambienceFrame = null
+                if (!prefs.isAmbienceModeEnabled) ambiencePaletteEntry = null
                 internalUiState.update { it.copy(playerPreferences = prefs) }
                 if (internalOnlineSubtitleSearch.value.preferences != prefs.onlineSubtitleSearchPreferences) {
                     subtitleSearchJob?.cancel()
@@ -230,19 +241,19 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    fun ambienceFrameFor(mediaKey: String?): Bitmap? = ambienceFrame
+    internal fun ambiencePaletteFor(mediaKey: String?): YouTube2AmbientPalette? = ambiencePaletteEntry
         ?.takeIf { it.mediaKey == mediaKey }
-        ?.bitmap
+        ?.palette
 
     // 新媒体首帧到位前用于避免背景黑闪。
-    fun latestAmbienceFrame(): Bitmap? = ambienceFrame?.bitmap
+    internal fun latestAmbiencePalette(): YouTube2AmbientPalette? = ambiencePaletteEntry?.palette
 
-    fun updateAmbienceFrame(
+    internal fun updateAmbiencePalette(
         mediaKey: String?,
-        bitmap: Bitmap,
+        palette: YouTube2AmbientPalette,
     ) {
         if (mediaKey == null) return
-        ambienceFrame = AmbienceFrame(mediaKey = mediaKey, bitmap = bitmap)
+        ambiencePaletteEntry = AmbiencePaletteEntry(mediaKey = mediaKey, palette = palette)
     }
 
     fun updatePlayerVolume(percentage: Int) {
@@ -385,6 +396,10 @@ class PlayerViewModel @Inject constructor(
         videoHue = videoHue.normalizeVideoFilter(PlayerPreferences.MIN_VIDEO_HUE, PlayerPreferences.MAX_VIDEO_HUE, decimals = 0),
         videoGamma = videoGamma.normalizeVideoFilter(PlayerPreferences.MIN_VIDEO_GAMMA, PlayerPreferences.MAX_VIDEO_GAMMA),
         videoSharpening = normalizeVideoSharpening(videoSharpening),
+        videoLineArt = normalizeVideoLineArt(videoLineArt),
+        videoDeband = normalizeVideoDeband(videoDeband),
+        videoDenoise = normalizeVideoDenoise(videoDenoise),
+        videoColorTemperature = normalizeVideoColorTemperature(videoColorTemperature),
     )
 
     fun setLoopMode(loopMode: LoopMode) {

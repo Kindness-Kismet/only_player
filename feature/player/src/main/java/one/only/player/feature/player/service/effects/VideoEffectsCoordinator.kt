@@ -27,8 +27,11 @@ internal class VideoEffectsCoordinator(
         filters = VideoFilterPreferences.default(),
         decoderPriority = initialDecoderPriority,
     )
+    private var activeDenoiseEffect: VideoDenoiseEffect? = null
+    private var activeDebandEffect: VideoDebandEffect? = null
+    private var activeSpline36Effect: Spline36ScalerEffect? = null
     private var activeFilterEffect: VideoFiltersEffect? = null
-    private var activeAmbientEffect: AmbientVideoEffect? = null
+    private var activeColorTemperatureEffect: ColorTemperatureEffect? = null
     private var isCurrentVideoHdr = false
     private var hasRenderedFirstFrameForCurrentItem = false
     private var pendingJob: Job? = null
@@ -46,7 +49,14 @@ internal class VideoEffectsCoordinator(
 
     val isEffectActive: Boolean
         get() = isAvailable() &&
-            ((activeFilterEffect != null && currentState.filters.shouldCreateEffect()) || activeAmbientEffect != null)
+            currentState.filters.shouldCreateEffect() &&
+            (
+                activeFilterEffect != null ||
+                    activeDenoiseEffect != null ||
+                    activeDebandEffect != null ||
+                    activeSpline36Effect != null ||
+                    activeColorTemperatureEffect != null
+                )
 
     fun setDecoderPriority(decoderPriority: DecoderPriority) {
         activeDecoderPriority = decoderPriority
@@ -63,16 +73,19 @@ internal class VideoEffectsCoordinator(
     fun resetPipeline() {
         pendingJob?.cancel()
         pendingJob = null
-        val wasAmbientEnabled = currentState.isAmbientEnabled
-        val ambientTargetAspectRatio = currentState.ambientTargetAspectRatio
+        val viewportWidth = currentState.viewportWidth
+        val viewportHeight = currentState.viewportHeight
         currentState = VideoEffectsState(
             filters = VideoFilterPreferences.default(),
             decoderPriority = activeDecoderPriority,
-            isAmbientEnabled = wasAmbientEnabled,
-            ambientTargetAspectRatio = ambientTargetAspectRatio,
+            viewportWidth = viewportWidth,
+            viewportHeight = viewportHeight,
         )
+        activeDenoiseEffect = null
+        activeDebandEffect = null
+        activeSpline36Effect = null
         activeFilterEffect = null
-        activeAmbientEffect = null
+        activeColorTemperatureEffect = null
         transition = VideoFilterTransition.default()
     }
 
@@ -97,7 +110,7 @@ internal class VideoEffectsCoordinator(
         isCurrentVideoHdr = format?.isHdrVideoFormat() == true
         if (hasRenderedFirstFrameForCurrentItem) return
         hasRenderedFirstFrameForCurrentItem = true
-        apply(player, preferences, force = true)
+        apply(player, preferences, force = false)
     }
 
     fun apply(preferences: PlayerPreferences) {
@@ -113,8 +126,8 @@ internal class VideoEffectsCoordinator(
         schedule(
             player = player,
             videoFilters = preferences.toVideoFilterPreferences(),
-            isAmbientEnabled = currentState.isAmbientEnabled,
-            ambientTargetAspectRatio = currentState.ambientTargetAspectRatio,
+            viewportWidth = currentState.viewportWidth,
+            viewportHeight = currentState.viewportHeight,
             delayMs = 0L,
             logPrefix = "Apply",
             force = force,
@@ -129,26 +142,35 @@ internal class VideoEffectsCoordinator(
         schedule(
             player = player,
             videoFilters = preferences.toVideoFilterPreferences(),
-            isAmbientEnabled = currentState.isAmbientEnabled,
-            ambientTargetAspectRatio = currentState.ambientTargetAspectRatio,
+            viewportWidth = currentState.viewportWidth,
+            viewportHeight = currentState.viewportHeight,
             delayMs = VIDEO_FILTER_PREVIEW_DELAY_MS,
             logPrefix = "Preview",
         )
     }
 
-    fun setAmbientMode(
+    fun setViewportSize(
         player: ExoPlayer?,
-        isEnabled: Boolean,
-        targetAspectRatio: Float,
+        width: Int,
+        height: Int,
     ) {
-        val currentPlayer = player ?: currentPlayer() ?: return
+        if (width <= 0 || height <= 0) return
+        if (currentState.viewportWidth == width && currentState.viewportHeight == height) return
+
+        val targetPlayer = player ?: currentPlayer()
+        val filters = currentPreferencesProvider().toVideoFilterPreferences()
+        if (targetPlayer == null || !filters.shouldCreateEffect() || !filters.shouldUseSpline36Scaler) {
+            currentState = currentState.copy(viewportWidth = width, viewportHeight = height)
+            return
+        }
+
         schedule(
-            player = currentPlayer,
-            videoFilters = currentPreferencesProvider().toVideoFilterPreferences(),
-            isAmbientEnabled = isEnabled,
-            ambientTargetAspectRatio = normalizedAmbientTargetAspectRatio(targetAspectRatio),
+            player = targetPlayer,
+            videoFilters = filters,
+            viewportWidth = width,
+            viewportHeight = height,
             delayMs = 0L,
-            logPrefix = "Apply",
+            logPrefix = "Viewport",
             force = true,
         )
     }
@@ -170,19 +192,18 @@ internal class VideoEffectsCoordinator(
     private fun schedule(
         player: ExoPlayer,
         videoFilters: VideoFilterPreferences,
-        isAmbientEnabled: Boolean,
-        ambientTargetAspectRatio: Float,
+        viewportWidth: Int,
+        viewportHeight: Int,
         delayMs: Long,
         logPrefix: String,
         force: Boolean = false,
     ) {
         pendingJob?.cancel()
-        val normalizedAmbientTargetAspectRatio = normalizedAmbientTargetAspectRatio(ambientTargetAspectRatio)
         val targetState = VideoEffectsState(
             filters = videoFilters,
             decoderPriority = activeDecoderPriority,
-            isAmbientEnabled = isAmbientEnabled,
-            ambientTargetAspectRatio = normalizedAmbientTargetAspectRatio,
+            viewportWidth = viewportWidth,
+            viewportHeight = viewportHeight,
             isPipelineInitialized = isAvailable() && videoFilters.shouldCreateEffect(),
         )
         if (!force && currentState == targetState) return
@@ -192,8 +213,8 @@ internal class VideoEffectsCoordinator(
             applyScheduledEffects(
                 player = player,
                 videoFilters = videoFilters,
-                isAmbientEnabled = isAmbientEnabled,
-                ambientTargetAspectRatio = normalizedAmbientTargetAspectRatio,
+                viewportWidth = viewportWidth,
+                viewportHeight = viewportHeight,
                 logPrefix = logPrefix,
             )
             return
@@ -204,8 +225,8 @@ internal class VideoEffectsCoordinator(
             applyScheduledEffects(
                 player = player,
                 videoFilters = videoFilters,
-                isAmbientEnabled = isAmbientEnabled,
-                ambientTargetAspectRatio = normalizedAmbientTargetAspectRatio,
+                viewportWidth = viewportWidth,
+                viewportHeight = viewportHeight,
                 logPrefix = logPrefix,
             )
         }.also { job ->
@@ -218,8 +239,8 @@ internal class VideoEffectsCoordinator(
     private fun applyScheduledEffects(
         player: ExoPlayer,
         videoFilters: VideoFilterPreferences,
-        isAmbientEnabled: Boolean,
-        ambientTargetAspectRatio: Float,
+        viewportWidth: Int,
+        viewportHeight: Int,
         logPrefix: String,
     ) {
         val decoderPriority = activeDecoderPriority
@@ -240,19 +261,22 @@ internal class VideoEffectsCoordinator(
         applyEffects(
             player = player,
             videoFilters = videoFilters,
-            isAmbientEnabled = isAmbientEnabled,
-            ambientTargetAspectRatio = ambientTargetAspectRatio,
+            viewportWidth = viewportWidth,
+            viewportHeight = viewportHeight,
             decoderPriority = decoderPriority,
             nextTransition = nextTransition,
         )
-        Logger.debug(TAG, "$logPrefix video effects: filters=$videoFilters ambient=$isAmbientEnabled effect=$isEffectActive")
+        Logger.debug(
+            TAG,
+            "$logPrefix video effects: filters=$videoFilters viewport=${viewportWidth}x$viewportHeight effect=$isEffectActive",
+        )
     }
 
     private fun applyEffects(
         player: ExoPlayer,
         videoFilters: VideoFilterPreferences,
-        isAmbientEnabled: Boolean,
-        ambientTargetAspectRatio: Float,
+        viewportWidth: Int,
+        viewportHeight: Int,
         decoderPriority: DecoderPriority,
         nextTransition: VideoFilterTransition,
     ) {
@@ -260,29 +284,40 @@ internal class VideoEffectsCoordinator(
             currentState = VideoEffectsState(
                 filters = videoFilters,
                 decoderPriority = decoderPriority,
-                isAmbientEnabled = isAmbientEnabled,
-                ambientTargetAspectRatio = ambientTargetAspectRatio,
+                viewportWidth = viewportWidth,
+                viewportHeight = viewportHeight,
             )
             updateAvailability(player)
             return
         }
 
-        val filterEffect = activeFilterEffect
-        val shouldUseAmbientEffect = shouldUseAmbientEffect(isAmbientEnabled, decoderPriority)
-        // 开启期间复用效果实例；关闭时移除效果，触发原生输出重选。
-        val canUpdateActiveFilterEffect = filterEffect != null &&
-            shouldUseFilterEffect(videoFilters, decoderPriority) &&
-            (activeAmbientEffect != null) == shouldUseAmbientEffect &&
-            currentState.isAmbientEnabled == isAmbientEnabled &&
-            currentState.ambientTargetAspectRatio == ambientTargetAspectRatio
-        if (canUpdateActiveFilterEffect) {
+        val shouldUseFilter = shouldUseFilterEffect(videoFilters, decoderPriority)
+        val shouldUseDenoise = shouldUseFilter && videoFilters.denoise > 0f
+        val shouldUseDeband = shouldUseFilter && videoFilters.deband > 0f
+        val shouldUseSpline36 = shouldUseFilter && videoFilters.shouldUseSpline36Scaler
+        val shouldUseColorTemperature = shouldUseFilter && videoFilters.colorTemperature > 0f
+        val hasViewportChangedForSpline36 = shouldUseSpline36 &&
+            (currentState.viewportWidth != viewportWidth || currentState.viewportHeight != viewportHeight)
+
+        // 效果链结构不变时复用现有实例，避免滑动条拖动触发管线重建
+        val canUpdateActiveEffects = shouldUseFilter &&
+            activeFilterEffect != null &&
+            (activeDenoiseEffect != null) == shouldUseDenoise &&
+            (activeDebandEffect != null) == shouldUseDeband &&
+            (activeSpline36Effect != null) == shouldUseSpline36 &&
+            (activeColorTemperatureEffect != null) == shouldUseColorTemperature &&
+            !hasViewportChangedForSpline36
+        if (canUpdateActiveEffects) {
             transition = nextTransition
-            filterEffect.updateTransition(nextTransition)
+            activeDenoiseEffect?.updateTransition(nextTransition)
+            activeDebandEffect?.updateTransition(nextTransition)
+            activeFilterEffect?.updateTransition(nextTransition)
+            activeColorTemperatureEffect?.updateTransition(nextTransition)
             currentState = VideoEffectsState(
                 filters = videoFilters,
                 decoderPriority = decoderPriority,
-                isAmbientEnabled = isAmbientEnabled,
-                ambientTargetAspectRatio = ambientTargetAspectRatio,
+                viewportWidth = viewportWidth,
+                viewportHeight = viewportHeight,
                 isPipelineInitialized = true,
             )
             refreshPausedFrame(player)
@@ -293,20 +328,23 @@ internal class VideoEffectsCoordinator(
         val effects = buildEffects(
             nextTransition = nextTransition,
             decoderPriority = decoderPriority,
-            isAmbientEnabled = isAmbientEnabled,
-            ambientTargetAspectRatio = ambientTargetAspectRatio,
+            viewportWidth = viewportWidth,
+            viewportHeight = viewportHeight,
         )
         val hasOutputPathChanged = currentState.isPipelineInitialized != effects.isNotEmpty()
         transition = if (effects.isEmpty()) VideoFilterTransition.default() else nextTransition
         currentState = VideoEffectsState(
             filters = videoFilters,
             decoderPriority = decoderPriority,
-            isAmbientEnabled = isAmbientEnabled,
-            ambientTargetAspectRatio = ambientTargetAspectRatio,
+            viewportWidth = viewportWidth,
+            viewportHeight = viewportHeight,
             isPipelineInitialized = effects.isNotEmpty(),
         )
+        activeDenoiseEffect = effects.filterIsInstance<VideoDenoiseEffect>().firstOrNull()
+        activeDebandEffect = effects.filterIsInstance<VideoDebandEffect>().firstOrNull()
+        activeSpline36Effect = effects.filterIsInstance<Spline36ScalerEffect>().firstOrNull()
         activeFilterEffect = effects.filterIsInstance<VideoFiltersEffect>().firstOrNull()
-        activeAmbientEffect = effects.filterIsInstance<AmbientVideoEffect>().firstOrNull()
+        activeColorTemperatureEffect = effects.filterIsInstance<ColorTemperatureEffect>().firstOrNull()
         player.setVideoEffects(effects)
         // 路径切换由轨道重选重新送帧；同一路径更换效果链才主动刷新。
         if (!hasOutputPathChanged && effects.isNotEmpty()) refreshPausedFrame(player, shouldReloadFrame = true)
@@ -338,18 +376,40 @@ internal class VideoEffectsCoordinator(
     private fun buildEffects(
         nextTransition: VideoFilterTransition,
         decoderPriority: DecoderPriority,
-        isAmbientEnabled: Boolean,
-        ambientTargetAspectRatio: Float,
+        viewportWidth: Int,
+        viewportHeight: Int,
     ): List<Effect> {
+        val targetFilters = nextTransition.targetFilters
+        if (!shouldUseFilterEffect(targetFilters, decoderPriority)) return emptyList()
+
         val effects = mutableListOf<Effect>()
-        if (shouldUseFilterEffect(nextTransition.targetFilters, decoderPriority)) {
-            effects += VideoFiltersEffect(
+        if (targetFilters.denoise > 0f) {
+            effects += VideoDenoiseEffect(
                 transition = nextTransition,
                 transitionDurationMs = VIDEO_FILTER_TRANSITION_DURATION_MS,
             )
         }
-        if (shouldUseAmbientEffect(isAmbientEnabled, decoderPriority)) {
-            effects += AmbientVideoEffect(targetAspectRatio = ambientTargetAspectRatio)
+        if (targetFilters.deband > 0f) {
+            effects += VideoDebandEffect(
+                transition = nextTransition,
+                transitionDurationMs = VIDEO_FILTER_TRANSITION_DURATION_MS,
+            )
+        }
+        if (targetFilters.shouldUseSpline36Scaler) {
+            effects += Spline36ScalerEffect(
+                viewportWidth = viewportWidth,
+                viewportHeight = viewportHeight,
+            )
+        }
+        effects += VideoFiltersEffect(
+            transition = nextTransition,
+            transitionDurationMs = VIDEO_FILTER_TRANSITION_DURATION_MS,
+        )
+        if (targetFilters.colorTemperature > 0f) {
+            effects += ColorTemperatureEffect(
+                transition = nextTransition,
+                transitionDurationMs = VIDEO_FILTER_TRANSITION_DURATION_MS,
+            )
         }
         return effects
     }
@@ -359,18 +419,6 @@ internal class VideoEffectsCoordinator(
         decoderPriority: DecoderPriority,
     ): Boolean = shouldApplyVideoEffects(decoderPriority) && filters.shouldCreateEffect()
 
-    private fun shouldUseAmbientEffect(
-        isEnabled: Boolean,
-        decoderPriority: DecoderPriority,
-    ): Boolean {
-        // 氛围背景由 UI 独立绘制，不能改写主视频输出
-        return false
-    }
-
-    private fun normalizedAmbientTargetAspectRatio(targetAspectRatio: Float): Float = targetAspectRatio
-        .takeIf { it.isFinite() && it > 0f }
-        ?: DEFAULT_AMBIENT_TARGET_ASPECT_RATIO
-
     private fun currentPlayer(): ExoPlayer? = currentPlayerProvider()
 
     private companion object {
@@ -378,7 +426,6 @@ internal class VideoEffectsCoordinator(
         private const val VIDEO_FILTER_PREVIEW_DELAY_MS = 40L
         private const val VIDEO_FILTER_TRANSITION_DURATION_MS = 160L
         private const val PAUSED_FRAME_REFRESH_OFFSET_MS = 50L
-        private const val DEFAULT_AMBIENT_TARGET_ASPECT_RATIO = 16f / 9f
     }
 }
 
@@ -393,6 +440,14 @@ internal fun PlayerPreferences.toVideoFilterPreferences(): VideoFilterPreference
         hue = videoHue.coerceIn(PlayerPreferences.MIN_VIDEO_HUE, PlayerPreferences.MAX_VIDEO_HUE),
         gamma = videoGamma.coerceIn(PlayerPreferences.MIN_VIDEO_GAMMA, PlayerPreferences.MAX_VIDEO_GAMMA),
         sharpening = videoSharpening.coerceIn(PlayerPreferences.DEFAULT_VIDEO_SHARPENING, PlayerPreferences.MAX_VIDEO_SHARPENING),
+        lineArt = videoLineArt.coerceIn(PlayerPreferences.DEFAULT_VIDEO_LINE_ART, PlayerPreferences.MAX_VIDEO_LINE_ART),
+        deband = videoDeband.coerceIn(PlayerPreferences.DEFAULT_VIDEO_DEBAND, PlayerPreferences.MAX_VIDEO_DEBAND),
+        denoise = videoDenoise.coerceIn(PlayerPreferences.DEFAULT_VIDEO_DENOISE, PlayerPreferences.MAX_VIDEO_DENOISE),
+        colorTemperature = videoColorTemperature.coerceIn(
+            PlayerPreferences.DEFAULT_VIDEO_COLOR_TEMPERATURE,
+            PlayerPreferences.MAX_VIDEO_COLOR_TEMPERATURE,
+        ),
+        shouldUseSpline36Scaler = shouldUseSpline36Scaler,
     )
 }
 
