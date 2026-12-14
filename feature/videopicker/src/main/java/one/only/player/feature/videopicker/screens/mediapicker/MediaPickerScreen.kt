@@ -585,7 +585,15 @@ internal fun MediaPickerScreen(
                         } else {
                             val rootFolder = (uiState.mediaDataState as DataState.Success).value
                             if (rootFolder == null || rootFolder.folderList.isEmpty() && rootFolder.mediaList.isEmpty()) {
-                                NoVideosFound(contentPadding = updatedScaffoldPadding)
+                                NoVideosFound(
+                                    contentPadding = updatedScaffoldPadding,
+                                    message = if (isRecycleBinMode) null else stringResource(R.string.empty_videos_hint),
+                                    onRefresh = if (isRecycleBinMode) {
+                                        null
+                                    } else {
+                                        { onEvent(MediaPickerUiEvent.Refresh) }
+                                    },
+                                )
                             } else {
                                 val layoutDirectory = remember(layoutDirectoryPath) {
                                     layoutDirectoryPath?.let(StoragePath::of)

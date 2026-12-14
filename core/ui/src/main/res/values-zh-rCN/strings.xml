@@ -654,6 +654,10 @@
     <string name="favorites">收藏夹</string>
     <string name="search_favorites">搜索收藏</string>
     <string name="no_favorites">暂无收藏</string>
+    <string name="empty_favorites_hint">长按视频或文件夹即可收藏，也可新建收藏夹分类整理</string>
+    <string name="empty_videos_hint">下拉即可重新扫描本地视频，或在设置中调整扫描目录</string>
+    <string name="rescan">重新扫描</string>
+    <string name="last_played_badge">上次观看</string>
     <string name="add_to_favorites">添加到收藏夹</string>
     <string name="add_favorite_folder">添加收藏夹文件夹</string>
     <string name="favorites_root">收藏夹根目录</string>
@@ -664,13 +668,16 @@
     <string name="watch_history">观看历史</string>
     <string name="search_watch_history">搜索历史</string>
     <string name="no_watch_history">暂无观看记录</string>
+    <string name="empty_watch_history_hint">播放过的视频会记录在这里，方便随时续播</string>
     <string name="remove_from_history">从历史中移除</string>
     <string name="clear_watch_history">清空观看历史</string>
     <string name="clear_watch_history_description">只会清空历史列表，不会改动媒体库里的文件。</string>
     <string name="playlists">播放列表</string>
     <string name="search_playlists">搜索播放列表</string>
     <string name="no_playlists">暂无播放列表</string>
+    <string name="empty_playlists_hint">新建播放列表，将常看视频整理在一起连播</string>
     <string name="empty_playlist">这个播放列表还是空的</string>
+    <string name="empty_playlist_hint">在媒体库长按视频即可添加到此播放列表</string>
     <string name="create_playlist">新建播放列表</string>
     <string name="rename_playlist">重命名播放列表</string>
     <string name="delete_playlist">删除播放列表</string>
@@ -679,6 +686,7 @@
     <string name="remove_from_playlist">从播放列表移除</string>
     <string name="play_all">全部播放</string>
     <string name="no_servers_configured">暂无配置</string>
+    <string name="empty_cloud_servers_hint">添加 WebDAV、SMB 或 FTP 服务器，直接串流远程视频</string>
     <string name="add_server">添加服务器</string>
     <string name="edit_server">编辑服务器</string>
     <string name="delete_server">删除服务器</string>

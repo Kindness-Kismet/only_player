@@ -659,6 +659,10 @@
     <string name="favorites">Favorites</string>
     <string name="search_favorites">Search favorites</string>
     <string name="no_favorites">No favorites yet</string>
+    <string name="empty_favorites_hint">Long-press a video or folder to add it here, or create a folder to organize favorites.</string>
+    <string name="empty_videos_hint">Pull down to rescan local videos, or adjust scan folders in Settings.</string>
+    <string name="rescan">Rescan</string>
+    <string name="last_played_badge">Last played</string>
     <string name="add_to_favorites">Add to favorites</string>
     <string name="add_favorite_folder">Add favorite folder</string>
     <string name="favorites_root">Favorites root</string>
@@ -669,13 +673,16 @@
     <string name="watch_history">History</string>
     <string name="search_watch_history">Search history</string>
     <string name="no_watch_history">No watch history yet</string>
+    <string name="empty_watch_history_hint">Videos you watch appear here so you can resume anytime.</string>
     <string name="remove_from_history">Remove from history</string>
     <string name="clear_watch_history">Clear history</string>
     <string name="clear_watch_history_description">This only clears the history list. Files stay in the library.</string>
     <string name="playlists">Playlists</string>
     <string name="search_playlists">Search playlists</string>
     <string name="no_playlists">No playlists yet</string>
+    <string name="empty_playlists_hint">Create a playlist to group favorite videos and play them in order.</string>
     <string name="empty_playlist">This playlist is empty</string>
+    <string name="empty_playlist_hint">Long-press videos in your library to add them to this playlist.</string>
     <string name="create_playlist">New playlist</string>
     <string name="rename_playlist">Rename playlist</string>
     <string name="delete_playlist">Delete playlist</string>
@@ -684,6 +691,7 @@
     <string name="remove_from_playlist">Remove from playlist</string>
     <string name="play_all">Play all</string>
     <string name="no_servers_configured">No configuration</string>
+    <string name="empty_cloud_servers_hint">Add a WebDAV, SMB, or FTP server to stream remote videos directly.</string>
     <string name="add_server">Add server</string>
     <string name="edit_server">Edit server</string>
     <string name="delete_server">Delete server</string>

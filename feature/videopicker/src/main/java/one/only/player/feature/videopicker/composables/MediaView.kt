@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.Folder
+import one.only.player.core.model.MediaLayoutMode
 import one.only.player.core.model.MediaViewMode
 import one.only.player.core.model.StoragePath
 import one.only.player.core.model.Video
@@ -87,6 +88,8 @@ fun MediaView(
             hasFolders = rootFolder.folderList.isNotEmpty(),
             hasVideos = rootFolder.mediaList.isNotEmpty(),
         )
+        val isSingleColumnFolderGrid = layouts.folders.layout.mode == MediaLayoutMode.GRID && geometry.folderColumns == 1
+        val isSingleColumnVideoGrid = layouts.videos.layout.mode == MediaLayoutMode.GRID && geometry.videoColumns == 1
 
         LazyVerticalGrid(
             modifier = Modifier.fillMaxSize(),
@@ -128,6 +131,7 @@ fun MediaView(
                     folder = folder,
                     shouldScrollName = folder.path in idleVisibleKeys,
                     layoutMode = layouts.folders.layout.mode,
+                    isSingleColumn = isSingleColumnFolderGrid,
                     modifier = Modifier.padding(horizontal = itemSpacing / 2),
                     isRecentlyPlayedFolder = rootFolder.isRecentlyPlayedVideo(folder.recentlyPlayedVideo),
                     preferences = displayPreferences,
@@ -184,6 +188,7 @@ fun MediaView(
                 VideoItem(
                     video = video,
                     layoutMode = layouts.videos.layout.mode,
+                    isSingleColumn = isSingleColumnVideoGrid,
                     preferences = displayPreferences,
                     isRecentlyPlayedVideo = rootFolder.isRecentlyPlayedVideo(video),
                     isSelected = isVideoSelected,
