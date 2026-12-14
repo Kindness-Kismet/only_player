@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -25,13 +26,20 @@ import one.only.player.core.common.Logger
 import one.only.player.feature.player.extensions.diagnostics
 import one.only.player.feature.player.extensions.formatted
 import one.only.player.feature.player.extensions.hasRenderedFirstFrame
+import one.only.player.feature.player.extensions.isNetworkSource
 import one.only.player.feature.player.extensions.toLogString
 
 @UnstableApi
 @Composable
 fun rememberMediaPresentationState(player: Player): MediaPresentationState {
-    val mediaPresentationState = remember { MediaPresentationState(player) }
-    LaunchedEffect(player) { mediaPresentationState.observe() }
+    val cloudDocumentsAuthority = "${LocalContext.current.packageName}.documents"
+    val mediaPresentationState = remember(player, cloudDocumentsAuthority) {
+        MediaPresentationState(
+            player = player,
+            cloudDocumentsAuthority = cloudDocumentsAuthority,
+        )
+    }
+    LaunchedEffect(mediaPresentationState) { mediaPresentationState.observe() }
     return mediaPresentationState
 }
 
@@ -39,6 +47,7 @@ fun rememberMediaPresentationState(player: Player): MediaPresentationState {
 class MediaPresentationState(
     private val player: Player,
     @param:IntRange(from = 0) private val tickIntervalMs: Long = 500,
+    private val cloudDocumentsAuthority: String? = null,
 ) {
     private var pauseDiagnosticsJob: Job? = null
     private var bufferingStartedAt = 0L
@@ -62,6 +71,9 @@ class MediaPresentationState(
     var bufferedPercentage: Int by mutableStateOf(0)
         private set
 
+    var isNetworkSource: Boolean by mutableStateOf(false)
+        private set
+
     var isPlaying: Boolean by mutableStateOf(false)
         private set
 
@@ -78,6 +90,7 @@ class MediaPresentationState(
         updatePosition()
         updateDuration()
         updateBuffering()
+        updateNetworkSource()
         isPlaying = player.isPlaying
         isLoading = player.isLoading
         hasRenderedFirstFrame = player.mediaMetadata.hasRenderedFirstFrame
@@ -94,6 +107,15 @@ class MediaPresentationState(
                         )
                     ) {
                         updateDuration()
+                    }
+
+                    if (events.containsAny(
+                            Player.EVENT_MEDIA_ITEM_TRANSITION,
+                            Player.EVENT_MEDIA_METADATA_CHANGED,
+                            Player.EVENT_TIMELINE_CHANGED,
+                        )
+                    ) {
+                        updateNetworkSource()
                     }
 
                     if (events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED)) {
@@ -162,6 +184,10 @@ class MediaPresentationState(
                 }
             }
         }
+    }
+
+    private fun updateNetworkSource() {
+        isNetworkSource = player.currentMediaItem?.isNetworkSource(cloudDocumentsAuthority) == true
     }
 
     private fun updatePosition() {

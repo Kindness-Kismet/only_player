@@ -3,6 +3,7 @@ package one.only.player.feature.player.extensions
 import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import java.util.Locale
 
 private const val MEDIA_METADATA_ADDED_SUBTITLE_IDS_KEY = "added_subtitle_ids"
 
@@ -205,6 +206,16 @@ val MediaMetadata.localParentPath: String?
 val MediaMetadata.remoteDirectoryPath: String?
     get() = extras?.getString(MEDIA_METADATA_REMOTE_DIRECTORY_PATH_KEY)
         ?.takeIf(String::isNotBlank)
+
+fun MediaItem.isNetworkSource(cloudDocumentsAuthority: String? = null): Boolean {
+    if (mediaMetadata.remoteProtocol != null) return true
+    val uri = localConfiguration?.uri ?: requestMetadata.mediaUri
+    return when (uri?.scheme?.lowercase(Locale.ROOT)) {
+        "content" -> cloudDocumentsAuthority != null && uri.authority == cloudDocumentsAuthority
+        null, "file", "android.resource", "asset", "rawresource", "data" -> false
+        else -> true
+    }
+}
 
 fun MediaItem.copy(
     positionMs: Long? = this.mediaMetadata.positionMs,

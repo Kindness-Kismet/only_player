@@ -37,6 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -96,6 +98,11 @@ internal fun ControlsBottomModernView(
                 ),
             ),
             position = displayedPosition.toFloat(),
+            bufferedPosition = if (mediaPresentationState.isNetworkSource && pendingSeekPosition == null) {
+                mediaPresentationState.bufferedPosition.toFloat()
+            } else {
+                null
+            },
             duration = mediaPresentationState.duration.toFloat(),
             onSeek = {
                 controlsVisibilityState?.showControls()
@@ -202,6 +209,7 @@ private class NoOpIndicationNode : Modifier.Node()
 private fun ModernSeekbar(
     modifier: Modifier = Modifier,
     position: Float,
+    bufferedPosition: Float?,
     duration: Float,
     onSeek: (Float) -> Unit,
     onSeekFinished: () -> Unit,
@@ -233,10 +241,22 @@ private fun ModernSeekbar(
             track = { state ->
                 SliderDefaults.Track(
                     sliderState = state,
-                    modifier = Modifier.height(4.dp),
+                    modifier = Modifier
+                        .height(4.dp)
+                        .background(Color.White.copy(alpha = 0.3f), CircleShape)
+                        .drawBehind {
+                            if (bufferedPosition == null || duration <= 0f) return@drawBehind
+                            val bufferedEnd = bufferedPosition.coerceIn(valueRange)
+                            if (bufferedEnd <= state.value) return@drawBehind
+                            drawRoundRect(
+                                color = Color.White.copy(alpha = 0.4f),
+                                size = size.copy(width = size.width * (bufferedEnd / duration)),
+                                cornerRadius = CornerRadius(size.height / 2f),
+                            )
+                        },
                     colors = SliderDefaults.colors(
                         activeTrackColor = accentColor,
-                        inactiveTrackColor = Color.White.copy(alpha = 0.3f),
+                        inactiveTrackColor = Color.Transparent,
                     ),
                     thumbTrackGapSize = 0.dp,
                     drawStopIndicator = null,
