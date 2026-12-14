@@ -47,7 +47,6 @@ import kotlinx.coroutines.delay
 import one.only.player.core.common.Logger
 import one.only.player.core.common.Utils
 import one.only.player.core.common.extensions.canonicalPathOrSelf
-import one.only.player.core.common.storagePermission
 import one.only.player.core.data.repository.MediaMoveProgress
 import one.only.player.core.media.extensions.storageRootLabelOf
 import one.only.player.core.model.ApplicationPreferences
@@ -67,8 +66,6 @@ import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.DoneButton
 import one.only.player.core.ui.components.PageContentTopPadding
-import one.only.player.core.ui.composables.PermissionMissingView
-import one.only.player.core.ui.composables.rememberRuntimePermissionState
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.copy
 import one.only.player.core.ui.extensions.withBottomFallback
@@ -186,7 +183,6 @@ internal fun MediaPickerScreen(
     onEvent: (MediaPickerUiEvent) -> Unit = {},
 ) {
     val selectionManager = rememberSelectionManager()
-    val permissionState = rememberRuntimePermissionState(permission = storagePermission)
     val lazyGridState = rememberLazyGridState()
     val context = LocalContext.current
     var restoredPlaybackAnchor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -525,96 +521,89 @@ internal fun MediaPickerScreen(
                         },
                     ),
             ) {
-                PermissionMissingView(
-                    isGranted = permissionState.isGranted,
-                    shouldShowRationale = permissionState.shouldShowRationale,
-                    permission = permissionState.permission,
-                    launchPermissionRequest = { permissionState.launchPermissionRequest() },
+                val activeDataState = if (isMoveMode) uiState.moveTargetDataState else uiState.mediaDataState
+                var shouldShowRefreshIndicator by remember(uiState.isRefreshing) {
+                    mutableStateOf(uiState.isRefreshing)
+                }
+                LaunchedEffect(uiState.isRefreshing) {
+                    if (!uiState.isRefreshing) return@LaunchedEffect
+                    // 隐藏指示器后扫描继续执行，实际刷新状态仍用于阻止重复扫描。
+                    delay(REFRESH_INDICATOR_TIMEOUT_MILLIS)
+                    shouldShowRefreshIndicator = false
+                }
+                val updatedScaffoldPadding = scaffoldPadding.copy(
+                    top = if (isLibraryHome) PageContentTopPadding else 0.dp,
+                    start = 0.dp,
+                ).withBottomFallback()
+                val refreshTexts = rememberPullToRefreshTexts()
+                PullToRefresh(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("media_picker_pull_refresh"),
+                    isRefreshing = shouldShowRefreshIndicator,
+                    onRefresh = { onEvent(MediaPickerUiEvent.Refresh) },
+                    topAppBarScrollBehavior = homeScrollBehavior,
+                    refreshTexts = if (uiState.isRefreshing) {
+                        refreshTexts.dropLast(1) + refreshTexts[2]
+                    } else {
+                        refreshTexts
+                    },
                 ) {
-                    val activeDataState = if (isMoveMode) uiState.moveTargetDataState else uiState.mediaDataState
-                    var shouldShowRefreshIndicator by remember(uiState.isRefreshing) {
-                        mutableStateOf(uiState.isRefreshing)
-                    }
-                    LaunchedEffect(uiState.isRefreshing) {
-                        if (!uiState.isRefreshing) return@LaunchedEffect
-                        // 隐藏指示器后扫描继续执行，实际刷新状态仍用于阻止重复扫描。
-                        delay(REFRESH_INDICATOR_TIMEOUT_MILLIS)
-                        shouldShowRefreshIndicator = false
-                    }
-                    val updatedScaffoldPadding = scaffoldPadding.copy(
-                        top = if (isLibraryHome) PageContentTopPadding else 0.dp,
-                        start = 0.dp,
-                    ).withBottomFallback()
-                    val refreshTexts = rememberPullToRefreshTexts()
-                    PullToRefresh(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .testTag("media_picker_pull_refresh"),
-                        isRefreshing = shouldShowRefreshIndicator,
-                        onRefresh = { onEvent(MediaPickerUiEvent.Refresh) },
-                        topAppBarScrollBehavior = homeScrollBehavior,
-                        refreshTexts = if (uiState.isRefreshing) {
-                            refreshTexts.dropLast(1) + refreshTexts[2]
-                        } else {
-                            refreshTexts
-                        },
-                    ) {
-                        when (activeDataState) {
-                            DataState.Loading -> Box(modifier = Modifier.fillMaxSize()) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier
-                                        .align(Alignment.Center)
-                                        .testTag("media_picker_loading"),
-                                )
-                            }
-                            is DataState.Error -> Box(
-                                modifier = Modifier.fillMaxSize(),
-                            ) {
-                                Text(
-                                    text = stringResource(id = R.string.unknown_error),
-                                    modifier = Modifier.padding(16.dp),
-                                )
-                            }
-                            is DataState.Success -> if (isMoveMode) {
-                                val moveTargetContent = (uiState.moveTargetDataState as DataState.Success).value
-                                MoveTargetView(
-                                    content = moveTargetContent,
-                                    spaceCheck = uiState.moveSpaceCheck,
-                                    canMoveHere = canMoveToCurrentFolder,
-                                    isMoving = uiState.isMovingSelection,
-                                    contentPadding = updatedScaffoldPadding,
-                                    onDirectoryClick = { directory ->
-                                        onFolderClick(directory.path, MediaPickerScreenMode.LIBRARY)
-                                    },
-                                    onMoveHere = {
-                                        uiState.folderPath?.let { folderPath ->
-                                            onEvent(MediaPickerUiEvent.MoveSelectionToFolder(folderPath))
-                                        }
-                                    },
-                                )
-                            } else {
-                                val rootFolder = (uiState.mediaDataState as DataState.Success).value
-                                if (rootFolder == null || rootFolder.folderList.isEmpty() && rootFolder.mediaList.isEmpty()) {
-                                    NoVideosFound(contentPadding = updatedScaffoldPadding)
-                                } else {
-                                    val layoutDirectory = remember(layoutDirectoryPath) {
-                                        layoutDirectoryPath?.let(StoragePath::of)
+                    when (activeDataState) {
+                        DataState.Loading -> Box(modifier = Modifier.fillMaxSize()) {
+                            CircularProgressIndicator(
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .testTag("media_picker_loading"),
+                            )
+                        }
+                        is DataState.Error -> Box(
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            Text(
+                                text = stringResource(id = R.string.unknown_error),
+                                modifier = Modifier.padding(16.dp),
+                            )
+                        }
+                        is DataState.Success -> if (isMoveMode) {
+                            val moveTargetContent = (uiState.moveTargetDataState as DataState.Success).value
+                            MoveTargetView(
+                                content = moveTargetContent,
+                                spaceCheck = uiState.moveSpaceCheck,
+                                canMoveHere = canMoveToCurrentFolder,
+                                isMoving = uiState.isMovingSelection,
+                                contentPadding = updatedScaffoldPadding,
+                                onDirectoryClick = { directory ->
+                                    onFolderClick(directory.path, MediaPickerScreenMode.LIBRARY)
+                                },
+                                onMoveHere = {
+                                    uiState.folderPath?.let { folderPath ->
+                                        onEvent(MediaPickerUiEvent.MoveSelectionToFolder(folderPath))
                                     }
-                                    MediaView(
-                                        rootFolder = rootFolder,
-                                        preferences = uiState.preferences,
-                                        layoutDirectory = layoutDirectory,
-                                        onFolderClick = {
-                                            onEvent(MediaPickerUiEvent.CacheFolderSnapshot(it))
-                                            onFolderClick(it.path, uiState.screenMode)
-                                        },
-                                        onVideoClick = { video -> onPlayVideo(video, uiState.playerPreferences) },
-                                        selectionManager = selectionManager,
-                                        lazyGridState = lazyGridState,
-                                        contentPadding = updatedScaffoldPadding,
-                                        onVideoLoaded = { onEvent(MediaPickerUiEvent.AddToSync(it)) },
-                                    )
+                                },
+                            )
+                        } else {
+                            val rootFolder = (uiState.mediaDataState as DataState.Success).value
+                            if (rootFolder == null || rootFolder.folderList.isEmpty() && rootFolder.mediaList.isEmpty()) {
+                                NoVideosFound(contentPadding = updatedScaffoldPadding)
+                            } else {
+                                val layoutDirectory = remember(layoutDirectoryPath) {
+                                    layoutDirectoryPath?.let(StoragePath::of)
                                 }
+                                MediaView(
+                                    rootFolder = rootFolder,
+                                    preferences = uiState.preferences,
+                                    layoutDirectory = layoutDirectory,
+                                    onFolderClick = {
+                                        onEvent(MediaPickerUiEvent.CacheFolderSnapshot(it))
+                                        onFolderClick(it.path, uiState.screenMode)
+                                    },
+                                    onVideoClick = { video -> onPlayVideo(video, uiState.playerPreferences) },
+                                    selectionManager = selectionManager,
+                                    lazyGridState = lazyGridState,
+                                    contentPadding = updatedScaffoldPadding,
+                                    onVideoLoaded = { onEvent(MediaPickerUiEvent.AddToSync(it)) },
+                                )
                             }
                         }
                     }

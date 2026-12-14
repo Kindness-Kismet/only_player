@@ -501,7 +501,7 @@
     <string name="android_version">Android version</string>
     <string name="error_opening_link">No app found to handle this link</string>
     <string name="all_files_access_title">Allow all files access</string>
-    <string name="all_files_access_required_desc">Only Player needs all files access to scan and manage videos in any folder. Grant access in system settings to continue.</string>
+    <string name="all_files_access_required_desc">You can continue without all files access, but you may encounter these issues:\n• Videos outside MediaStore or inside .nomedia folders cannot be scanned\n• External subtitles in the same folder cannot be loaded automatically\n• Recycle bin and Ignore .nomedia are unavailable, and some move, delete, or rename actions may fail\n\nYou can grant this permission anytime in Settings → Media library.</string>
     <string name="media_library_all_files_access_desc">Ignore .nomedia files and recycle bin require all files access. Grant permission to enable both features.</string>
     <string name="not_now">Not now</string>
     <string name="media_layout">Media Layout</string>

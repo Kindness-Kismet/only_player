@@ -11,14 +11,13 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import one.only.player.core.ui.R
 
 @Stable
 class RuntimePermissionState internal constructor(
@@ -38,10 +37,14 @@ class RuntimePermissionState internal constructor(
 }
 
 @Composable
-fun rememberRuntimePermissionState(permission: String): RuntimePermissionState {
+fun rememberRuntimePermissionState(
+    permission: String,
+    onPermissionResult: (Boolean) -> Unit = {},
+): RuntimePermissionState {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val state = remember(permission) { RuntimePermissionState(permission = permission) }
+    val latestOnPermissionResult by rememberUpdatedState(onPermissionResult)
     val refreshState = {
         state.isGranted = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
         state.shouldShowRationale = activity?.let {
@@ -55,6 +58,7 @@ fun rememberRuntimePermissionState(permission: String): RuntimePermissionState {
         state.shouldShowRationale = activity?.let {
             ActivityCompat.shouldShowRequestPermissionRationale(it, permission)
         } ?: false
+        latestOnPermissionResult(isGranted)
     }
 
     state.launchPermissionRequestState = { launcher.launch(permission) }
@@ -65,34 +69,6 @@ fun rememberRuntimePermissionState(permission: String): RuntimePermissionState {
     }
 
     return state
-}
-
-@Composable
-fun PermissionMissingView(
-    isGranted: Boolean,
-    shouldShowRationale: Boolean,
-    permission: String,
-    launchPermissionRequest: () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    if (isGranted) {
-        content()
-    } else if (shouldShowRationale) {
-        PermissionRationaleDialog(
-            text = stringResource(
-                id = R.string.permission_info,
-                permission,
-            ),
-            onConfirmButtonClick = launchPermissionRequest,
-        )
-    } else {
-        PermissionDetailView(
-            text = stringResource(
-                id = R.string.permission_settings,
-                permission,
-            ),
-        )
-    }
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

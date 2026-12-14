@@ -489,7 +489,7 @@
     <string name="android_version">Android 版本</string>
     <string name="error_opening_link">沒有應用程式可開啟這個連結</string>
     <string name="all_files_access_title">允許所有檔案存取</string>
-    <string name="all_files_access_required_desc">Only Player 需要「所有檔案存取權限」，才能掃描並管理任意資料夾中的影片。請前往系統設定授予權限後繼續。</string>
+    <string name="all_files_access_required_desc">不授予「所有檔案存取權限」也可繼續使用，但可能會遇到以下問題：\n• 無法掃描系統媒體庫未收錄或含 .nomedia 資料夾中的影片\n• 無法自動載入同資料夾下的外掛字幕檔案\n• 無法啟用回收站與忽略 .nomedia，部分移動、刪除或重新命名操作可能失敗\n\n隨時可在「設定 → 媒體庫」中重新授權。</string>
     <string name="media_library_all_files_access_desc">忽略 .nomedia 和回收站功能需要所有檔案存取權限，授權後才能啟用這兩項功能。</string>
     <string name="not_now">稍後</string>
     <string name="grid">格狀</string>
