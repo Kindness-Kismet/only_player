@@ -5,15 +5,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -31,6 +35,45 @@ import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+// 极简悬浮岛首屏：按自定义 MENU 排序横向排列胶囊控件，点击触发平滑生长展开。
+@Composable
+internal fun MenuMiniIslandContent(
+    menuControls: List<PlayerControl>,
+    bindings: Map<PlayerControl, PlayerControlBinding>,
+    onNavigate: (MenuRoute) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val tiles = bindings.resolve(menuControls)
+
+    LazyRow(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("panel_menu_mini_island"),
+        contentPadding = PaddingValues(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items(
+            items = tiles,
+            key = PlayerControlBinding::menuTestTag,
+        ) { binding ->
+            MiniIslandCapsuleButton(
+                binding = binding,
+                onClick = {
+                    when (val action = binding.action) {
+                        is PlayerControlAction.OpenPanel -> onNavigate(action.route)
+                        is PlayerControlAction.Execute -> {
+                            action.onExecute()
+                            onDismiss()
+                        }
+                    }
+                },
+            )
+        }
+    }
+}
+
+// 全部菜单网格：由副岛展开按钮触发，一屏浏览全部自定义控件。
 @Composable
 internal fun MenuRootContent(
     menuControls: List<PlayerControl>,
@@ -64,6 +107,44 @@ internal fun MenuRootContent(
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun MiniIslandCapsuleButton(
+    binding: PlayerControlBinding,
+    onClick: () -> Unit,
+) {
+    val tokens = rememberPlayerPanelTokens()
+    val contentAlpha = if (binding.isEnabled) 1f else 0.4f
+    Row(
+        modifier = Modifier
+            .testTag(binding.menuTestTag)
+            .semantics { contentDescription = binding.menuTestTag }
+            .height(42.dp)
+            .clip(CircleShape)
+            .background(tokens.itemColor)
+            .clickable(
+                enabled = binding.isEnabled,
+                onClick = onClick,
+            )
+            .padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MiuixIcon(
+            imageVector = binding.icon,
+            contentDescription = null,
+            tint = tokens.itemContentColor.copy(alpha = contentAlpha),
+            modifier = Modifier.size(18.dp),
+        )
+        MiuixText(
+            text = binding.label,
+            color = tokens.itemContentColor.copy(alpha = contentAlpha),
+            style = MiuixTheme.textStyles.footnote1,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

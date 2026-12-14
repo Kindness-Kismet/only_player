@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,7 @@ fun AudioEqualizerPanel(
     onShowPresets: () -> Unit,
     onSavePreset: () -> Unit,
     modifier: Modifier = Modifier,
+    onAdvancedExpandedChange: (Boolean) -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -57,6 +59,7 @@ fun AudioEqualizerPanel(
             onBandLevelChange = onBandLevelChange,
             onShowPresets = onShowPresets,
             onSavePreset = onSavePreset,
+            onAdvancedExpandedChange = onAdvancedExpandedChange,
         )
     }
 }
@@ -70,8 +73,13 @@ fun AudioEqualizerControls(
     onSavePreset: () -> Unit,
     modifier: Modifier = Modifier,
     testTagPrefix: String = "audio_equalizer",
+    onAdvancedExpandedChange: (Boolean) -> Unit = {},
 ) {
     var isAdvancedExpanded by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(isAdvancedExpanded) {
+        onAdvancedExpandedChange(isAdvancedExpanded)
+    }
 
     PreferenceGroup(modifier = modifier) {
         PreferenceSwitch(

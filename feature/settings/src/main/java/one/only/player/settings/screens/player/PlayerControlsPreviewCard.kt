@@ -186,25 +186,94 @@ private fun PreviewCornerControls(
     }
 }
 
-// 按真实菜单的网格顺序铺开，行内不足的位置留空
+// 顶部呈现分段双岛首屏预览，下方保留完整网格以便对照全部菜单项顺序。
 @Composable
 private fun CustomizePreviewMenu(menuControls: List<PlayerControl>) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        menuControls.chunked(PREVIEW_MENU_COLUMNS).forEach { rowControls ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                rowControls.forEach { control ->
-                    PreviewMenuTile(
-                        control = control,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                repeat(PREVIEW_MENU_COLUMNS - rowControls.size) {
-                    Spacer(modifier = Modifier.weight(1f))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        CustomizePreviewTwinIsland(menuControls = menuControls)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            menuControls.chunked(PREVIEW_MENU_COLUMNS).forEach { rowControls ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    rowControls.forEach { control ->
+                        PreviewMenuTile(
+                            control = control,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    repeat(PREVIEW_MENU_COLUMNS - rowControls.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CustomizePreviewTwinIsland(menuControls: List<PlayerControl>) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clip(CircleShape)
+                .background(PreviewTileBackground)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 6.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            menuControls.forEach { control ->
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MiuixIcon(
+                        imageVector = control.icon(),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    MiuixText(
+                        text = control.label(),
+                        color = PreviewGlyphTint,
+                        style = MiuixTheme.textStyles.footnote2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(PreviewTileBackground)
+                .padding(horizontal = 8.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MiuixIcon(
+                imageVector = AppIcons.DashBoard,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(14.dp),
+            )
+            MiuixIcon(
+                imageVector = AppIcons.Close,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(14.dp),
+            )
         }
     }
 }
