@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="470" viewBox="0 0 1200 470">
+  <defs>
+    <linearGradient id="pg-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#110F1D"/>
+      <stop offset="100%" stop-color="#161D2F"/>
+    </linearGradient>
+    <linearGradient id="viewport-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1A1530"/>
+      <stop offset="50%" stop-color="#1E2243"/>
+      <stop offset="100%" stop-color="#14283E"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="470" rx="26" fill="url(#pg-bg)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="468.5" rx="25.25" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.5"/>
+
+  <text x="600" y="34" text-anchor="middle" fill="#60A5FA" font-family='ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11" font-weight="700" letter-spacing="1.8">INTUITIVE GESTURES · REORDERABLE HUD</text>
+  <text x="600" y="60" text-anchor="middle" fill="#FFFFFF" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="22" font-weight="800">Intuitive Touch Gestures &amp; Reorderable Player HUD</text>
+  <text x="600" y="82" text-anchor="middle" fill="#A9B1C7" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="12.5">Independent sensitivity per gesture zone, plus 20+ controls arrangeable across Top-Right, Bottom-Right, Menu, or Hidden</text>
+
+  <!-- Side Callout Cards -->
+
+        <g transform="translate(28,108)">
+          <rect width="212" height="148" rx="16" fill="#1B172B" stroke="#A78BFA" stroke-opacity="0.45"/>
+          <circle cx="18" cy="24" r="4.5" fill="#A78BFA"/>
+          <text x="30" y="28" fill="#F5F3FF" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="12.5" font-weight="700">Fixed Core Transport</text>
+          <text x="16" y="50" fill="#B9B2D0" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="11">Back · Previous · Play/Pause</text><text x="16" y="69" fill="#B9B2D0" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="11">Next · Overflow Menu trigger</text><text x="16" y="88" fill="#B9B2D0" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="11">Always anchored + Screen Lock</text>
+        </g>
+
+        <g transform="translate(28,274)">
+          <rect width="212" height="158" rx="16" fill="#1B172B" stroke="#38BDF8" stroke-opacity="0.45"/>
+          <circle cx="18" cy="24" r="4.5" fill="#38BDF8"/>
+          <text x="30" y="28" fill="#F5F3FF" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="12.5" font-weight="700">Top-Right HUD Slot</text>
+          <text x="16" y="50" fill="#B9B2D0" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="11">Pin instant actions on top:</text><text x="16" y="69" fill="#B9B2D0" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="11">Frame Screenshot · PiP Modes</text><text x="16" y="88" fill="#B9B2D0" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="11">Ambience Glow · Mirror · Mute</text>
+        </g>
+
+        <g transform="translate(960,108)">
+          <rect width="212" height="148" rx="16" fill="#1B172B" stroke="#34D399" stroke-opacity="0.45"/>
+          <circle cx="18" cy="24" r="4.5" fill="#34D399"/>
+          <text x="30" y="28" fill="#F5F3FF" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="12.5" font-weight="700">Bottom-Right HUD Slot</text>
+          <text x="16" y="50" fill="#B9B2D0" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="11">Default quick-reach controls:</text><text x="16" y="69" fill="#B9B2D0" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="11">Rotate (Fixed Landscape Side)</text><text x="16" y="88" fill="#B9B2D0" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="11">Folder Queue · Playback Speed</text>
+        </g>
+
+        <g transform="translate(960,274)">
+          <rect width="212" height="158" rx="16" fill="#1B172B" stroke="#F472B6" stroke-opacity="0.45"/>
+          <circle cx="18" cy="24" r="4.5" fill="#F472B6"/>
+          <text x="30" y="28" fill="#F5F3FF" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="12.5" font-weight="700">Overflow Menu (20+ Tools)</text>
+          <text x="16" y="50" fill="#B9B2D0" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="11">Subtitle Track · Subtitle Style</text><text x="16" y="69" fill="#B9B2D0" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="11">10-Band EQ · Video Filters</text><text x="16" y="88" fill="#B9B2D0" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="11">Chapters · Bookmarks · Timer</text><text x="16" y="107" fill="#B9B2D0" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="11">HW/SW Decoder · Background</text>
+        </g>
+
+  <!-- Center Widescreen Player Viewport -->
+  <g transform="translate(256,108)">
+    <rect width="688" height="324" rx="22" fill="url(#viewport-bg)" stroke="#8B5CF6" stroke-opacity="0.45" stroke-width="1.5"/>
+
+    <!-- Top HUD Strip -->
+    <rect x="14" y="12" width="660" height="36" rx="10" fill="#0B0A13" fill-opacity="0.62"/>
+    <text x="32" y="34" fill="#E2E8F0" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="12" font-weight="600">←  Cinema_Master_4K.mkv</text>
+    <rect x="468" y="18" width="196" height="24" rx="8" fill="#38BDF8" fill-opacity="0.18" stroke="#38BDF8" stroke-opacity="0.5"/>
+    <text x="566" y="34" text-anchor="middle" fill="#BAE6FD" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="10.2" font-weight="700">Top-Right: PiP · Shot · Glow</text>
+
+    <!-- Long-press Speed Pill -->
+    <rect x="184" y="58" width="320" height="28" rx="14" fill="#8B5CF6" fill-opacity="0.26" stroke="#C4B5FD" stroke-opacity="0.5"/>
+    <text x="344" y="76" text-anchor="middle" fill="#F5F3FF" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="11.2" font-weight="700">⚡ Long-Press: 2.0× Boost / Variable Drag (0.2× – 4.0×)</text>
+
+    <!-- Left Brightness Zone -->
+    <rect x="18" y="96" width="174" height="168" rx="14" fill="#F59E0B" fill-opacity="0.09" stroke="#FBBF24" stroke-opacity="0.4" stroke-dasharray="5 4"/>
+    <path d="M105,116 L105,156 M99,122 L105,116 L111,122 M99,150 L105,156 L111,150" fill="none" stroke="#FCD34D" stroke-width="2" stroke-linecap="round"/>
+    <text x="105" y="182" text-anchor="middle" fill="#FEF3C7" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="12.2" font-weight="700">☀ Left Vertical Swipe</text>
+    <text x="105" y="201" text-anchor="middle" fill="#FDE68A" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="10.2">Screen Brightness (Memory)</text>
+    <rect x="30" y="218" width="150" height="28" rx="8" fill="#0B0A13" fill-opacity="0.55"/>
+    <text x="105" y="236" text-anchor="middle" fill="#FDE68A" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="10.2" font-weight="600">⏪ Double-Tap Left: -10s</text>
+
+    <!-- Center Seek & Zoom Zone -->
+    <rect x="204" y="96" width="280" height="168" rx="14" fill="#8B5CF6" fill-opacity="0.1" stroke="#A78BFA" stroke-opacity="0.45" stroke-dasharray="5 4"/>
+    <path d="M264,132 L424,132 M272,126 L264,132 L272,138 M416,126 L424,132 L416,138" fill="none" stroke="#C4B5FD" stroke-width="2.2" stroke-linecap="round"/>
+    <text x="344" y="158" text-anchor="middle" fill="#EDE9FE" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="12" font-weight="700">Horizontal Swipe: Fine Seek + Preview Frame</text>
+    <path d="M312,196 L330,180 M312,196 L322,196 M312,196 L312,186 M376,180 L358,196 M376,180 L366,180 M376,180 L376,190" fill="none" stroke="#93C5FD" stroke-width="2" stroke-linecap="round"/>
+    <text x="344" y="222" text-anchor="middle" fill="#DBEAFE" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="10.4" font-weight="600">Pinch &amp; Drag: Zoom &amp; Pan · Double-Tap Play/Pause</text>
+    <text x="344" y="246" text-anchor="middle" fill="#A5B4FC" font-family='ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="10">Best Fit · Stretch · Crop · 16:9 · 4:3</text>
+
+    <!-- Right Volume Zone -->
+    <rect x="496" y="96" width="174" height="168" rx="14" fill="#10B981" fill-opacity="0.09" stroke="#34D399" stroke-opacity="0.4" stroke-dasharray="5 4"/>
+    <path d="M583,116 L583,156 M577,122 L583,116 L589,122 M577,150 L583,156 L589,150" fill="none" stroke="#6EE7B7" stroke-width="2" stroke-linecap="round"/>
+    <text x="583" y="182" text-anchor="middle" fill="#D1FAE5" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="12.2" font-weight="700">🔊 Right Vertical Swipe</text>
+    <text x="583" y="201" text-anchor="middle" fill="#A7F3D0" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="10.2">Volume (Up to 200% Boost)</text>
+    <rect x="508" y="218" width="150" height="28" rx="8" fill="#0B0A13" fill-opacity="0.55"/>
+    <text x="583" y="236" text-anchor="middle" fill="#A7F3D0" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="10.2" font-weight="600">Double-Tap Right: +10s ⏩</text>
+
+    <!-- Bottom HUD Strip -->
+    <rect x="14" y="274" width="660" height="38" rx="10" fill="#0B0A13" fill-opacity="0.68"/>
+    <text x="30" y="297" fill="#E2E8F0" font-family='ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="10.8" font-weight="700">⏮   ⏯   ⏭     12:08 / 24:15</text>
+    <rect x="378" y="281" width="222" height="24" rx="8" fill="#34D399" fill-opacity="0.18" stroke="#34D399" stroke-opacity="0.5"/>
+    <text x="489" y="297" text-anchor="middle" fill="#A7F3D0" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="10.2" font-weight="700">Bottom-Right: Rotate · Queue · 1.5x</text>
+    <rect x="608" y="281" width="56" height="24" rx="8" fill="#F472B6" fill-opacity="0.22" stroke="#F472B6" stroke-opacity="0.5"/>
+    <text x="636" y="297" text-anchor="middle" fill="#FBCFE8" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif' font-size="10.2" font-weight="700">Menu</text>
+  </g>
+</svg>
