@@ -1,20 +1,20 @@
 package one.only.player.settings.navigation
 
-import androidx.navigation.NavController
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavOptions
-import androidx.navigation.navOptions
-import one.only.player.core.ui.navigation.miuixComposable
+import androidx.navigation3.runtime.NavKey
+import kotlinx.serialization.Serializable
+import one.only.player.core.ui.navigation.AppNavRegistry
+import one.only.player.core.ui.navigation.AppNavigator
 import one.only.player.settings.screens.audio.AudioPreferencesScreen
 
-const val audioPreferencesNavigationRoute = "audio_preferences_route"
+@Serializable
+data object AudioPreferencesRoute : NavKey
 
-fun NavController.navigateToAudioPreferences(navOptions: NavOptions? = navOptions { launchSingleTop = true }) {
-    this.navigate(audioPreferencesNavigationRoute, navOptions)
+fun AppNavigator.navigateToAudioPreferences() {
+    navigate(AudioPreferencesRoute, launchSingleTop = true)
 }
 
-fun NavGraphBuilder.audioPreferencesScreen(onNavigateUp: () -> Unit) {
-    miuixComposable(route = audioPreferencesNavigationRoute) {
+fun AppNavRegistry.audioPreferencesScreen(onNavigateUp: () -> Unit) {
+    screen(AudioPreferencesRoute::class) {
         AudioPreferencesScreen(onNavigateUp = onNavigateUp)
     }
 }

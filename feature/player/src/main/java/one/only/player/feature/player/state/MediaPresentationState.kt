@@ -83,6 +83,9 @@ class MediaPresentationState(
     var isBuffering: Boolean by mutableStateOf(false)
         private set
 
+    var videoFrameRate: Float by mutableStateOf(INVALID_FRAME_RATE)
+        private set
+
     var hasRenderedFirstFrame: Boolean by mutableStateOf(false)
         private set
 
@@ -90,6 +93,7 @@ class MediaPresentationState(
         updatePosition()
         updateDuration()
         updateBuffering()
+        updateVideoFrameRate()
         updateNetworkSource()
         isPlaying = player.isPlaying
         isLoading = player.isLoading
@@ -144,6 +148,10 @@ class MediaPresentationState(
                     if (events.contains(Player.EVENT_RENDERED_FIRST_FRAME)) {
                         this@MediaPresentationState.hasRenderedFirstFrame = true
                         logPlaybackDiagnostics("renderedFirstFrame")
+                    }
+
+                    if (events.contains(Player.EVENT_TRACKS_CHANGED)) {
+                        updateVideoFrameRate()
                     }
 
                     if (events.contains(Player.EVENT_VIDEO_SIZE_CHANGED)) {
@@ -264,6 +272,19 @@ class MediaPresentationState(
         )
     }
 
+    private fun updateVideoFrameRate() {
+        val selectedGroup = player.currentTracks.groups
+            .firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
+        val selectedIndex = selectedGroup?.let { group ->
+            (0 until group.length).firstOrNull(group::isTrackSelected)
+        }
+        videoFrameRate = if (selectedGroup != null && selectedIndex != null) {
+            selectedGroup.getTrackFormat(selectedIndex).frameRate
+        } else {
+            INVALID_FRAME_RATE
+        }
+    }
+
     private fun logVideoSize(videoSize: VideoSize) {
         Logger.info(
             TAG,
@@ -283,6 +304,7 @@ class MediaPresentationState(
     private companion object {
         private const val TAG = "MediaPresentationState"
         private const val PAUSE_DIAGNOSTICS_DELAY_MS = 7_000L
+        private const val INVALID_FRAME_RATE = -1f
     }
 }
 

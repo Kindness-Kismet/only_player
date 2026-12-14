@@ -10,10 +10,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import one.only.player.core.ui.R
-import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.components.AppIconButton
+import one.only.player.feature.player.ui.PlayerGlyph
+import one.only.player.feature.player.ui.PlayerModeIcon
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 
 private val UnlockControlsButtonSize = 32.dp
 private val UnlockControlsIconSize = 20.dp
@@ -25,7 +25,7 @@ internal fun UnlockControlsButton(
     onClick: () -> Unit,
 ) {
     val tokens = rememberPlayerPanelTokens()
-    MiuixIconButton(
+    AppIconButton(
         modifier = modifier
             .size(UnlockControlsButtonSize)
             .testTag("btn_unlock_controls")
@@ -33,10 +33,10 @@ internal fun UnlockControlsButton(
             .background(tokens.containerColor),
         onClick = onClick,
     ) {
-        MiuixIcon(
-            modifier = Modifier.size(UnlockControlsIconSize),
-            imageVector = AppIcons.Unlock,
+        PlayerModeIcon(
+            glyph = PlayerGlyph.Unlock,
             contentDescription = stringResource(R.string.controls_unlock),
+            modifier = Modifier.size(UnlockControlsIconSize),
             tint = tokens.contentColor,
         )
     }

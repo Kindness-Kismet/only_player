@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -41,9 +45,16 @@ import kotlinx.coroutines.launch
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialog
+import one.only.player.core.ui.components.AppIconButton
 import one.only.player.core.ui.components.ClickablePreferenceItem
 import one.only.player.core.ui.components.PreferenceGroup
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextButton
+import one.only.player.core.ui.designsystem.components.AppTextField
+import one.only.player.core.ui.designsystem.components.AppTextRole
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 import one.only.player.feature.player.extensions.externalSubtitleId
 import one.only.player.feature.player.extensions.externalSubtitleIds
 import one.only.player.feature.player.extensions.getName
@@ -53,13 +64,6 @@ import one.only.player.feature.player.state.rememberSubtitleOptionsState
 import one.only.player.feature.player.ui.panel.PanelActionButton
 import one.only.player.feature.player.ui.panel.PanelOptionList
 import one.only.player.feature.player.ui.panel.PanelOptionRow
-import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -105,11 +109,11 @@ fun SubtitleSelectorContent(
                     },
                     trailingContent = { contentColor ->
                         val canManage = subtitleId != null && subtitleId in subtitleTracksState.addedSubtitleIds
-                        MiuixIconButton(
+                        AppIconButton(
                             modifier = Modifier.testTag("btn_subtitle_details_$index"),
                             onClick = { onShowSubtitleDetails(track.subtitleKey(player.externalSubtitleIds(), index)) },
                         ) {
-                            MiuixIcon(
+                            AppIcon(
                                 imageVector = if (canManage) AppIcons.MoreVert else AppIcons.Info,
                                 contentDescription = stringResource(if (canManage) R.string.more_actions else R.string.subtitle_details),
                                 tint = contentColor,
@@ -176,7 +180,7 @@ fun AddSubtitleContent(
     onDismiss: () -> Unit,
 ) {
     var isOnlineSubtitleDialogVisible by remember { mutableStateOf(false) }
-    var onlineSubtitleUrl by remember { mutableStateOf("") }
+    val onlineSubtitleUrl = rememberTextFieldState()
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -208,9 +212,8 @@ fun AddSubtitleContent(
             title = stringResource(R.string.add_online_subtitle),
             content = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextField(
-                        value = onlineSubtitleUrl,
-                        onValueChange = { onlineSubtitleUrl = it },
+                    AppTextField(
+                        state = onlineSubtitleUrl,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("input_online_subtitle_url"),
@@ -220,29 +223,29 @@ fun AddSubtitleContent(
                             keyboardType = KeyboardType.Uri,
                         ),
                     )
-                    MiuixText(
+                    AppText(
                         text = stringResource(R.string.online_subtitle_url_example),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        style = MiuixTheme.textStyles.footnote1,
+                        color = rememberAppColors().onSurfaceVariant,
+                        role = AppTextRole.FOOTNOTE1,
                     )
                 }
             },
             confirmButton = {
-                MiuixTextButton(
+                AppTextButton(
                     modifier = Modifier.testTag("btn_confirm_online_subtitle"),
-                    enabled = onlineSubtitleUrl.isNotBlank(),
+                    isEnabled = onlineSubtitleUrl.text.isNotBlank(),
                     text = stringResource(R.string.online_subtitle_add),
-                    colors = MiuixButtonDefaults.textButtonColorsPrimary(),
+                    isPrimary = true,
                     onClick = {
-                        onAddOnlineSubtitleClick(onlineSubtitleUrl.trim())
-                        onlineSubtitleUrl = ""
+                        onAddOnlineSubtitleClick(onlineSubtitleUrl.text.toString().trim())
+                        onlineSubtitleUrl.setTextAndPlaceCursorAtEnd("")
                         isOnlineSubtitleDialogVisible = false
                         onDismiss()
                     },
                 )
             },
             dismissButton = {
-                MiuixTextButton(
+                AppTextButton(
                     modifier = Modifier.testTag("btn_cancel_online_subtitle"),
                     text = stringResource(R.string.cancel),
                     onClick = { isOnlineSubtitleDialogVisible = false },
@@ -268,8 +271,8 @@ fun SubtitleSyncContent(
         modifier = Modifier.testTag("panel_subtitle_sync").verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        MiuixText(selected.value.mediaTrackGroup.getName(C.TRACK_TYPE_TEXT, selected.index))
-        MiuixText(stringResource(R.string.subtitle_sync_scope), style = MiuixTheme.textStyles.footnote1)
+        AppText(selected.value.mediaTrackGroup.getName(C.TRACK_TYPE_TEXT, selected.index))
+        AppText(stringResource(R.string.subtitle_sync_scope), role = AppTextRole.FOOTNOTE1)
         DelayInput(options.delayMilliseconds, options::setDelay)
         SpeedInput(options.speedMultiplier, options::setSpeed)
         PanelActionButton(
@@ -285,49 +288,34 @@ private fun DelayInput(
     value: Long,
     onValueChange: (Long) -> Unit,
 ) {
-    var valueString by remember {
-        mutableStateOf(if (value == 0L) "0" else "%.2f".format(value / 1000.0))
-    }
+    val state = rememberTextFieldState(if (value == 0L) "0" else "%.2f".format(value / 1000.0))
 
     LaunchedEffect(value) {
-        val currentValue = valueString.toDoubleOrNull() ?: 0.0
-        if (currentValue == (value / 1000.0)) return@LaunchedEffect
-        valueString = if (value == 0L) "0" else "%.2f".format(value / 1000.0)
+        val target = if (value == 0L) "0" else "%.2f".format(value / 1000.0)
+        val current = state.text.toString().toDoubleOrNull() ?: 0.0
+        if (current == (value / 1000.0)) return@LaunchedEffect
+        state.setTextAndPlaceCursorAtEnd(target)
+    }
+
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { newValue ->
+            val cleanedValue = newValue.trimStart()
+            if (cleanedValue == "-" || cleanedValue == ".") return@collect
+            val decimalPattern = "^-?\\d*\\.?\\d{0,2}$".toRegex()
+            if (!cleanedValue.matches(decimalPattern)) return@collect
+            runCatching {
+                val doubleValue = cleanedValue.toDoubleOrNull() ?: 0.0
+                onValueChange((doubleValue * 1000).roundToLong())
+            }
+        }
     }
 
     NumberChooserInput(
         title = stringResource(R.string.subtitle_delay_seconds),
-        value = valueString,
+        state = state,
         textFieldTestTag = "input_subtitle_delay",
         decrementButtonTestTag = "btn_subtitle_delay_decrement",
         incrementButtonTestTag = "btn_subtitle_delay_increment",
-        onValueChange = { newValue ->
-            if (newValue.isBlank()) {
-                valueString = ""
-                onValueChange(0)
-                return@NumberChooserInput
-            }
-
-            val cleanedValue = newValue.trimStart()
-
-            if (cleanedValue == "-" || cleanedValue == ".") {
-                valueString = cleanedValue
-                return@NumberChooserInput
-            }
-
-            val decimalPattern = "^-?\\d*\\.?\\d{0,2}$".toRegex()
-            if (!cleanedValue.matches(decimalPattern)) {
-                return@NumberChooserInput
-            }
-
-            valueString = cleanedValue
-
-            runCatching {
-                val doubleValue = cleanedValue.toDoubleOrNull() ?: 0.0
-                val milliseconds = (doubleValue * 1000).roundToLong()
-                onValueChange(milliseconds)
-            }
-        },
         onIncrement = { onValueChange(value + 100) },
         onDecrement = { onValueChange(value - 100) },
     )
@@ -338,48 +326,34 @@ private fun SpeedInput(
     value: Float,
     onValueChange: (Float) -> Unit,
 ) {
-    var valueString by remember {
-        mutableStateOf(if (value == 1f) "1" else "%.2f".format(value))
-    }
+    val state = rememberTextFieldState(if (value == 1f) "1" else "%.2f".format(value))
 
     LaunchedEffect(value) {
-        val currentValue = valueString.toFloatOrNull() ?: 0.0
-        if (currentValue == value) return@LaunchedEffect
-        valueString = if (value == 1f) "1" else "%.2f".format(value)
+        val target = if (value == 1f) "1" else "%.2f".format(value)
+        val current = state.text.toString().toFloatOrNull() ?: 0f
+        if (current == value) return@LaunchedEffect
+        state.setTextAndPlaceCursorAtEnd(target)
     }
 
-    NumberChooserInput(
-        title = stringResource(R.string.subtitle_speed_multiplier),
-        value = valueString,
-        textFieldTestTag = "input_subtitle_speed",
-        decrementButtonTestTag = "btn_subtitle_speed_decrement",
-        incrementButtonTestTag = "btn_subtitle_speed_increment",
-        onValueChange = { newValue ->
-            if (newValue.isBlank()) {
-                valueString = ""
-                onValueChange(1f)
-                return@NumberChooserInput
-            }
-
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { newValue ->
             val cleanedValue = newValue.trimStart()
-
-            if (cleanedValue == ".") {
-                valueString = cleanedValue
-                return@NumberChooserInput
-            }
-
+            if (cleanedValue == ".") return@collect
             val decimalPattern = "^\\d*\\.?\\d{0,2}$".toRegex()
-            if (!cleanedValue.matches(decimalPattern)) {
-                return@NumberChooserInput
-            }
-
-            valueString = cleanedValue
-
+            if (!cleanedValue.matches(decimalPattern)) return@collect
             runCatching {
                 val floatValue = cleanedValue.toFloatOrNull() ?: 1f
                 onValueChange(floatValue)
             }
-        },
+        }
+    }
+
+    NumberChooserInput(
+        title = stringResource(R.string.subtitle_speed_multiplier),
+        state = state,
+        textFieldTestTag = "input_subtitle_speed",
+        decrementButtonTestTag = "btn_subtitle_speed_decrement",
+        incrementButtonTestTag = "btn_subtitle_speed_increment",
         onIncrement = { onValueChange(value + 0.1f) },
         onDecrement = { onValueChange(value - 0.1f) },
     )
@@ -389,11 +363,10 @@ private fun SpeedInput(
 private fun NumberChooserInput(
     modifier: Modifier = Modifier,
     title: String,
-    value: String,
+    state: TextFieldState,
     textFieldTestTag: String? = null,
     decrementButtonTestTag: String? = null,
     incrementButtonTestTag: String? = null,
-    onValueChange: (String) -> Unit,
     onIncrement: () -> Unit = {},
     onDecrement: () -> Unit = {},
 ) {
@@ -402,20 +375,19 @@ private fun NumberChooserInput(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        MiuixIconButton(
+        AppIconButton(
             onClick = { },
             modifier = Modifier
                 .then(decrementButtonTestTag?.let(Modifier::testTag) ?: Modifier)
                 .repeatingClickable(onClick = onDecrement),
         ) {
-            MiuixIcon(
+            AppIcon(
                 painter = painterResource(R.drawable.ic_remove),
                 contentDescription = null,
             )
         }
-        TextField(
-            value = value,
-            onValueChange = onValueChange,
+        AppTextField(
+            state = state,
             modifier = Modifier
                 .weight(1f)
                 .then(textFieldTestTag?.let(Modifier::testTag) ?: Modifier),
@@ -425,13 +397,13 @@ private fun NumberChooserInput(
                 keyboardType = KeyboardType.Decimal,
             ),
         )
-        MiuixIconButton(
+        AppIconButton(
             onClick = { },
             modifier = Modifier
                 .then(incrementButtonTestTag?.let(Modifier::testTag) ?: Modifier)
                 .repeatingClickable(onClick = onIncrement),
         ) {
-            MiuixIcon(
+            AppIcon(
                 painter = painterResource(R.drawable.ic_add),
                 contentDescription = null,
             )

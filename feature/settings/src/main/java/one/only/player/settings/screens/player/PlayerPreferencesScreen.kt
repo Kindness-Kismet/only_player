@@ -10,12 +10,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -31,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import one.only.player.core.common.extensions.isPipFeatureSupported
 import one.only.player.core.common.extensions.round
 import one.only.player.core.model.ControllerAutoHidePreset
+import one.only.player.core.model.DesignSystem
 import one.only.player.core.model.PictureInPictureMode
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.ScreenOrientation
@@ -39,7 +42,7 @@ import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AppDialogDefaults
 import one.only.player.core.ui.components.AppDialogHost
-import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
+import one.only.player.core.ui.components.AppIconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.CancelButton
@@ -53,19 +56,21 @@ import one.only.player.core.ui.components.RadioTextButton
 import one.only.player.core.ui.components.ResetIconButton
 import one.only.player.core.ui.components.SettingsGroupGap
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.LocalDesignSystem
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppPreferenceCard
+import one.only.player.core.ui.designsystem.components.AppTextButton
+import one.only.player.core.ui.designsystem.components.AppTextField
+import one.only.player.core.ui.designsystem.components.appListSpacing
+import one.only.player.core.ui.designsystem.components.appPageHorizontalPadding
+import one.only.player.core.ui.designsystem.components.appPageTopPadding
+import one.only.player.core.ui.designsystem.components.rememberAppScrollBehavior
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.preview.DayNightPreview
 import one.only.player.core.ui.theme.OnlyPlayerTheme
 import one.only.player.settings.composables.OptionsDialog
 import one.only.player.settings.extensions.isEnabled
 import one.only.player.settings.extensions.name
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun PlayerPreferencesScreen(
@@ -92,7 +97,8 @@ private fun PlayerPreferencesContent(
 ) {
     val isPipFeatureSupported = LocalContext.current.isPipFeatureSupported
 
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
+    val horizontalPadding = appPageHorizontalPadding()
 
     AppScaffold(
         topBar = {
@@ -100,16 +106,15 @@ private fun PlayerPreferencesContent(
                 title = stringResource(id = R.string.player_name),
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    MiuixIconButton(
+                    AppIconButton(
                         onClick = onNavigateUp,
                         modifier = Modifier
                             .padding(start = 12.dp)
                             .testTag("button_player_back"),
                     ) {
-                        MiuixIcon(
+                        AppIcon(
                             imageVector = AppIcons.ArrowBack,
                             contentDescription = stringResource(id = R.string.navigate_up),
-                            tint = MiuixTheme.colorScheme.onBackground,
                         )
                     }
                 },
@@ -122,9 +127,9 @@ private fun PlayerPreferencesContent(
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(state = rememberScrollState())
                 .padding(innerPadding.withBottomFallback())
-                .padding(top = PageContentTopPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
+                .padding(top = appPageTopPadding(PageContentTopPadding))
+                .padding(horizontal = horizontalPadding),
+            verticalArrangement = Arrangement.spacedBy(appListSpacing(SettingsGroupGap)),
         ) {
             PreferenceGroup {
                 ClickablePreferenceItem(
@@ -144,6 +149,36 @@ private fun PlayerPreferencesContent(
                     isChecked = uiState.preferences.shouldDimVideoWhenControlsVisible,
                     onClick = { onEvent(PlayerPreferencesUiEvent.ToggleDimVideoWhenControlsVisible) },
                 )
+                if (LocalDesignSystem.current != DesignSystem.MIUIX) {
+                    PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_player_controls_background"),
+                        title = stringResource(id = R.string.controls_background_treatment),
+                        description = stringResource(id = R.string.controls_background_treatment_description),
+                        icon = AppIcons.Background,
+                        isChecked = uiState.preferences.shouldApplyControlsBackground,
+                        onClick = { onEvent(PlayerPreferencesUiEvent.ToggleControlsBackgroundTreatment) },
+                    )
+                }
+                if (LocalDesignSystem.current != DesignSystem.MIUIX) {
+                    PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_player_controls_button_container"),
+                        title = stringResource(id = R.string.controls_button_container),
+                        description = stringResource(id = R.string.controls_button_container_description),
+                        icon = AppIcons.SmartButton,
+                        isChecked = uiState.preferences.shouldShowControlsButtonContainer,
+                        onClick = { onEvent(PlayerPreferencesUiEvent.ToggleControlsButtonContainer) },
+                    )
+                }
+                if (LocalDesignSystem.current != DesignSystem.MIUIX) {
+                    PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_player_realtime_sample_backdrop"),
+                        title = stringResource(id = R.string.realtime_sample_backdrop),
+                        description = stringResource(id = R.string.realtime_sample_backdrop_description),
+                        icon = AppIcons.BlurOn,
+                        isChecked = uiState.preferences.shouldRealtimeSampleBackdrop,
+                        onClick = { onEvent(PlayerPreferencesUiEvent.ToggleRealtimeSampleBackdrop) },
+                    )
+                }
                 ClickablePreferenceItem(
                     modifier = Modifier.testTag("item_settings_player_customize_controls"),
                     title = stringResource(id = R.string.customize_player_controls),
@@ -375,10 +410,13 @@ private fun ControllerAutoHideDialog(
     var isCustomSelected by rememberSaveable {
         mutableStateOf(preferences.controllerAutoHidePreset == ControllerAutoHidePreset.CUSTOM)
     }
-    var value by rememberSaveable {
-        mutableStateOf(preferences.controllerAutoHideTimeout.coerceAtLeast(1).toString())
+    val valueState = rememberTextFieldState(preferences.controllerAutoHideTimeout.coerceAtLeast(1).toString())
+    val digitsOnly = remember {
+        InputTransformation {
+            if (asCharSequence().any { !it.isDigit() }) revertAllChanges()
+        }
     }
-    val seconds = value.toIntOrNull()?.coerceAtLeast(1)
+    val seconds = valueState.text.toString().toIntOrNull()?.coerceAtLeast(1)
     val confirm: () -> Unit = { seconds?.let(onCustomConfirm) }
 
     AppDialog(
@@ -386,7 +424,7 @@ private fun ControllerAutoHideDialog(
         title = stringResource(id = R.string.controller_timeout_select),
         content = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                AppPreferenceCard(modifier = Modifier.fillMaxWidth()) {
                     LazyColumn(
                         modifier = Modifier.heightIn(max = AppDialogDefaults.contentMaxHeight).selectableGroup(),
                     ) {
@@ -410,25 +448,25 @@ private fun ControllerAutoHideDialog(
                     }
                 }
                 if (isCustomSelected) {
-                    TextField(
-                        value = value,
-                        onValueChange = { input -> value = input.filter(Char::isDigit) },
+                    AppTextField(
+                        state = valueState,
+                        inputTransformation = digitsOnly,
                         modifier = Modifier.fillMaxWidth().testTag("input_settings_player_controller_timeout_custom"),
                         singleLine = true,
                         label = stringResource(R.string.enter_seconds),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { confirm() }),
+                        onKeyboardAction = { confirm() },
                     )
                 }
             }
         },
         confirmButton = {
             if (isCustomSelected) {
-                TextButton(
+                AppTextButton(
                     text = stringResource(R.string.done),
                     modifier = Modifier.testTag("btn_settings_player_controller_timeout_custom_confirm"),
-                    enabled = seconds != null,
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    isEnabled = seconds != null,
+                    isPrimary = true,
                     onClick = confirm,
                 )
             } else {

@@ -1,29 +1,31 @@
 package one.only.player.settings.navigation
 
-import androidx.navigation.NavController
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavOptions
-import androidx.navigation.navOptions
-import one.only.player.core.ui.navigation.miuixComposable
+import androidx.navigation3.runtime.NavKey
+import kotlinx.serialization.Serializable
+import one.only.player.core.ui.navigation.AppNavRegistry
+import one.only.player.core.ui.navigation.AppNavigator
 import one.only.player.settings.screens.player.PlayerControlsCustomizeScreen
 import one.only.player.settings.screens.player.PlayerPreferencesScreen
 
-const val playerPreferencesNavigationRoute = "player_preferences_route"
-const val playerControlsCustomizeNavigationRoute = "player_controls_customize_route"
+@Serializable
+data object PlayerPreferencesRoute : NavKey
 
-fun NavController.navigateToPlayerPreferences(navOptions: NavOptions? = navOptions { launchSingleTop = true }) {
-    this.navigate(playerPreferencesNavigationRoute, navOptions)
+@Serializable
+data object PlayerControlsCustomizeRoute : NavKey
+
+fun AppNavigator.navigateToPlayerPreferences() {
+    navigate(PlayerPreferencesRoute, launchSingleTop = true)
 }
 
-fun NavController.navigateToPlayerControlsCustomize(navOptions: NavOptions? = navOptions { launchSingleTop = true }) {
-    this.navigate(playerControlsCustomizeNavigationRoute, navOptions)
+fun AppNavigator.navigateToPlayerControlsCustomize() {
+    navigate(PlayerControlsCustomizeRoute, launchSingleTop = true)
 }
 
-fun NavGraphBuilder.playerPreferencesScreen(
+fun AppNavRegistry.playerPreferencesScreen(
     onNavigateUp: () -> Unit,
     onCustomizeControlsClick: () -> Unit,
 ) {
-    miuixComposable(route = playerPreferencesNavigationRoute) {
+    screen(PlayerPreferencesRoute::class) {
         PlayerPreferencesScreen(
             onNavigateUp = onNavigateUp,
             onCustomizeControlsClick = onCustomizeControlsClick,
@@ -31,8 +33,8 @@ fun NavGraphBuilder.playerPreferencesScreen(
     }
 }
 
-fun NavGraphBuilder.playerControlsCustomizeScreen(onNavigateUp: () -> Unit) {
-    miuixComposable(route = playerControlsCustomizeNavigationRoute) {
+fun AppNavRegistry.playerControlsCustomizeScreen(onNavigateUp: () -> Unit) {
+    screen(PlayerControlsCustomizeRoute::class) {
         PlayerControlsCustomizeScreen(onNavigateUp = onNavigateUp)
     }
 }

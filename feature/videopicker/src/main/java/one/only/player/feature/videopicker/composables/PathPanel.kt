@@ -53,14 +53,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import one.only.player.core.common.extensions.canonicalPathOrSelf
+import one.only.player.core.model.DesignSystem
 import one.only.player.core.model.MediaViewMode
 import one.only.player.core.model.StoragePath
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Surface
-import top.yukonga.miuix.kmp.basic.Text
+import one.only.player.core.ui.designsystem.LocalDesignSystem
+import one.only.player.core.ui.designsystem.components.AppHorizontalDivider
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppSurface
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurDefaults
@@ -68,7 +72,6 @@ import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Immutable
 internal data class MediaPickerPathEntry(
@@ -161,9 +164,11 @@ internal fun buildMediaPickerPathEntries(
 
 @Composable
 internal fun rememberPathPanelBackdrop(): LayerBackdrop? {
+    if (LocalDesignSystem.current != DesignSystem.MIUIX) return null
     if (!isRuntimeShaderSupported()) return null
 
-    return rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
+    val surfaceColor = rememberAppColors().surface
+    return rememberLayerBackdrop(backgroundColor = surfaceColor)
 }
 
 @Composable
@@ -209,7 +214,7 @@ internal fun MediaPickerPathPanel(
 
 @Composable
 private fun scrimBackgroundModifier(backdrop: Backdrop?): Modifier {
-    if (backdrop == null) return Modifier.background(MiuixTheme.colorScheme.windowDimming)
+    if (backdrop == null) return Modifier.background(rememberAppColors().windowDimming)
 
     return Modifier.textureBlur(
         backdrop = backdrop,
@@ -217,7 +222,7 @@ private fun scrimBackgroundModifier(backdrop: Backdrop?): Modifier {
         blurRadius = SCRIM_BLUR_RADIUS,
         colors = BlurDefaults.blurColors(
             blendColors = listOf(
-                BlendColorEntry(color = MiuixTheme.colorScheme.surface.copy(alpha = SCRIM_BLEND_ALPHA)),
+                BlendColorEntry(color = rememberAppColors().surface.copy(alpha = SCRIM_BLEND_ALPHA)),
             ),
         ),
     )
@@ -235,7 +240,7 @@ private fun PathPanelContent(
             .fillMaxWidth()
             .padding(bottom = PanelBottomMargin)
             .dropShadow(shape = PanelShape, shadow = PanelShadow)
-            .background(color = MiuixTheme.colorScheme.surface, shape = PanelShape)
+            .background(color = rememberAppColors().surface, shape = PanelShape)
             .padding(vertical = PanelPadding)
             .testTag("panel_path"),
     ) {
@@ -244,9 +249,9 @@ private fun PathPanelContent(
             shouldShowAllLevels = shouldShowAllLevels,
             onCollapseClick = { shouldShowAllLevels = false },
         )
-        HorizontalDivider(
+        AppHorizontalDivider(
             modifier = Modifier.padding(horizontal = PanelPadding, vertical = PanelPadding),
-            color = MiuixTheme.colorScheme.dividerLine,
+            color = rememberAppColors().dividerLine,
         )
         PathLevelList(
             entries = entries,
@@ -268,16 +273,16 @@ private fun PathPanelHeader(
         verticalAlignment = Alignment.Top,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(
+            AppText(
                 text = stringResource(R.string.current_location),
-                style = MiuixTheme.textStyles.subtitle,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                role = AppTextRole.SUBTITLE,
+                color = rememberAppColors().onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(2.dp))
-            Text(
+            AppText(
                 text = fullPath,
-                style = MiuixTheme.textStyles.footnote2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                role = AppTextRole.FOOTNOTE2,
+                color = rememberAppColors().onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("text_path_panel_full_path"),
@@ -285,16 +290,16 @@ private fun PathPanelHeader(
         }
         if (shouldShowAllLevels) {
             Spacer(modifier = Modifier.width(IconSpacing))
-            Surface(
+            AppSurface(
                 onClick = onCollapseClick,
                 shape = RoundedCornerShape(50),
-                color = MiuixTheme.colorScheme.secondaryContainer,
+                color = rememberAppColors().secondaryContainer,
                 modifier = Modifier.testTag("btn_path_level_collapse"),
             ) {
-                Text(
+                AppText(
                     text = stringResource(R.string.collapse),
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurface,
+                    role = AppTextRole.BODY2,
+                    color = rememberAppColors().onSurface,
                     maxLines = 1,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
                 )
@@ -328,7 +333,7 @@ private fun IndentedLevelList(
     onPathSelected: (String?) -> Unit,
 ) {
     val nodes = remember(entries) { entries.toLevelNodes() }
-    val connectorColor = MiuixTheme.colorScheme.outline
+    val connectorColor = rememberAppColors().outline
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -377,15 +382,15 @@ private fun FlatLevelList(
                 rowHeight = FlatRowHeight,
                 onClick = { onPathSelected(entry.path) },
                 leadingContent = {
-                    Text(
+                    AppText(
                         text = if (entry.depth == 0) "" else entry.depth.toString(),
                         modifier = Modifier.width(LevelIndexWidth),
                         color = if (isCurrent) {
-                            MiuixTheme.colorScheme.primary
+                            rememberAppColors().primary
                         } else {
-                            MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            rememberAppColors().onSurfaceVariant
                         },
-                        style = MiuixTheme.textStyles.footnote1,
+                        role = AppTextRole.FOOTNOTE1,
                         textAlign = TextAlign.End,
                         maxLines = 1,
                     )
@@ -405,8 +410,8 @@ private fun PathLevelRow(
     modifier: Modifier = Modifier,
     leadingContent: @Composable () -> Unit = {},
 ) {
-    val accentColor = MiuixTheme.colorScheme.primary
-    Surface(
+    val accentColor = rememberAppColors().primary
+    AppSurface(
         onClick = onClick,
         shape = RowShape,
         color = if (isCurrent) accentColor.copy(alpha = CURRENT_ROW_ALPHA) else Color.Transparent,
@@ -422,24 +427,24 @@ private fun PathLevelRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             leadingContent()
-            Icon(
+            AppIcon(
                 imageVector = if (entry.path == null) AppIcons.HomeLine else AppIcons.Folder,
                 contentDescription = null,
-                tint = if (isCurrent) accentColor else MiuixTheme.colorScheme.onSurfaceVariantActions,
+                tint = if (isCurrent) accentColor else rememberAppColors().onSurfaceVariantActions,
                 modifier = Modifier.size(IconSize),
             )
             Spacer(modifier = Modifier.width(IconSpacing))
-            Text(
+            AppText(
                 text = entry.label,
                 modifier = Modifier.weight(1f),
-                color = if (isCurrent) accentColor else MiuixTheme.colorScheme.onSurface,
-                style = MiuixTheme.textStyles.body1,
+                color = if (isCurrent) accentColor else rememberAppColors().onSurface,
+                role = AppTextRole.BODY1,
                 fontWeight = if (isCurrent) FontWeight.Medium else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (isCurrent) {
-                Icon(
+                AppIcon(
                     imageVector = AppIcons.Check,
                     contentDescription = null,
                     tint = accentColor,
@@ -456,7 +461,7 @@ private fun CollapsedLevelsRow(
     indentLevel: Int,
     onClick: () -> Unit,
 ) {
-    Surface(
+    AppSurface(
         onClick = onClick,
         shape = RowShape,
         color = Color.Transparent,
@@ -472,19 +477,19 @@ private fun CollapsedLevelsRow(
                 .padding(horizontal = RowPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
+            AppIcon(
                 imageVector = AppIcons.MoreVert,
                 contentDescription = null,
-                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                tint = rememberAppColors().onSurfaceVariantActions,
                 modifier = Modifier
                     .size(IconSize)
                     .rotate(90f),
             )
             Spacer(modifier = Modifier.width(IconSpacing))
-            Text(
+            AppText(
                 text = stringResource(R.string.path_panel_more_levels, hiddenCount),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                style = MiuixTheme.textStyles.body2,
+                color = rememberAppColors().onSurfaceVariant,
+                role = AppTextRole.BODY2,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

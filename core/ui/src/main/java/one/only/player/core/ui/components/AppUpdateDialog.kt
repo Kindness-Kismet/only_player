@@ -14,9 +14,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import one.only.player.core.model.AppUpdateInfo
 import one.only.player.core.ui.R
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextButton
 
 @Composable
 fun AppUpdateDialog(
@@ -36,7 +35,7 @@ fun AppUpdateDialog(
         onDismissRequest = onDismissRequest,
         content = {
             if (releaseNotes.isNotBlank()) {
-                Text(
+                AppText(
                     text = releaseNotes,
                     modifier = Modifier
                         .heightIn(max = AppDialogDefaults.contentMaxHeight)
@@ -46,10 +45,10 @@ fun AppUpdateDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            AppTextButton(
                 modifier = Modifier.testTag("btn_update_confirm"),
                 text = stringResource(R.string.update_dialog_confirm),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
+                isPrimary = true,
                 onClick = {
                     try {
                         uriHandler.openUri(info.releaseUrl)
@@ -61,7 +60,7 @@ fun AppUpdateDialog(
             )
         },
         dismissButton = {
-            TextButton(
+            AppTextButton(
                 modifier = Modifier.testTag("btn_update_not_now"),
                 text = stringResource(R.string.not_now),
                 onClick = onDismissRequest,

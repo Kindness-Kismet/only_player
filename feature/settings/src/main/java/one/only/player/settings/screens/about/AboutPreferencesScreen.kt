@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,10 +55,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
+import com.itos.coui.layout.Group
+import one.only.player.core.model.DesignSystem
 import one.only.player.core.model.TopBarStyle
 import one.only.player.core.model.UpdateChannel
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialogHost
+import one.only.player.core.ui.components.AppIconButton
+import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.ClickablePreferenceItem
 import one.only.player.core.ui.components.LocalTopBarBlur
 import one.only.player.core.ui.components.LocalTopBarStyle
@@ -67,16 +71,22 @@ import one.only.player.core.ui.components.PreferenceItem
 import one.only.player.core.ui.components.PreferenceSwitch
 import one.only.player.core.ui.components.RadioTextButton
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.LocalDesignSystem
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppPreferenceRow
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.settings.composables.OptionsDialog
 import one.only.player.settings.extensions.name
 import one.only.player.settings.screens.about.effect.FlowLightBackground
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurBlendMode
 import top.yukonga.miuix.kmp.blur.BlurColors
@@ -99,10 +109,13 @@ fun AboutPreferencesScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val currentVersionName = remember { context.versionName() }
-    val isDarkTheme = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-    val backdrop = if (isRuntimeShaderSupported()) rememberLayerBackdrop() else null
+    val isDarkTheme = rememberAppColors().surface.luminance() < 0.5f
+    val backdrop = if (LocalDesignSystem.current != DesignSystem.MIUIX || !isRuntimeShaderSupported()) {
+        null
+    } else {
+        rememberLayerBackdrop()
+    }
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val contentPadding = WindowInsets.safeDrawing.asPaddingValues().withBottomFallback()
 
     FlowLightBackground(
         modifier = Modifier.fillMaxSize(),
@@ -110,63 +123,79 @@ fun AboutPreferencesScreen(
         isDarkTheme = isDarkTheme,
         backgroundModifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(contentPadding)
-                .padding(top = AboutLayoutDefaults.ContentTopPadding)
-                .padding(horizontal = AboutLayoutDefaults.ContentHorizontalPadding),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            AboutHero(
-                onLibrariesClick = onLibrariesClick,
-                versionName = currentVersionName,
-                isDarkTheme = isDarkTheme,
-                backdrop = backdrop,
-            )
-            Spacer(Modifier.height(AboutLayoutDefaults.InformationSectionSpacing))
-            AboutPanel(
-                backdrop = backdrop,
-                isDarkTheme = isDarkTheme,
-                modifier = Modifier.testTag("about_device_panel"),
-            ) {
-                PreferenceItem(
-                    title = stringResource(R.string.architecture),
-                    description = rememberPrimaryArchitecture(),
-                    icon = AppIcons.Decoder,
-                    isEnabled = true,
-                )
-                PreferenceItem(
-                    title = stringResource(R.string.android_version),
-                    description = rememberAndroidVersion(),
-                    icon = AppIcons.Update,
-                    isEnabled = true,
-                )
-                ClickablePreferenceItem(
-                    modifier = Modifier.testTag("item_settings_about_logs"),
-                    title = stringResource(R.string.app_logs),
-                    icon = AppIcons.BugReport,
-                    onClick = onLogsClick,
-                )
+        // 自定义顶栏行不使用脚手架模糊，关闭其默认 backdrop
+        CompositionLocalProvider(LocalTopBarBlur provides false) {
+            AppScaffold(
+                topBar = {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                            .padding(AboutLayoutDefaults.BackButtonInset),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AboutBackButton(
+                            onClick = onNavigateUp,
+                            backdrop = backdrop,
+                            modifier = Modifier.testTag("button_about_back"),
+                        )
+                    }
+                },
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            ) { innerPadding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(innerPadding.withBottomFallback())
+                        .padding(
+                            top = (AboutLayoutDefaults.ContentTopPadding - innerPadding.calculateTopPadding()).coerceAtLeast(0.dp),
+                        )
+                        .padding(horizontal = AboutLayoutDefaults.ContentHorizontalPadding),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    AboutHero(
+                        onLibrariesClick = onLibrariesClick,
+                        versionName = currentVersionName,
+                        isDarkTheme = isDarkTheme,
+                        backdrop = backdrop,
+                    )
+                    Spacer(Modifier.height(AboutLayoutDefaults.InformationSectionSpacing))
+                    AboutPanel(
+                        backdrop = backdrop,
+                        isDarkTheme = isDarkTheme,
+                        modifier = Modifier.testTag("about_device_panel"),
+                    ) {
+                        PreferenceItem(
+                            title = stringResource(R.string.architecture),
+                            description = rememberPrimaryArchitecture(),
+                            icon = AppIcons.Decoder,
+                            isEnabled = true,
+                        )
+                        PreferenceItem(
+                            title = stringResource(R.string.android_version),
+                            description = rememberAndroidVersion(),
+                            icon = AppIcons.Update,
+                            isEnabled = true,
+                        )
+                        ClickablePreferenceItem(
+                            modifier = Modifier.testTag("item_settings_about_logs"),
+                            title = stringResource(R.string.app_logs),
+                            icon = AppIcons.BugReport,
+                            onClick = onLogsClick,
+                        )
+                    }
+                    Spacer(Modifier.height(AboutLayoutDefaults.CardSpacing))
+                    UpdateSection(
+                        uiState = uiState,
+                        onEvent = viewModel::onEvent,
+                        backdrop = backdrop,
+                        isDarkTheme = isDarkTheme,
+                    )
+                }
             }
-            Spacer(Modifier.height(AboutLayoutDefaults.CardSpacing))
-            UpdateSection(
-                uiState = uiState,
-                onEvent = viewModel::onEvent,
-                backdrop = backdrop,
-                isDarkTheme = isDarkTheme,
-            )
         }
-        AboutBackButton(
-            onClick = onNavigateUp,
-            backdrop = backdrop,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                .padding(AboutLayoutDefaults.BackButtonInset)
-                .testTag("button_about_back"),
-        )
     }
 }
 
@@ -177,12 +206,15 @@ private fun AboutBackButton(
     modifier: Modifier = Modifier,
 ) {
     val icon: @Composable () -> Unit = {
-        MiuixIcon(
+        AppIcon(
             imageVector = AppIcons.ArrowBack,
             contentDescription = stringResource(R.string.navigate_up),
             modifier = Modifier.size(24.dp),
-            tint = MiuixTheme.colorScheme.onBackground,
         )
+    }
+    if (LocalDesignSystem.current != DesignSystem.MIUIX) {
+        AppIconButton(onClick = onClick, modifier = modifier, content = icon)
+        return
     }
     if (LocalTopBarStyle.current == TopBarStyle.HYPER_OS_4) {
         GlassIconButton(
@@ -208,6 +240,15 @@ private fun AboutPanel(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // COUI 分支不构造任何 Miuix 模糊或色板对象
+    if (LocalDesignSystem.current == DesignSystem.COUI) {
+        Group(modifier = modifier, content = content)
+        return
+    }
+    if (LocalDesignSystem.current == DesignSystem.MATERIAL3) {
+        PreferenceGroup(modifier = modifier, content = content)
+        return
+    }
     val blendColors = if (isDarkTheme) AboutPanelDark else AboutPanelLight
     val panelModifier = if (backdrop != null) {
         Modifier.textureBlur(
@@ -219,8 +260,10 @@ private fun AboutPanel(
     } else {
         Modifier
     }
-    PreferenceGroup(
-        modifier = modifier.then(panelModifier),
+    Card(
+        modifier = modifier
+            .then(panelModifier)
+            .fillMaxWidth(),
         colors = CardDefaults.defaultColors(
             if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surfaceContainer,
             Color.Transparent,
@@ -261,24 +304,38 @@ private fun UpdateSection(
             icon = AppIcons.Update,
             onClick = { onEvent(AppUpdateUiEvent.CheckForUpdates) },
         )
-        BasicComponent(
-            modifier = Modifier.squircleClip(16.dp).testTag("item_settings_about_update_channel"),
-            title = stringResource(R.string.update_channel),
-            summary = uiState.updateChannel.name(),
-            startAction = {
-                MiuixIcon(
-                    imageVector = AppIcons.Transfer,
-                    contentDescription = null,
-                    modifier = Modifier.padding(end = 12.dp).size(24.dp),
-                    tint = MiuixTheme.colorScheme.onSurface,
-                )
-            },
-            endActions = {
-                DropdownArrowEndAction(actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions)
-            },
-            holdDownState = isUpdateChannelDialogOpen,
-            onClick = { isUpdateChannelDialogOpen = true },
-        )
+        if (LocalDesignSystem.current != DesignSystem.MIUIX) {
+            AppPreferenceRow(
+                modifier = Modifier.testTag("item_settings_about_update_channel"),
+                title = stringResource(R.string.update_channel),
+                summary = uiState.updateChannel.name(),
+                icon = AppIcons.Transfer,
+                onClick = {
+                    isUpdateChannelDialogOpen = true
+                },
+            )
+        } else {
+            BasicComponent(
+                modifier = Modifier.squircleClip(16.dp).testTag("item_settings_about_update_channel"),
+                title = stringResource(R.string.update_channel),
+                summary = uiState.updateChannel.name(),
+                startAction = {
+                    MiuixIcon(
+                        imageVector = AppIcons.Transfer,
+                        contentDescription = null,
+                        modifier = Modifier.padding(end = 12.dp).size(24.dp),
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
+                },
+                endActions = {
+                    DropdownArrowEndAction(actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                },
+                holdDownState = isUpdateChannelDialogOpen,
+                onClick = {
+                    isUpdateChannelDialogOpen = true
+                },
+            )
+        }
         PreferenceSwitch(
             modifier = Modifier.testTag("switch_settings_about_check_updates_on_startup"),
             title = stringResource(R.string.check_updates_on_startup),
@@ -375,7 +432,7 @@ private fun AboutHero(
 private fun AboutSupport(
     onClick: () -> Unit,
 ) {
-    val colors = MiuixTheme.colorScheme
+    val colors = rememberAppColors()
     val isDarkTheme = colors.surface.luminance() < 0.5f
     val shape = RoundedCornerShape(20.dp)
 
@@ -397,13 +454,13 @@ private fun AboutSupport(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MiuixIcon(
+            AppIcon(
                 imageVector = AppIcons.Support,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
                 tint = colors.primary,
             )
-            MiuixText(
+            AppText(
                 modifier = Modifier.weight(1f, fill = false),
                 text = stringResource(R.string.support_on_afdian),
                 color = colors.primary,
@@ -412,19 +469,20 @@ private fun AboutSupport(
                 lineHeight = 20.sp,
                 textAlign = TextAlign.Center,
             )
-            MiuixIcon(
+            AppIcon(
                 imageVector = AppIcons.OpenInNew,
                 contentDescription = null,
                 modifier = Modifier.size(14.dp),
                 tint = colors.primary.copy(alpha = 0.75f),
             )
         }
-        MiuixText(
+        AppText(
             modifier = Modifier
                 .padding(top = AboutLayoutDefaults.DonationDescriptionSpacing)
                 .testTag("about_support_description"),
             text = stringResource(R.string.support_on_afdian_description),
-            color = colors.onSurfaceVariantSummary,
+            role = AppTextRole.FOOTNOTE2,
+            color = colors.onSurfaceVariant,
             fontSize = 11.sp,
             lineHeight = 16.sp,
             textAlign = TextAlign.Center,
@@ -439,15 +497,14 @@ private fun AboutIconButton(
     testTag: String,
     onClick: () -> Unit,
 ) {
-    MiuixIconButton(
+    AppIconButton(
         modifier = Modifier.size(AboutLayoutDefaults.QuickActionSize).testTag(testTag),
         onClick = onClick,
     ) {
-        MiuixIcon(
+        AppIcon(
             painter = icon,
             modifier = Modifier.size(AboutLayoutDefaults.QuickActionIconSize),
             contentDescription = contentDescription,
-            tint = MiuixTheme.colorScheme.onBackground,
         )
     }
 }
@@ -459,15 +516,14 @@ private fun AboutIconButton(
     testTag: String,
     onClick: () -> Unit,
 ) {
-    MiuixIconButton(
+    AppIconButton(
         modifier = Modifier.size(AboutLayoutDefaults.QuickActionSize).testTag(testTag),
         onClick = onClick,
     ) {
-        MiuixIcon(
+        AppIcon(
             imageVector = icon,
             modifier = Modifier.size(AboutLayoutDefaults.QuickActionIconSize),
             contentDescription = contentDescription,
-            tint = MiuixTheme.colorScheme.onBackground,
         )
     }
 }

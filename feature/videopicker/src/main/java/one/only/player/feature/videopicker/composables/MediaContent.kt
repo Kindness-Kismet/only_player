@@ -47,10 +47,11 @@ import kotlin.math.cos
 import kotlin.math.sin
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Surface
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppSurface
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 
 private val OrbitContainerSize = 144.dp
 private val OrbitOuterRadius = 64.dp
@@ -72,6 +73,7 @@ fun MediaMessageState(
     message: String? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
+    val colors = rememberAppColors()
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -89,18 +91,19 @@ fun MediaMessageState(
     ) {
         ConcentricOrbitEmblem(icon = icon)
         Spacer(modifier = Modifier.size(14.dp))
-        Text(
+        AppText(
             text = title,
-            style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Medium),
-            color = MiuixTheme.colorScheme.onSurface,
+            role = AppTextRole.TITLE3,
+            fontWeight = FontWeight.Medium,
+            color = colors.onSurface,
             textAlign = TextAlign.Center,
         )
         if (!message.isNullOrBlank()) {
             Spacer(modifier = Modifier.size(8.dp))
-            Text(
+            AppText(
                 text = message,
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                role = AppTextRole.BODY2,
+                color = colors.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(max = 264.dp),
             )
@@ -120,11 +123,12 @@ fun MediaMessageActionButton(
     icon: ImageVector? = null,
     testTag: String? = null,
 ) {
+    val colors = rememberAppColors()
     val buttonModifier = if (testTag != null) modifier.testTag(testTag) else modifier
-    Surface(
+    AppSurface(
         onClick = onClick,
         shape = CircleShape,
-        color = MiuixTheme.colorScheme.primary,
+        color = colors.primary,
         modifier = buttonModifier,
     ) {
         Row(
@@ -133,17 +137,18 @@ fun MediaMessageActionButton(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
-                Icon(
+                AppIcon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = MiuixTheme.colorScheme.onPrimary,
+                    tint = colors.onPrimary,
                     modifier = Modifier.size(16.dp),
                 )
             }
-            Text(
+            AppText(
                 text = text,
-                style = MiuixTheme.textStyles.button.copy(fontWeight = FontWeight.Medium),
-                color = MiuixTheme.colorScheme.onPrimary,
+                role = AppTextRole.BUTTON,
+                fontWeight = FontWeight.Medium,
+                color = colors.onPrimary,
             )
         }
     }
@@ -154,6 +159,7 @@ private fun ConcentricOrbitEmblem(
     icon: ImageVector,
     modifier: Modifier = Modifier,
 ) {
+    val colors = rememberAppColors()
     val transition = rememberInfiniteTransition(label = "empty_orbit")
     val orbitRotation by transition.animateFloat(
         initialValue = 0f,
@@ -183,13 +189,13 @@ private fun ConcentricOrbitEmblem(
         label = "orbit_float",
     )
 
-    val primaryColor = MiuixTheme.colorScheme.primary
-    val outerRingColor = MiuixTheme.colorScheme.outline.copy(alpha = 0.28f)
+    val primaryColor = colors.primary
+    val outerRingColor = colors.outline.copy(alpha = 0.28f)
     val primaryDotColor = primaryColor.copy(alpha = 0.68f)
-    val secondaryDotColor = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.42f)
+    val secondaryDotColor = colors.onSurfaceVariant.copy(alpha = 0.42f)
     val middleFillColor = primaryColor.copy(alpha = 0.08f)
     val middleBorderColor = primaryColor.copy(alpha = 0.22f)
-    val coreBorderColor = MiuixTheme.colorScheme.outline.copy(alpha = 0.14f)
+    val coreBorderColor = colors.outline.copy(alpha = 0.14f)
 
     Box(
         modifier = modifier.size(OrbitContainerSize),
@@ -251,11 +257,11 @@ private fun ConcentricOrbitEmblem(
                     spotColor = primaryColor.copy(alpha = 0.16f),
                 )
                 .clip(CircleShape)
-                .background(MiuixTheme.colorScheme.surfaceContainer)
+                .background(colors.surfaceContainer)
                 .border(BorderStroke(1.dp, coreBorderColor), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
+            AppIcon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = primaryColor,

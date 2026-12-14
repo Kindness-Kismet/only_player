@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,13 +46,14 @@ import coil3.request.crossfade
 import kotlin.time.Duration.Companion.milliseconds
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppLinearProgressIndicator
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
 import one.only.player.feature.player.extensions.formatted
 import one.only.player.feature.player.model.VideoChapter
 import one.only.player.feature.player.model.currentChapterIndex
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun BoxScope.ChaptersView(
@@ -178,27 +178,27 @@ private fun ChapterItem(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             if (chapter.title != null) {
-                MiuixText(
+                AppText(
                     text = chapterNumber,
-                    style = MiuixTheme.textStyles.footnote2,
+                    role = AppTextRole.FOOTNOTE2,
                     color = secondaryColor,
                 )
             }
-            MiuixText(
+            AppText(
                 text = chapter.title ?: chapterNumber,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                style = MiuixTheme.textStyles.body1,
+                role = AppTextRole.BODY1,
                 fontWeight = if (isCurrentChapter) FontWeight.SemiBold else FontWeight.Medium,
                 color = contentColor,
             )
-            MiuixText(
+            AppText(
                 text = stringResource(
                     R.string.chapter_time_range,
                     chapter.startTimeMs.milliseconds.formatted(),
                     chapter.endTimeMs.milliseconds.formatted(),
                 ),
-                style = MiuixTheme.textStyles.footnote1,
+                role = AppTextRole.FOOTNOTE1,
                 color = secondaryColor,
             )
         }
@@ -210,7 +210,7 @@ private fun ChapterItem(
                     .background(tokens.itemSelectedContentColor.copy(alpha = 0.22f)),
                 contentAlignment = Alignment.Center,
             ) {
-                MiuixIcon(
+                AppIcon(
                     imageVector = AppIcons.Play,
                     contentDescription = stringResource(R.string.current_chapter),
                     tint = tokens.itemSelectedContentColor,
@@ -258,7 +258,7 @@ private fun ChapterThumbnail(
             .background(tokens.contentColor.copy(alpha = 0.1f)),
         contentAlignment = Alignment.Center,
     ) {
-        MiuixIcon(
+        AppIcon(
             imageVector = AppIcons.Video,
             contentDescription = null,
             tint = tokens.secondaryContentColor.copy(alpha = 0.35f),
@@ -271,9 +271,9 @@ private fun ChapterThumbnail(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        MiuixText(
+        AppText(
             text = chapter.startTimeMs.milliseconds.formatted(),
-            style = MiuixTheme.textStyles.footnote2,
+            role = AppTextRole.FOOTNOTE2,
             color = Color.White,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -285,16 +285,14 @@ private fun ChapterThumbnail(
             val progress = ((positionMs - chapter.startTimeMs).toFloat() / (chapter.endTimeMs - chapter.startTimeMs))
                 .coerceIn(0f, 1f)
             // 选中卡片已填充强调色，进度条改用白色配暗轨道，保证在任意画面上可见。
-            LinearProgressIndicator(
-                progress = { progress },
+            AppLinearProgressIndicator(
+                progress = progress,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .height(3.dp),
                 color = tokens.itemSelectedContentColor,
                 trackColor = Color.Black.copy(alpha = 0.4f),
-                gapSize = 0.dp,
-                drawStopIndicator = {},
             )
         }
     }
@@ -313,14 +311,14 @@ private fun EmptyChaptersView(modifier: Modifier = Modifier) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            MiuixIcon(
+            AppIcon(
                 imageVector = AppIcons.PlaylistPlay,
                 contentDescription = null,
                 tint = tokens.secondaryContentColor,
             )
-            MiuixText(
+            AppText(
                 text = stringResource(R.string.no_chapters),
-                style = MiuixTheme.textStyles.body2,
+                role = AppTextRole.BODY2,
                 color = tokens.secondaryContentColor,
             )
         }

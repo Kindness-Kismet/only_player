@@ -1,44 +1,40 @@
 package one.only.player.feature.videopicker.navigation
 
 import android.net.Uri
-import androidx.navigation.NavController
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavOptions
-import androidx.navigation.navOptions
+import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
-import one.only.player.core.ui.navigation.miuixComposable
+import one.only.player.core.ui.navigation.AppNavRegistry
+import one.only.player.core.ui.navigation.AppNavigator
+import one.only.player.core.ui.navigation.ProvideNavEntryArguments
 import one.only.player.feature.videopicker.screens.cloud.CloudBrowseRoute as CloudBrowseScreenRoute
 import one.only.player.feature.videopicker.screens.cloud.CloudHomeRoute as CloudHomeScreenRoute
 
 @Serializable
-data object CloudHomeRoute
+data object CloudHomeRoute : NavKey
 
 @Serializable
 data class CloudBrowseRoute(
     val serverId: Long,
     val initialPath: String = "/",
-)
+) : NavKey
 
-fun NavController.navigateToCloudHome(
-    navOptions: NavOptions? = navOptions { launchSingleTop = true },
-) {
-    this.navigate(CloudHomeRoute, navOptions)
+fun AppNavigator.navigateToCloudHome() {
+    navigate(CloudHomeRoute, launchSingleTop = true)
 }
 
-fun NavController.navigateToCloudBrowse(
+fun AppNavigator.navigateToCloudBrowse(
     serverId: Long,
     initialPath: String = "/",
-    navOptions: NavOptions? = null,
 ) {
     val encodedInitialPath = Uri.encode(initialPath)
-    this.navigate(CloudBrowseRoute(serverId = serverId, initialPath = encodedInitialPath), navOptions)
+    navigate(CloudBrowseRoute(serverId = serverId, initialPath = encodedInitialPath))
 }
 
-fun NavGraphBuilder.cloudHomeScreen(
+fun AppNavRegistry.cloudHomeScreen(
     onNavigateUp: () -> Unit,
     onServerClick: (Long) -> Unit,
 ) {
-    miuixComposable<CloudHomeRoute> {
+    screen(CloudHomeRoute::class) {
         CloudHomeScreenRoute(
             onNavigateUp = onNavigateUp,
             onServerClick = onServerClick,
@@ -46,16 +42,21 @@ fun NavGraphBuilder.cloudHomeScreen(
     }
 }
 
-fun NavGraphBuilder.cloudBrowseScreen(
+fun AppNavRegistry.cloudBrowseScreen(
     onNavigateUp: () -> Unit,
     onDirectoryClick: (serverId: Long, path: String) -> Unit,
     onPlayVideo: (uri: Uri, headers: Map<String, String>, initialSubtitleDirectoryUri: Uri?, playlist: List<Uri>, playlistRemotePaths: List<String>) -> Unit,
 ) {
-    miuixComposable<CloudBrowseRoute> {
-        CloudBrowseScreenRoute(
-            onNavigateUp = onNavigateUp,
-            onDirectoryClick = onDirectoryClick,
-            onPlayVideo = onPlayVideo,
-        )
+    screen(CloudBrowseRoute::class) { key ->
+        ProvideNavEntryArguments(
+            "serverId" to key.serverId,
+            "initialPath" to key.initialPath,
+        ) {
+            CloudBrowseScreenRoute(
+                onNavigateUp = onNavigateUp,
+                onDirectoryClick = onDirectoryClick,
+                onPlayVideo = onPlayVideo,
+            )
+        }
     }
 }

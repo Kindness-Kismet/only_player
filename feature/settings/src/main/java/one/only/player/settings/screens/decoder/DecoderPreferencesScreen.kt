@@ -25,7 +25,7 @@ import one.only.player.core.model.DecoderPriority
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialogHost
-import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
+import one.only.player.core.ui.components.AppIconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.ClickablePreferenceItem
@@ -46,13 +46,15 @@ import one.only.player.core.ui.components.VIDEO_SHARPENING_INT_RANGE
 import one.only.player.core.ui.components.VideoFilterPresetPickerDialog
 import one.only.player.core.ui.components.sliderStepCount
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.appListSpacing
+import one.only.player.core.ui.designsystem.components.appPageHorizontalPadding
+import one.only.player.core.ui.designsystem.components.appPageTopPadding
+import one.only.player.core.ui.designsystem.components.rememberAppScrollBehavior
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.theme.OnlyPlayerTheme
 import one.only.player.settings.composables.OptionsDialog
 import one.only.player.settings.extensions.name
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun DecoderPreferencesScreen(
@@ -76,7 +78,7 @@ private fun DecoderPreferencesContent(
 ) {
     val preferences = uiState.preferences
 
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
 
     AppScaffold(
         topBar = {
@@ -84,16 +86,15 @@ private fun DecoderPreferencesContent(
                 title = stringResource(id = R.string.video_processing),
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    MiuixIconButton(
+                    AppIconButton(
                         onClick = onNavigateUp,
                         modifier = Modifier
                             .padding(start = 12.dp)
                             .testTag("button_decoder_back"),
                     ) {
-                        MiuixIcon(
+                        AppIcon(
                             imageVector = AppIcons.ArrowBack,
                             contentDescription = stringResource(id = R.string.navigate_up),
-                            tint = MiuixTheme.colorScheme.onBackground,
                         )
                     }
                 },
@@ -106,9 +107,9 @@ private fun DecoderPreferencesContent(
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(state = rememberScrollState())
                 .padding(innerPadding.withBottomFallback())
-                .padding(top = PageContentTopPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
+                .padding(top = appPageTopPadding(PageContentTopPadding))
+                .padding(horizontal = appPageHorizontalPadding()),
+            verticalArrangement = Arrangement.spacedBy(appListSpacing(SettingsGroupGap)),
         ) {
             PreferenceGroup {
                 ClickablePreferenceItem(

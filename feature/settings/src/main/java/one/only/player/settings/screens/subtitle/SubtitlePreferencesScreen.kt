@@ -43,8 +43,10 @@ import one.only.player.core.ui.components.SubtitleSettingsPage
 import one.only.player.core.ui.components.SubtitleStyleSettings
 import one.only.player.core.ui.components.title
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.appListSpacing
+import one.only.player.core.ui.designsystem.components.appPageHorizontalPadding
 import one.only.player.core.ui.extensions.withBottomFallback
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 
 @Composable
 fun SubtitlePreferencesScreen(
@@ -86,7 +88,7 @@ fun SubtitlePreferencesScreen(
                 title = page.title(),
                 navigationIcon = {
                     AppIconButton(onClick = ::back, modifier = Modifier.padding(start = 12.dp).testTag("button_subtitle_back")) {
-                        MiuixIcon(AppIcons.ArrowBack, contentDescription = stringResource(R.string.navigate_up))
+                        AppIcon(AppIcons.ArrowBack, contentDescription = stringResource(R.string.navigate_up))
                     }
                 },
             )
@@ -98,8 +100,8 @@ fun SubtitlePreferencesScreen(
                     .fillMaxSize()
                     .padding(padding.withBottomFallback())
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
+                    .padding(horizontal = appPageHorizontalPadding(), vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(appListSpacing(SettingsGroupGap)),
             ) {
                 when (page) {
                     SubtitleSettingsPage.ROOT -> PreferenceGroup {

@@ -22,14 +22,14 @@ import androidx.compose.ui.unit.dp
 import kotlin.time.Duration.Companion.milliseconds
 import one.only.player.core.model.PlaybackMark
 import one.only.player.core.ui.R
+import one.only.player.core.ui.components.AppIconButton
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
 import one.only.player.feature.player.extensions.formatted
 import one.only.player.feature.player.ui.panel.PanelActionButton
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun PlaybackMarksContent(
@@ -58,9 +58,9 @@ fun PlaybackMarksContent(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopCenter,
             ) {
-                MiuixText(
+                AppText(
                     text = stringResource(R.string.no_playback_marks),
-                    style = MiuixTheme.textStyles.body2,
+                    role = AppTextRole.BODY2,
                     color = tokens.secondaryContentColor,
                     modifier = Modifier.padding(top = 48.dp),
                 )
@@ -103,27 +103,27 @@ private fun PlaybackMarkItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        MiuixIcon(
+        AppIcon(
             imageVector = AppIcons.History,
             contentDescription = null,
             tint = tokens.itemContentColor,
         )
         Column(modifier = Modifier.weight(1f)) {
-            MiuixText(
+            AppText(
                 text = mark.positionMs.milliseconds.formatted(),
-                style = MiuixTheme.textStyles.body1,
+                role = AppTextRole.BODY1,
                 color = tokens.itemContentColor,
             )
             if (mark.durationMs > 0L) {
-                MiuixText(
+                AppText(
                     text = mark.durationMs.milliseconds.formatted(),
-                    style = MiuixTheme.textStyles.footnote1,
+                    role = AppTextRole.FOOTNOTE1,
                     color = tokens.secondaryContentColor,
                 )
             }
         }
-        MiuixIconButton(onClick = onDeleteClick) {
-            MiuixIcon(
+        AppIconButton(onClick = onDeleteClick) {
+            AppIcon(
                 imageVector = AppIcons.Delete,
                 contentDescription = stringResource(R.string.delete_mark),
                 tint = tokens.secondaryContentColor,

@@ -1,22 +1,20 @@
 package one.only.player.settings.navigation
 
-import androidx.navigation.NavController
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavOptions
-import androidx.navigation.navOptions
-import one.only.player.core.ui.navigation.miuixComposable
+import androidx.navigation3.runtime.NavKey
+import kotlinx.serialization.Serializable
+import one.only.player.core.ui.navigation.AppNavRegistry
+import one.only.player.core.ui.navigation.AppNavigator
 import one.only.player.settings.screens.thumbnail.ThumbnailPreferencesScreen
 
-const val thumbnailPreferencesNavigationRoute = "thumbnail_preferences_route"
+@Serializable
+data object ThumbnailPreferencesRoute : NavKey
 
-fun NavController.navigateToThumbnailPreferencesScreen(
-    navOptions: NavOptions? = navOptions { launchSingleTop = true },
-) {
-    this.navigate(thumbnailPreferencesNavigationRoute, navOptions)
+fun AppNavigator.navigateToThumbnailPreferencesScreen() {
+    navigate(ThumbnailPreferencesRoute, launchSingleTop = true)
 }
 
-fun NavGraphBuilder.thumbnailPreferencesScreen(onNavigateUp: () -> Unit) {
-    miuixComposable(route = thumbnailPreferencesNavigationRoute) {
+fun AppNavRegistry.thumbnailPreferencesScreen(onNavigateUp: () -> Unit) {
+    screen(ThumbnailPreferencesRoute::class) {
         ThumbnailPreferencesScreen(onNavigateUp = onNavigateUp)
     }
 }

@@ -32,18 +32,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import one.only.player.core.ui.R
-import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
+import one.only.player.core.ui.components.AppIconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.SearchTopAppBar
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppPreferenceCard
+import one.only.player.core.ui.designsystem.components.AppPreferenceRow
+import one.only.player.core.ui.designsystem.components.appPageHorizontalPadding
+import one.only.player.core.ui.designsystem.components.appPageTopPadding
+import one.only.player.core.ui.designsystem.components.rememberAppScrollBehavior
 import one.only.player.core.ui.extensions.withBottomFallback
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun SettingsScreen(
@@ -58,7 +59,8 @@ fun SettingsScreen(
             searchQuery = ""
         }
     }
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
+    val horizontalPadding = appPageHorizontalPadding(stock = 12.dp)
     // API 33 以下模糊效果不可用，相关开关不进搜索索引
     val shouldIndexBlurSettings = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     val nonIndexedBlurSettingResIds = setOf(
@@ -124,16 +126,15 @@ fun SettingsScreen(
                         scrollBehavior = scrollBehavior,
                         navigationIcon = if (onNavigateUp != null) {
                             {
-                                MiuixIconButton(
+                                AppIconButton(
                                     onClick = onNavigateUp,
                                     modifier = Modifier
                                         .padding(start = 12.dp)
                                         .testTag("button_settings_back"),
                                 ) {
-                                    MiuixIcon(
+                                    AppIcon(
                                         imageVector = AppIcons.ArrowBack,
                                         contentDescription = stringResource(id = R.string.navigate_up),
-                                        tint = MiuixTheme.colorScheme.onSurface,
                                     )
                                 }
                             }
@@ -141,14 +142,13 @@ fun SettingsScreen(
                             {}
                         },
                         actions = {
-                            MiuixIconButton(
+                            AppIconButton(
                                 onClick = { isSearchActive = true },
                                 modifier = Modifier.testTag("btn_settings_search"),
                             ) {
-                                MiuixIcon(
+                                AppIcon(
                                     imageVector = AppIcons.Search,
                                     contentDescription = stringResource(R.string.search),
-                                    tint = MiuixTheme.colorScheme.onSurface,
                                 )
                             }
                         },
@@ -163,25 +163,18 @@ fun SettingsScreen(
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(state = rememberScrollState())
                 .padding(innerPadding.withBottomFallback())
-                .padding(top = PageContentTopPadding)
-                .padding(horizontal = 12.dp),
+                .padding(top = appPageTopPadding(PageContentTopPadding))
+                .padding(horizontal = horizontalPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             visibleSections.forEach { section ->
-                Card(modifier = Modifier.fillMaxWidth()) {
+                AppPreferenceCard(modifier = Modifier.fillMaxWidth()) {
                     section.rows.forEach { resolved ->
-                        ArrowPreference(
+                        AppPreferenceRow(
                             modifier = Modifier.testTag("item_settings_${resolved.row.setting.name.lowercase()}"),
                             title = resolved.title,
                             summary = resolved.description,
-                            startAction = {
-                                MiuixIcon(
-                                    imageVector = resolved.row.icon,
-                                    contentDescription = null,
-                                    tint = MiuixTheme.colorScheme.onBackground,
-                                    modifier = Modifier.padding(end = 12.dp),
-                                )
-                            },
+                            icon = resolved.row.icon,
                             onClick = { onItemClick(resolved.row.setting) },
                         )
                     }

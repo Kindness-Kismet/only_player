@@ -31,17 +31,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import one.only.player.core.common.Logger
+import one.only.player.core.model.DesignSystem
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppIconButton as IconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.LocalDesignSystem
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppPreferenceCard
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
+import one.only.player.core.ui.designsystem.components.appListSpacing
+import one.only.player.core.ui.designsystem.components.appPageTopPadding
 import one.only.player.core.ui.extensions.withBottomFallback
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun LogsScreen(
@@ -88,7 +92,7 @@ fun LogsScreen(
                             .padding(start = 12.dp)
                             .testTag("button_logs_back"),
                     ) {
-                        Icon(
+                        AppIcon(
                             imageVector = AppIcons.ArrowBack,
                             contentDescription = stringResource(R.string.navigate_up),
                         )
@@ -98,10 +102,9 @@ fun LogsScreen(
                         isEnabled = hasLogs,
                         modifier = Modifier.testTag("button_logs_save"),
                     ) {
-                        Icon(
+                        AppIcon(
                             imageVector = AppIcons.Save,
                             contentDescription = stringResource(R.string.save_logs),
-                            tint = MiuixTheme.colorScheme.onBackground,
                         )
                     }
                 },
@@ -111,10 +114,9 @@ fun LogsScreen(
                         isEnabled = hasLogs,
                         modifier = Modifier.testTag("button_logs_share"),
                     ) {
-                        Icon(
+                        AppIcon(
                             imageVector = AppIcons.Share,
                             contentDescription = stringResource(R.string.share_logs),
-                            tint = MiuixTheme.colorScheme.onBackground,
                         )
                     }
                     IconButton(
@@ -135,34 +137,44 @@ fun LogsScreen(
                         isEnabled = hasLogs,
                         modifier = Modifier.testTag("button_logs_clear"),
                     ) {
-                        Icon(
+                        AppIcon(
                             imageVector = AppIcons.DeleteSweep,
                             contentDescription = stringResource(R.string.clear_logs),
-                            tint = MiuixTheme.colorScheme.onBackground,
                         )
                     }
                 },
             )
         },
     ) { innerPadding ->
+        val isCoui = LocalDesignSystem.current == DesignSystem.COUI
+        val pageHorizontalPadding = if (isCoui) 0.dp else 16.dp
+        val textHorizontalPadding = if (isCoui) 16.dp else 0.dp
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(innerPadding.withBottomFallback())
-                .padding(top = PageContentTopPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(top = appPageTopPadding(PageContentTopPadding))
+                .padding(horizontal = pageHorizontalPadding),
+            verticalArrangement = Arrangement.spacedBy(appListSpacing(8.dp)),
         ) {
             when {
-                isLoading -> Text(text = stringResource(R.string.logs_loading))
-                !hasLogs -> Text(text = stringResource(R.string.no_logs))
+                isLoading -> AppText(
+                    text = stringResource(R.string.logs_loading),
+                    modifier = Modifier.padding(horizontal = textHorizontalPadding),
+                )
+
+                !hasLogs -> AppText(
+                    text = stringResource(R.string.no_logs),
+                    modifier = Modifier.padding(horizontal = textHorizontalPadding),
+                )
+
                 else -> logPreview.toLogEntries().forEach { entry ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Text(
+                    AppPreferenceCard(modifier = Modifier.fillMaxWidth()) {
+                        AppText(
                             text = entry,
                             fontFamily = FontFamily.Monospace,
-                            style = MiuixTheme.textStyles.footnote1,
+                            role = AppTextRole.FOOTNOTE1,
                             modifier = Modifier.padding(12.dp),
                         )
                     }
@@ -180,7 +192,7 @@ private fun String.toLogEntries(): List<String> {
             entries += line
             continue
         }
-        if (entries.isEmpty()) entries += line else entries[entries.lastIndex] += "\\n$line"
+        if (entries.isEmpty()) entries += line else entries[entries.lastIndex] += "\n$line"
     }
     return entries
 }

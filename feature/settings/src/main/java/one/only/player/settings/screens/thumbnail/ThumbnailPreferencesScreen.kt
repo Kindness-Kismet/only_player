@@ -28,7 +28,7 @@ import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.ThumbnailGenerationStrategy
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialog
-import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
+import one.only.player.core.ui.components.AppIconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.CancelButton
@@ -39,14 +39,16 @@ import one.only.player.core.ui.components.ResetIconButton
 import one.only.player.core.ui.components.SettingsGroupGap
 import one.only.player.core.ui.components.SingleSelectablePreference
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextButton
+import one.only.player.core.ui.designsystem.components.AppTextRole
+import one.only.player.core.ui.designsystem.components.appListSpacing
+import one.only.player.core.ui.designsystem.components.appPageHorizontalPadding
+import one.only.player.core.ui.designsystem.components.appPageTopPadding
+import one.only.player.core.ui.designsystem.components.rememberAppScrollBehavior
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.theme.OnlyPlayerTheme
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun ThumbnailPreferencesScreen(
@@ -78,7 +80,8 @@ private fun ThumbnailPreferencesContent(
         }
     }
 
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
+    val horizontalPadding = appPageHorizontalPadding()
 
     AppScaffold(
         topBar = {
@@ -86,16 +89,15 @@ private fun ThumbnailPreferencesContent(
                 title = stringResource(id = R.string.thumbnail_generation),
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    MiuixIconButton(
+                    AppIconButton(
                         onClick = onNavigateUp,
                         modifier = Modifier
                             .padding(start = 12.dp)
                             .testTag("button_thumbnail_back"),
                     ) {
-                        MiuixIcon(
+                        AppIcon(
                             imageVector = AppIcons.ArrowBack,
                             contentDescription = stringResource(id = R.string.navigate_up),
-                            tint = MiuixTheme.colorScheme.onBackground,
                         )
                     }
                 },
@@ -108,9 +110,9 @@ private fun ThumbnailPreferencesContent(
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(state = rememberScrollState())
                 .padding(innerPadding.withBottomFallback())
-                .padding(top = PageContentTopPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
+                .padding(top = appPageTopPadding(PageContentTopPadding))
+                .padding(horizontal = horizontalPadding),
+            verticalArrangement = Arrangement.spacedBy(appListSpacing(SettingsGroupGap)),
         ) {
             PreferenceGroup(
                 modifier = Modifier.selectableGroup(),
@@ -186,9 +188,9 @@ private fun ThumbnailPreferencesContent(
                 },
                 title = stringResource(id = R.string.thumbnail_generation),
                 confirmButton = {
-                    TextButton(
+                    AppTextButton(
                         text = stringResource(id = R.string.okay),
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                        isPrimary = true,
                         onClick = {
                             when (change) {
                                 is ThumbnailPreferenceChange.Strategy -> {
@@ -211,9 +213,9 @@ private fun ThumbnailPreferencesContent(
                     )
                 },
                 content = {
-                    Text(
+                    AppText(
                         text = stringResource(id = R.string.thumbnail_setting_change_confirmation),
-                        style = MiuixTheme.textStyles.body1,
+                        role = AppTextRole.BODY1,
                     )
                 },
             )

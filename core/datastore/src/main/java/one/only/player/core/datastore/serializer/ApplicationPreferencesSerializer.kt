@@ -9,7 +9,10 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import one.only.player.core.model.ApplicationPreferences
+import one.only.player.core.model.ColorSource
+import one.only.player.core.model.DesignSystem
 import one.only.player.core.model.NavigationBarStyle
 
 object ApplicationPreferencesSerializer : Serializer<ApplicationPreferences> {
@@ -51,11 +54,25 @@ object ApplicationPreferencesSerializer : Serializer<ApplicationPreferences> {
                 cause = IllegalStateException("Legacy application preferences format is unsupported"),
             )
         }
-        // 旧版悬浮开关迁移为样式枚举，已有的新样式优先。
-        val migratedRoot = if ("navigationBarStyle" !in root && root["shouldUseFloatingNavigationBar"] == JsonPrimitive(true)) {
-            JsonObject(root + ("navigationBarStyle" to JsonPrimitive(NavigationBarStyle.FLOATING.name)))
+        // 设计系统改名：STOCK 已拆分为 MIUIX / MATERIAL3。
+        var migratedRoot = if (root["designSystem"] == JsonPrimitive("STOCK")) {
+            JsonObject(root + ("designSystem" to JsonPrimitive(DesignSystem.MIUIX.name)))
         } else {
             root
+        }
+        // 旧版布尔开关迁移为枚举，已有的新值优先。
+        if ("colorSource" !in migratedRoot && migratedRoot["shouldUseDynamicColors"] is JsonPrimitive) {
+            val shouldUseDynamicColors = (migratedRoot["shouldUseDynamicColors"] as JsonPrimitive).booleanOrNull == true
+            migratedRoot = JsonObject(
+                migratedRoot + (
+                    "colorSource" to JsonPrimitive(
+                        if (shouldUseDynamicColors) ColorSource.SYSTEM.name else ColorSource.CUSTOM.name,
+                    )
+                    ),
+            )
+        }
+        if ("navigationBarStyle" !in migratedRoot && migratedRoot["shouldUseFloatingNavigationBar"] == JsonPrimitive(true)) {
+            migratedRoot = JsonObject(migratedRoot + ("navigationBarStyle" to JsonPrimitive(NavigationBarStyle.FLOATING.name)))
         }
         jsonFormat.decodeFromJsonElement(
             deserializer = ApplicationPreferences.serializer(),

@@ -56,8 +56,15 @@ import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.CardListItem
 import one.only.player.core.ui.components.DoneButton
 import one.only.player.core.ui.components.ListSectionTitle
+import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.SearchTopAppBar
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppCircularProgressIndicator
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextButton
+import one.only.player.core.ui.designsystem.components.AppTextRole
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 import one.only.player.core.ui.extensions.copy
 import one.only.player.core.ui.extensions.plus
 import one.only.player.core.ui.extensions.subtractBottomPadding
@@ -77,11 +84,6 @@ import one.only.player.feature.videopicker.composables.rememberIdleVisibleItemKe
 import one.only.player.feature.videopicker.state.SelectedVideo
 import one.only.player.feature.videopicker.state.SelectionManager
 import one.only.player.feature.videopicker.state.rememberSelectionManager
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun SearchRoute(
@@ -174,10 +176,9 @@ internal fun SearchScreen(
                                 .padding(start = 12.dp)
                                 .testTag("btn_search_selection_close"),
                         ) {
-                            Icon(
+                            AppIcon(
                                 imageVector = AppIcons.Close,
                                 contentDescription = stringResource(id = R.string.navigate_up),
-                                tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
                         if (selectionManager.isSingleVideoSelected) {
@@ -189,10 +190,9 @@ internal fun SearchScreen(
                                 },
                                 modifier = Modifier.testTag("btn_search_selection_info"),
                             ) {
-                                Icon(
+                                AppIcon(
                                     imageVector = AppIcons.Info,
                                     contentDescription = stringResource(id = R.string.info),
-                                    tint = MiuixTheme.colorScheme.onBackground,
                                 )
                             }
                         }
@@ -208,7 +208,7 @@ internal fun SearchScreen(
                             },
                             modifier = Modifier.testTag("btn_search_selection_toggle_all"),
                         ) {
-                            Icon(
+                            AppIcon(
                                 imageVector = if (selectedItemsSize != totalItemsSize) {
                                     AppIcons.SelectAll
                                 } else {
@@ -219,7 +219,6 @@ internal fun SearchScreen(
                                 } else {
                                     stringResource(R.string.deselect_all)
                                 },
-                                tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
                         val primaryActions = searchSelectionPrimaryActions(
@@ -248,10 +247,9 @@ internal fun SearchScreen(
                             isHeldDown = shouldShowSelectionMenu,
                             modifier = Modifier.testTag("btn_search_selection_more"),
                         ) {
-                            Icon(
+                            AppIcon(
                                 imageVector = AppIcons.MoreVert,
                                 contentDescription = stringResource(id = R.string.more_actions),
-                                tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
                         MenuActionsPopup(
@@ -274,7 +272,7 @@ internal fun SearchScreen(
             Box(
                 modifier = Modifier.fillMaxSize(),
             ) {
-                val updatedScaffoldPadding = scaffoldPadding.copy(top = 0.dp, start = 0.dp).withBottomFallback()
+                val updatedScaffoldPadding = scaffoldPadding.copy(top = PageContentTopPadding, start = 0.dp).withBottomFallback()
                 if (uiState.query.isBlank()) {
                     SuggestionsContent(
                         searchHistory = uiState.searchHistory,
@@ -410,7 +408,7 @@ private fun SuggestionsContent(
                         text = stringResource(R.string.recent_searches),
                         contentPadding = PaddingValues(top = 6.dp, bottom = 8.dp),
                     )
-                    TextButton(
+                    AppTextButton(
                         text = stringResource(R.string.clear_history),
                         onClick = onClearHistory,
                     )
@@ -470,10 +468,10 @@ private fun SearchHistoryItem(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         onClick = onClick,
         leadingContent = {
-            Icon(
+            AppIcon(
                 imageVector = AppIcons.History,
                 contentDescription = null,
-                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                tint = rememberAppColors().onSurfaceVariant,
             )
         },
         trailingContent = {
@@ -481,18 +479,18 @@ private fun SearchHistoryItem(
                 onClick = onRemove,
                 modifier = Modifier.size(24.dp),
             ) {
-                Icon(
+                AppIcon(
                     imageVector = AppIcons.Close,
                     contentDescription = stringResource(R.string.delete),
                     modifier = Modifier.size(18.dp),
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    tint = rememberAppColors().onSurfaceVariant,
                 )
             }
         },
         content = {
-            Text(
+            AppText(
                 text = query,
-                style = MiuixTheme.textStyles.main,
+                role = AppTextRole.MAIN,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -521,7 +519,7 @@ private fun SearchResultsContent(
             modifier = Modifier.fillMaxSize().padding(top = 100.dp),
             contentAlignment = Alignment.TopCenter,
         ) {
-            CircularProgressIndicator()
+            AppCircularProgressIndicator()
         }
     }
 
@@ -681,30 +679,30 @@ private fun SearchDeleteConfirmationDialog(
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
+                AppText(
                     text = warningText,
-                    style = MiuixTheme.textStyles.title4,
+                    role = AppTextRole.TITLE4,
                 )
-                Text(
+                AppText(
                     text = stringResource(R.string.delete_summary_count, selectedVideoList.size),
-                    style = MiuixTheme.textStyles.main,
+                    role = AppTextRole.MAIN,
                 )
-                Text(
+                AppText(
                     text = stringResource(R.string.delete_summary_size, Utils.formatFileSize(totalSize)),
-                    style = MiuixTheme.textStyles.main,
+                    role = AppTextRole.MAIN,
                 )
-                Text(
+                AppText(
                     text = stringResource(R.string.delete_summary_duration, Utils.formatDurationMillis(totalDuration)),
-                    style = MiuixTheme.textStyles.main,
+                    role = AppTextRole.MAIN,
                 )
-                Text(
+                AppText(
                     text = selectedVideoList.take(5).joinToString(separator = "\n") { it.nameWithExtension },
-                    style = MiuixTheme.textStyles.body2,
+                    role = AppTextRole.BODY2,
                 )
                 if (selectedVideoList.size > 5) {
-                    Text(
+                    AppText(
                         text = stringResource(R.string.delete_summary_more, selectedVideoList.size - 5),
-                        style = MiuixTheme.textStyles.body2,
+                        role = AppTextRole.BODY2,
                     )
                 }
             }

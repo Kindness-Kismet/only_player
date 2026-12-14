@@ -1,6 +1,7 @@
 package one.only.player.feature.player.ui.panel
 
 import android.content.res.Configuration
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -60,6 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -72,13 +74,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.itos.coui.effect.CouiFloatingRenderer
+import com.itos.coui.effect.CouiGlassPanelDefaults
+import com.itos.coui.effect.couiGlassPanel
+import com.itos.coui.shape.CouiShape
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import one.only.player.core.model.DesignSystem
 import one.only.player.core.ui.R
+import one.only.player.core.ui.components.AppIconButton
 import one.only.player.core.ui.designsystem.AppIcons
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import one.only.player.core.ui.designsystem.LocalDesignSystem
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal val LocalFloatingPlayerPanelState = compositionLocalOf<FloatingPlayerPanelState?> { null }
@@ -505,6 +514,18 @@ fun BoxScope.FloatingPlayerPanel(
     val layoutDirection = LocalLayoutDirection.current
     val configuration = LocalConfiguration.current
     val tokens = rememberPlayerPanelTokens()
+    val designSystem = LocalDesignSystem.current
+    val panelBackdrop = LocalPlayerPanelBackdropState.current
+    val isDarkPanelTheme = tokens.contentColor.luminance() > 0.5f
+    val couiRenderer = remember(designSystem) {
+        if (designSystem == DesignSystem.COUI &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+        ) {
+            runCatching { CouiFloatingRenderer.standalone() }.getOrNull()
+        } else {
+            null
+        }
+    }
     val isRtl = layoutDirection == LayoutDirection.Rtl
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
     val safeDrawingPadding = WindowInsets.safeDrawing.asPaddingValues()
@@ -603,6 +624,41 @@ fun BoxScope.FloatingPlayerPanel(
     }
     val twinOrbWidthDp = with(density) { layout.twinOrbWidthPx.toDp() }
     val twinOrbHeightDp = with(density) { layout.twinOrbHeightPx.toDp() }
+    val fallbackContainerModifier = Modifier
+        .shadow(
+            elevation = FloatingPlayerPanelDefaults.Elevation,
+            shape = panelShape,
+            clip = false,
+        )
+        .clip(panelShape)
+        .background(tokens.containerColor)
+    // 有快照时按设计系统采样玻璃材质: COUI 走浮动表面包装层; MIUIX 复刻上游纯色容器, 无快照回退半透色容器。
+    val containerModifier = when (designSystem) {
+        DesignSystem.MIUIX -> fallbackContainerModifier
+        DesignSystem.COUI -> {
+            val backdrop = panelBackdrop?.couiBackdrop
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                panelBackdrop?.snapshot != null &&
+                backdrop != null &&
+                couiRenderer != null
+            ) {
+                Modifier.couiGlassPanel(
+                    backdrop = backdrop,
+                    renderer = couiRenderer,
+                    dark = isDarkPanelTheme,
+                    shape = CouiShape(animCornerDp.value.dp),
+                    material = if (panelBackdrop?.realtimeSamplingEnabled == false) {
+                        CouiGlassPanelDefaults.material(isDarkPanelTheme).copy(blurRadius = 0f)
+                    } else {
+                        null
+                    },
+                )
+            } else {
+                fallbackContainerModifier
+            }
+        }
+        DesignSystem.MATERIAL3 -> fallbackContainerModifier
+    }
 
     AnimatedVisibility(
         modifier = Modifier
@@ -679,13 +735,7 @@ fun BoxScope.FloatingPlayerPanel(
                     },
                 )
                 .requiredSize(panelWidth, panelHeight)
-                .shadow(
-                    elevation = FloatingPlayerPanelDefaults.Elevation,
-                    shape = panelShape,
-                    clip = false,
-                )
-                .clip(panelShape)
-                .background(tokens.containerColor)
+                .then(containerModifier)
                 .border(1.dp, tokens.containerBorderColor, panelShape)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -750,7 +800,7 @@ private fun PanelHeader(
         }
         val latestOnMove = rememberUpdatedState(onMove)
         val latestOnDragStateChange = rememberUpdatedState(onDragStateChange)
-        MiuixText(
+        AppText(
             modifier = Modifier
                 .weight(1f)
                 .padding(horizontal = 8.dp)
@@ -766,7 +816,7 @@ private fun PanelHeader(
                 },
             text = title,
             color = titleColor,
-            style = MiuixTheme.textStyles.title3,
+            role = AppTextRole.TITLE3,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )
@@ -775,11 +825,11 @@ private fun PanelHeader(
         }
         if (onDismiss != null) {
             val closeDescription = stringResource(R.string.player_panel_close)
-            MiuixIconButton(
+            AppIconButton(
                 modifier = Modifier.testTag("btn_player_panel_close"),
                 onClick = onDismiss,
             ) {
-                MiuixIcon(
+                AppIcon(
                     imageVector = AppIcons.Close,
                     contentDescription = closeDescription,
                     tint = titleColor,

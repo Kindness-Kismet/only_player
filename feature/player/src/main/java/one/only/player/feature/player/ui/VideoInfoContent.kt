@@ -37,13 +37,13 @@ import one.only.player.core.common.Utils
 import one.only.player.core.model.Video
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
 import one.only.player.feature.player.service.VideoFormatInfo
 import one.only.player.feature.player.service.getVideoFormatInfo
 import one.only.player.feature.player.state.rememberTracksState
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private data class VideoInfoRow(
     val id: String,
@@ -230,15 +230,15 @@ private fun VideoInfoSectionView(section: VideoInfoSection) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            MiuixIcon(
+            AppIcon(
                 imageVector = section.icon,
                 contentDescription = null,
                 tint = tokens.accentColor,
                 modifier = Modifier.size(18.dp),
             )
-            MiuixText(
+            AppText(
                 text = section.title,
-                style = MiuixTheme.textStyles.title3,
+                role = AppTextRole.TITLE3,
                 color = tokens.contentColor,
             )
         }
@@ -271,15 +271,16 @@ private fun VideoInfoRowView(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        MiuixText(
+        AppText(
             text = row.label,
-            style = MiuixTheme.textStyles.body2,
+            role = AppTextRole.BODY2,
             color = tokens.secondaryContentColor,
             modifier = Modifier.weight(0.42f),
         )
-        MiuixText(
+        AppText(
             text = row.value,
-            style = MiuixTheme.textStyles.body2.copy(fontFamily = FontFamily.Monospace),
+            role = AppTextRole.BODY2,
+            fontFamily = FontFamily.Monospace,
             color = tokens.contentColor,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(0.58f),

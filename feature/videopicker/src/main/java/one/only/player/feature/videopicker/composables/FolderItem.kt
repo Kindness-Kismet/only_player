@@ -26,9 +26,10 @@ import one.only.player.core.model.Folder
 import one.only.player.core.model.MediaLayoutMode
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.CardListItem
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 import one.only.player.core.ui.theme.OnlyPlayerTheme
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun FolderItem(
@@ -119,11 +120,12 @@ private fun FolderListItem(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (preferences.shouldShowPathField) {
-                    Text(
+                    AppText(
                         text = folder.path.substringBeforeLast("/"),
                         maxLines = 1,
-                        style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Normal),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        role = AppTextRole.FOOTNOTE1,
+                        fontWeight = FontWeight.Normal,
+                        color = rememberAppColors().onSurfaceVariant,
                         overflow = TextOverflow.MiddleEllipsis,
                     )
                 }
@@ -145,10 +147,11 @@ private fun FolderSingleColumnCardItem(
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
 ) {
+    val colors = rememberAppColors()
     val borderStroke = if (isSelected) {
-        BorderStroke(1.5.dp, MiuixTheme.colorScheme.primary)
+        BorderStroke(1.5.dp, colors.primary)
     } else {
-        BorderStroke(0.5.dp, MiuixTheme.colorScheme.outline.copy(alpha = 0.14f))
+        BorderStroke(0.5.dp, colors.outline.copy(alpha = 0.14f))
     }
     CardListItem(
         modifier = modifier
@@ -161,7 +164,7 @@ private fun FolderSingleColumnCardItem(
             .border(borderStroke, SingleColumnCardShape),
         isSelected = false,
         isEnabled = isEnabled,
-        containerColor = MiuixTheme.colorScheme.surfaceContainer,
+        containerColor = colors.surfaceContainer,
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
         onClick = onClick,
         onLongClick = onLongClick,
@@ -183,11 +186,12 @@ private fun FolderSingleColumnCardItem(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (preferences.shouldShowPathField) {
-                    Text(
+                    AppText(
                         text = folder.path.substringBeforeLast("/"),
                         maxLines = 1,
-                        style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Normal),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        role = AppTextRole.FOOTNOTE1,
+                        fontWeight = FontWeight.Normal,
+                        color = colors.onSurfaceVariant,
                         overflow = TextOverflow.MiddleEllipsis,
                     )
                 }
@@ -210,6 +214,7 @@ private fun FolderGridItem(
     onLongClick: (() -> Unit)? = null,
 ) {
     CardListItem(
+        isGridItem = true,
         modifier = modifier
             .fillMaxWidth()
             .testTag("item_folder_${folder.name}"),
@@ -263,9 +268,9 @@ private fun folderTitleColor(
     isRecentlyPlayedFolder: Boolean,
     preferences: ApplicationPreferences,
 ): Color = if (isRecentlyPlayedFolder && preferences.shouldMarkLastPlayedMedia) {
-    MiuixTheme.colorScheme.primary
+    rememberAppColors().primary
 } else {
-    MiuixTheme.colorScheme.onSurface
+    rememberAppColors().onSurface
 }
 
 @Composable

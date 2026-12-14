@@ -17,8 +17,8 @@ import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.SubtitleFontLibrary
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextButton
 
 @Composable
 fun SubtitleStyleSettings(
@@ -31,7 +31,7 @@ fun SubtitleStyleSettings(
     isBitmapSubtitle: Boolean = false,
 ) {
     if (isBitmapSubtitle) {
-        MiuixText(stringResource(R.string.subtitle_bitmap_style_description))
+        AppText(stringResource(R.string.subtitle_bitmap_style_description))
         SubtitleStylePanel(preferences, onPreferencesChange, SubtitleStyleSection.BITMAP)
         return
     }
@@ -121,9 +121,9 @@ private fun SubtitleStyleOverview(
         AppDialog(
             title = stringResource(R.string.subtitle_reset_style),
             onDismissRequest = { shouldConfirmReset = false },
-            content = { MiuixText(stringResource(R.string.subtitle_reset_style_description)) },
+            content = { AppText(stringResource(R.string.subtitle_reset_style_description)) },
             confirmButton = {
-                MiuixTextButton(
+                AppTextButton(
                     modifier = Modifier.testTag("btn_confirm_reset_subtitle_style"),
                     text = stringResource(R.string.reset),
                     onClick = {
@@ -132,7 +132,7 @@ private fun SubtitleStyleOverview(
                     },
                 )
             },
-            dismissButton = { MiuixTextButton(modifier = Modifier.testTag("btn_cancel_reset_subtitle_style"), text = stringResource(R.string.cancel), onClick = { shouldConfirmReset = false }) },
+            dismissButton = { AppTextButton(modifier = Modifier.testTag("btn_cancel_reset_subtitle_style"), text = stringResource(R.string.cancel), onClick = { shouldConfirmReset = false }) },
         )
     }
 }

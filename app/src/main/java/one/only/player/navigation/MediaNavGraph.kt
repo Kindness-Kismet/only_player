@@ -6,10 +6,10 @@ import android.content.pm.ActivityInfo
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.core.net.toUri
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavHostController
 import one.only.player.MainActivity
 import one.only.player.core.model.PlayerPreferences
+import one.only.player.core.ui.navigation.AppNavRegistry
+import one.only.player.core.ui.navigation.AppNavigator
 import one.only.player.feature.player.LandscapePlayerActivity
 import one.only.player.feature.player.PlayerActivity
 import one.only.player.feature.player.PortraitPlayerActivity
@@ -33,11 +33,11 @@ import one.only.player.feature.videopicker.screens.mediapicker.MediaPickerRoute 
 @Composable
 fun MediaRootPage(
     context: Context,
-    navController: NavHostController,
+    navigator: AppNavigator,
     onRootSelected: (RootDestination) -> Unit,
 ) {
     MediaPickerScreenRoute(
-        onNavigateUp = navController::navigateUp,
+        onNavigateUp = navigator::navigateUp,
         onNavigateHome = {},
         onSettingsClick = { onRootSelected(RootDestination.SETTINGS) },
         onPlayVideo = { video, playerPreferences ->
@@ -48,31 +48,31 @@ fun MediaRootPage(
         },
         onPlayUri = context::startPlayerActivity,
         onFolderClick = { folderPath, screenMode ->
-            navController.navigateToMediaPickerScreen(
+            navigator.navigateToMediaPickerScreen(
                 folderId = folderPath,
                 screenMode = screenMode,
             )
         },
         onAncestorFolderClick = { _, _ -> },
-        onRecycleBinClick = navController::navigateToRecycleBinScreen,
-        onSearchClick = navController::navigateToSearch,
-        onHistoryClick = navController::navigateToHistory,
-        onPlaylistsClick = navController::navigateToPlaylists,
+        onRecycleBinClick = navigator::navigateToRecycleBinScreen,
+        onSearchClick = navigator::navigateToSearch,
+        onHistoryClick = navigator::navigateToHistory,
+        onPlaylistsClick = navigator::navigateToPlaylists,
         onCloudClick = { onRootSelected(RootDestination.CLOUD) },
         onFavoritesClick = { onRootSelected(RootDestination.FAVORITES) },
         onExitAppClick = { context.exitApp() },
-        onMoveSelectionStarted = navController::openMoveTarget,
-        onMoveSelectionClosed = navController::closeMoveTarget,
+        onMoveSelectionStarted = navigator::openMoveTarget,
+        onMoveSelectionClosed = navigator::closeMoveTarget,
     )
 }
 
-fun NavGraphBuilder.mediaDetailNavGraph(
+fun AppNavRegistry.mediaDetailNavGraph(
     context: Context,
-    navController: NavHostController,
+    navigator: AppNavigator,
     onRootSelected: (RootDestination) -> Unit,
 ) {
     mediaPickerScreen(
-        onNavigateUp = navController::navigateUp,
+        onNavigateUp = navigator::navigateUp,
         onNavigateHome = { onRootSelected(RootDestination.HOME) },
         onSettingsClick = { onRootSelected(RootDestination.SETTINGS) },
         onPlayVideo = { video, playerPreferences ->
@@ -83,31 +83,31 @@ fun NavGraphBuilder.mediaDetailNavGraph(
         },
         onPlayUri = context::startPlayerActivity,
         onFolderClick = { folderPath, screenMode ->
-            navController.navigateToMediaPickerScreen(
+            navigator.navigateToMediaPickerScreen(
                 folderId = folderPath,
                 screenMode = screenMode,
             )
         },
         onAncestorFolderClick = { folderPath, screenMode ->
-            navController.popBackStack(RootPagerRoute, inclusive = false)
-            navController.navigateToMediaPickerScreen(
+            navigator.popBackStack(RootPagerRoute, inclusive = false)
+            navigator.navigateToMediaPickerScreen(
                 folderId = folderPath,
                 screenMode = screenMode,
             )
         },
-        onRecycleBinClick = navController::navigateToRecycleBinScreen,
-        onSearchClick = navController::navigateToSearch,
-        onHistoryClick = navController::navigateToHistory,
-        onPlaylistsClick = navController::navigateToPlaylists,
+        onRecycleBinClick = navigator::navigateToRecycleBinScreen,
+        onSearchClick = navigator::navigateToSearch,
+        onHistoryClick = navigator::navigateToHistory,
+        onPlaylistsClick = navigator::navigateToPlaylists,
         onCloudClick = { onRootSelected(RootDestination.CLOUD) },
         onFavoritesClick = { onRootSelected(RootDestination.FAVORITES) },
         onExitAppClick = { context.exitApp() },
-        onMoveSelectionStarted = navController::openMoveTarget,
-        onMoveSelectionClosed = navController::closeMoveTarget,
+        onMoveSelectionStarted = navigator::openMoveTarget,
+        onMoveSelectionClosed = navigator::closeMoveTarget,
     )
 
     searchScreen(
-        onNavigateUp = navController::navigateUp,
+        onNavigateUp = navigator::navigateUp,
         onPlayVideo = { video, playerPreferences, playlist ->
             context.startPlayerActivity(
                 uri = video.uriString.toUri(),
@@ -116,16 +116,16 @@ fun NavGraphBuilder.mediaDetailNavGraph(
             )
         },
         onFolderClick = { folderPath ->
-            navController.navigateToMediaPickerScreen(
+            navigator.navigateToMediaPickerScreen(
                 folderId = folderPath,
                 screenMode = MediaPickerScreenMode.LIBRARY,
             )
         },
-        onMoveSelectionStarted = navController::openMoveTarget,
+        onMoveSelectionStarted = navigator::openMoveTarget,
     )
 
     historyScreen(
-        onNavigateUp = navController::navigateUp,
+        onNavigateUp = navigator::navigateUp,
         onPlayVideo = { video, playerPreferences ->
             context.startPlayerActivity(
                 uri = video.uriString.toUri(),
@@ -135,7 +135,7 @@ fun NavGraphBuilder.mediaDetailNavGraph(
     )
 
     playlistsScreen(
-        onNavigateUp = navController::navigateUp,
+        onNavigateUp = navigator::navigateUp,
         onPlayVideos = { video, playerPreferences, playlist ->
             context.startPlayerActivity(
                 uri = video.uriString.toUri(),
@@ -146,11 +146,11 @@ fun NavGraphBuilder.mediaDetailNavGraph(
     )
 }
 
-private fun NavHostController.openMoveTarget() {
+private fun AppNavigator.openMoveTarget() {
     navigateToMoveTargetScreen()
 }
 
-private fun NavHostController.closeMoveTarget() {
+private fun AppNavigator.closeMoveTarget() {
     popBackStack(MediaPickerRoute(), inclusive = true)
 }
 

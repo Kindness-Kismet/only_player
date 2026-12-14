@@ -1,13 +1,10 @@
 package one.only.player.feature.videopicker.composables
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -18,7 +15,7 @@ import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.DoneButton
-import top.yukonga.miuix.kmp.basic.TextField
+import one.only.player.core.ui.designsystem.components.AppTextField
 
 @Composable
 fun RenameDialog(
@@ -26,15 +23,14 @@ fun RenameDialog(
     onDismiss: () -> Unit,
     onDone: (String) -> Unit,
 ) {
-    var mediaName by rememberSaveable { mutableStateOf(name) }
+    val mediaName = rememberTextFieldState(name)
     val focusRequester = remember { FocusRequester() }
     AppDialog(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.rename_to),
         content = {
-            TextField(
-                value = mediaName,
-                onValueChange = { mediaName = it },
+            AppTextField(
+                state = mediaName,
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester),
@@ -42,8 +38,8 @@ fun RenameDialog(
         },
         confirmButton = {
             DoneButton(
-                isEnabled = mediaName.isNotBlank(),
-                onClick = { onDone(mediaName) },
+                isEnabled = mediaName.text.isNotBlank(),
+                onClick = { onDone(mediaName.text.toString()) },
             )
         },
         dismissButton = { CancelButton(onClick = onDismiss) },

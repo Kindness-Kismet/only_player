@@ -12,6 +12,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,16 +23,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import one.only.player.core.model.DesignSystem
 import one.only.player.core.ui.components.AppSwitch
-import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
-import top.yukonga.miuix.kmp.basic.Slider as MiuixSlider
-import top.yukonga.miuix.kmp.basic.SliderDefaults
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
+import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.LocalDesignSystem
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppSlider
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextButton
+import one.only.player.core.ui.designsystem.components.AppTextRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Ok
-import top.yukonga.miuix.kmp.symbol.Symbol as MiuixSymbol
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.symbol.toImageVector
 
 @Composable
 fun PanelOptionList(
@@ -59,10 +62,24 @@ fun PanelOptionRow(
     trailingContent: (@Composable (Color) -> Unit)? = null,
 ) {
     val tokens = rememberPlayerPanelTokens()
+    val designSystem = LocalDesignSystem.current
     val shape = tokens.optionShape
-    val containerColor = if (isSelected) tokens.itemSelectedColor else tokens.itemColor
-    val contentColor = if (isSelected) tokens.itemSelectedContentColor else tokens.itemContentColor
-    val checkTint = if (tokens.itemSelectedColor == tokens.accentColor) tokens.onAccentColor else tokens.accentColor
+    // 选中呈现按设计系统：M3 与 MIUIX(上游原版) 填充强调色，COUI 高亮底（accent 12%）与主色字
+    val containerColor = when {
+        !isSelected -> tokens.itemColor
+        designSystem == DesignSystem.COUI -> tokens.accentColor.copy(alpha = 0.12f)
+        else -> tokens.itemSelectedColor
+    }
+    val contentColor = when {
+        !isSelected -> tokens.itemContentColor
+        designSystem == DesignSystem.COUI -> tokens.accentColor
+        else -> tokens.itemSelectedContentColor
+    }
+    val checkTint = if (isSelected && designSystem != DesignSystem.COUI) {
+        tokens.onAccentColor
+    } else {
+        tokens.accentColor
+    }
     Row(
         modifier = modifier
             .then(
@@ -95,26 +112,32 @@ fun PanelOptionRow(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                MiuixText(
+                AppText(
                     text = text,
                     color = contentColor,
-                    style = MiuixTheme.textStyles.body1,
+                    role = AppTextRole.BODY1,
                     maxLines = maxTextLines,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (description != null) {
-                    MiuixText(
+                    AppText(
                         text = description,
                         color = contentColor.copy(alpha = 0.7f),
-                        style = MiuixTheme.textStyles.body2,
+                        role = AppTextRole.BODY2,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
             if (isSelected) {
-                MiuixSymbol(
-                    symbol = MiuixIcons.Symbol.Ok,
+                // MIUIX 复刻上游勾选符号, 其余模式用通用对勾
+                val checkVector = if (designSystem == DesignSystem.MIUIX) {
+                    remember { MiuixIcons.Symbol.Ok.toImageVector() }
+                } else {
+                    AppIcons.Check
+                }
+                AppIcon(
+                    imageVector = checkVector,
                     contentDescription = null,
                     tint = checkTint,
                     modifier = Modifier.size(20.dp),
@@ -137,16 +160,12 @@ fun PanelActionButton(
     isProminent: Boolean = false,
     isEnabled: Boolean = true,
 ) {
-    MiuixTextButton(
+    AppTextButton(
         text = text,
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        enabled = isEnabled,
-        colors = if (isProminent) {
-            MiuixButtonDefaults.textButtonColorsPrimary()
-        } else {
-            MiuixButtonDefaults.textButtonColors()
-        },
+        isEnabled = isEnabled,
+        isPrimary = isProminent,
     )
 }
 
@@ -159,16 +178,14 @@ fun PanelSlider(
     onValueChangeFinished: (() -> Unit)? = null,
 ) {
     val tokens = rememberPlayerPanelTokens()
-    MiuixSlider(
+    AppSlider(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth(),
         valueRange = valueRange,
         onValueChangeFinished = onValueChangeFinished,
-        colors = SliderDefaults.sliderColors(
-            foregroundColor = tokens.accentColor,
-            backgroundColor = tokens.contentColor.copy(alpha = 0.14f),
-        ),
+        foregroundColor = tokens.accentColor,
+        backgroundColor = tokens.contentColor.copy(alpha = 0.14f),
     )
 }
 
@@ -204,10 +221,10 @@ fun PanelSwitchRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        MiuixText(
+        AppText(
             text = text,
             color = tokens.itemContentColor,
-            style = MiuixTheme.textStyles.body1,
+            role = AppTextRole.BODY1,
             modifier = Modifier.weight(1f),
         )
         AppSwitch(
@@ -226,8 +243,18 @@ fun PanelChip(
     testTag: String? = null,
 ) {
     val tokens = rememberPlayerPanelTokens()
-    val containerColor = if (isSelected) tokens.accentColor else tokens.itemColor
-    val contentColor = if (isSelected) tokens.onAccentColor else tokens.itemContentColor
+    val designSystem = LocalDesignSystem.current
+    // 选中筹码呈现与选项行一致：M3 与 MIUIX(上游原版) 填充强调色，COUI 高亮底与主色字
+    val containerColor = when {
+        !isSelected -> tokens.itemColor
+        designSystem == DesignSystem.COUI -> tokens.accentColor.copy(alpha = 0.12f)
+        else -> tokens.accentColor
+    }
+    val contentColor = when {
+        !isSelected -> tokens.itemContentColor
+        designSystem == DesignSystem.COUI -> tokens.accentColor
+        else -> tokens.onAccentColor
+    }
     Row(
         modifier = modifier
             .then(
@@ -249,10 +276,10 @@ fun PanelChip(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MiuixText(
+        AppText(
             text = text,
             color = contentColor,
-            style = MiuixTheme.textStyles.body2,
+            role = AppTextRole.BODY2,
             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
         )

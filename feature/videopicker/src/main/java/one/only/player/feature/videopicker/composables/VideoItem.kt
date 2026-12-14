@@ -47,11 +47,12 @@ import one.only.player.core.model.Video
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.CardListItem
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppSurface
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 import one.only.player.core.ui.theme.OnlyPlayerTheme
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Surface
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal val VideoThumbnailWidth = 120.dp
 internal val SingleColumnCardShape = RoundedCornerShape(18.dp)
@@ -158,6 +159,7 @@ private fun VideoGridItem(
     onLongClick: (() -> Unit)? = null,
 ) {
     CardListItem(
+        isGridItem = true,
         modifier = modifier
             .fillMaxWidth()
             .testTag("item_video_${video.displayName}"),
@@ -213,12 +215,13 @@ private fun VideoSingleColumnCardItem(
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
 ) {
+    val colors = rememberAppColors()
     val interactionSource = remember { MutableInteractionSource() }
     val shouldHighlightRecent = isRecentlyPlayedVideo && preferences.shouldMarkLastPlayedMedia
     val borderStroke = if (isSelected) {
-        BorderStroke(1.5.dp, MiuixTheme.colorScheme.primary)
+        BorderStroke(1.5.dp, colors.primary)
     } else {
-        BorderStroke(0.5.dp, MiuixTheme.colorScheme.outline.copy(alpha = 0.14f))
+        BorderStroke(0.5.dp, colors.outline.copy(alpha = 0.14f))
     }
     val clickableModifier = if (isEnabled) {
         Modifier
@@ -234,9 +237,9 @@ private fun VideoSingleColumnCardItem(
     }
 
     // 单列大图使用独立卡片与更宽间距，缓解多张大图纵向紧贴的压迫感。
-    Surface(
+    AppSurface(
         shape = SingleColumnCardShape,
-        color = MiuixTheme.colorScheme.surfaceContainer,
+        color = colors.surfaceContainer,
         modifier = modifier
             .fillMaxWidth()
             .padding(
@@ -302,13 +305,15 @@ private fun VideoSingleColumnCardItem(
 internal fun LastPlayedPillBadge(
     modifier: Modifier = Modifier,
 ) {
-    Text(
+    val colors = rememberAppColors()
+    AppText(
         text = stringResource(id = R.string.last_played_badge),
-        style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.Medium),
-        color = MiuixTheme.colorScheme.primary,
+        role = AppTextRole.FOOTNOTE2,
+        fontWeight = FontWeight.Medium,
+        color = colors.primary,
         modifier = modifier
             .clip(CircleShape)
-            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+            .background(colors.primary.copy(alpha = 0.12f))
             .padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }
@@ -318,9 +323,9 @@ private fun videoTitleColor(
     isRecentlyPlayedVideo: Boolean,
     preferences: ApplicationPreferences,
 ): Color = if (isRecentlyPlayedVideo && preferences.shouldMarkLastPlayedMedia) {
-    MiuixTheme.colorScheme.primary
+    rememberAppColors().primary
 } else {
-    MiuixTheme.colorScheme.onSurface
+    rememberAppColors().onSurface
 }
 
 @Composable
@@ -332,20 +337,21 @@ internal fun VideoThumbnail(
     aspectRatio: Float = 16f / 10f,
     badgePadding: Dp = 5.dp,
     progressBarHeight: Dp = 4.dp,
-    progressTrackColor: Color = MiuixTheme.colorScheme.secondaryContainer,
+    progressTrackColor: Color? = null,
 ) {
     val context = LocalContext.current
+    val colors = rememberAppColors()
     Box(
         modifier = modifier
             .clip(shape)
-            .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+            .background(colors.surfaceContainerHigh)
             .aspectRatio(aspectRatio)
             .testTag("thumbnail_video"),
     ) {
-        Icon(
+        AppIcon(
             imageVector = AppIcons.Video,
             contentDescription = null,
-            tint = MiuixTheme.colorScheme.onSurfaceContainerVariant,
+            tint = colors.onSurfaceContainerVariant,
             modifier = Modifier
                 .align(Alignment.Center)
                 .fillMaxSize(0.5f),
@@ -384,14 +390,14 @@ internal fun VideoThumbnail(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(progressTrackColor),
+                        .background(progressTrackColor ?: colors.secondaryContainer),
                 )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(video.playedPercentage)
                         .fillMaxHeight()
                         .clip(CircleShape)
-                        .background(MiuixTheme.colorScheme.primary),
+                        .background(colors.primary),
                 )
             }
         }
@@ -402,7 +408,7 @@ internal fun VideoThumbnail(
 @Composable
 fun VideoItemRecentlyPlayedPreview() {
     OnlyPlayerTheme {
-        Surface {
+        AppSurface {
             VideoListItem(
                 video = Video.sample,
                 preferences = ApplicationPreferences(),
@@ -416,7 +422,7 @@ fun VideoItemRecentlyPlayedPreview() {
 @Composable
 fun VideoItemPreview() {
     OnlyPlayerTheme {
-        Surface {
+        AppSurface {
             VideoListItem(
                 video = Video.sample,
                 preferences = ApplicationPreferences(),
@@ -442,7 +448,7 @@ fun VideoGridItemPreview() {
 @Composable
 fun VideoSingleColumnCardPreview() {
     OnlyPlayerTheme {
-        Surface {
+        AppSurface {
             VideoSingleColumnCardItem(
                 video = Video.sample,
                 preferences = ApplicationPreferences(),

@@ -1,21 +1,21 @@
 package one.only.player.settings.navigation
 
-import androidx.navigation.NavController
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavOptions
-import androidx.navigation.navOptions
-import one.only.player.core.ui.navigation.miuixComposable
+import androidx.navigation3.runtime.NavKey
+import kotlinx.serialization.Serializable
+import one.only.player.core.ui.navigation.AppNavRegistry
+import one.only.player.core.ui.navigation.AppNavigator
 import one.only.player.settings.Setting
 import one.only.player.settings.SettingsScreen
 
-const val settingsNavigationRoute = "settings_route"
+@Serializable
+data object SettingsRoute : NavKey
 
-fun NavController.navigateToSettings(navOptions: NavOptions? = navOptions { launchSingleTop = true }) {
-    this.navigate(settingsNavigationRoute, navOptions)
+fun AppNavigator.navigateToSettings() {
+    navigate(SettingsRoute, launchSingleTop = true)
 }
 
-fun NavGraphBuilder.settingsScreen(onNavigateUp: (() -> Unit)? = null, onItemClick: (Setting) -> Unit) {
-    miuixComposable(route = settingsNavigationRoute) {
+fun AppNavRegistry.settingsScreen(onNavigateUp: (() -> Unit)? = null, onItemClick: (Setting) -> Unit) {
+    screen(SettingsRoute::class) {
         SettingsScreen(onNavigateUp = onNavigateUp, onItemClick = onItemClick)
     }
 }

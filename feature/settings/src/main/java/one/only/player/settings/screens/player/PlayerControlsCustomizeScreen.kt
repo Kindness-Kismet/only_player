@@ -30,7 +30,7 @@ import one.only.player.core.model.slotOf
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AppDialogHost
-import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
+import one.only.player.core.ui.components.AppIconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.CancelButton
@@ -41,17 +41,20 @@ import one.only.player.core.ui.components.PreferenceItem
 import one.only.player.core.ui.components.RadioTextButton
 import one.only.player.core.ui.components.SettingsGroupGap
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextButton
+import one.only.player.core.ui.designsystem.components.AppTextRole
+import one.only.player.core.ui.designsystem.components.appListSpacing
+import one.only.player.core.ui.designsystem.components.appPageHorizontalPadding
+import one.only.player.core.ui.designsystem.components.appPageTopPadding
+import one.only.player.core.ui.designsystem.components.rememberAppColors
+import one.only.player.core.ui.designsystem.components.rememberAppScrollBehavior
 import one.only.player.core.ui.extensions.icon
 import one.only.player.core.ui.extensions.id
 import one.only.player.core.ui.extensions.label
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.settings.composables.OptionsDialog
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val DISABLED_ICON_ALPHA = 0.3f
 
@@ -73,7 +76,8 @@ fun PlayerControlsCustomizeScreen(
     var activeDialog by remember { mutableStateOf<CustomizeDialog?>(null) }
     val arrangement = uiState.preferences.controlsArrangement
 
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
+    val horizontalPadding = appPageHorizontalPadding()
 
     AppScaffold(
         topBar = {
@@ -81,16 +85,15 @@ fun PlayerControlsCustomizeScreen(
                 title = stringResource(id = R.string.customize_player_controls),
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    MiuixIconButton(
+                    AppIconButton(
                         onClick = onNavigateUp,
                         modifier = Modifier
                             .padding(start = 12.dp)
                             .testTag("button_customize_controls_back"),
                     ) {
-                        MiuixIcon(
+                        AppIcon(
                             imageVector = AppIcons.ArrowBack,
                             contentDescription = stringResource(id = R.string.navigate_up),
-                            tint = MiuixTheme.colorScheme.onBackground,
                         )
                     }
                 },
@@ -103,10 +106,10 @@ fun PlayerControlsCustomizeScreen(
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(state = rememberScrollState())
                 .padding(innerPadding.withBottomFallback())
-                .padding(top = PageContentTopPadding)
-                .padding(horizontal = 16.dp)
+                .padding(top = appPageTopPadding(PageContentTopPadding))
+                .padding(horizontal = horizontalPadding)
                 .testTag("panel_customize_controls"),
-            verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
+            verticalArrangement = Arrangement.spacedBy(appListSpacing(SettingsGroupGap)),
         ) {
             PreferenceGroup {
                 ClickablePreferenceItem(
@@ -189,10 +192,10 @@ fun PlayerControlsCustomizeScreen(
                 onDismissRequest = { activeDialog = null },
                 title = stringResource(R.string.customize_controls_reset),
                 confirmButton = {
-                    TextButton(
+                    AppTextButton(
                         text = stringResource(R.string.reset),
                         modifier = Modifier.testTag("btn_confirm_settings_customize_reset"),
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                        isPrimary = true,
                         onClick = {
                             viewModel.onEvent(PlayerPreferencesUiEvent.ResetControlsArrangement)
                             activeDialog = null
@@ -201,9 +204,9 @@ fun PlayerControlsCustomizeScreen(
                 },
                 dismissButton = { CancelButton(onClick = { activeDialog = null }) },
                 content = {
-                    MiuixText(
+                    AppText(
                         text = stringResource(R.string.customize_controls_reset_confirmation),
-                        style = MiuixTheme.textStyles.body1,
+                        role = AppTextRole.BODY1,
                     )
                 },
             )
@@ -218,6 +221,8 @@ private fun ArrangementSection(
     onSlotClick: (PlayerControl) -> Unit,
     onShift: (PlayerControl, Int) -> Unit,
 ) {
+    // 空的编排区不渲染，避免出现无内容的卡片
+    if (controls.isEmpty()) return
     PreferenceGroup(
         modifier = Modifier.testTag("group_settings_customize_${slot.name.lowercase()}"),
     ) {
@@ -270,14 +275,14 @@ private fun ShiftButton(
     isEnabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val onBackground = MiuixTheme.colorScheme.onBackground
+    val onBackground = rememberAppColors().onBackground
     val tint = if (isEnabled) onBackground else onBackground.copy(alpha = DISABLED_ICON_ALPHA)
-    MiuixIconButton(
+    AppIconButton(
         modifier = Modifier.testTag(testTag),
         onClick = onClick,
         isEnabled = isEnabled,
     ) {
-        MiuixIcon(
+        AppIcon(
             imageVector = icon,
             contentDescription = "${stringResource(labelRes)} ${control.label()}",
             tint = tint,

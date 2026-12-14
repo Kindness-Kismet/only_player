@@ -2,6 +2,7 @@ package one.only.player.feature.videopicker.composables
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,9 +16,8 @@ import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.RadioTextButton
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
+import one.only.player.core.ui.designsystem.components.AppTextButton
+import one.only.player.core.ui.designsystem.components.AppTextField
 
 @Composable
 fun AddToPlaylistDialog(
@@ -76,14 +76,13 @@ fun CreatePlaylistDialog(
     confirmText: String = stringResource(R.string.add),
     initialName: String = "",
 ) {
-    var name by rememberSaveable { mutableStateOf(initialName) }
+    val name = rememberTextFieldState(initialName)
     AppDialog(
         onDismissRequest = onDismiss,
         title = title,
         content = {
-            TextField(
-                value = name,
-                onValueChange = { name = it },
+            AppTextField(
+                state = name,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("input_playlist_name"),
@@ -92,12 +91,12 @@ fun CreatePlaylistDialog(
             )
         },
         confirmButton = {
-            TextButton(
+            AppTextButton(
                 modifier = Modifier.testTag("btn_playlist_create_confirm"),
                 text = confirmText,
-                enabled = name.isNotBlank(),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-                onClick = { onCreate(name.trim()) },
+                isEnabled = name.text.isNotBlank(),
+                isPrimary = true,
+                onClick = { onCreate(name.text.toString().trim()) },
             )
         },
         dismissButton = { CancelButton(onClick = onDismiss) },

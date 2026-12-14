@@ -42,6 +42,14 @@ import one.only.player.core.ui.components.CardItemGap
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.SearchTopAppBar
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextButton
+import one.only.player.core.ui.designsystem.components.appListSpacing
+import one.only.player.core.ui.designsystem.components.appPageHorizontalPadding
+import one.only.player.core.ui.designsystem.components.appPageTopPadding
+import one.only.player.core.ui.designsystem.components.rememberAppColors
+import one.only.player.core.ui.designsystem.components.rememberAppScrollBehavior
 import one.only.player.core.ui.extensions.copy
 import one.only.player.core.ui.extensions.subtractBottomPadding
 import one.only.player.core.ui.extensions.withBottomFallback
@@ -57,12 +65,6 @@ import one.only.player.feature.videopicker.composables.MenuAction
 import one.only.player.feature.videopicker.composables.VideoName
 import one.only.player.feature.videopicker.composables.VideoThumbnail
 import one.only.player.feature.videopicker.composables.metaParts
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun PlaylistsRoute(
@@ -97,7 +99,7 @@ internal fun PlaylistsScreen(
     var deletingPlaylist by remember { mutableStateOf<Playlist?>(null) }
     val isDetail = uiState.currentPlaylistId != null
     val title = uiState.currentTitle ?: stringResource(R.string.playlists)
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
 
     LaunchedEffect(uiState.searchQuery) {
         if (uiState.searchQuery.isNotEmpty()) {
@@ -147,10 +149,10 @@ internal fun PlaylistsScreen(
                                     .padding(start = 12.dp)
                                     .testTag("btn_playlists_back"),
                             ) {
-                                MiuixIcon(
+                                AppIcon(
                                     imageVector = AppIcons.ArrowBack,
                                     contentDescription = stringResource(id = R.string.navigate_up),
-                                    tint = MiuixTheme.colorScheme.onSurface,
+                                    tint = rememberAppColors().onSurface,
                                 )
                             }
                         },
@@ -159,10 +161,10 @@ internal fun PlaylistsScreen(
                                 onClick = { isSearchActive = true },
                                 modifier = Modifier.testTag("btn_playlists_search"),
                             ) {
-                                MiuixIcon(
+                                AppIcon(
                                     imageVector = AppIcons.Search,
                                     contentDescription = stringResource(R.string.search),
-                                    tint = MiuixTheme.colorScheme.onSurface,
+                                    tint = rememberAppColors().onSurface,
                                 )
                             }
                             if (isDetail) {
@@ -171,10 +173,10 @@ internal fun PlaylistsScreen(
                                         onClick = { onEvent(PlaylistsUiEvent.PlayPlaylist()) },
                                         modifier = Modifier.testTag("btn_playlist_play_all"),
                                     ) {
-                                        MiuixIcon(
+                                        AppIcon(
                                             imageVector = AppIcons.Play,
                                             contentDescription = stringResource(R.string.play_all),
-                                            tint = MiuixTheme.colorScheme.onSurface,
+                                            tint = rememberAppColors().onSurface,
                                         )
                                     }
                                 }
@@ -183,10 +185,10 @@ internal fun PlaylistsScreen(
                                     onClick = { shouldShowCreateDialog = true },
                                     modifier = Modifier.testTag("btn_playlists_add"),
                                 ) {
-                                    MiuixIcon(
+                                    AppIcon(
                                         imageVector = AppIcons.Add,
                                         contentDescription = stringResource(R.string.create_playlist),
-                                        tint = MiuixTheme.colorScheme.onSurface,
+                                        tint = rememberAppColors().onSurface,
                                     )
                                 }
                             }
@@ -210,7 +212,7 @@ internal fun PlaylistsScreen(
                     icon = AppIcons.PlaylistPlay,
                     title = stringResource(if (isDetail) R.string.empty_playlist else R.string.no_playlists),
                     message = stringResource(if (isDetail) R.string.empty_playlist_hint else R.string.empty_playlists_hint),
-                    contentPadding = innerPadding.copy(top = PageContentTopPadding, start = 0.dp).withBottomFallback(),
+                    contentPadding = innerPadding.copy(top = appPageTopPadding(PageContentTopPadding), start = 0.dp).withBottomFallback(),
                     action = if (isDetail) {
                         null
                     } else {
@@ -228,11 +230,11 @@ internal fun PlaylistsScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = appPageHorizontalPadding()),
                     contentPadding = innerPadding.copy(top = PageContentTopPadding, start = 0.dp)
                         .withBottomFallback()
                         .subtractBottomPadding(MediaItemContentPadding),
-                    verticalArrangement = Arrangement.spacedBy(CardItemGap),
+                    verticalArrangement = Arrangement.spacedBy(appListSpacing(CardItemGap)),
                 ) {
                     if (isDetail) {
                         items(
@@ -296,13 +298,13 @@ internal fun PlaylistsScreen(
             onDismissRequest = { deletingPlaylist = null },
             title = stringResource(R.string.delete_playlist),
             content = {
-                Text(text = stringResource(R.string.delete_playlist_description))
+                AppText(text = stringResource(R.string.delete_playlist_description))
             },
             confirmButton = {
-                TextButton(
+                AppTextButton(
                     modifier = Modifier.testTag("btn_playlist_delete_confirm"),
                     text = stringResource(R.string.delete),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    isPrimary = true,
                     onClick = {
                         onEvent(PlaylistsUiEvent.Delete(playlist.id))
                         deletingPlaylist = null
@@ -333,9 +335,9 @@ private fun PlaylistCollectionItem(
 
     LibraryEntryItem(
         title = {
-            Text(
+            AppText(
                 text = playlist.title,
-                style = MiuixTheme.textStyles.title4,
+                role = one.only.player.core.ui.designsystem.components.AppTextRole.TITLE4,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

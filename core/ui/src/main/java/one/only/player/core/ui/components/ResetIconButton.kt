@@ -4,10 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import one.only.player.core.ui.designsystem.AppIcons
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.IconButtonDefaults
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import one.only.player.core.ui.designsystem.components.AppIcon
 
 // 段内 trailing 位置的重置按钮，仅保留图标本体
 @Composable
@@ -16,20 +13,19 @@ fun ResetIconButton(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    minWidth: Dp = IconButtonDefaults.MinWidth,
-    minHeight: Dp = IconButtonDefaults.MinHeight,
+    minWidth: Dp? = null,
+    minHeight: Dp? = null,
 ) {
-    IconButton(
+    AppIconButton(
         onClick = onClick,
-        enabled = enabled,
+        isEnabled = enabled,
         modifier = modifier,
         minWidth = minWidth,
         minHeight = minHeight,
     ) {
-        Icon(
+        AppIcon(
             imageVector = AppIcons.History,
             contentDescription = contentDescription,
-            tint = MiuixTheme.colorScheme.onBackground,
         )
     }
 }

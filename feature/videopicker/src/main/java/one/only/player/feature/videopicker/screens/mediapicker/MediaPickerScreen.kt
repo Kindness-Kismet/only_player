@@ -1,6 +1,7 @@
 package one.only.player.feature.videopicker.screens.mediapicker
 
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +52,7 @@ import one.only.player.core.common.extensions.canonicalPathOrSelf
 import one.only.player.core.data.repository.MediaMoveProgress
 import one.only.player.core.media.extensions.storageRootLabelOf
 import one.only.player.core.model.ApplicationPreferences
+import one.only.player.core.model.DesignSystem
 import one.only.player.core.model.Folder
 import one.only.player.core.model.MediaLayoutMode
 import one.only.player.core.model.MediaViewMode
@@ -67,6 +70,18 @@ import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.DoneButton
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.LocalDesignSystem
+import one.only.player.core.ui.designsystem.components.AppCircularProgressIndicator
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppPullToRefresh
+import one.only.player.core.ui.designsystem.components.AppScrollBehavior
+import one.only.player.core.ui.designsystem.components.AppSurface
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextButton
+import one.only.player.core.ui.designsystem.components.AppTextField
+import one.only.player.core.ui.designsystem.components.AppTextRole
+import one.only.player.core.ui.designsystem.components.fontSize
+import one.only.player.core.ui.designsystem.components.rememberAppScrollBehavior
 import one.only.player.core.ui.extensions.copy
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.navigation.MiuixBackHandler
@@ -93,19 +108,7 @@ import one.only.player.feature.videopicker.state.SelectedFolder
 import one.only.player.feature.videopicker.state.SelectedVideo
 import one.only.player.feature.videopicker.state.SelectionManager
 import one.only.player.feature.videopicker.state.rememberSelectionManager
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.PullToRefresh
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.basic.Surface
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun MediaPickerRoute(
@@ -184,6 +187,7 @@ internal fun MediaPickerScreen(
 ) {
     val selectionManager = rememberSelectionManager()
     val lazyGridState = rememberLazyGridState()
+    val scrollBehavior = rememberAppScrollBehavior()
     val context = LocalContext.current
     var restoredPlaybackAnchor by rememberSaveable { mutableStateOf<String?>(null) }
     val selectVideoFileLauncher = rememberLauncherForActivityResult(
@@ -302,7 +306,7 @@ internal fun MediaPickerScreen(
         !isMoveMode &&
         isLibraryMode &&
         uiState.folderName == null
-    val homeScrollBehavior = MiuixScrollBehavior().takeIf { isLibraryHome }
+    val homeScrollBehavior = scrollBehavior.takeIf { isLibraryHome }
 
     AppScaffold(
         topBar = {
@@ -319,10 +323,9 @@ internal fun MediaPickerScreen(
                             onClick = { selectionManager.exitSelectionMode() },
                             modifier = Modifier.testTag("btn_selection_exit"),
                         ) {
-                            Icon(
+                            AppIcon(
                                 imageVector = AppIcons.Close,
                                 contentDescription = stringResource(id = R.string.navigate_up),
-                                tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
                         if (selectionManager.isSingleVideoSelected && !isRecycleBinMode) {
@@ -336,10 +339,9 @@ internal fun MediaPickerScreen(
                                 },
                                 modifier = Modifier.testTag("btn_selection_info"),
                             ) {
-                                Icon(
+                                AppIcon(
                                     imageVector = AppIcons.Info,
                                     contentDescription = stringResource(id = R.string.info),
-                                    tint = MiuixTheme.colorScheme.onBackground,
                                 )
                             }
                         }
@@ -354,10 +356,9 @@ internal fun MediaPickerScreen(
                             },
                             modifier = Modifier.testTag("btn_media_picker_back"),
                         ) {
-                            Icon(
+                            AppIcon(
                                 imageVector = AppIcons.ArrowBack,
                                 contentDescription = stringResource(id = R.string.navigate_up),
-                                tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
                     }
@@ -366,10 +367,9 @@ internal fun MediaPickerScreen(
                             onClick = onRecycleBinClick,
                             modifier = Modifier.testTag("btn_media_picker_recycle_bin"),
                         ) {
-                            Icon(
+                            AppIcon(
                                 imageVector = AppIcons.DeleteSweep,
                                 contentDescription = stringResource(id = R.string.recycle_bin),
-                                tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
                     }
@@ -384,10 +384,9 @@ internal fun MediaPickerScreen(
                             isEnabled = !uiState.isMovingSelection,
                             modifier = Modifier.testTag("btn_cancel_move"),
                         ) {
-                            Icon(
+                            AppIcon(
                                 imageVector = AppIcons.Close,
                                 contentDescription = stringResource(id = R.string.cancel),
-                                tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
                     } else if (selectionManager.isInSelectionMode) {
@@ -403,7 +402,7 @@ internal fun MediaPickerScreen(
                             },
                             modifier = Modifier.testTag("btn_selection_toggle_all"),
                         ) {
-                            Icon(
+                            AppIcon(
                                 imageVector = if (selectedItemsSize != totalItemsSize) {
                                     AppIcons.SelectAll
                                 } else {
@@ -414,7 +413,6 @@ internal fun MediaPickerScreen(
                                 } else {
                                     stringResource(R.string.deselect_all)
                                 },
-                                tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
                         val selectionMenuGroups = if (shouldShowSelectionMenu) {
@@ -456,10 +454,9 @@ internal fun MediaPickerScreen(
                                 isHeldDown = shouldShowSelectionMenu,
                                 modifier = Modifier.testTag("btn_selection_more"),
                             ) {
-                                Icon(
+                                AppIcon(
                                     imageVector = AppIcons.MoreVert,
                                     contentDescription = stringResource(id = R.string.more_actions),
-                                    tint = MiuixTheme.colorScheme.onBackground,
                                 )
                             }
                             MenuActionsPopup(
@@ -470,17 +467,23 @@ internal fun MediaPickerScreen(
                         }
                     } else {
                         if (isLibraryMode) {
-                            MediaPickerSearchButton(onClick = onSearchClick)
+                            // COUI 主页一级页面的搜索收纳到底栏右侧独立岛，二级页面继续放顶栏
+                            val useBottomSearchIsland = LocalDesignSystem.current == DesignSystem.COUI &&
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                                uiState.folderName == null &&
+                                !isRecycleBinMode
+                            if (!useBottomSearchIsland) {
+                                MediaPickerSearchButton(onClick = onSearchClick)
+                            }
                             Box {
                                 IconButton(
                                     onClick = { shouldShowMainMenu = true },
                                     isHeldDown = shouldShowMainMenu,
                                     modifier = Modifier.testTag("btn_main_menu"),
                                 ) {
-                                    Icon(
+                                    AppIcon(
                                         imageVector = AppIcons.ExpandMore,
                                         contentDescription = stringResource(id = R.string.menu),
-                                        tint = MiuixTheme.colorScheme.onBackground,
                                     )
                                 }
                                 MenuActionsPopup(
@@ -503,146 +506,151 @@ internal fun MediaPickerScreen(
         },
         contentWindowInsets = WindowInsets.displayCutout,
     ) { scaffoldPadding ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = scaffoldPadding.calculateTopPadding())
                 .padding(start = scaffoldPadding.calculateStartPadding(LocalLayoutDirection.current)),
         ) {
-            // 模糊源只含内容区，面板自身必须留在外层
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .then(
-                        if (pathPanelBackdrop != null) {
-                            Modifier.layerBackdrop(pathPanelBackdrop)
-                        } else {
-                            Modifier
-                        },
-                    ),
+                    .fillMaxSize(),
             ) {
-                val activeDataState = if (isMoveMode) uiState.moveTargetDataState else uiState.mediaDataState
-                var shouldShowRefreshIndicator by remember(uiState.isRefreshing) {
-                    mutableStateOf(uiState.isRefreshing)
-                }
-                LaunchedEffect(uiState.isRefreshing) {
-                    if (!uiState.isRefreshing) return@LaunchedEffect
-                    // 隐藏指示器后扫描继续执行，实际刷新状态仍用于阻止重复扫描。
-                    delay(REFRESH_INDICATOR_TIMEOUT_MILLIS)
-                    shouldShowRefreshIndicator = false
-                }
-                val updatedScaffoldPadding = scaffoldPadding.copy(
-                    top = if (isLibraryHome) PageContentTopPadding else 0.dp,
-                    start = 0.dp,
-                ).withBottomFallback()
-                val refreshTexts = rememberPullToRefreshTexts()
-                PullToRefresh(
+                // 模糊源只含内容区，面板自身必须留在外层
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .testTag("media_picker_pull_refresh"),
-                    isRefreshing = shouldShowRefreshIndicator,
-                    onRefresh = { onEvent(MediaPickerUiEvent.Refresh) },
-                    topAppBarScrollBehavior = homeScrollBehavior,
-                    refreshTexts = if (uiState.isRefreshing) {
-                        refreshTexts.dropLast(1) + refreshTexts[2]
-                    } else {
-                        refreshTexts
-                    },
+                        .then(
+                            if (pathPanelBackdrop != null) {
+                                Modifier.layerBackdrop(pathPanelBackdrop)
+                            } else {
+                                Modifier
+                            },
+                        ),
                 ) {
-                    when (activeDataState) {
-                        DataState.Loading -> Box(modifier = Modifier.fillMaxSize()) {
-                            CircularProgressIndicator(
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .testTag("media_picker_loading"),
-                            )
-                        }
-                        is DataState.Error -> Box(
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            Text(
-                                text = stringResource(id = R.string.unknown_error),
-                                modifier = Modifier.padding(16.dp),
-                            )
-                        }
-                        is DataState.Success -> if (isMoveMode) {
-                            val moveTargetContent = (uiState.moveTargetDataState as DataState.Success).value
-                            MoveTargetView(
-                                content = moveTargetContent,
-                                spaceCheck = uiState.moveSpaceCheck,
-                                canMoveHere = canMoveToCurrentFolder,
-                                isMoving = uiState.isMovingSelection,
-                                contentPadding = updatedScaffoldPadding,
-                                onDirectoryClick = { directory ->
-                                    onFolderClick(directory.path, MediaPickerScreenMode.LIBRARY)
-                                },
-                                onMoveHere = {
-                                    uiState.folderPath?.let { folderPath ->
-                                        onEvent(MediaPickerUiEvent.MoveSelectionToFolder(folderPath))
-                                    }
-                                },
-                            )
+                    val activeDataState = if (isMoveMode) uiState.moveTargetDataState else uiState.mediaDataState
+                    var shouldShowRefreshIndicator by remember(uiState.isRefreshing) {
+                        mutableStateOf(uiState.isRefreshing)
+                    }
+                    LaunchedEffect(uiState.isRefreshing) {
+                        if (!uiState.isRefreshing) return@LaunchedEffect
+                        // 隐藏指示器后扫描继续执行，实际刷新状态仍用于阻止重复扫描。
+                        delay(REFRESH_INDICATOR_TIMEOUT_MILLIS)
+                        shouldShowRefreshIndicator = false
+                    }
+                    val updatedScaffoldPadding = scaffoldPadding.copy(
+                        top = PageContentTopPadding,
+                        start = 0.dp,
+                    ).withBottomFallback()
+                    val refreshTexts = rememberPullToRefreshTexts()
+                    AppPullToRefresh(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("media_picker_pull_refresh"),
+                        isRefreshing = shouldShowRefreshIndicator,
+                        onRefresh = { onEvent(MediaPickerUiEvent.Refresh) },
+                        scrollBehavior = homeScrollBehavior,
+                        refreshTexts = if (uiState.isRefreshing) {
+                            refreshTexts.dropLast(1) + refreshTexts[2]
                         } else {
-                            val rootFolder = (uiState.mediaDataState as DataState.Success).value
-                            if (rootFolder == null || rootFolder.folderList.isEmpty() && rootFolder.mediaList.isEmpty()) {
-                                NoVideosFound(
+                            refreshTexts
+                        },
+                    ) {
+                        when (activeDataState) {
+                            DataState.Loading -> Box(modifier = Modifier.fillMaxSize()) {
+                                AppCircularProgressIndicator(
+                                    modifier = Modifier
+                                        .align(Alignment.Center)
+                                        .testTag("media_picker_loading"),
+                                )
+                            }
+                            is DataState.Error -> Box(
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                AppText(
+                                    text = stringResource(id = R.string.unknown_error),
+                                    modifier = Modifier.padding(16.dp),
+                                )
+                            }
+                            is DataState.Success -> if (isMoveMode) {
+                                val moveTargetContent = (uiState.moveTargetDataState as DataState.Success).value
+                                MoveTargetView(
+                                    content = moveTargetContent,
+                                    spaceCheck = uiState.moveSpaceCheck,
+                                    canMoveHere = canMoveToCurrentFolder,
+                                    isMoving = uiState.isMovingSelection,
                                     contentPadding = updatedScaffoldPadding,
-                                    message = if (isRecycleBinMode) null else stringResource(R.string.empty_videos_hint),
-                                    onRefresh = if (isRecycleBinMode) {
-                                        null
-                                    } else {
-                                        { onEvent(MediaPickerUiEvent.Refresh) }
+                                    onDirectoryClick = { directory ->
+                                        onFolderClick(directory.path, MediaPickerScreenMode.LIBRARY)
+                                    },
+                                    onMoveHere = {
+                                        uiState.folderPath?.let { folderPath ->
+                                            onEvent(MediaPickerUiEvent.MoveSelectionToFolder(folderPath))
+                                        }
                                     },
                                 )
                             } else {
-                                val layoutDirectory = remember(layoutDirectoryPath) {
-                                    layoutDirectoryPath?.let(StoragePath::of)
+                                val rootFolder = (uiState.mediaDataState as DataState.Success).value
+                                if (rootFolder == null || rootFolder.folderList.isEmpty() && rootFolder.mediaList.isEmpty()) {
+                                    NoVideosFound(
+                                        contentPadding = updatedScaffoldPadding,
+                                        message = if (isRecycleBinMode) null else stringResource(R.string.empty_videos_hint),
+                                        onRefresh = if (isRecycleBinMode) {
+                                            null
+                                        } else {
+                                            { onEvent(MediaPickerUiEvent.Refresh) }
+                                        },
+                                    )
+                                } else {
+                                    val layoutDirectory = remember(layoutDirectoryPath) {
+                                        layoutDirectoryPath?.let(StoragePath::of)
+                                    }
+                                    MediaView(
+                                        rootFolder = rootFolder,
+                                        preferences = uiState.preferences,
+                                        layoutDirectory = layoutDirectory,
+                                        onFolderClick = {
+                                            onEvent(MediaPickerUiEvent.CacheFolderSnapshot(it))
+                                            onFolderClick(it.path, uiState.screenMode)
+                                        },
+                                        onVideoClick = { video -> onPlayVideo(video, uiState.playerPreferences) },
+                                        selectionManager = selectionManager,
+                                        lazyGridState = lazyGridState,
+                                        contentPadding = updatedScaffoldPadding,
+                                        onVideoLoaded = { onEvent(MediaPickerUiEvent.AddToSync(it)) },
+                                    )
                                 }
-                                MediaView(
-                                    rootFolder = rootFolder,
-                                    preferences = uiState.preferences,
-                                    layoutDirectory = layoutDirectory,
-                                    onFolderClick = {
-                                        onEvent(MediaPickerUiEvent.CacheFolderSnapshot(it))
-                                        onFolderClick(it.path, uiState.screenMode)
-                                    },
-                                    onVideoClick = { video -> onPlayVideo(video, uiState.playerPreferences) },
-                                    selectionManager = selectionManager,
-                                    lazyGridState = lazyGridState,
-                                    contentPadding = updatedScaffoldPadding,
-                                    onVideoLoaded = { onEvent(MediaPickerUiEvent.AddToSync(it)) },
-                                )
                             }
                         }
                     }
-                }
 
-                if (moveProgress != null) {
-                    MoveProgressButton(
-                        progress = moveProgress.completedCount.toFloat() / moveProgress.totalCount.coerceAtLeast(1),
-                        onClick = { shouldShowMoveProgressDialog = true },
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(scaffoldPadding.withBottomFallback())
-                            .padding(end = 21.dp),
-                    )
-                }
-            }
-
-            MediaPickerPathPanel(
-                isExpanded = isPathPanelExpanded,
-                entries = pathEntries,
-                backdrop = pathPanelBackdrop,
-                onDismissRequest = { shouldShowPathPanel = false },
-                onPathSelected = { path ->
-                    shouldShowPathPanel = false
-                    if (path == null) {
-                        onNavigateHome()
-                    } else if (path != uiState.folderPath?.canonicalPathOrSelf()) {
-                        onAncestorFolderClick(path, uiState.screenMode)
+                    if (moveProgress != null) {
+                        MoveProgressButton(
+                            progress = moveProgress.completedCount.toFloat() / moveProgress.totalCount.coerceAtLeast(1),
+                            onClick = { shouldShowMoveProgressDialog = true },
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(scaffoldPadding.withBottomFallback())
+                                .padding(end = 21.dp),
+                        )
                     }
-                },
-            )
+                }
+
+                MediaPickerPathPanel(
+                    isExpanded = isPathPanelExpanded,
+                    entries = pathEntries,
+                    backdrop = pathPanelBackdrop,
+                    onDismissRequest = { shouldShowPathPanel = false },
+                    onPathSelected = { path ->
+                        shouldShowPathPanel = false
+                        if (path == null) {
+                            onNavigateHome()
+                        } else if (path != uiState.folderPath?.canonicalPathOrSelf()) {
+                            onAncestorFolderClick(path, uiState.screenMode)
+                        }
+                    },
+                )
+            }
         }
     }
 
@@ -830,10 +838,9 @@ private fun MediaPickerSearchButton(onClick: () -> Unit) {
         onClick = onClick,
         modifier = Modifier.testTag("btn_media_picker_search"),
     ) {
-        Icon(
+        AppIcon(
             imageVector = AppIcons.Search,
-            contentDescription = stringResource(R.string.search),
-            tint = MiuixTheme.colorScheme.onBackground,
+            contentDescription = stringResource(id = R.string.search),
         )
     }
 }
@@ -841,7 +848,7 @@ private fun MediaPickerSearchButton(onClick: () -> Unit) {
 @Composable
 private fun MediaPickerTopAppBar(
     title: String,
-    homeScrollBehavior: ScrollBehavior?,
+    homeScrollBehavior: AppScrollBehavior?,
     isTitleLongPressHomeNavigationEnabled: Boolean,
     onTitleLongPress: () -> Unit,
     canOpenPathPanel: Boolean,
@@ -875,7 +882,6 @@ private fun MediaPickerTopAppBar(
     } else {
         Modifier
     }
-
     AppSmallTopAppBar(
         title = title,
         titleModifier = titleGestureModifier.testTag("title_media_picker"),
@@ -890,14 +896,14 @@ private fun MoveProgressButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    MiuixIconButton(
+    IconButton(
         onClick = onClick,
         minWidth = 56.dp,
         minHeight = 56.dp,
         cornerRadius = 28.dp,
         modifier = modifier.testTag("btn_move_progress"),
     ) {
-        CircularProgressIndicator(
+        AppCircularProgressIndicator(
             progress = progress,
             modifier = Modifier.size(26.dp),
             strokeWidth = 3.dp,
@@ -923,7 +929,7 @@ private fun MoveProgressDialog(
         title = stringResource(R.string.move_progress_title),
         content = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
+                AppText(
                     text = stringResource(
                         R.string.move_progress_message,
                         progress.completedCount,
@@ -931,7 +937,7 @@ private fun MoveProgressDialog(
                     ),
                 )
                 progress.currentName?.let { currentName ->
-                    Text(
+                    AppText(
                         text = stringResource(R.string.move_progress_current_file, currentName),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -942,21 +948,21 @@ private fun MoveProgressDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (fileProgress != null) {
-                        CircularProgressIndicator(
+                        AppCircularProgressIndicator(
                             progress = fileProgress,
                             modifier = Modifier.size(36.dp),
                             strokeWidth = 3.dp,
                         )
                     } else {
-                        CircularProgressIndicator(
+                        AppCircularProgressIndicator(
                             modifier = Modifier.size(36.dp),
                             strokeWidth = 3.dp,
                         )
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(text = stringResource(R.string.move_progress_percent, progressPercent))
+                        AppText(text = stringResource(R.string.move_progress_percent, progressPercent))
                         if (progress.totalBytes > 0L) {
-                            Text(
+                            AppText(
                                 text = stringResource(
                                     R.string.move_progress_size,
                                     Utils.formatFileSize(progress.copiedBytes),
@@ -969,15 +975,15 @@ private fun MoveProgressDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            AppTextButton(
                 text = stringResource(R.string.cancel_remaining_move),
                 onClick = onCancelRemaining,
                 modifier = Modifier.testTag("btn_move_progress_cancel_remaining"),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
+                isPrimary = true,
             )
         },
         dismissButton = {
-            TextButton(
+            AppTextButton(
                 text = stringResource(R.string.continue_move),
                 onClick = onContinue,
                 modifier = Modifier.testTag("btn_move_progress_continue"),
@@ -1015,7 +1021,7 @@ private fun DeleteConfirmationDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            AppTextButton(
                 text = stringResource(
                     if (deleteAction == MediaPickerDeleteAction.MoveToRecycleBin) {
                         R.string.move_to_recycle_bin
@@ -1025,7 +1031,8 @@ private fun DeleteConfirmationDialog(
                 ),
                 onClick = onConfirm,
                 modifier = modifier.testTag("btn_delete_confirm"),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
+                isPrimary = true,
+                isDestructive = deleteAction != MediaPickerDeleteAction.MoveToRecycleBin,
             )
         },
         dismissButton = {
@@ -1049,22 +1056,22 @@ private fun DeleteConfirmationDialog(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
+                AppText(
                     text = warningText,
-                    fontSize = MiuixTheme.textStyles.body2.fontSize,
+                    fontSize = AppTextRole.BODY2.fontSize(),
                 )
                 if (allSelectedVideos.isNotEmpty()) {
-                    Text(text = stringResource(R.string.delete_summary_count, allSelectedVideos.size))
-                    Text(text = stringResource(R.string.delete_summary_size, Utils.formatFileSize(totalSize)))
-                    Text(text = stringResource(R.string.delete_summary_duration, Utils.formatDurationMillis(totalDuration)))
-                    Text(
+                    AppText(text = stringResource(R.string.delete_summary_count, allSelectedVideos.size))
+                    AppText(text = stringResource(R.string.delete_summary_size, Utils.formatFileSize(totalSize)))
+                    AppText(text = stringResource(R.string.delete_summary_duration, Utils.formatDurationMillis(totalDuration)))
+                    AppText(
                         text = allSelectedVideos.take(5).joinToString(separator = "\n") { it.nameWithExtension },
-                        fontSize = MiuixTheme.textStyles.footnote1.fontSize,
+                        fontSize = AppTextRole.FOOTNOTE1.fontSize(),
                     )
                     if (allSelectedVideos.size > 5) {
-                        Text(
+                        AppText(
                             text = stringResource(R.string.delete_summary_more, allSelectedVideos.size - 5),
-                            fontSize = MiuixTheme.textStyles.footnote1.fontSize,
+                            fontSize = AppTextRole.FOOTNOTE1.fontSize(),
                         )
                     }
                 }
@@ -1282,7 +1289,7 @@ private fun selectionOverflowActions(
     return actions
 }
 
-// 主菜单按媒体库操作、打开操作和退出分组。
+// 顶栏主菜单：打开入口为一组，退出单独一组，靠 miuix 分组分隔线区隔。
 @Composable
 private fun mainMenuActionGroups(
     onQuickSettingsClick: () -> Unit,
@@ -1292,9 +1299,10 @@ private fun mainMenuActionGroups(
     onOpenLocalVideo: () -> Unit,
     onExit: () -> Unit,
 ): List<List<MenuAction>> {
+    // 主菜单按媒体库操作、打开操作和退出分组。
     val libraryActions = listOf(
         MenuAction(
-            text = stringResource(R.string.quick_settings),
+            text = stringResource(id = R.string.quick_settings),
             icon = AppIcons.DashBoard,
             testTag = "item_main_menu_quick_settings",
             onClick = onQuickSettingsClick,
@@ -1342,17 +1350,16 @@ private fun NetworkUrlDialog(
     onDismiss: () -> Unit,
     onDone: (String) -> Unit,
 ) {
-    var url by rememberSaveable { mutableStateOf("") }
+    val url = rememberTextFieldState()
 
     AppDialog(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.network_stream),
         content = {
-            Text(text = stringResource(R.string.enter_a_network_url))
+            AppText(text = stringResource(R.string.enter_a_network_url))
             Spacer(modifier = Modifier.height(10.dp))
-            TextField(
-                value = url,
-                onValueChange = { url = it },
+            AppTextField(
+                state = url,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("input_network_url"),
@@ -1362,8 +1369,8 @@ private fun NetworkUrlDialog(
         },
         confirmButton = {
             DoneButton(
-                isEnabled = url.isNotBlank(),
-                onClick = { onDone(url) },
+                isEnabled = url.text.isNotBlank(),
+                onClick = { onDone(url.text.toString()) },
                 modifier = Modifier.testTag("btn_network_url_done"),
             )
         },
@@ -1413,7 +1420,7 @@ private fun MediaPickerScreenPreview(
 @Composable
 private fun MediaPickerNoVideosFoundPreview() {
     OnlyPlayerTheme {
-        Surface {
+        AppSurface {
             MediaPickerScreen(
                 uiState = MediaPickerUiState(
                     folderPath = null,
@@ -1430,7 +1437,7 @@ private fun MediaPickerNoVideosFoundPreview() {
 @Composable
 private fun MediaPickerLoadingPreview() {
     OnlyPlayerTheme {
-        Surface {
+        AppSurface {
             MediaPickerScreen(
                 uiState = MediaPickerUiState(
                     folderPath = null,

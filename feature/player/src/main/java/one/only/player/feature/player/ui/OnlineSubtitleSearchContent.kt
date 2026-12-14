@@ -8,14 +8,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -28,7 +31,15 @@ import one.only.player.core.model.OnlineSubtitleResult
 import one.only.player.core.ui.R
 import one.only.player.core.ui.base.DataState
 import one.only.player.core.ui.components.AppDialog
+import one.only.player.core.ui.components.AppIconButton
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppCircularProgressIndicator
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextButton
+import one.only.player.core.ui.designsystem.components.AppTextField
+import one.only.player.core.ui.designsystem.components.AppTextRole
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 import one.only.player.core.ui.extensions.label
 import one.only.player.feature.player.state.OnlineSubtitleResultStatus
 import one.only.player.feature.player.state.OnlineSubtitleSearchUiState
@@ -36,14 +47,6 @@ import one.only.player.feature.player.ui.panel.PanelActionButton
 import one.only.player.feature.player.ui.panel.PanelOptionList
 import one.only.player.feature.player.ui.panel.PanelOptionRow
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
-import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun OnlineSubtitleSearchContent(
@@ -62,16 +65,22 @@ internal fun OnlineSubtitleSearchContent(
             .padding(bottom = 24.dp)
             .padding(horizontal = 16.dp),
     ) {
-        TextField(
-            value = state.query,
-            onValueChange = onQueryChange,
+        val queryState = rememberTextFieldState(state.query)
+        LaunchedEffect(state.query) {
+            if (queryState.text.toString() != state.query) queryState.setTextAndPlaceCursorAtEnd(state.query)
+        }
+        LaunchedEffect(queryState) {
+            snapshotFlow { queryState.text.toString() }.collect(onQueryChange)
+        }
+        AppTextField(
+            state = queryState,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("input_online_subtitle_query"),
             label = stringResource(R.string.online_subtitle_search_hint),
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+            onKeyboardAction = { onSearch() },
         )
         PanelActionButton(
             modifier = Modifier.testTag("btn_online_subtitle_search"),
@@ -108,11 +117,11 @@ internal fun OnlineSubtitleSearchContent(
                     isEnabled = state.downloadingKey == null && status == OnlineSubtitleResultStatus.AVAILABLE,
                     onClick = { onSelectResult(result) },
                 )
-                MiuixIconButton(
+                AppIconButton(
                     modifier = Modifier.testTag("btn_online_subtitle_details_${result.key}"),
                     onClick = { detailsResult = result },
                 ) {
-                    MiuixIcon(
+                    AppIcon(
                         imageVector = AppIcons.Info,
                         contentDescription = stringResource(R.string.online_subtitle_details),
                     )
@@ -141,24 +150,24 @@ private fun OnlineSubtitleDetailsDialog(
         title = stringResource(R.string.online_subtitle_details),
         content = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                MiuixText(
+                AppText(
                     modifier = Modifier.testTag("text_online_subtitle_details_title"),
                     text = result.title,
-                    color = MiuixTheme.colorScheme.onSurface,
-                    style = MiuixTheme.textStyles.body1,
+                    color = rememberAppColors().onSurface,
+                    role = AppTextRole.BODY1,
                 )
-                MiuixText(
+                AppText(
                     text = result.describe(OnlineSubtitleResultStatus.AVAILABLE),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    style = MiuixTheme.textStyles.body2,
+                    color = rememberAppColors().onSurfaceVariant,
+                    role = AppTextRole.BODY2,
                 )
             }
         },
         confirmButton = {
-            MiuixTextButton(
+            AppTextButton(
                 modifier = Modifier.testTag("btn_online_subtitle_details_close"),
                 text = stringResource(R.string.done),
-                colors = MiuixButtonDefaults.textButtonColorsPrimary(),
+                isPrimary = true,
                 onClick = onDismiss,
             )
         },
@@ -178,11 +187,11 @@ private fun OnlineSubtitleSearchStatus(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-            MiuixText(
+            AppCircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            AppText(
                 text = stringResource(R.string.online_subtitle_searching),
                 color = tokens.contentColor,
-                style = MiuixTheme.textStyles.body2,
+                role = AppTextRole.BODY2,
             )
         }
     }
@@ -194,11 +203,11 @@ private fun OnlineSubtitleSearchStatus(
                 OnlineSubtitleProviderStatus.FAILED -> R.string.online_subtitle_source_failed
             },
         )
-        MiuixText(
+        AppText(
             modifier = Modifier.testTag("status_online_subtitle_source_${provider.name.lowercase()}"),
             text = stringResource(R.string.online_subtitle_source_status, provider.label(), statusText),
             color = tokens.secondaryContentColor,
-            style = MiuixTheme.textStyles.body2,
+            role = AppTextRole.BODY2,
         )
     }
     result?.customSourceStates?.forEach { (id, source) ->
@@ -209,23 +218,23 @@ private fun OnlineSubtitleSearchStatus(
                 OnlineSubtitleProviderStatus.FAILED -> R.string.online_subtitle_source_failed
             },
         )
-        MiuixText(
+        AppText(
             modifier = Modifier.testTag("status_online_subtitle_custom_$id"),
             text = stringResource(R.string.online_subtitle_source_status, source.name, statusText),
             color = tokens.secondaryContentColor,
-            style = MiuixTheme.textStyles.body2,
+            role = AppTextRole.BODY2,
         )
     }
     if (state.outcome is DataState.Error || result?.hasFailures == true) {
         val hasSuccessfulSource = result?.providerStates?.containsValue(OnlineSubtitleProviderStatus.SUCCEEDED) == true ||
             result?.customSourceStates?.values?.any { it.status == OnlineSubtitleProviderStatus.SUCCEEDED } == true
-        MiuixText(
+        AppText(
             modifier = Modifier.testTag("status_online_subtitle_search_error"),
             text = stringResource(
                 if (hasSuccessfulSource) R.string.online_subtitle_search_partial else R.string.online_subtitle_search_failed,
             ),
             color = tokens.contentColor,
-            style = MiuixTheme.textStyles.body2,
+            role = AppTextRole.BODY2,
         )
         PanelActionButton(
             modifier = Modifier.testTag("btn_online_subtitle_retry"),
@@ -234,11 +243,11 @@ private fun OnlineSubtitleSearchStatus(
             onClick = onRetry,
         )
     } else if (result != null && !result.isSearching && result.results.isEmpty()) {
-        MiuixText(
+        AppText(
             modifier = Modifier.testTag("status_online_subtitle_search_empty"),
             text = stringResource(R.string.online_subtitle_search_empty),
             color = tokens.secondaryContentColor,
-            style = MiuixTheme.textStyles.body2,
+            role = AppTextRole.BODY2,
         )
     }
 }

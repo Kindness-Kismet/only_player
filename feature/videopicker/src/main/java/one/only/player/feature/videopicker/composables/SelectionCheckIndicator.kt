@@ -10,10 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Ok
-import top.yukonga.miuix.kmp.symbol.Symbol
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 
 @Composable
 fun SelectionCheckIndicator(
@@ -22,18 +21,19 @@ fun SelectionCheckIndicator(
 ) {
     if (!isSelected) return
 
+    val colors = rememberAppColors()
     Box(
         modifier = modifier
             .size(28.dp)
             .clip(CircleShape)
-            .background(MiuixTheme.colorScheme.primary)
+            .background(colors.primary)
             .testTag("selection_check_indicator"),
         contentAlignment = Alignment.Center,
     ) {
-        Symbol(
-            symbol = MiuixIcons.Symbol.Ok,
+        AppIcon(
+            imageVector = AppIcons.Check,
             contentDescription = null,
-            tint = MiuixTheme.colorScheme.onPrimary,
+            tint = colors.onPrimary,
             modifier = Modifier.size(18.dp),
         )
     }

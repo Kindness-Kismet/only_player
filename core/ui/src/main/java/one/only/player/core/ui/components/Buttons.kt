@@ -4,9 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import one.only.player.core.model.DesignSystem
 import one.only.player.core.ui.R
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.TextButton
+import one.only.player.core.ui.designsystem.LocalDesignSystem
+import one.only.player.core.ui.designsystem.components.AppTextButton
 
 @Composable
 fun DoneButton(
@@ -14,14 +15,15 @@ fun DoneButton(
     modifier: Modifier = Modifier,
     isEnabled: Boolean = true,
 ) {
-    TextButton(
+    AppTextButton(
         text = stringResource(R.string.done),
-        enabled = isEnabled,
         onClick = onClick,
         modifier = Modifier
             .testTag("btn_done")
             .then(modifier),
-        colors = ButtonDefaults.textButtonColorsPrimary(),
+        isEnabled = isEnabled,
+        // Material3 基本对话框确认动作用文本按钮，其余模式保持填充强调
+        isPrimary = LocalDesignSystem.current != DesignSystem.MATERIAL3,
     )
 }
 
@@ -31,12 +33,12 @@ fun CancelButton(
     modifier: Modifier = Modifier,
     isEnabled: Boolean = true,
 ) {
-    TextButton(
+    AppTextButton(
         text = stringResource(R.string.cancel),
-        enabled = isEnabled,
         onClick = onClick,
         modifier = Modifier
             .testTag("btn_cancel")
             .then(modifier),
+        isEnabled = isEnabled,
     )
 }

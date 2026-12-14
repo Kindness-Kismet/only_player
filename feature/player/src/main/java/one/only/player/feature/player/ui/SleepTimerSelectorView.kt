@@ -21,12 +21,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import one.only.player.core.ui.R
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
 import one.only.player.feature.player.state.SleepTimerState
 import one.only.player.feature.player.ui.panel.PanelActionButton
 import one.only.player.feature.player.ui.panel.PanelSlider
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun BoxScope.SleepTimerSelectorView(
@@ -74,16 +74,16 @@ fun SleepTimerSelectorContent(
         if (sleepTimerState.isActive) {
             val remainMin = (sleepTimerState.remainingMillis / 60_000L).toInt()
             val remainSec = ((sleepTimerState.remainingMillis % 60_000L) / 1000L).toInt()
-            MiuixText(
+            AppText(
                 text = "${stringResource(R.string.sleep_timer_remaining)}: ${String.format("%d:%02d", remainMin, remainSec)}",
-                style = MiuixTheme.textStyles.body2,
+                role = AppTextRole.BODY2,
                 color = tokens.accentColor,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center,
             )
         }
 
-        MiuixText(
+        AppText(
             text = when {
                 displayMinutes == 0 -> stringResource(R.string.sleep_timer_off)
                 displayHours > 0 -> String.format("%dh %02dmin", displayHours, displayRemainderMinutes)
@@ -94,7 +94,7 @@ fun SleepTimerSelectorContent(
                 .padding(vertical = 20.dp),
             textAlign = TextAlign.Center,
             color = tokens.contentColor,
-            style = MiuixTheme.textStyles.title4,
+            role = AppTextRole.TITLE4,
         )
 
         PanelSlider(

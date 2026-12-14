@@ -32,6 +32,9 @@ import androidx.compose.ui.unit.dp
 import one.only.player.core.model.PlayerControl
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
 import one.only.player.core.ui.extensions.icon
 import one.only.player.core.ui.extensions.id
 import one.only.player.core.ui.extensions.label
@@ -133,10 +136,10 @@ private fun CustomizePreviewTopBar(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         PreviewGlyph(imageVector = AppIcons.ArrowBack)
-        MiuixText(
+        AppText(
             text = stringResource(R.string.customize_controls_preview),
             color = PreviewGlyphTint,
-            style = MiuixTheme.textStyles.footnote1,
+            role = AppTextRole.FOOTNOTE1,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -294,17 +297,17 @@ private fun PreviewMenuTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        MiuixIcon(
+        AppIcon(
             imageVector = control.icon(),
             contentDescription = null,
             tint = Color.White,
             modifier = Modifier.size(16.dp),
         )
         Spacer(modifier = Modifier.size(4.dp))
-        MiuixText(
+        AppText(
             text = control.label(),
             color = PreviewGlyphTint,
-            style = MiuixTheme.textStyles.footnote2,
+            role = AppTextRole.FOOTNOTE2,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -321,7 +324,7 @@ private fun PreviewControlButton(control: PlayerControl) {
             .semantics { contentDescription = "preview_control_${control.id}" },
         contentAlignment = Alignment.Center,
     ) {
-        MiuixIcon(
+        AppIcon(
             imageVector = control.icon(),
             contentDescription = control.label(),
             tint = Color.White,
@@ -334,7 +337,7 @@ private val PreviewControlSize = 32.dp
 
 @Composable
 private fun PreviewGlyph(imageVector: ImageVector) {
-    MiuixIcon(
+    AppIcon(
         imageVector = imageVector,
         contentDescription = null,
         tint = PreviewGlyphTint,

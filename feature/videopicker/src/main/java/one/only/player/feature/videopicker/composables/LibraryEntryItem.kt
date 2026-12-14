@@ -21,11 +21,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import one.only.player.core.ui.R
+import one.only.player.core.ui.components.AppIconButton
 import one.only.player.core.ui.components.CardListItem
 import one.only.player.core.ui.designsystem.AppIcons
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 
 @Composable
 fun LibraryEntryItem(
@@ -49,15 +49,14 @@ fun LibraryEntryItem(
         trailingContent = {
             if (overflowActions.isNotEmpty()) {
                 Box {
-                    IconButton(
+                    AppIconButton(
                         onClick = { shouldShowOverflow = true },
-                        holdDownState = shouldShowOverflow,
+                        isHeldDown = shouldShowOverflow,
                         modifier = Modifier.testTag("${testTag}_more"),
                     ) {
-                        Icon(
+                        AppIcon(
                             imageVector = AppIcons.MoreVert,
                             contentDescription = stringResource(R.string.more_actions),
-                            tint = MiuixTheme.colorScheme.onSurface,
                         )
                     }
                     MenuActionsPopup(
@@ -86,14 +85,14 @@ fun LibraryIconThumb(
         modifier = modifier
             .width(VideoThumbnailWidth)
             .clip(RoundedCornerShape(8.dp))
-            .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+            .background(rememberAppColors().surfaceContainerHigh)
             .aspectRatio(16f / 10f),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
+        AppIcon(
             imageVector = icon,
             contentDescription = null,
-            tint = MiuixTheme.colorScheme.onSurfaceContainerVariant,
+            tint = rememberAppColors().onSurfaceContainerVariant,
             modifier = Modifier.size(28.dp),
         )
     }

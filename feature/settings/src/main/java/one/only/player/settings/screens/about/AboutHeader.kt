@@ -26,13 +26,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import top.yukonga.miuix.kmp.basic.Text
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurBlendMode
 import top.yukonga.miuix.kmp.blur.BlurColors
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 object AboutLayoutDefaults {
     val ContentTopPadding = 144.dp
@@ -56,7 +56,7 @@ object AboutHeaderDefaults {
     val NameVersionSpacing = 5.dp
     val NameFontSize = 35.sp
     val VersionFontSize = 14.sp
-    const val ForegroundBlurRadius = 150f
+    const val ForegroundBlurRadius = 60f
 }
 
 @Composable
@@ -68,8 +68,9 @@ fun AboutHeader(
     modifier: Modifier = Modifier,
     backdrop: LayerBackdrop? = null,
     foregroundCanvasSize: Dp = AboutHeaderDefaults.ForegroundCanvasSize,
+    foregroundBlurRadius: Float = AboutHeaderDefaults.ForegroundBlurRadius,
 ) {
-    val colors = MiuixTheme.colorScheme
+    val colors = rememberAppColors()
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -85,15 +86,17 @@ fun AboutHeader(
                 modifier = Modifier.requiredSize(foregroundCanvasSize).aboutForeground(
                     backdrop = backdrop,
                     isDarkTheme = isDarkTheme,
+                    blurRadius = foregroundBlurRadius,
                 ),
             )
         }
         Spacer(Modifier.height(AboutHeaderDefaults.IconNameSpacing))
-        Text(
+        AppText(
             text = appName,
             modifier = Modifier.aboutForeground(
                 backdrop = backdrop,
                 isDarkTheme = isDarkTheme,
+                blurRadius = foregroundBlurRadius,
                 shape = RoundedCornerShape(16.dp),
             ),
             color = colors.onBackground,
@@ -102,9 +105,9 @@ fun AboutHeader(
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(AboutHeaderDefaults.NameVersionSpacing))
-        Text(
+        AppText(
             text = "v$versionName",
-            color = colors.onSurfaceVariantSummary,
+            color = colors.onSurfaceVariant,
             fontSize = AboutHeaderDefaults.VersionFontSize,
             textAlign = TextAlign.Center,
         )
@@ -114,15 +117,17 @@ fun AboutHeader(
 private fun Modifier.aboutForeground(
     backdrop: LayerBackdrop?,
     isDarkTheme: Boolean,
+    blurRadius: Float = AboutHeaderDefaults.ForegroundBlurRadius,
+    blendMode: BlendMode = BlendMode.SrcOver,
     shape: Shape = RectangleShape,
 ): Modifier {
     if (backdrop == null) return this
     return textureBlur(
         backdrop = backdrop,
         shape = shape,
-        blurRadius = AboutHeaderDefaults.ForegroundBlurRadius,
+        blurRadius = blurRadius,
         colors = BlurColors(blendColors = if (isDarkTheme) LogoDark else LogoLight),
-        contentBlendMode = BlendMode.DstIn,
+        contentBlendMode = blendMode,
     )
 }
 

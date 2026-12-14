@@ -18,11 +18,10 @@ import one.only.player.core.model.Video
 import one.only.player.core.model.displayCodecName
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialog
-import one.only.player.core.ui.components.AppDialogDefaults
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextButton
+import one.only.player.core.ui.designsystem.components.AppTextRole
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 
 @Composable
 fun VideoInfoDialog(
@@ -35,7 +34,7 @@ fun VideoInfoDialog(
         content = {
             Column(
                 modifier = Modifier
-                    .heightIn(max = AppDialogDefaults.contentMaxHeight)
+                    .heightIn(max = 640.dp)
                     .verticalScroll(rememberScrollState())
                     .testTag("panel_video_info"),
             ) {
@@ -118,11 +117,11 @@ fun VideoInfoDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            AppTextButton(
                 modifier = Modifier.testTag("btn_video_info_ok"),
                 text = stringResource(id = R.string.okay),
                 onClick = onDismiss,
-                colors = ButtonDefaults.textButtonColorsPrimary(),
+                isPrimary = true,
             )
         },
     )
@@ -133,10 +132,10 @@ private fun InfoSection(
     title: String,
     fields: List<InfoField>,
 ) {
-    Text(
+    AppText(
         text = title,
-        style = MiuixTheme.textStyles.subtitle,
-        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        role = AppTextRole.SUBTITLE,
+        color = rememberAppColors().onSurfaceVariant,
         modifier = Modifier.padding(top = SectionTopSpacing, bottom = SectionBottomSpacing),
     )
     Column(verticalArrangement = Arrangement.spacedBy(FieldSpacing)) {
@@ -156,15 +155,15 @@ private fun InfoFieldCell(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
-        Text(
+        AppText(
             text = field.label,
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            role = AppTextRole.FOOTNOTE2,
+            color = rememberAppColors().onSurfaceVariant,
         )
-        Text(
+        AppText(
             text = field.value,
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurface,
+            role = AppTextRole.BODY2,
+            color = rememberAppColors().onSurface,
         )
     }
 }

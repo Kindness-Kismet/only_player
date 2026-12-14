@@ -19,8 +19,7 @@ import one.only.player.core.ui.composables.PermissionRationaleDialog
 import one.only.player.core.ui.composables.RuntimePermissionState
 import one.only.player.core.ui.composables.rememberRuntimePermissionState
 import one.only.player.core.ui.designsystem.AppIcons
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import one.only.player.core.ui.designsystem.components.AppIcon
 
 @Composable
 fun rememberLocalNetworkPermissionState(): RuntimePermissionState = rememberRuntimePermissionState(permission = LOCAL_NETWORK_PERMISSION)
@@ -53,10 +52,9 @@ fun LocalNetworkPermissionMissingScreen(
                             .padding(start = 12.dp)
                             .testTag("button_local_network_permission_back"),
                     ) {
-                        Icon(
+                        AppIcon(
                             imageVector = AppIcons.ArrowBack,
                             contentDescription = stringResource(id = R.string.navigate_up),
-                            tint = MiuixTheme.colorScheme.onBackground,
                         )
                     }
                 },

@@ -266,6 +266,12 @@
     <string name="enter_seconds">Enter seconds</string>
     <string name="dim_video_when_controls_visible">Dim video when controls are visible</string>
     <string name="dim_video_when_controls_visible_description">Show a dark overlay behind the player controls</string>
+    <string name="controls_background_treatment">Controls background treatment</string>
+    <string name="controls_background_treatment_description">Show a readable background behind the top and bottom player controls</string>
+    <string name="controls_button_container">Controls button container</string>
+    <string name="controls_button_container_description">Draw the background material behind player buttons; turn off to show bare icons</string>
+    <string name="realtime_sample_backdrop">Real-time backdrop sampling</string>
+    <string name="realtime_sample_backdrop_description">Sample the backdrop live behind glass surfaces; increases power consumption</string>
     <string name="pause_at_end_of_queue">Pause at end of queue</string>
     <string name="pause_at_end_of_queue_description">Keep the player open on the final frame when the last video finishes</string>
     <string name="seek_increment">Seek increment</string>
@@ -703,6 +709,8 @@
     <string name="server_path">Path</string>
     <string name="server_username">Username</string>
     <string name="server_password">Password</string>
+    <string name="show_password">Show password</string>
+    <string name="hide_password">Hide password</string>
     <string name="save">Save</string>
     <string name="proxy_settings">Proxy</string>
     <string name="proxy_host">Proxy host</string>
@@ -724,6 +732,10 @@
     <string name="navigation_bar_style_standard">Standard</string>
     <string name="navigation_bar_style_floating">Floating</string>
     <string name="navigation_bar_style_miuix">Miuix native (floating)</string>
+    <string name="material3_top_bar_style_small">Small</string>
+    <string name="material3_top_bar_style_medium">Medium</string>
+    <string name="material3_top_bar_style_large">Large</string>
+    <string name="material3_top_bar_style_center_aligned">Center aligned</string>
     <string name="top_bar_blur">Top bar blur</string>
     <string name="top_bar_blur_description">Apply blur and translucency to the top bar</string>
     <string name="floating_navigation_bar_blur">Navigation bar blur</string>
@@ -774,4 +786,35 @@
     <string name="quick_settings_parent_override">This folder still inherits an independent configuration from its parent</string>
     <string name="clear_search">Clear search</string>
     <string name="close_search">Close search</string>
+    <string name="design_system">Design system</string>
+    <string name="design_system_material3" translatable="false">Material 3</string>
+    <string name="design_system_miuix" translatable="false">Miuix</string>
+    <string name="design_system_coui" translatable="false">COUI-Kit</string>
+    <string name="coui_color_mode">COUI color mode</string>
+    <string name="miuix_color_mode">Miuix color mode</string>
+    <string name="miuix_color_mode_native">Native</string>
+    <string name="miuix_color_mode_monet" translatable="false">Monet</string>
+    <string name="coui_color_mode_native">Native</string>
+    <string name="coui_color_mode_monet" translatable="false">Monet</string>
+    <string name="coui_material_style">COUI material</string>
+    <string name="coui_material_style_solid">Solid</string>
+    <string name="coui_material_style_blur">Blur</string>
+    <string name="coui_material_style_glass">Glass</string>
+    <string name="color_source">Color source</string>
+    <string name="color_source_system">System wallpaper</string>
+    <string name="color_source_custom">Custom color</string>
+    <string name="seed_color">Seed color</string>
+    <string name="palette_style">Palette style</string>
+    <string name="palette_style_tonal_spot">Tonal spot</string>
+    <string name="palette_style_neutral">Neutral</string>
+    <string name="palette_style_vibrant">Vibrant</string>
+    <string name="palette_style_expressive">Expressive</string>
+    <string name="palette_style_monochrome">Monochrome</string>
+    <string name="palette_style_fidelity">Fidelity</string>
+    <string name="palette_style_rainbow">Rainbow</string>
+    <string name="palette_style_fruit_salad">Fruit salad</string>
+    <string name="palette_style_content">Content</string>
+    <string name="color_hue">Hue</string>
+    <string name="color_saturation">Saturation</string>
+    <string name="color_brightness">Brightness</string>
 </resources>

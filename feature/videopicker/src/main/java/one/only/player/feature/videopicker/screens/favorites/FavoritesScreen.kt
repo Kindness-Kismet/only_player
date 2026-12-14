@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,6 +50,15 @@ import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.RadioTextButton
 import one.only.player.core.ui.components.SearchTopAppBar
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextButton
+import one.only.player.core.ui.designsystem.components.AppTextField
+import one.only.player.core.ui.designsystem.components.appListSpacing
+import one.only.player.core.ui.designsystem.components.appPageHorizontalPadding
+import one.only.player.core.ui.designsystem.components.appPageTopPadding
+import one.only.player.core.ui.designsystem.components.rememberAppColors
+import one.only.player.core.ui.designsystem.components.rememberAppScrollBehavior
 import one.only.player.core.ui.extensions.copy
 import one.only.player.core.ui.extensions.subtractBottomPadding
 import one.only.player.core.ui.extensions.withBottomFallback
@@ -66,13 +76,6 @@ import one.only.player.feature.videopicker.composables.VideoThumbnail
 import one.only.player.feature.videopicker.composables.metaParts
 import one.only.player.feature.videopicker.composables.rememberIdleVisibleItemKeys
 import one.only.player.feature.videopicker.composables.rememberStorageRootLabels
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun FavoritesRoute(
@@ -128,7 +131,7 @@ internal fun FavoritesScreen(
     var shouldShowAddFolderDialog by rememberSaveable { mutableStateOf(false) }
     var isSearchActive by rememberSaveable { mutableStateOf(uiState.searchQuery.isNotEmpty()) }
     val title = uiState.currentTitle ?: stringResource(R.string.favorites)
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
 
     LaunchedEffect(uiState.searchQuery) {
         if (uiState.searchQuery.isNotEmpty()) {
@@ -170,10 +173,10 @@ internal fun FavoritesScreen(
                                     onClick = { onEvent(FavoritesUiEvent.NavigateParent) },
                                     modifier = Modifier.padding(start = 12.dp),
                                 ) {
-                                    MiuixIcon(
+                                    AppIcon(
                                         imageVector = AppIcons.ArrowBack,
                                         contentDescription = stringResource(id = R.string.navigate_up),
-                                        tint = MiuixTheme.colorScheme.onSurface,
+                                        tint = rememberAppColors().onSurface,
                                     )
                                 }
                             }
@@ -183,20 +186,20 @@ internal fun FavoritesScreen(
                                 onClick = { isSearchActive = true },
                                 modifier = Modifier.testTag("btn_favorites_search"),
                             ) {
-                                MiuixIcon(
+                                AppIcon(
                                     imageVector = AppIcons.Search,
                                     contentDescription = stringResource(R.string.search),
-                                    tint = MiuixTheme.colorScheme.onSurface,
+                                    tint = rememberAppColors().onSurface,
                                 )
                             }
                             MiuixIconButton(
                                 onClick = { shouldShowAddFolderDialog = true },
                                 modifier = Modifier.testTag("btn_favorites_add_folder"),
                             ) {
-                                MiuixIcon(
+                                AppIcon(
                                     imageVector = AppIcons.Add,
                                     contentDescription = stringResource(R.string.add_favorite_folder),
-                                    tint = MiuixTheme.colorScheme.onSurface,
+                                    tint = rememberAppColors().onSurface,
                                 )
                             }
                         },
@@ -216,7 +219,7 @@ internal fun FavoritesScreen(
             if (uiState.visibleItems.isEmpty()) {
                 EmptyFavoritesContent(
                     isSearching = uiState.searchQuery.isNotBlank(),
-                    contentPadding = innerPadding.copy(top = PageContentTopPadding, start = 0.dp).withBottomFallback(),
+                    contentPadding = innerPadding.copy(top = appPageTopPadding(PageContentTopPadding), start = 0.dp).withBottomFallback(),
                     onAddFolderClick = { shouldShowAddFolderDialog = true },
                 )
             } else {
@@ -227,11 +230,11 @@ internal fun FavoritesScreen(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = appPageHorizontalPadding()),
                     contentPadding = innerPadding.copy(top = PageContentTopPadding, start = 0.dp)
                         .withBottomFallback()
                         .subtractBottomPadding(MediaItemContentPadding),
-                    verticalArrangement = Arrangement.spacedBy(CardItemGap),
+                    verticalArrangement = Arrangement.spacedBy(appListSpacing(CardItemGap)),
                 ) {
                     itemsIndexed(
                         uiState.visibleItems,
@@ -412,26 +415,25 @@ private fun AddFavoriteFolderDialog(
     onDismiss: () -> Unit,
     onAdd: (String) -> Unit,
 ) {
-    var title by rememberSaveable { mutableStateOf("") }
+    val title = rememberTextFieldState()
     AppDialog(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.add_favorite_folder),
         content = {
-            TextField(
-                value = title,
-                onValueChange = { title = it },
+            AppTextField(
+                state = title,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 label = stringResource(R.string.name),
             )
         },
         confirmButton = {
-            TextButton(
+            AppTextButton(
                 modifier = Modifier.testTag("btn_favorite_folder_add_confirm"),
                 text = stringResource(R.string.add),
-                enabled = title.isNotBlank(),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-                onClick = { onAdd(title.trim()) },
+                isEnabled = title.text.isNotBlank(),
+                isPrimary = true,
+                onClick = { onAdd(title.text.toString().trim()) },
             )
         },
         dismissButton = { CancelButton(onClick = onDismiss) },
@@ -486,7 +488,7 @@ private fun DeleteFavoriteDialog(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.delete_favorite),
         content = {
-            Text(
+            AppText(
                 text = stringResource(
                     if (item.targetType == FavoriteTargetType.FAVORITE_FOLDER) {
                         R.string.delete_favorite_folder_description
@@ -497,10 +499,10 @@ private fun DeleteFavoriteDialog(
             )
         },
         confirmButton = {
-            TextButton(
+            AppTextButton(
                 modifier = Modifier.testTag("btn_favorite_delete_confirm"),
                 text = stringResource(R.string.delete),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
+                isPrimary = true,
                 onClick = onDelete,
             )
         },

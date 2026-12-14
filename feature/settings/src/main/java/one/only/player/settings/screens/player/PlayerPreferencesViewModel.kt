@@ -60,6 +60,9 @@ class PlayerPreferencesViewModel @Inject constructor(
             is PlayerPreferencesUiEvent.UpdateControlAutoHidePreset -> updateControlAutoHidePreset(event.value)
             is PlayerPreferencesUiEvent.UpdateControlAutoHideTimeout -> updateControlAutoHideTimeout(event.value)
             PlayerPreferencesUiEvent.ToggleDimVideoWhenControlsVisible -> toggleDimVideoWhenControlsVisible()
+            PlayerPreferencesUiEvent.ToggleControlsBackgroundTreatment -> toggleControlsBackgroundTreatment()
+            PlayerPreferencesUiEvent.ToggleControlsButtonContainer -> toggleControlsButtonContainer()
+            PlayerPreferencesUiEvent.ToggleRealtimeSampleBackdrop -> toggleRealtimeSampleBackdrop()
             is PlayerPreferencesUiEvent.MoveControl -> moveControl(event.control, event.slot)
             is PlayerPreferencesUiEvent.ShiftControl -> shiftControl(event.control, event.offset)
             PlayerPreferencesUiEvent.ResetControlsArrangement -> resetControlsArrangement()
@@ -226,6 +229,30 @@ class PlayerPreferencesViewModel @Inject constructor(
             }
         }
     }
+
+    private fun toggleControlsBackgroundTreatment() {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(shouldApplyControlsBackground = !it.shouldApplyControlsBackground)
+            }
+        }
+    }
+
+    private fun toggleControlsButtonContainer() {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(shouldShowControlsButtonContainer = !it.shouldShowControlsButtonContainer)
+            }
+        }
+    }
+
+    private fun toggleRealtimeSampleBackdrop() {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(shouldRealtimeSampleBackdrop = !it.shouldRealtimeSampleBackdrop)
+            }
+        }
+    }
 }
 
 @Stable
@@ -257,6 +284,9 @@ sealed interface PlayerPreferencesUiEvent {
     data class UpdateControlAutoHidePreset(val value: ControllerAutoHidePreset) : PlayerPreferencesUiEvent
     data class UpdateControlAutoHideTimeout(val value: Int) : PlayerPreferencesUiEvent
     data object ToggleDimVideoWhenControlsVisible : PlayerPreferencesUiEvent
+    data object ToggleControlsBackgroundTreatment : PlayerPreferencesUiEvent
+    data object ToggleControlsButtonContainer : PlayerPreferencesUiEvent
+    data object ToggleRealtimeSampleBackdrop : PlayerPreferencesUiEvent
     data class MoveControl(val control: PlayerControl, val slot: PlayerControlSlot) : PlayerPreferencesUiEvent
 
     // offset 为 -1 上移、1 下移

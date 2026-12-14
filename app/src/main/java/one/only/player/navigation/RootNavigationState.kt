@@ -14,7 +14,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.utils.springAnimateToPage
 
 @Stable
 class RootNavigationState(
@@ -45,7 +44,7 @@ class RootNavigationState(
         navigationJob = coroutineScope.launch {
             val currentJob = coroutineContext.job
             try {
-                pagerState.springAnimateToPage(targetPage)
+                pagerState.animateScrollToPage(targetPage)
             } finally {
                 if (navigationJob == currentJob) {
                     isNavigating = false

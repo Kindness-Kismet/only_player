@@ -51,6 +51,7 @@ import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.scaledAppContext
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.theme.OnlyPlayerTheme
+import one.only.player.core.ui.theme.ResolvedAppearance
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -116,8 +117,9 @@ class CrashActivity : AppCompatActivity() {
 
         setContent {
             OnlyPlayerTheme(
-                shouldUseDarkTheme = shouldUseDarkTheme,
-                shouldUseDynamicColor = false,
+                appearance = ResolvedAppearance(
+                    isDark = shouldUseDarkTheme,
+                ),
             ) {
                 CrashScreen(
                     exceptionString = report?.take(REPORT_PREVIEW_LENGTH) ?: exceptionString,

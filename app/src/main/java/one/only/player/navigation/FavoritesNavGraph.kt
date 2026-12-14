@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.compose.runtime.Composable
-import androidx.navigation.NavHostController
+import one.only.player.core.ui.navigation.AppNavigator
 import one.only.player.feature.player.PlayerActivity
 import one.only.player.feature.videopicker.navigation.MediaPickerScreenMode
 import one.only.player.feature.videopicker.navigation.navigateToCloudBrowse
@@ -14,10 +14,10 @@ import one.only.player.feature.videopicker.screens.favorites.FavoritesRoute
 @Composable
 fun FavoritesRootPage(
     context: Context,
-    navController: NavHostController,
+    navigator: AppNavigator,
 ) {
     FavoritesRoute(
-        onNavigateUp = navController::navigateUp,
+        onNavigateUp = navigator::navigateUp,
         onPlayLocalVideo = { uri ->
             val intent = Intent(context, PlayerActivity::class.java).apply {
                 action = Intent.ACTION_VIEW
@@ -26,13 +26,13 @@ fun FavoritesRootPage(
             context.startActivity(intent)
         },
         onOpenLocalFolder = { folderPath ->
-            navController.navigateToMediaPickerScreen(
+            navigator.navigateToMediaPickerScreen(
                 folderId = folderPath,
                 screenMode = MediaPickerScreenMode.LIBRARY,
             )
         },
         onOpenRemoteDirectory = { serverId, path ->
-            navController.navigateToCloudBrowse(serverId = serverId, initialPath = path)
+            navigator.navigateToCloudBrowse(serverId = serverId, initialPath = path)
         },
         onPlayRemoteVideo = { uri, headers, initialSubtitleDirectoryUri, playlist, playlistRemotePaths ->
             val intent = Intent(context, PlayerActivity::class.java).apply {

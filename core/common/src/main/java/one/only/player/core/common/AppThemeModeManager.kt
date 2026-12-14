@@ -2,7 +2,6 @@ package one.only.player.core.common
 
 import android.app.UiModeManager
 import android.content.Context
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.appcompat.app.AppCompatDelegate
@@ -47,8 +46,6 @@ object AppThemeModeManager {
         context: Context,
         mode: AppThemeMode,
     ) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-
         val platformMode = when (mode) {
             AppThemeMode.FOLLOW_SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
             AppThemeMode.LIGHT -> UiModeManager.MODE_NIGHT_NO

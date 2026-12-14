@@ -25,9 +25,9 @@ import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.SubtitleFontLibrary
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
-import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextButton
 
 // 播放与设置共用分类和选择内容，导航由各自入口持有。
 enum class SubtitleSettingsPage {
@@ -106,12 +106,12 @@ fun SubtitleFontList(
                     onClick = { onChooseFont(null, font.id) },
                 )
                 if (canManage) {
-                    MiuixIconButton(
+                    AppIconButton(
                         modifier = Modifier.testTag("btn_remove_font_${font.id}"),
-                        enabled = !isBusy,
+                        isEnabled = !isBusy,
                         onClick = { pendingRemoval = font.id },
                     ) {
-                        MiuixIcon(AppIcons.Delete, contentDescription = stringResource(R.string.subtitle_remove_font))
+                        AppIcon(AppIcons.Delete, contentDescription = stringResource(R.string.subtitle_remove_font))
                     }
                 }
             }
@@ -138,9 +138,9 @@ fun SubtitleFontList(
         AppDialog(
             title = stringResource(R.string.subtitle_remove_font),
             onDismissRequest = { pendingRemoval = null },
-            content = { top.yukonga.miuix.kmp.basic.Text(stringResource(R.string.subtitle_remove_font_description)) },
+            content = { AppText(stringResource(R.string.subtitle_remove_font_description)) },
             confirmButton = {
-                MiuixTextButton(
+                AppTextButton(
                     modifier = Modifier.testTag("btn_confirm_remove_subtitle_font"),
                     text = stringResource(R.string.remove),
                     onClick = {
@@ -149,7 +149,7 @@ fun SubtitleFontList(
                     },
                 )
             },
-            dismissButton = { MiuixTextButton(modifier = Modifier.testTag("btn_cancel_remove_subtitle_font"), text = stringResource(R.string.cancel), onClick = { pendingRemoval = null }) },
+            dismissButton = { AppTextButton(modifier = Modifier.testTag("btn_cancel_remove_subtitle_font"), text = stringResource(R.string.cancel), onClick = { pendingRemoval = null }) },
         )
     }
 }

@@ -55,8 +55,10 @@ data class PlayerPreferences(
     val controllerAutoHidePreset: ControllerAutoHidePreset = ControllerAutoHidePreset.CUSTOM,
     val controllerAutoHideTimeout: Int = DEFAULT_CONTROLLER_AUTO_HIDE_TIMEOUT,
     val shouldDimVideoWhenControlsVisible: Boolean = true,
+    val shouldApplyControlsBackground: Boolean = true,
+    val shouldRealtimeSampleBackdrop: Boolean = false,
     val controlsArrangement: PlayerControlsArrangement = PlayerControlsArrangement(),
-    val shouldHidePlayerButtonsBackground: Boolean = false,
+    val shouldShowControlsButtonContainer: Boolean = true,
     val shouldHidePlayerControlLabels: Boolean = false,
 
     // 音频偏好

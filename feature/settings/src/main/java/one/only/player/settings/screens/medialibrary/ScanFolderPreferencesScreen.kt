@@ -21,7 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.StoragePath
 import one.only.player.core.ui.R
-import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
+import one.only.player.core.ui.components.AppIconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.CardItemGap
@@ -30,12 +30,13 @@ import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.PreferenceItem
 import one.only.player.core.ui.components.SettingsGroupGap
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.appListSpacing
+import one.only.player.core.ui.designsystem.components.appPageHorizontalPadding
+import one.only.player.core.ui.designsystem.components.rememberAppScrollBehavior
 import one.only.player.core.ui.extensions.plus
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.theme.OnlyPlayerTheme
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun ScanFolderPreferencesScreen(
@@ -64,7 +65,8 @@ private fun ScanFolderPreferencesContent(
     }
     val scanFolders = uiState.preferences.scanFolders
 
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
+    val horizontalPadding = appPageHorizontalPadding()
 
     AppScaffold(
         topBar = {
@@ -72,16 +74,15 @@ private fun ScanFolderPreferencesContent(
                 title = stringResource(id = R.string.scan_folders),
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    MiuixIconButton(
+                    AppIconButton(
                         onClick = onNavigateUp,
                         modifier = Modifier
                             .padding(start = 12.dp)
                             .testTag("button_scan_folders_back"),
                     ) {
-                        MiuixIcon(
+                        AppIcon(
                             imageVector = AppIcons.ArrowBack,
                             contentDescription = stringResource(id = R.string.navigate_up),
-                            tint = MiuixTheme.colorScheme.onBackground,
                         )
                     }
                 },
@@ -94,10 +95,10 @@ private fun ScanFolderPreferencesContent(
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
             contentPadding = innerPadding.withBottomFallback() +
                 PaddingValues(top = PageContentTopPadding) +
-                PaddingValues(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(CardItemGap),
+                PaddingValues(horizontal = horizontalPadding),
+            verticalArrangement = Arrangement.spacedBy(appListSpacing(CardItemGap)),
         ) {
-            itemsIndexed(scanFolders) { index, folderPath ->
+            itemsIndexed(scanFolders, key = { _, folderPath -> folderPath.value }) { index, folderPath ->
                 PreferenceItem(
                     modifier = Modifier.testTag("item_settings_scan_folder_$index"),
                     title = folderPath.name,
@@ -105,14 +106,13 @@ private fun ScanFolderPreferencesContent(
                     icon = AppIcons.Folder,
                     isEnabled = true,
                     trailingContent = {
-                        MiuixIconButton(
+                        AppIconButton(
                             onClick = { onEvent(ScanFolderPreferencesUiEvent.RemoveFolder(folderPath)) },
                             modifier = Modifier.testTag("button_remove_scan_folder_$index"),
                         ) {
-                            MiuixIcon(
+                            AppIcon(
                                 imageVector = AppIcons.Delete,
                                 contentDescription = stringResource(id = R.string.delete),
-                                tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
                     },

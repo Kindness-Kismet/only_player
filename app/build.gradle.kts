@@ -124,13 +124,14 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.navigation.compose)
     // 至少使用 navigationevent 1.2.0，保证预测返回手势进度正常传递。
     implementation(libs.androidx.navigationevent.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtimeCompose)
 
     implementation(libs.miuix.blur)
+
+    implementation(libs.coui)
 
     implementation(libs.google.android.material)
     implementation(libs.androidx.core.splashscreen)

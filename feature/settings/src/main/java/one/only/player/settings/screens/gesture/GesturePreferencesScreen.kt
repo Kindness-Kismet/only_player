@@ -27,7 +27,7 @@ import one.only.player.core.model.DoubleTapGesture
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialogHost
-import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
+import one.only.player.core.ui.components.AppIconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.DoneCancelDialog
@@ -40,16 +40,19 @@ import one.only.player.core.ui.components.RadioTextButton
 import one.only.player.core.ui.components.ResetIconButton
 import one.only.player.core.ui.components.SettingsGroupGap
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppSlider
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
+import one.only.player.core.ui.designsystem.components.appListSpacing
+import one.only.player.core.ui.designsystem.components.appPageHorizontalPadding
+import one.only.player.core.ui.designsystem.components.appPageTopPadding
+import one.only.player.core.ui.designsystem.components.rememberAppScrollBehavior
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.preview.DayNightPreview
 import one.only.player.core.ui.theme.OnlyPlayerTheme
 import one.only.player.settings.composables.OptionsDialog
 import one.only.player.settings.extensions.name
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Slider
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun GesturePreferencesScreen(
@@ -71,7 +74,8 @@ private fun GesturePreferencesContent(
     onEvent: (GesturePreferencesUiEvent) -> Unit,
     onNavigateUp: () -> Unit = {},
 ) {
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
+    val horizontalPadding = appPageHorizontalPadding()
 
     AppScaffold(
         topBar = {
@@ -79,16 +83,15 @@ private fun GesturePreferencesContent(
                 title = stringResource(id = R.string.gestures),
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    MiuixIconButton(
+                    AppIconButton(
                         onClick = onNavigateUp,
                         modifier = Modifier
                             .padding(start = 12.dp)
                             .testTag("button_gesture_back"),
                     ) {
-                        MiuixIcon(
+                        AppIcon(
                             imageVector = AppIcons.ArrowBack,
                             contentDescription = stringResource(id = R.string.navigate_up),
-                            tint = MiuixTheme.colorScheme.onBackground,
                         )
                     }
                 },
@@ -101,9 +104,9 @@ private fun GesturePreferencesContent(
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(state = rememberScrollState())
                 .padding(innerPadding.withBottomFallback())
-                .padding(top = PageContentTopPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
+                .padding(top = appPageTopPadding(PageContentTopPadding))
+                .padding(horizontal = horizontalPadding),
+            verticalArrangement = Arrangement.spacedBy(appListSpacing(SettingsGroupGap)),
         ) {
             PreferenceGroup {
                 PreferenceSwitch(
@@ -303,15 +306,15 @@ private fun GesturePreferencesContent(
                         },
                         onDismissClick = { onEvent(GesturePreferencesUiEvent.ShowDialog(null)) },
                         content = {
-                            Text(
+                            AppText(
                                 text = "$longPressControlsSpeed",
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 20.dp),
                                 textAlign = TextAlign.Center,
-                                style = MiuixTheme.textStyles.headline1,
+                                role = AppTextRole.HEADLINE1,
                             )
-                            Slider(
+                            AppSlider(
                                 modifier = Modifier.testTag("slider_settings_gesture_long_press_speed"),
                                 value = longPressControlsSpeed,
                                 onValueChange = { longPressControlsSpeed = it.round(1) },

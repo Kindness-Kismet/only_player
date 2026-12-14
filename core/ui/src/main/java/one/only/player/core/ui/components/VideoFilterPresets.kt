@@ -15,10 +15,10 @@ import androidx.compose.ui.unit.dp
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.VideoFilterPreset
 import one.only.player.core.ui.R
+import one.only.player.core.ui.components.AppIconButton
 import one.only.player.core.ui.designsystem.AppIcons
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 
 @Composable
 fun VideoFilterPresetListContent(
@@ -39,7 +39,7 @@ fun VideoFilterPresetListContent(
                     .testTag("text_video_filter_presets_empty"),
                 text = stringResource(R.string.video_filter_presets_empty),
                 style = MaterialTheme.typography.bodySmall,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                color = rememberAppColors().onSurfaceVariant,
             )
         }
         preferences.videoFilterPresets.forEach { preset ->
@@ -54,11 +54,11 @@ fun VideoFilterPresetListContent(
                         .weight(1f)
                         .testTag("option_filter_preset_${preset.id}"),
                 )
-                IconButton(
+                AppIconButton(
                     modifier = Modifier.testTag("btn_delete_filter_preset_${preset.id}"),
                     onClick = { onDeletePreset(preset) },
                 ) {
-                    Icon(
+                    AppIcon(
                         imageVector = AppIcons.Delete,
                         contentDescription = stringResource(R.string.delete_video_filter_preset),
                     )

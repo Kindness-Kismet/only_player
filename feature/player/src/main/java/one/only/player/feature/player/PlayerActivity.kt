@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.core.content.ContextCompat
@@ -93,10 +94,11 @@ import one.only.player.core.media.sync.MediaSynchronizer
 import one.only.player.core.model.AppScale
 import one.only.player.core.model.PictureInPictureMode
 import one.only.player.core.model.StoragePath
-import one.only.player.core.model.ThemeConfig
+import one.only.player.core.model.resolveIsDark
 import one.only.player.core.ui.components.AppDialogHost
 import one.only.player.core.ui.extensions.scaledAppContext
 import one.only.player.core.ui.theme.OnlyPlayerTheme
+import one.only.player.core.ui.theme.ResolvedAppearance
 import one.only.player.feature.player.extensions.OpenDocumentWithInitialUri
 import one.only.player.feature.player.extensions.copy
 import one.only.player.feature.player.extensions.isAtEndOfCurrentMediaItem
@@ -385,13 +387,26 @@ open class PlayerActivity : AppCompatActivity() {
                 }
             }
 
+            // 外观只在偏好或系统深浅变化时重建，避免每次重组都新建实例击穿下游 remember
+            val applicationPreferences = uiState.applicationPreferences
+            val isSystemDark = isSystemInDarkTheme()
+            val appearance = remember(applicationPreferences, isSystemDark) {
+                ResolvedAppearance(
+                    isDark = applicationPreferences.themeConfig.resolveIsDark(isSystemDark),
+                    colorSource = applicationPreferences.colorSource,
+                    seedColor = ComposeColor(applicationPreferences.seedColor),
+                    paletteStyle = applicationPreferences.paletteStyle,
+                    designSystem = applicationPreferences.designSystem,
+                    couiColorMode = applicationPreferences.couiColorMode,
+                    couiMaterialStyle = applicationPreferences.couiMaterialStyle,
+                    miuixColorMode = applicationPreferences.miuixColorMode,
+                    material3TopBarStyle = applicationPreferences.material3TopBarStyle,
+                    material3NavigationBarStyle = applicationPreferences.material3NavigationBarStyle,
+                )
+            }
+
             OnlyPlayerTheme(
-                shouldUseDarkTheme = when (uiState.applicationPreferences.themeConfig) {
-                    ThemeConfig.SYSTEM -> isSystemInDarkTheme()
-                    ThemeConfig.OFF -> false
-                    ThemeConfig.ON -> true
-                },
-                shouldUseDynamicColor = uiState.applicationPreferences.shouldUseDynamicColors,
+                appearance = appearance,
             ) {
                 MediaPlayerScreen(
                     modifier = Modifier.semantics {

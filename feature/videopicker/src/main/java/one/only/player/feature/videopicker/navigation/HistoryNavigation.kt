@@ -1,26 +1,25 @@
 package one.only.player.feature.videopicker.navigation
 
-import androidx.navigation.NavController
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavOptions
+import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.Video
-import one.only.player.core.ui.navigation.miuixComposable
+import one.only.player.core.ui.navigation.AppNavRegistry
+import one.only.player.core.ui.navigation.AppNavigator
 import one.only.player.feature.videopicker.screens.history.HistoryRoute as HistoryScreenRoute
 
 @Serializable
-data object HistoryRoute
+data object HistoryRoute : NavKey
 
-fun NavController.navigateToHistory(navOptions: NavOptions? = null) {
-    this.navigate(HistoryRoute, navOptions)
+fun AppNavigator.navigateToHistory() {
+    navigate(HistoryRoute)
 }
 
-fun NavGraphBuilder.historyScreen(
+fun AppNavRegistry.historyScreen(
     onNavigateUp: () -> Unit,
     onPlayVideo: (video: Video, playerPreferences: PlayerPreferences) -> Unit,
 ) {
-    miuixComposable<HistoryRoute> {
+    screen(HistoryRoute::class) {
         HistoryScreenRoute(
             onNavigateUp = onNavigateUp,
             onPlayVideo = onPlayVideo,

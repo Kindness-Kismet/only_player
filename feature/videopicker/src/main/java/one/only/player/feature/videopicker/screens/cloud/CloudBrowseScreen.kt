@@ -83,6 +83,14 @@ import one.only.player.core.ui.components.CardListItem
 import one.only.player.core.ui.components.ListSectionTitle
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppCircularProgressIndicator
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppPullToRefresh
+import one.only.player.core.ui.designsystem.components.AppSurface
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
+import one.only.player.core.ui.designsystem.components.rememberAppColors
+import one.only.player.core.ui.designsystem.components.rememberAppScrollBehavior
 import one.only.player.core.ui.extensions.copy
 import one.only.player.core.ui.extensions.plus
 import one.only.player.core.ui.extensions.subtractBottomPadding
@@ -116,13 +124,6 @@ import one.only.player.feature.videopicker.composables.mediaGridGeometry
 import one.only.player.feature.videopicker.composables.rememberIdleVisibleItemKeys
 import one.only.player.feature.videopicker.composables.rememberLocalNetworkPermissionState
 import one.only.player.feature.videopicker.composables.rememberPullToRefreshTexts
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.PullToRefresh
-import top.yukonga.miuix.kmp.basic.Surface
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun CloudBrowseRoute(
@@ -270,7 +271,7 @@ internal fun CloudBrowseScreen(
         clearSelection()
     }
 
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
     val shouldUseLargeTopBar = !isInSelectionMode && uiState.isAtRoot
 
     AppScaffold(
@@ -283,10 +284,9 @@ internal fun CloudBrowseScreen(
                             onClick = { clearSelection() },
                             modifier = Modifier.padding(start = 12.dp),
                         ) {
-                            MiuixIcon(
+                            AppIcon(
                                 imageVector = AppIcons.Close,
                                 contentDescription = stringResource(id = R.string.navigate_up),
-                                tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
                     },
@@ -305,7 +305,7 @@ internal fun CloudBrowseScreen(
                                 }
                             },
                         ) {
-                            MiuixIcon(
+                            AppIcon(
                                 imageVector = if (selectedItemsSize != totalItemsSize) {
                                     AppIcons.SelectAll
                                 } else {
@@ -316,7 +316,6 @@ internal fun CloudBrowseScreen(
                                 } else {
                                     stringResource(R.string.deselect_all)
                                 },
-                                tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
                         MiuixIconButton(
@@ -324,10 +323,9 @@ internal fun CloudBrowseScreen(
                             isHeldDown = shouldShowSelectionMenu,
                             modifier = Modifier.testTag("btn_cloud_selection_actions"),
                         ) {
-                            MiuixIcon(
+                            AppIcon(
                                 imageVector = AppIcons.MoreVert,
                                 contentDescription = stringResource(id = R.string.more_actions),
-                                tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
                         val selectedFiles = uiState.files.filter { it.path in selectedFilePaths }
@@ -362,10 +360,9 @@ internal fun CloudBrowseScreen(
                             onClick = onNavigateUp,
                             modifier = Modifier.padding(start = 12.dp),
                         ) {
-                            MiuixIcon(
+                            AppIcon(
                                 imageVector = AppIcons.ArrowBack,
                                 contentDescription = stringResource(R.string.navigate_up),
-                                tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
                     },
@@ -374,10 +371,9 @@ internal fun CloudBrowseScreen(
                             onClick = { shouldShowQuickSettingsDialog = true },
                             modifier = Modifier.testTag("btn_cloud_quick_settings"),
                         ) {
-                            MiuixIcon(
+                            AppIcon(
                                 imageVector = AppIcons.DashBoard,
                                 contentDescription = stringResource(R.string.cloud_quick_settings),
-                                tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
                     },
@@ -390,10 +386,9 @@ internal fun CloudBrowseScreen(
                             onClick = onNavigateUp,
                             modifier = Modifier.padding(start = 12.dp),
                         ) {
-                            MiuixIcon(
+                            AppIcon(
                                 imageVector = AppIcons.ArrowBack,
                                 contentDescription = stringResource(R.string.navigate_up),
-                                tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
                     },
@@ -402,10 +397,9 @@ internal fun CloudBrowseScreen(
                             onClick = { shouldShowQuickSettingsDialog = true },
                             modifier = Modifier.testTag("btn_cloud_quick_settings"),
                         ) {
-                            MiuixIcon(
+                            AppIcon(
                                 imageVector = AppIcons.DashBoard,
                                 contentDescription = stringResource(R.string.cloud_quick_settings),
-                                tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
                     },
@@ -424,15 +418,15 @@ internal fun CloudBrowseScreen(
                     .fillMaxSize(),
             ) {
                 val contentPadding = innerPadding.copy(
-                    top = if (shouldUseLargeTopBar) PageContentTopPadding else 0.dp,
+                    top = PageContentTopPadding,
                     start = 0.dp,
                 ).withBottomFallback()
                 val refreshTexts = rememberPullToRefreshTexts()
-                PullToRefresh(
+                AppPullToRefresh(
                     modifier = Modifier.fillMaxSize(),
                     isRefreshing = uiState.isRefreshing,
                     onRefresh = { onEvent(CloudBrowseEvent.Retry) },
-                    topAppBarScrollBehavior = scrollBehavior.takeIf { !isInSelectionMode },
+                    scrollBehavior = scrollBehavior.takeIf { !isInSelectionMode },
                     refreshTexts = refreshTexts,
                 ) {
                     when {
@@ -441,7 +435,7 @@ internal fun CloudBrowseScreen(
                                 modifier = Modifier.fillMaxSize(),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                CircularProgressIndicator()
+                                AppCircularProgressIndicator()
                             }
                         }
 
@@ -772,7 +766,7 @@ private fun RemoteFileListItem(
     onLongClick: (() -> Unit)?,
 ) {
     val shouldHighlight = isRecentlyPlayed && shouldMarkLastPlayedMedia
-    val highlightColor = MiuixTheme.colorScheme.primary
+    val highlightColor = rememberAppColors().primary
     val formattedFileSize = file.size
         ?.takeIf { !file.isDirectory && settings.shouldShowSizeField }
         ?.let(::formatFileSize)
@@ -805,7 +799,7 @@ private fun RemoteFileListItem(
                 file = file,
                 settings = settings,
                 shouldScroll = shouldScrollName,
-                color = if (shouldHighlight) highlightColor else MiuixTheme.colorScheme.onSurface,
+                color = if (shouldHighlight) highlightColor else rememberAppColors().onSurface,
             )
         },
         supportingContent = {
@@ -813,11 +807,12 @@ private fun RemoteFileListItem(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (file.isDirectory && settings.shouldShowPathField) {
-                    Text(
+                    AppText(
                         text = file.parentDirectoryPath(),
                         maxLines = 1,
-                        style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Normal),
-                        color = if (shouldHighlight) highlightColor else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        role = AppTextRole.FOOTNOTE1,
+                        fontWeight = FontWeight.Normal,
+                        color = if (shouldHighlight) highlightColor else rememberAppColors().onSurfaceVariant,
                         overflow = TextOverflow.MiddleEllipsis,
                     )
                 }
@@ -858,8 +853,9 @@ private fun RemoteFileSingleColumnCardItem(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
 ) {
+    val colors = rememberAppColors()
     val shouldHighlight = isRecentlyPlayed && shouldMarkLastPlayedMedia
-    val highlightColor = MiuixTheme.colorScheme.primary
+    val highlightColor = colors.primary
     val formattedFileSize = file.size
         ?.takeIf { settings.shouldShowSizeField }
         ?.let(::formatFileSize)
@@ -868,12 +864,12 @@ private fun RemoteFileSingleColumnCardItem(
     val borderStroke = if (isSelected) {
         BorderStroke(1.5.dp, highlightColor)
     } else {
-        BorderStroke(0.5.dp, MiuixTheme.colorScheme.outline.copy(alpha = 0.14f))
+        BorderStroke(0.5.dp, colors.outline.copy(alpha = 0.14f))
     }
 
-    Surface(
+    AppSurface(
         shape = SingleColumnCardShape,
-        color = MiuixTheme.colorScheme.surfaceContainer,
+        color = colors.surfaceContainer,
         modifier = Modifier
             .fillMaxWidth()
             .padding(
@@ -926,7 +922,7 @@ private fun RemoteFileSingleColumnCardItem(
                         file = file,
                         settings = settings,
                         shouldScroll = shouldScrollName,
-                        color = if (shouldHighlight) highlightColor else MiuixTheme.colorScheme.onSurface,
+                        color = if (shouldHighlight) highlightColor else colors.onSurface,
                         textAlign = TextAlign.Start,
                     )
                     if (formattedFileSize != null || shouldShowPlayedDot) {
@@ -970,7 +966,7 @@ private fun RemoteFileGridItem(
     onLongClick: (() -> Unit)?,
 ) {
     val shouldHighlight = isRecentlyPlayed && shouldMarkLastPlayedMedia
-    val highlightColor = MiuixTheme.colorScheme.primary
+    val highlightColor = rememberAppColors().primary
     CardListItem(
         modifier = Modifier
             .fillMaxWidth()
@@ -1003,7 +999,7 @@ private fun RemoteFileGridItem(
                     file = file,
                     settings = settings,
                     shouldScroll = shouldScrollName,
-                    color = if (shouldHighlight) highlightColor else MiuixTheme.colorScheme.onSurface,
+                    color = if (shouldHighlight) highlightColor else rememberAppColors().onSurface,
                     textAlign = TextAlign.Center,
                 )
                 if (!file.isDirectory && settings.shouldShowPlayedProgress && hasBeenPlayed) {
@@ -1040,7 +1036,7 @@ private fun RemoteThumbnailView(
     thumbnailUri: Uri?,
     shouldShowThumbnail: Boolean,
     canLoadThumbnail: Boolean,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(8.dp),
     aspectRatio: Float = 16f / 10f,
 ) {
@@ -1058,15 +1054,15 @@ private fun RemoteThumbnailView(
     Box(
         modifier = modifier
             .clip(shape)
-            .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+            .background(rememberAppColors().surfaceContainerHigh)
             .testTag("remote_thumbnail_${thumbnailUri?.scheme ?: "none"}")
             .aspectRatio(aspectRatio),
     ) {
         if (!shouldShowThumbnail) {
-            MiuixIcon(
+            AppIcon(
                 imageVector = AppIcons.Video,
                 contentDescription = null,
-                tint = MiuixTheme.colorScheme.onSurfaceContainerVariant,
+                tint = rememberAppColors().onSurfaceContainerVariant,
                 modifier = Modifier
                     .align(Alignment.Center)
                     .fillMaxSize(0.5f),
@@ -1176,7 +1172,7 @@ private fun RemoteFileInfoLoadingDialog(
                     .padding(vertical = 24.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                CircularProgressIndicator()
+                AppCircularProgressIndicator()
             }
         },
         confirmButton = null,

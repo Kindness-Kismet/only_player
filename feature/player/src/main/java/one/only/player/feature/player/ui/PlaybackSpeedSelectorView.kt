@@ -30,14 +30,14 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import one.only.player.core.common.extensions.round
 import one.only.player.core.ui.R
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
 import one.only.player.feature.player.state.rememberPlaybackParametersState
 import one.only.player.feature.player.ui.panel.PanelChip
 import one.only.player.feature.player.ui.panel.PanelSlider
 import one.only.player.feature.player.ui.panel.PanelSwitchRow
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -84,9 +84,9 @@ fun PlaybackSpeedSelectorContent(player: Player) {
                 },
             )
 
-            MiuixText(
+            AppText(
                 text = playbackParametersState.speed.round(2).toString(),
-                style = MiuixTheme.textStyles.title4,
+                role = AppTextRole.TITLE4,
                 color = tokens.contentColor,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f),
@@ -163,7 +163,7 @@ private fun SpeedStepButton(
             .padding(10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        MiuixIcon(
+        AppIcon(
             painter = painter,
             contentDescription = null,
             tint = tokens.itemContentColor,

@@ -1,38 +1,42 @@
 package one.only.player.settings.navigation
 
-import androidx.navigation.NavController
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavOptions
-import androidx.navigation.navOptions
-import one.only.player.core.ui.navigation.miuixComposable
+import androidx.navigation3.runtime.NavKey
+import kotlinx.serialization.Serializable
+import one.only.player.core.ui.navigation.AppNavRegistry
+import one.only.player.core.ui.navigation.AppNavigator
 import one.only.player.settings.screens.about.AboutPreferencesScreen
 import one.only.player.settings.screens.about.AppUpdateViewModel
 import one.only.player.settings.screens.about.LibrariesScreen
 import one.only.player.settings.screens.about.LogsScreen
 
-const val aboutPreferencesNavigationRoute = "about_preferences_route"
-const val librariesNavigationRoute = "libraries_route"
-const val logsNavigationRoute = "logs_route"
+@Serializable
+data object AboutPreferencesRoute : NavKey
 
-fun NavController.navigateToAboutPreferences(navOptions: NavOptions? = navOptions { launchSingleTop = true }) {
-    this.navigate(aboutPreferencesNavigationRoute, navOptions)
+@Serializable
+data object LibrariesRoute : NavKey
+
+@Serializable
+data object LogsRoute : NavKey
+
+fun AppNavigator.navigateToAboutPreferences() {
+    navigate(AboutPreferencesRoute, launchSingleTop = true)
 }
 
-fun NavController.navigateToLibraries(navOptions: NavOptions? = navOptions { launchSingleTop = true }) {
-    this.navigate(librariesNavigationRoute, navOptions)
+fun AppNavigator.navigateToLibraries() {
+    navigate(LibrariesRoute, launchSingleTop = true)
 }
 
-fun NavController.navigateToLogs(navOptions: NavOptions? = navOptions { launchSingleTop = true }) {
-    this.navigate(logsNavigationRoute, navOptions)
+fun AppNavigator.navigateToLogs() {
+    navigate(LogsRoute, launchSingleTop = true)
 }
 
-fun NavGraphBuilder.aboutPreferencesScreen(
+fun AppNavRegistry.aboutPreferencesScreen(
     viewModel: AppUpdateViewModel,
     onLibrariesClick: () -> Unit,
     onLogsClick: () -> Unit,
     onNavigateUp: () -> Unit,
 ) {
-    miuixComposable(route = aboutPreferencesNavigationRoute) {
+    screen(AboutPreferencesRoute::class) {
         AboutPreferencesScreen(
             viewModel = viewModel,
             onLibrariesClick = onLibrariesClick,
@@ -42,22 +46,14 @@ fun NavGraphBuilder.aboutPreferencesScreen(
     }
 }
 
-fun NavGraphBuilder.librariesScreen(
-    onNavigateUp: () -> Unit,
-) {
-    miuixComposable(route = librariesNavigationRoute) {
-        LibrariesScreen(
-            onNavigateUp = onNavigateUp,
-        )
+fun AppNavRegistry.librariesScreen(onNavigateUp: () -> Unit) {
+    screen(LibrariesRoute::class) {
+        LibrariesScreen(onNavigateUp = onNavigateUp)
     }
 }
 
-fun NavGraphBuilder.logsScreen(
-    onNavigateUp: () -> Unit,
-) {
-    miuixComposable(route = logsNavigationRoute) {
-        LogsScreen(
-            onNavigateUp = onNavigateUp,
-        )
+fun AppNavRegistry.logsScreen(onNavigateUp: () -> Unit) {
+    screen(LogsRoute::class) {
+        LogsScreen(onNavigateUp = onNavigateUp)
     }
 }

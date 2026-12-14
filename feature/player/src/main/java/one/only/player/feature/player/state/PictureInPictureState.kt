@@ -10,14 +10,12 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Rect
 import android.graphics.drawable.Icon
-import android.os.Build
 import android.os.Process
 import android.provider.Settings
 import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
-import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.DisposableEffectResult
@@ -89,14 +87,8 @@ class PictureInPictureState(
     var videoViewRect: Rect? by mutableStateOf(null)
         private set
 
-    private val pictureInPictureParamsBuilder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        PictureInPictureParams.Builder().apply {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                setSeamlessResizeEnabled(true)
-            }
-        }
-    } else {
-        null
+    private val pictureInPictureParamsBuilder = PictureInPictureParams.Builder().apply {
+        setSeamlessResizeEnabled(true)
     }
 
     private var lastAppliedAspectRatio: Rational? = null
@@ -106,8 +98,6 @@ class PictureInPictureState(
         if (videoViewRect == resolvedRect) return
 
         videoViewRect = resolvedRect
-        if (pictureInPictureParamsBuilder == null) return
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         if (resolvedRect.width() <= 0 || resolvedRect.height() <= 0) return
 
         val aspectRatio = Rational(resolvedRect.width(), resolvedRect.height())
@@ -124,8 +114,6 @@ class PictureInPictureState(
     }
 
     fun enterPictureInPictureMode(): Boolean {
-        if (pictureInPictureParamsBuilder == null) return false
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         if (isInPictureInPictureMode) return false
 
         return activity.enterPictureInPictureMode(pictureInPictureParamsBuilder.build())
@@ -185,8 +173,6 @@ class PictureInPictureState(
     }
 
     private fun updateIsInPictureInPictureMode(pipBroadcastReceiver: BroadcastReceiver) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-
         isInPictureInPictureMode = activity.isInPictureInPictureMode
         if (isInPictureInPictureMode) {
             ContextCompat.registerReceiver(
@@ -201,18 +187,12 @@ class PictureInPictureState(
     }
 
     private fun updateAutoEnterEnabled() {
-        if (pictureInPictureParamsBuilder == null) return
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-
         pictureInPictureParamsBuilder.setAutoEnterEnabled(shouldAutoEnter && player.isPlaying)
         val params = pictureInPictureParamsBuilder.build()
         runCatching { activity.setPictureInPictureParams(params) }
     }
 
     private fun updatePictureInPictureActions() {
-        if (pictureInPictureParamsBuilder == null) return
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-
         val actions = listOf(
             createPipAction(
                 context = activity,
@@ -248,7 +228,6 @@ class PictureInPictureState(
         runCatching { activity.setPictureInPictureParams(params) }
     }
 
-    @RequiresApi(Build.VERSION_CODES.O)
     private fun createPipAction(
         context: Context,
         title: String,

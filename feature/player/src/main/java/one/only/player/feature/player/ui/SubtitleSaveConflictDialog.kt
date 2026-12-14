@@ -9,8 +9,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import one.only.player.core.data.repository.SubtitleFileConflict
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialog
+import one.only.player.core.ui.designsystem.components.AppTextButton
 import one.only.player.feature.player.SubtitlePanelViewModel
-import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 
 @Composable
 internal fun SubtitleSaveConflictDialog(
@@ -25,23 +25,23 @@ internal fun SubtitleSaveConflictDialog(
         onDismissRequest = viewModel::dismissConflict,
         content = {},
         confirmButton = {
-            MiuixTextButton(
+            AppTextButton(
                 modifier = Modifier.testTag("btn_subtitle_keep_both"),
                 text = stringResource(R.string.subtitle_keep_both),
-                enabled = !state.isBusy,
+                isEnabled = !state.isBusy,
                 onClick = { viewModel.saveToDirectory(id, SubtitleFileConflict.KEEP_BOTH, onChooseDirectory) },
             )
         },
         additionalButton = {
-            MiuixTextButton(
+            AppTextButton(
                 modifier = Modifier.testTag("btn_subtitle_replace"),
                 text = stringResource(R.string.subtitle_replace),
-                enabled = !state.isBusy,
+                isEnabled = !state.isBusy,
                 onClick = { viewModel.saveToDirectory(id, SubtitleFileConflict.REPLACE, onChooseDirectory) },
             )
         },
         dismissButton = {
-            MiuixTextButton(modifier = Modifier.testTag("btn_cancel_subtitle_save"), text = stringResource(R.string.cancel), onClick = viewModel::dismissConflict)
+            AppTextButton(modifier = Modifier.testTag("btn_cancel_subtitle_save"), text = stringResource(R.string.cancel), onClick = viewModel::dismissConflict)
         },
     )
 }

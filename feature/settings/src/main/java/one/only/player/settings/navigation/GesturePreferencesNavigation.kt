@@ -1,20 +1,20 @@
 package one.only.player.settings.navigation
 
-import androidx.navigation.NavController
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavOptions
-import androidx.navigation.navOptions
-import one.only.player.core.ui.navigation.miuixComposable
+import androidx.navigation3.runtime.NavKey
+import kotlinx.serialization.Serializable
+import one.only.player.core.ui.navigation.AppNavRegistry
+import one.only.player.core.ui.navigation.AppNavigator
 import one.only.player.settings.screens.gesture.GesturePreferencesScreen
 
-const val gesturePreferencesNavigationRoute = "gesture_preferences_route"
+@Serializable
+data object GesturePreferencesRoute : NavKey
 
-fun NavController.navigateToGesturePreferences(navOptions: NavOptions? = navOptions { launchSingleTop = true }) {
-    this.navigate(gesturePreferencesNavigationRoute, navOptions)
+fun AppNavigator.navigateToGesturePreferences() {
+    navigate(GesturePreferencesRoute, launchSingleTop = true)
 }
 
-fun NavGraphBuilder.gesturePreferencesScreen(onNavigateUp: () -> Unit) {
-    miuixComposable(route = gesturePreferencesNavigationRoute) {
+fun AppNavRegistry.gesturePreferencesScreen(onNavigateUp: () -> Unit) {
+    screen(GesturePreferencesRoute::class) {
         GesturePreferencesScreen(onNavigateUp = onNavigateUp)
     }
 }

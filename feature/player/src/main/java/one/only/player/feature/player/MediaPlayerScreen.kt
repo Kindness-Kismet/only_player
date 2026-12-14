@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.Rect as AndroidRect
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.PixelCopy
 import android.view.SurfaceView
@@ -48,10 +49,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -74,6 +72,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -87,6 +86,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -95,10 +95,13 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
 import java.lang.ref.WeakReference
 import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.guava.await
@@ -108,6 +111,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import one.only.player.core.common.Logger
 import one.only.player.core.data.repository.ExternalSubtitleFontSource
 import one.only.player.core.model.DecoderPriority
+import one.only.player.core.model.DesignSystem
 import one.only.player.core.model.PictureInPictureMode
 import one.only.player.core.model.PlaybackMark
 import one.only.player.core.model.PlayerControl
@@ -119,6 +123,7 @@ import one.only.player.core.model.playerControls
 import one.only.player.core.model.slotOf
 import one.only.player.core.ui.R as coreUiR
 import one.only.player.core.ui.components.AppDialog
+import one.only.player.core.ui.components.AppIconButton
 import one.only.player.core.ui.components.AudioEqualizerPanel
 import one.only.player.core.ui.components.AudioEqualizerPresetListContent
 import one.only.player.core.ui.components.SavePresetNameDialog
@@ -126,6 +131,12 @@ import one.only.player.core.ui.components.SubtitleSettingsPage
 import one.only.player.core.ui.components.VideoFilterPresetListContent
 import one.only.player.core.ui.components.VideoFiltersPanel
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.LocalDesignSystem
+import one.only.player.core.ui.designsystem.components.AppCircularProgressIndicator
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextButton
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 import one.only.player.core.ui.extensions.copy
 import one.only.player.core.ui.extensions.playerCornerControlsCapacity
 import one.only.player.feature.player.extensions.externalSubtitleId
@@ -192,16 +203,16 @@ import one.only.player.feature.player.ui.controls.ControlsBottomModernView
 import one.only.player.feature.player.ui.controls.ControlsTopModernView
 import one.only.player.feature.player.ui.controls.UnlockControlsButton
 import one.only.player.feature.player.ui.isStylePage
+import one.only.player.feature.player.ui.panel.LocalPlayerPanelBackdropState
+import one.only.player.feature.player.ui.panel.PlayerPanelBackdropState
 import one.only.player.feature.player.ui.panel.rememberFloatingPlayerPanelState
+import one.only.player.feature.player.ui.panel.rememberPlayerControlsColorScheme
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
 import one.only.player.feature.player.ui.panelSizeTier
 import one.only.player.feature.player.ui.panelTitle
 import one.only.player.feature.player.ui.playerControlBindings
-import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 
 private const val TAG = "MediaPlayerScreen"
 private const val AMBIENCE_FRAME_CAPTURE_MAX_SIZE = 240
@@ -216,6 +227,10 @@ private const val AMBIENCE_FRAME_NEAR_BLACK_AVERAGE_LUMA = 6f
 private const val AMBIENCE_FRAME_NEAR_BLACK_MAX_LUMA = 18f
 private const val AMBIENCE_SURFACE_COLOR_REFRESH_DELAY_MS = 150L
 private const val AMBIENCE_VISIBLE_ALPHA_THRESHOLD = 16
+private const val PANEL_SNAPSHOT_MAX_CONSECUTIVE_FAILURES = 12
+private const val PANEL_SNAPSHOT_MIN_INTERVAL_MS = 16L
+private const val PANEL_SNAPSHOT_MAX_INTERVAL_MS = 1_000L
+private const val PANEL_SNAPSHOT_FALLBACK_INTERVAL_MS = 33L
 private const val CHAPTER_SWITCH_FEEDBACK_DURATION_MS = 1_400L
 
 val LocalControlsVisibilityState = compositionLocalOf<ControlsVisibilityState?> { null }
@@ -942,8 +957,42 @@ internal fun MediaPlayerScreen(
         onDispose { PlayerDebugCommandBridge.clearHandler(token) }
     }
 
+    // MIUIX 播放器复刻上游原版: 不捕获快照、不接玻璃底衬, 开关在设置页一并隐藏。
+    val isMiuixLegacyPlayer = LocalDesignSystem.current == DesignSystem.MIUIX
+    // 面板玻璃背景: 快照帧喂给两套库的 backdrop 源, 面板按设计系统采样其一。
+    val panelBackdropState = remember { PlayerPanelBackdropState() }
+    val latestRealtimeSampling by rememberUpdatedState(playerPreferences.shouldRealtimeSampleBackdrop)
+    val panelMiuxBackdrop = rememberLayerBackdrop {
+        val source = if (!latestRealtimeSampling) {
+            panelBackdropState.blurredSnapshot ?: panelBackdropState.snapshot
+        } else {
+            panelBackdropState.snapshot
+        }
+        source?.let {
+            drawImage(it, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
+        }
+    }
+    val panelCouiBackdrop = rememberCouiBackdrop(
+        drawSource = {
+            val source = if (!latestRealtimeSampling) {
+                panelBackdropState.blurredSnapshot ?: panelBackdropState.snapshot
+            } else {
+                panelBackdropState.snapshot
+            }
+            source?.let {
+                drawImage(it, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
+            }
+        },
+    )
+    SideEffect {
+        panelBackdropState.miuixBackdrop = panelMiuxBackdrop
+        panelBackdropState.couiBackdrop = panelCouiBackdrop
+        panelBackdropState.realtimeSamplingEnabled = latestRealtimeSampling
+    }
+
     CompositionLocalProvider(
         LocalControlsVisibilityState provides controlsVisibilityState,
+        LocalPlayerPanelBackdropState provides panelBackdropState,
     ) {
         Box(modifier = modifier) {
             Box(
@@ -954,6 +1003,37 @@ internal fun MediaPlayerScreen(
                         floatingPanelState.updateViewport(size.width, size.height)
                     },
             ) {
+                // 全屏 backdrop 源节点只录制快照、不绘制到屏幕（透明图层），供下方浮层采样。
+                if (!isMiuixLegacyPlayer) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = 0f }
+                            .layerBackdrop(panelMiuxBackdrop),
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = 0f }
+                            .couiBackdrop(panelCouiBackdrop),
+                    )
+                }
+                PanelSnapshotCaptureEffect(
+                    player = player,
+                    panelVisible = !isMiuixLegacyPlayer &&
+                        (
+                            (menuRouteStack.isNotEmpty() && !isSubtitlePreviewing) ||
+                                (controlsVisibilityState.isControlsVisible && !controlsVisibilityState.isControlsLocked)
+                            ),
+                    mediaKey = player.currentAmbienceMediaKey(),
+                    hasRenderedFirstFrame = mediaPresentationState.hasRenderedFirstFrame,
+                    videoViewRect = pictureInPictureState.videoViewRect,
+                    realtimeEnabled = playerPreferences.shouldRealtimeSampleBackdrop,
+                    isPlaying = mediaPresentationState.isPlaying,
+                    isBuffering = mediaPresentationState.isBuffering,
+                    videoFrameRate = mediaPresentationState.videoFrameRate,
+                    holder = panelBackdropState,
+                )
                 val safeDrawingTopPadding = WindowInsets.safeDrawing
                     .asPaddingValues()
                     .calculateTopPadding()
@@ -1021,17 +1101,22 @@ internal fun MediaPlayerScreen(
                     enter = fadeIn(),
                     exit = fadeOut(),
                 ) {
+                    val scrimColor = if (playerPreferences.shouldApplyControlsBackground &&
+                        LocalDesignSystem.current == DesignSystem.MATERIAL3
+                    ) {
+                        rememberAppColors().primary.copy(alpha = 0.32f)
+                    } else {
+                        Color.Black.copy(alpha = 0.3f)
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(
-                                Color.Black.copy(alpha = 0.3f),
-                            ),
+                            .background(scrimColor),
                     )
                 }
 
                 if (mediaPresentationState.isBuffering && mediaPresentationState.hasRenderedFirstFrame) {
-                    CircularProgressIndicator(
+                    AppCircularProgressIndicator(
                         modifier = Modifier
                             .align(Alignment.Center)
                             .size(72.dp),
@@ -1074,6 +1159,12 @@ internal fun MediaPlayerScreen(
                         onClick = { controlsVisibilityState.unlockControls() },
                     )
                 } else {
+                    val controlsDesignSystem = LocalDesignSystem.current
+                    val controlsTreatmentOn = playerPreferences.shouldApplyControlsBackground && !isMiuixLegacyPlayer
+                    val controlsApplyDock = controlsTreatmentOn &&
+                        controlsDesignSystem == DesignSystem.COUI
+                    val controlsColorScheme = rememberPlayerControlsColorScheme(applyDock = controlsApplyDock)
+                    val controlsContentColor = controlsColorScheme.contentColor
                     PlayerControlsView(
                         topView = {
                             AnimatedVisibility(
@@ -1082,6 +1173,9 @@ internal fun MediaPlayerScreen(
                                 exit = fadeOut(),
                             ) {
                                 ControlsTopModernView(
+                                    contentColor = controlsContentColor,
+                                    applyDock = controlsApplyDock,
+                                    showButtonContainer = playerPreferences.shouldShowControlsButtonContainer,
                                     title = (metadataState.title ?: "").takeIf { shouldShowPlayerTitle }.orEmpty(),
                                     onBackClick = { onBackClick() },
                                     onMenuClick = {
@@ -1113,6 +1207,9 @@ internal fun MediaPlayerScreen(
                                 exit = fadeOut(),
                             ) {
                                 ControlsBottomModernView(
+                                    contentColor = controlsContentColor,
+                                    applyDock = controlsApplyDock,
+                                    showButtonContainer = playerPreferences.shouldShowControlsButtonContainer,
                                     mediaPresentationState = mediaPresentationState,
                                     pendingSeekPosition = seekGestureState.pendingSeekPosition,
                                     isPlaying = mediaPresentationState.isPlaying,
@@ -1207,14 +1304,14 @@ internal fun MediaPlayerScreen(
                 trailingActions = when (currentRoute) {
                     is MenuRoute.SubtitlePreferences -> if (currentRoute.page.isStylePage) {
                         {
-                            MiuixIconButton(
+                            AppIconButton(
                                 modifier = Modifier.testTag("btn_subtitle_preview_screen"),
                                 onClick = {
                                     controlsVisibilityState.hideControls()
                                     isSubtitlePreviewing = true
                                 },
                             ) {
-                                MiuixIcon(AppIcons.Focus, contentDescription = stringResource(coreUiR.string.subtitle_preview_screen), tint = menuPanelTokens.contentColor)
+                                AppIcon(AppIcons.Focus, contentDescription = stringResource(coreUiR.string.subtitle_preview_screen), tint = menuPanelTokens.contentColor)
                             }
                         }
                     } else {
@@ -1222,11 +1319,11 @@ internal fun MediaPlayerScreen(
                     }
                     MenuRoute.SubtitleSearch -> {
                         {
-                            MiuixIconButton(
+                            AppIconButton(
                                 modifier = Modifier.testTag("btn_online_subtitle_settings"),
                                 onClick = { navigateToMenuRoute(MenuRoute.SubtitleSearchSettings) },
                             ) {
-                                MiuixIcon(
+                                AppIcon(
                                     imageVector = AppIcons.Settings,
                                     contentDescription = stringResource(coreUiR.string.online_subtitle_search_settings),
                                     tint = menuPanelTokens.contentColor,
@@ -1236,21 +1333,21 @@ internal fun MediaPlayerScreen(
                     }
                     MenuRoute.VideoFilters -> {
                         {
-                            MiuixIconButton(
+                            AppIconButton(
                                 modifier = Modifier.testTag("btn_save_video_filter_preset"),
                                 onClick = { isSaveFilterPresetDialogVisible = true },
                             ) {
-                                MiuixIcon(
+                                AppIcon(
                                     imageVector = AppIcons.Save,
                                     contentDescription = stringResource(coreUiR.string.save_video_filter_preset),
                                     tint = menuPanelTokens.contentColor,
                                 )
                             }
-                            MiuixIconButton(
+                            AppIconButton(
                                 modifier = Modifier.testTag("btn_video_filter_presets"),
                                 onClick = { navigateToMenuRoute(MenuRoute.VideoFilterPresets) },
                             ) {
-                                MiuixIcon(
+                                AppIcon(
                                     imageVector = AppIcons.ColorFilter,
                                     contentDescription = stringResource(coreUiR.string.video_filter_presets),
                                     tint = menuPanelTokens.contentColor,
@@ -1504,7 +1601,7 @@ internal fun MediaPlayerScreen(
                 }
             }
             if (isSubtitlePreviewing) {
-                MiuixTextButton(
+                AppTextButton(
                     modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(16.dp).testTag("btn_return_subtitle_style"),
                     text = stringResource(coreUiR.string.subtitle_return_to_style),
                     onClick = { isSubtitlePreviewing = false },
@@ -1520,14 +1617,14 @@ internal fun MediaPlayerScreen(
             onDismissRequest = { },
             title = stringResource(coreUiR.string.error_playing_video),
             content = {
-                MiuixText(text = stringResource(error.toMessageResId()))
+                AppText(text = stringResource(error.toMessageResId()))
             },
             confirmButton = if (hasNextMediaItem) {
                 {
-                    MiuixTextButton(
+                    AppTextButton(
                         modifier = Modifier.testTag("btn_error_play_next"),
                         text = stringResource(coreUiR.string.play_next),
-                        colors = MiuixButtonDefaults.textButtonColorsPrimary(),
+                        isPrimary = true,
                         onClick = {
                             errorState.dismiss()
                             player.seekToNext()
@@ -1539,7 +1636,7 @@ internal fun MediaPlayerScreen(
                 null
             },
             dismissButton = {
-                MiuixTextButton(
+                AppTextButton(
                     modifier = Modifier.testTag("btn_error_exit"),
                     text = stringResource(coreUiR.string.exit),
                     onClick = {
@@ -1638,7 +1735,7 @@ fun InfoView(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
+        AppText(
             text = info,
             style = textStyle.copy(
                 shadow = Shadow(
@@ -1890,11 +1987,181 @@ private val ambiencePixelCopyHandler: Handler by lazy {
     Handler(thread.looper)
 }
 
+// 实时重抓间隔按视频源帧率换算: 一帧内容至多采样一次, 不按屏幕刷新率无谓采样, 帧率未知时按 30fps 兜底。
+private fun realtimeCaptureIntervalMs(frameRate: Float): Long {
+    if (frameRate <= 0f) return PANEL_SNAPSHOT_FALLBACK_INTERVAL_MS
+    return (1000f / frameRate).roundToLong()
+        .coerceIn(PANEL_SNAPSHOT_MIN_INTERVAL_MS, PANEL_SNAPSHOT_MAX_INTERVAL_MS)
+}
+
+// 面板或控件可见时抓取视频帧供顶栏、底栏 dock 与悬浮面板的玻璃材质采样, 近黑帧不覆写已有快照;
+// 预处理模式首帧成功后只抓一次, 实时模式在可见期间按视频帧率周期重抓, 玻璃面跟随画面变化。
+@Composable
+private fun PanelSnapshotCaptureEffect(
+    player: Player,
+    panelVisible: Boolean,
+    mediaKey: String?,
+    hasRenderedFirstFrame: Boolean,
+    videoViewRect: AndroidRect?,
+    realtimeEnabled: Boolean,
+    isPlaying: Boolean,
+    isBuffering: Boolean,
+    videoFrameRate: Float,
+    holder: PlayerPanelBackdropState,
+) {
+    if (!panelVisible) return
+    val context = LocalContext.current
+    val rootView = LocalView.current.rootView
+    val window = remember(context) { context.findActivity()?.window }
+    val captureRect = remember(videoViewRect, rootView.width, rootView.height) {
+        videoViewRect?.coerceToWindowBounds(rootView)
+    }
+    val currentCaptureRect = rememberUpdatedState(captureRect)
+    val currentIsPlaying = rememberUpdatedState(isPlaying)
+    val currentIsBuffering = rememberUpdatedState(isBuffering)
+    val currentVideoFrameRate = rememberUpdatedState(videoFrameRate)
+    var renderViewRef by remember(rootView) { mutableStateOf(WeakReference<View>(null)) }
+
+    LaunchedEffect(panelVisible, mediaKey, hasRenderedFirstFrame, realtimeEnabled) {
+        if (!hasRenderedFirstFrame) {
+            delay(AMBIENCE_FRAME_CAPTURE_MEDIA_TRANSITION_DELAY_MS)
+        }
+        var consecutiveFailureCount = 0
+        var nextCaptureDeadlineMs = SystemClock.uptimeMillis()
+        while (true) {
+            if (currentIsBuffering.value) {
+                delay(AMBIENCE_FRAME_CAPTURE_BUFFERING_RETRY_MS)
+                nextCaptureDeadlineMs = SystemClock.uptimeMillis()
+                continue
+            }
+            val rect = currentCaptureRect.value
+            if (rect == null || rect.width() <= 0 || rect.height() <= 0) {
+                delay(AMBIENCE_FRAME_CAPTURE_BUFFERING_RETRY_MS)
+                nextCaptureDeadlineMs = SystemClock.uptimeMillis()
+                continue
+            }
+            val renderView = renderViewRef.get()?.takeIf { it.isAttachedToWindow && it.isShown }
+                ?: rootView.findPlayerVideoRenderView()?.also { renderViewRef = WeakReference(it) }
+            val result = capturePlayerFrame(
+                renderView = renderView,
+                window = window,
+                sourceRect = rect,
+                shouldUseBt709ColorSpace = (player as? MediaController).shouldUseBt709ForSurfacePixelCopy(),
+            )
+            if (result is AmbienceFrameCaptureResult.Success && !result.luma.isNearBlackAmbienceFrame()) {
+                holder.snapshot = result.bitmap.asImageBitmap()
+                holder.blurredSnapshot = if (!realtimeEnabled) {
+                    val screenWidthPx = rootView.width.coerceAtLeast(1)
+                    val radiusPx = (120f * result.bitmap.width / screenWidthPx)
+                        .coerceIn(1f, minOf(result.bitmap.width, result.bitmap.height) / 2f)
+                    runCatching { result.bitmap.blurredCopy(radiusPx).asImageBitmap() }
+                        .getOrElse { holder.snapshot }
+                } else {
+                    null
+                }
+                if (!realtimeEnabled) break
+            } else if (!realtimeEnabled) {
+                consecutiveFailureCount++
+                if (consecutiveFailureCount >= PANEL_SNAPSHOT_MAX_CONSECUTIVE_FAILURES) break
+            }
+            // 按截止时间调度: 抓帧耗时从间隔中扣除, 落后超过一帧时跳过期次不补抓, 避免周期漂移与抖动。
+            val intervalMs = when {
+                !currentIsPlaying.value -> AMBIENCE_FRAME_CAPTURE_PAUSED_INTERVAL_MS
+                realtimeEnabled -> realtimeCaptureIntervalMs(frameRate = currentVideoFrameRate.value)
+                else -> AMBIENCE_FRAME_CAPTURE_PLAYING_INTERVAL_MS
+            }
+            nextCaptureDeadlineMs += intervalMs
+            val nowMs = SystemClock.uptimeMillis()
+            if (nextCaptureDeadlineMs > nowMs) {
+                delay(nextCaptureDeadlineMs - nowMs)
+            } else if (nowMs - nextCaptureDeadlineMs > intervalMs) {
+                nextCaptureDeadlineMs = nowMs
+            }
+        }
+    }
+}
+
+// 在小尺寸快照上预先生成模糊位图, 浮层直接绘制不再逐帧计算大半径模糊。
+// 软件画布不支持 RenderNode 绘制, 快照仅两百余像素, 三遍盒式模糊足够且无框架限制。
+private fun Bitmap.blurredCopy(radiusPx: Float): Bitmap {
+    val radius = radiusPx.roundToInt().coerceAtLeast(1)
+    val pixels = IntArray(width * height)
+    getPixels(pixels, 0, width, 0, 0, width, height)
+    val row = IntArray(width)
+    val column = IntArray(height)
+    repeat(BLUR_PASSES) {
+        horizontalBoxBlur(pixels, width, height, radius, row)
+        verticalBoxBlur(pixels, width, height, radius, column)
+    }
+    val output = Bitmap.createBitmap(width, height, config ?: Bitmap.Config.ARGB_8888)
+    output.setPixels(pixels, 0, width, 0, 0, width, height)
+    return output
+}
+
+private const val BLUR_PASSES = 3
+
+private fun horizontalBoxBlur(pixels: IntArray, width: Int, height: Int, radius: Int, scratch: IntArray) {
+    val window = radius * 2 + 1
+    for (y in 0 until height) {
+        val rowOffset = y * width
+        var sumA = 0
+        var sumR = 0
+        var sumG = 0
+        var sumB = 0
+        for (x in -radius..radius) {
+            val pixel = pixels[rowOffset + x.coerceIn(0, width - 1)]
+            sumA += pixel ushr 24
+            sumR += pixel shr 16 and 0xFF
+            sumG += pixel shr 8 and 0xFF
+            sumB += pixel and 0xFF
+        }
+        for (x in 0 until width) {
+            scratch[x] = (sumA / window shl 24) or (sumR / window shl 16) or (sumG / window shl 8) or (sumB / window)
+            val leaving = pixels[rowOffset + (x - radius).coerceIn(0, width - 1)]
+            val entering = pixels[rowOffset + (x + radius + 1).coerceIn(0, width - 1)]
+            sumA += (entering ushr 24) - (leaving ushr 24)
+            sumR += (entering shr 16 and 0xFF) - (leaving shr 16 and 0xFF)
+            sumG += (entering shr 8 and 0xFF) - (leaving shr 8 and 0xFF)
+            sumB += (entering and 0xFF) - (leaving and 0xFF)
+        }
+        scratch.copyInto(pixels, rowOffset, 0, width)
+    }
+}
+
+private fun verticalBoxBlur(pixels: IntArray, width: Int, height: Int, radius: Int, scratch: IntArray) {
+    val window = radius * 2 + 1
+    for (x in 0 until width) {
+        var sumA = 0
+        var sumR = 0
+        var sumG = 0
+        var sumB = 0
+        for (y in -radius..radius) {
+            val pixel = pixels[y.coerceIn(0, height - 1) * width + x]
+            sumA += pixel ushr 24
+            sumR += pixel shr 16 and 0xFF
+            sumG += pixel shr 8 and 0xFF
+            sumB += pixel and 0xFF
+        }
+        for (y in 0 until height) {
+            scratch[y] = (sumA / window shl 24) or (sumR / window shl 16) or (sumG / window shl 8) or (sumB / window)
+            val leaving = pixels[(y - radius).coerceIn(0, height - 1) * width + x]
+            val entering = pixels[(y + radius + 1).coerceIn(0, height - 1) * width + x]
+            sumA += (entering ushr 24) - (leaving ushr 24)
+            sumR += (entering shr 16 and 0xFF) - (leaving shr 16 and 0xFF)
+            sumG += (entering shr 8 and 0xFF) - (leaving shr 8 and 0xFF)
+            sumB += (entering and 0xFF) - (leaving and 0xFF)
+        }
+        for (y in 0 until height) {
+            pixels[y * width + x] = scratch[y]
+        }
+    }
+}
+
 private suspend fun capturePlayerFrame(
     renderView: View?,
     window: Window?,
     sourceRect: AndroidRect,
-    shouldUseBt709ColorSpace: Boolean,
+    shouldUseBt709ColorSpace: Boolean = false,
 ): AmbienceFrameCaptureResult = when (renderView) {
     is SurfaceView -> captureSurfaceViewFrame(
         surfaceView = renderView,
@@ -1916,7 +2183,7 @@ private suspend fun capturePlayerFrame(
 
 private suspend fun captureSurfaceViewFrame(
     surfaceView: SurfaceView,
-    shouldUseBt709ColorSpace: Boolean,
+    shouldUseBt709ColorSpace: Boolean = false,
 ): AmbienceFrameCaptureResult = suspendCancellableCoroutine { continuation ->
     val sourceDebug = surfaceView.ambienceDebugString()
     if (!surfaceView.canCaptureAmbienceFrame()) {
@@ -2270,7 +2537,7 @@ private fun LongPressSpeedOverlay(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LongPressSpeedIndicator(animationStep = animationStep)
-        Text(
+        AppText(
             text = speedText,
             modifier = Modifier.testTag("long_press_speed_text"),
             style = MaterialTheme.typography.titleSmall.copy(
@@ -2320,7 +2587,7 @@ private fun LongPressSpeedIndicator(
 
 @Composable
 private fun LongPressSpeedArrow(alpha: Float) {
-    Icon(
+    AppIcon(
         painter = painterResource(coreUiR.drawable.ic_play),
         contentDescription = null,
         modifier = Modifier.size(11.dp),

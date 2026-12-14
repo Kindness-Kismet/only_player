@@ -22,14 +22,14 @@ import one.only.player.core.ui.R
 import one.only.player.core.ui.components.PreferenceGroup
 import one.only.player.core.ui.components.PreferenceItem
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
 import one.only.player.feature.player.extensions.externalSubtitleId
 import one.only.player.feature.player.extensions.getName
 import one.only.player.feature.player.extensions.subtitleKey
 import one.only.player.feature.player.state.TracksState
 import one.only.player.feature.player.ui.panel.optionShape
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -65,7 +65,7 @@ internal fun SubtitleDetailsContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         SelectionContainer {
-            MiuixText(
+            AppText(
                 text = track.mediaTrackGroup.getName(C.TRACK_TYPE_TEXT, entry.index),
                 modifier = Modifier
                     .testTag("text_subtitle_details_name")
@@ -74,7 +74,7 @@ internal fun SubtitleDetailsContent(
                     .background(tokens.itemColor)
                     .padding(16.dp),
                 color = tokens.itemContentColor,
-                style = MiuixTheme.textStyles.body1,
+                role = AppTextRole.BODY1,
             )
         }
         if (subtitleId != null) {

@@ -25,8 +25,8 @@ import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.SubtitleColor
 import one.only.player.core.model.SubtitleEdgeStyle
 import one.only.player.core.ui.R
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
 
 @Composable
 fun SubtitleSamplePreview(
@@ -43,11 +43,11 @@ fun SubtitleSamplePreview(
             .background(Color(0xFF52646C))
             .testTag("preview_subtitle_sample"),
     ) {
-        MiuixText(
+        AppText(
             modifier = Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 6.dp),
             text = stringResource(R.string.subtitle_sample_preview),
             color = Color.White.copy(alpha = 0.7f),
-            style = MiuixTheme.textStyles.footnote1,
+            role = AppTextRole.FOOTNOTE1,
         )
         AndroidView(
             modifier = Modifier.fillMaxWidth().height(82.dp),

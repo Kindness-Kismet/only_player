@@ -7,12 +7,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialog
+import one.only.player.core.ui.designsystem.components.AppSurface
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextButton
 import one.only.player.core.ui.preview.DayNightPreview
 import one.only.player.core.ui.theme.OnlyPlayerTheme
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Surface
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 
 @Composable
 fun PermissionRationaleDialog(
@@ -25,14 +24,14 @@ fun PermissionRationaleDialog(
         modifier = modifier,
         title = stringResource(R.string.permission_request),
         content = {
-            Text(text = text)
+            AppText(text = text)
         },
         confirmButton = {
-            TextButton(
+            AppTextButton(
                 modifier = Modifier.testTag("btn_permission_grant"),
                 text = stringResource(R.string.grant_permission),
                 onClick = onConfirmButtonClick,
-                colors = ButtonDefaults.textButtonColorsPrimary(),
+                isPrimary = true,
             )
         },
     )
@@ -42,7 +41,7 @@ fun PermissionRationaleDialog(
 @Composable
 fun PermissionRationaleDialogPreview() {
     OnlyPlayerTheme {
-        Surface {
+        AppSurface {
             PermissionRationaleDialog(
                 text = stringResource(
                     id = R.string.permission_info,

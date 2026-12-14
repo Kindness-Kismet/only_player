@@ -36,7 +36,9 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.navigation.NavHostController
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.rememberNavBackStack
 import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -52,11 +54,20 @@ import one.only.player.core.common.storagePermission
 import one.only.player.core.datastore.readPersistedApplicationPreferences
 import one.only.player.core.media.services.MediaService
 import one.only.player.core.media.sync.MediaSynchronizer
+import one.only.player.core.model.AppPaletteStyle
 import one.only.player.core.model.AppScale
 import one.only.player.core.model.ApplicationPreferences
+import one.only.player.core.model.ColorSource
+import one.only.player.core.model.CouiColorMode
+import one.only.player.core.model.CouiMaterialStyle
+import one.only.player.core.model.DesignSystem
+import one.only.player.core.model.Material3NavigationBarStyle
+import one.only.player.core.model.Material3TopBarStyle
+import one.only.player.core.model.MiuixColorMode
 import one.only.player.core.model.NavigationBarStyle
 import one.only.player.core.model.ThemeConfig
 import one.only.player.core.model.TopBarStyle
+import one.only.player.core.model.resolveIsDark
 import one.only.player.core.ui.R as UiR
 import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AppDialogHost
@@ -64,11 +75,16 @@ import one.only.player.core.ui.components.AppUpdateDialog
 import one.only.player.core.ui.components.LocalTopBarBlur
 import one.only.player.core.ui.components.LocalTopBarStyle
 import one.only.player.core.ui.composables.rememberRuntimePermissionState
+import one.only.player.core.ui.designsystem.components.AppSurface
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextButton
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 import one.only.player.core.ui.extensions.scaledAppContext
-import one.only.player.core.ui.navigation.MiuixNavHost
-import one.only.player.core.ui.navigation.miuixComposable
-import one.only.player.core.ui.navigation.rememberMiuixNavController
+import one.only.player.core.ui.navigation.AppNavHost
+import one.only.player.core.ui.navigation.AppNavRegistry
+import one.only.player.core.ui.navigation.AppNavigator
 import one.only.player.core.ui.theme.OnlyPlayerTheme
+import one.only.player.core.ui.theme.ResolvedAppearance
 import one.only.player.crash.StartupRecovery
 import one.only.player.crash.StartupStage
 import one.only.player.feature.player.PlayerActivity
@@ -109,12 +125,7 @@ import one.only.player.settings.navigation.navigateToPlayerPreferences
 import one.only.player.settings.navigation.navigateToSubtitlePreferences
 import one.only.player.settings.navigation.navigateToThumbnailPreferencesScreen
 import one.only.player.settings.screens.about.AppUpdateViewModel
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Surface
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
@@ -200,7 +211,6 @@ class MainActivity : AppCompatActivity() {
                 themeConfig = shellPreferences.themeConfig,
                 isSystemDarkTheme = isSystemInDarkTheme(),
             ).shouldUseDarkTheme
-            val shouldUseDynamicColor = shellPreferences.shouldUseDynamicColors
 
             LaunchedEffect(hasLoadedPreferences, shellPreferences.appScale) {
                 if (!hasLoadedPreferences) return@LaunchedEffect
@@ -224,25 +234,45 @@ class MainActivity : AppCompatActivity() {
                 )
             }
 
+            // 回栈与根导航状态建在主题分支之上，切换设计系统不丢失当前页面
+            val backStack = rememberNavBackStack(RootPagerRoute)
+            val navigator = remember(backStack) { AppNavigator(backStack) }
+            val rootDestinations = rememberVisibleRootDestinations(
+                shouldShowCloudTab = shellPreferences.shouldShowCloudTab,
+            )
+            val rootNavigationState = rememberRootNavigationState(destinations = rootDestinations)
+
             OnlyPlayerTheme(
-                shouldUseDarkTheme = shouldUseDarkTheme,
-                shouldUseDynamicColor = shouldUseDynamicColor,
+                appearance = ResolvedAppearance(
+                    isDark = shouldUseDarkTheme,
+                    colorSource = shellPreferences.colorSource,
+                    seedColor = Color(shellPreferences.seedColor),
+                    paletteStyle = shellPreferences.paletteStyle,
+                    designSystem = shellPreferences.designSystem,
+                    couiColorMode = shellPreferences.couiColorMode,
+                    couiMaterialStyle = shellPreferences.couiMaterialStyle,
+                    miuixColorMode = shellPreferences.miuixColorMode,
+                    material3TopBarStyle = shellPreferences.material3TopBarStyle,
+                    material3NavigationBarStyle = shellPreferences.material3NavigationBarStyle,
+                ),
             ) {
                 CompositionLocalProvider(
                     LocalTopBarBlur provides shouldBlurTopBar,
                     LocalTopBarStyle provides shellPreferences.topBarStyle,
                 ) {
-                    Surface(
+                    AppSurface(
                         modifier = Modifier.fillMaxSize(),
-                        color = MiuixTheme.colorScheme.surface,
+                        color = rememberAppColors().surface,
                     ) {
                         MainAppContent(
+                            backStack = backStack,
+                            navigator = navigator,
+                            rootNavigationState = rootNavigationState,
                             navigationBarStyle = shellPreferences.navigationBarStyle,
                             hyperOsBottomBarWidthPercent = shellPreferences.hyperOsBottomBarWidthPercent,
                             hyperOsBottomBarHeightDp = shellPreferences.hyperOsBottomBarHeightDp,
                             shouldBlurNavigationBar = shellPreferences.shouldBlurNavigationBar,
                             shouldShowCloudTab = shellPreferences.shouldShowCloudTab,
-                            shouldEnablePredictiveBack = persistedStartupPreferences.shouldEnablePredictiveBack,
                             onMediaAccessAvailable = { synchronizer.get().startSync() },
                             onAllFilesAccessGranted = {
                                 lifecycleScope.launch {
@@ -289,87 +319,87 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun navigateToDebugPage(
-        navController: NavHostController,
+        navigator: AppNavigator,
         rootNavigationState: RootNavigationState,
         pageRoute: DebugPageRoute,
     ) {
-        navController.popBackStack(RootPagerRoute, inclusive = false)
+        navigator.popBackStack(RootPagerRoute, inclusive = false)
         when (pageRoute) {
             DebugPageRoute.HOME -> rootNavigationState.jumpTo(RootDestination.HOME)
             DebugPageRoute.SEARCH -> {
                 rootNavigationState.jumpTo(RootDestination.HOME)
-                navController.navigateToSearch()
+                navigator.navigateToSearch()
             }
             DebugPageRoute.RECYCLE_BIN -> {
                 rootNavigationState.jumpTo(RootDestination.HOME)
-                navController.navigateToRecycleBinScreen()
+                navigator.navigateToRecycleBinScreen()
             }
             DebugPageRoute.FAVORITES -> rootNavigationState.jumpTo(RootDestination.FAVORITES)
             DebugPageRoute.PLAYLISTS -> {
                 rootNavigationState.jumpTo(RootDestination.HOME)
-                navController.navigateToPlaylists()
+                navigator.navigateToPlaylists()
             }
             DebugPageRoute.HISTORY -> {
                 rootNavigationState.jumpTo(RootDestination.HOME)
-                navController.navigateToHistory()
+                navigator.navigateToHistory()
             }
             DebugPageRoute.CLOUD -> rootNavigationState.jumpTo(RootDestination.CLOUD)
             DebugPageRoute.SETTINGS -> rootNavigationState.jumpTo(RootDestination.SETTINGS)
             DebugPageRoute.SETTINGS_APPEARANCE -> {
                 rootNavigationState.jumpTo(RootDestination.SETTINGS)
-                navController.navigateToAppearancePreferences()
+                navigator.navigateToAppearancePreferences()
             }
             DebugPageRoute.SETTINGS_MEDIA_LIBRARY -> {
                 rootNavigationState.jumpTo(RootDestination.SETTINGS)
-                navController.navigateToMediaLibraryPreferencesScreen()
+                navigator.navigateToMediaLibraryPreferencesScreen()
             }
             DebugPageRoute.SETTINGS_FOLDERS -> {
                 rootNavigationState.jumpTo(RootDestination.SETTINGS)
-                navController.navigateToFolderPreferencesScreen()
+                navigator.navigateToFolderPreferencesScreen()
             }
             DebugPageRoute.SETTINGS_THUMBNAILS -> {
                 rootNavigationState.jumpTo(RootDestination.SETTINGS)
-                navController.navigateToThumbnailPreferencesScreen()
+                navigator.navigateToThumbnailPreferencesScreen()
             }
             DebugPageRoute.SETTINGS_PLAYER -> {
                 rootNavigationState.jumpTo(RootDestination.SETTINGS)
-                navController.navigateToPlayerPreferences()
+                navigator.navigateToPlayerPreferences()
             }
             DebugPageRoute.SETTINGS_PLAYER_CONTROLS -> {
                 rootNavigationState.jumpTo(RootDestination.SETTINGS)
-                navController.navigateToPlayerControlsCustomize()
+                navigator.navigateToPlayerControlsCustomize()
             }
             DebugPageRoute.SETTINGS_GESTURES -> {
                 rootNavigationState.jumpTo(RootDestination.SETTINGS)
-                navController.navigateToGesturePreferences()
+                navigator.navigateToGesturePreferences()
             }
             DebugPageRoute.SETTINGS_DECODER -> {
                 rootNavigationState.jumpTo(RootDestination.SETTINGS)
-                navController.navigateToDecoderPreferences()
+                navigator.navigateToDecoderPreferences()
             }
             DebugPageRoute.SETTINGS_AUDIO -> {
                 rootNavigationState.jumpTo(RootDestination.SETTINGS)
-                navController.navigateToAudioPreferences()
+                navigator.navigateToAudioPreferences()
             }
             DebugPageRoute.SETTINGS_SUBTITLE -> {
                 rootNavigationState.jumpTo(RootDestination.SETTINGS)
-                navController.navigateToSubtitlePreferences()
+                navigator.navigateToSubtitlePreferences()
             }
             DebugPageRoute.SETTINGS_GENERAL -> {
                 rootNavigationState.jumpTo(RootDestination.SETTINGS)
-                navController.navigateToGeneralPreferences()
+                navigator.navigateToGeneralPreferences()
             }
             DebugPageRoute.SETTINGS_ABOUT -> {
                 rootNavigationState.jumpTo(RootDestination.SETTINGS)
-                navController.navigateToAboutPreferences()
+                navigator.navigateToAboutPreferences()
             }
             DebugPageRoute.SETTINGS_LIBRARIES -> {
                 rootNavigationState.jumpTo(RootDestination.SETTINGS)
-                navController.navigateToLibraries()
+                navigator.navigateToLibraries()
             }
             DebugPageRoute.SETTINGS_LOGS -> {
                 rootNavigationState.jumpTo(RootDestination.SETTINGS)
-                navController.navigateToLogs()
+                navigator.navigateToLogs()
             }
         }
     }
@@ -377,12 +407,14 @@ class MainActivity : AppCompatActivity() {
     @OptIn(ExperimentalComposeUiApi::class)
     @Composable
     private fun MainAppContent(
+        backStack: NavBackStack<NavKey>,
+        navigator: AppNavigator,
+        rootNavigationState: RootNavigationState,
         navigationBarStyle: NavigationBarStyle,
         hyperOsBottomBarWidthPercent: Int,
         hyperOsBottomBarHeightDp: Int,
         shouldBlurNavigationBar: Boolean,
         shouldShowCloudTab: Boolean,
-        shouldEnablePredictiveBack: Boolean,
         onMediaAccessAvailable: () -> Unit,
         onAllFilesAccessGranted: () -> Unit,
     ) {
@@ -423,7 +455,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val surfaceColor = MiuixTheme.colorScheme.surface
+        val surfaceColor = rememberAppColors().surface
         val shouldUseTransparentNavigationBar = navigationBarStyle.canBlurBackground && shouldBlurNavigationBar && isRuntimeShaderSupported()
         NavigationBarColorEffect(
             activity = this@MainActivity,
@@ -445,19 +477,34 @@ class MainActivity : AppCompatActivity() {
 
         AppUpdateDialogHost(viewModel = appUpdateViewModel)
 
-        val mainNavController = rememberMiuixNavController()
-        val rootDestinations = rememberVisibleRootDestinations(shouldShowCloudTab = shouldShowCloudTab)
         // 返回栈会保留页面内容，捕获 State 以便根页即时响应外观设置。
-        val rootNavigationState by rememberUpdatedState(rememberRootNavigationState(destinations = rootDestinations))
+        val currentRootNavigationState by rememberUpdatedState(rootNavigationState)
         val rootNavigationBarStyle by rememberUpdatedState(navigationBarStyle)
         val rootHyperOsWidthPercent by rememberUpdatedState(hyperOsBottomBarWidthPercent)
         val rootHyperOsHeightDp by rememberUpdatedState(hyperOsBottomBarHeightDp)
         val shouldBlurRootNavigationBar by rememberUpdatedState(shouldBlurNavigationBar)
-        LaunchedEffect(mainNavController, rootNavigationState, pendingDebugPageRoute) {
+        val registry = remember(navigator) {
+            AppNavRegistry().apply {
+                settingsDetailNavGraph(navigator = navigator, appUpdateViewModel = appUpdateViewModel)
+                cloudDetailNavGraph(
+                    context = this@MainActivity,
+                    navigator = navigator,
+                )
+                mediaDetailNavGraph(
+                    context = this@MainActivity,
+                    navigator = navigator,
+                    onRootSelected = { destination ->
+                        currentRootNavigationState.jumpTo(destination)
+                        navigator.popBackStack(RootPagerRoute, inclusive = false)
+                    },
+                )
+            }
+        }
+        LaunchedEffect(navigator, currentRootNavigationState, pendingDebugPageRoute) {
             val pageRoute = pendingDebugPageRoute ?: return@LaunchedEffect
             navigateToDebugPage(
-                navController = mainNavController,
-                rootNavigationState = rootNavigationState,
+                navigator = navigator,
+                rootNavigationState = currentRootNavigationState,
                 pageRoute = pageRoute,
             )
             pendingDebugPageRoute = null
@@ -468,62 +515,49 @@ class MainActivity : AppCompatActivity() {
             startActivity(playerIntent)
         }
 
-        Surface(
+        AppSurface(
             modifier = Modifier
                 .fillMaxSize()
                 .semantics {
                     testTagsAsResourceId = true
                 },
-            color = MiuixTheme.colorScheme.surface,
+            color = rememberAppColors().surface,
         ) {
-            MiuixNavHost(
+            AppNavHost(
+                backStack = backStack,
                 modifier = Modifier.fillMaxSize(),
-                navController = mainNavController,
-                startDestination = RootPagerRoute,
-                shouldEnablePredictiveBack = shouldEnablePredictiveBack,
-            ) {
-                miuixComposable<RootPagerRoute> {
+            ) { key ->
+                if (key is RootPagerRoute) {
                     RootScaffold(
-                        rootNavigationState = rootNavigationState,
+                        rootNavigationState = currentRootNavigationState,
                         navigationBarStyle = rootNavigationBarStyle,
                         shouldBlurNavigationBar = shouldBlurRootNavigationBar,
                         hyperOsBottomBarWidthPercent = rootHyperOsWidthPercent,
                         hyperOsBottomBarHeightDp = rootHyperOsHeightDp,
+                        showHomeSearchIsland = currentRootNavigationState.selectedDestination == RootDestination.HOME &&
+                            backStack.size == 1,
+                        onHomeSearchIslandClick = { navigator.navigateToSearch() },
                     ) { destination ->
                         when (destination) {
                             RootDestination.HOME -> MediaRootPage(
                                 context = this@MainActivity,
-                                navController = mainNavController,
+                                navigator = navigator,
                                 onRootSelected = { target ->
-                                    mainNavController.popBackStack(RootPagerRoute, inclusive = false)
+                                    navigator.popBackStack(RootPagerRoute, inclusive = false)
                                     rootNavigationState.animateTo(target)
                                 },
                             )
-                            RootDestination.CLOUD -> CloudRootPage(navController = mainNavController)
+                            RootDestination.CLOUD -> CloudRootPage(navigator = navigator)
                             RootDestination.FAVORITES -> FavoritesRootPage(
                                 context = this@MainActivity,
-                                navController = mainNavController,
+                                navigator = navigator,
                             )
-                            RootDestination.SETTINGS -> SettingsRootPage(navController = mainNavController)
+                            RootDestination.SETTINGS -> SettingsRootPage(navigator = navigator)
                         }
                     }
+                } else {
+                    registry.Content(key)
                 }
-                mediaDetailNavGraph(
-                    context = this@MainActivity,
-                    navController = mainNavController,
-                    onRootSelected = { destination ->
-                        rootNavigationState.jumpTo(destination)
-                        mainNavController.popBackStack(RootPagerRoute, inclusive = false)
-                    },
-                )
-                cloudDetailNavGraph(
-                    context = this@MainActivity,
-                    navController = mainNavController,
-                )
-                settingsDetailNavGraph(
-                    navController = mainNavController,
-                    appUpdateViewModel = appUpdateViewModel,
-                )
             }
         }
     }
@@ -555,7 +589,9 @@ internal data class BootstrapThemeResolution(
 @Immutable
 private data class MainShellPreferences(
     val themeConfig: ThemeConfig,
-    val shouldUseDynamicColors: Boolean,
+    val colorSource: ColorSource,
+    val seedColor: Long,
+    val paletteStyle: AppPaletteStyle,
     val appScale: Float,
     val shouldPreventScreenshots: Boolean,
     val shouldHideInRecents: Boolean,
@@ -566,11 +602,19 @@ private data class MainShellPreferences(
     val hyperOsBottomBarHeightDp: Int,
     val shouldBlurNavigationBar: Boolean,
     val shouldShowCloudTab: Boolean,
+    val designSystem: DesignSystem,
+    val couiColorMode: CouiColorMode,
+    val couiMaterialStyle: CouiMaterialStyle,
+    val miuixColorMode: MiuixColorMode,
+    val material3TopBarStyle: Material3TopBarStyle,
+    val material3NavigationBarStyle: Material3NavigationBarStyle,
 )
 
 private fun ApplicationPreferences.toMainShellPreferences(): MainShellPreferences = MainShellPreferences(
     themeConfig = themeConfig,
-    shouldUseDynamicColors = shouldUseDynamicColors,
+    colorSource = colorSource,
+    seedColor = seedColor,
+    paletteStyle = paletteStyle,
     appScale = appScale,
     shouldPreventScreenshots = shouldPreventScreenshots,
     shouldHideInRecents = shouldHideInRecents,
@@ -581,16 +625,20 @@ private fun ApplicationPreferences.toMainShellPreferences(): MainShellPreference
     hyperOsBottomBarHeightDp = hyperOsBottomBarHeightDp,
     shouldBlurNavigationBar = shouldBlurNavigationBar,
     shouldShowCloudTab = shouldShowCloudTab,
+    designSystem = designSystem,
+    couiColorMode = couiColorMode,
+    couiMaterialStyle = couiMaterialStyle,
+    miuixColorMode = miuixColorMode,
+    material3TopBarStyle = material3TopBarStyle,
+    material3NavigationBarStyle = material3NavigationBarStyle,
 )
 
 internal fun resolveBootstrapTheme(
     themeConfig: ThemeConfig,
     isSystemDarkTheme: Boolean,
-): BootstrapThemeResolution = when (themeConfig) {
-    ThemeConfig.SYSTEM -> BootstrapThemeResolution(shouldUseDarkTheme = isSystemDarkTheme)
-    ThemeConfig.OFF -> BootstrapThemeResolution(shouldUseDarkTheme = false)
-    ThemeConfig.ON -> BootstrapThemeResolution(shouldUseDarkTheme = true)
-}
+): BootstrapThemeResolution = BootstrapThemeResolution(
+    shouldUseDarkTheme = themeConfig.resolveIsDark(isSystemDarkTheme),
+)
 
 private fun resolveBootstrapSplashThemeStyle(shouldUseDarkTheme: Boolean): Int = if (shouldUseDarkTheme) {
     one.only.player.R.style.Theme_OnlyPlayer_Splash_Dark
@@ -617,15 +665,6 @@ fun shouldUseDarkTheme(
 }
 
 @Composable
-fun shouldUseDynamicTheming(
-    uiState: MainActivityUiState,
-    bootstrapShouldUseDynamicColors: Boolean = false,
-): Boolean = when (uiState) {
-    MainActivityUiState.Loading -> bootstrapShouldUseDynamicColors
-    is MainActivityUiState.Success -> uiState.preferences.shouldUseDynamicColors
-}
-
-@Composable
 private fun AllFilesAccessDialog(
     onDismissClick: () -> Unit,
     onGrantClick: () -> Unit,
@@ -633,19 +672,19 @@ private fun AllFilesAccessDialog(
     AppDialog(
         onDismissRequest = onDismissClick,
         title = stringResource(UiR.string.all_files_access_title),
-        content = { Text(text = stringResource(UiR.string.all_files_access_required_desc)) },
+        content = { AppText(text = stringResource(UiR.string.all_files_access_required_desc)) },
         dismissButton = {
-            TextButton(
+            AppTextButton(
                 modifier = Modifier.testTag("btn_all_files_access_cancel"),
                 text = stringResource(UiR.string.cancel),
                 onClick = onDismissClick,
             )
         },
         confirmButton = {
-            TextButton(
+            AppTextButton(
                 modifier = Modifier.testTag("btn_all_files_access_grant"),
                 text = stringResource(UiR.string.open_settings),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
+                isPrimary = true,
                 onClick = onGrantClick,
             )
         },

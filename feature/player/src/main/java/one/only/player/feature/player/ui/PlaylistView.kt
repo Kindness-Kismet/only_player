@@ -48,7 +48,11 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import one.only.player.core.common.Utils
 import one.only.player.core.ui.R
+import one.only.player.core.ui.components.AppIconButton
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
 import one.only.player.feature.player.extensions.videoHeight
 import one.only.player.feature.player.extensions.videoWidth
 import one.only.player.feature.player.state.rememberPlaylistState
@@ -58,10 +62,6 @@ import sh.calvin.reorderable.DragGestureDetector
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // 面板宽度最小 280dp，缩略图固定宽度，把余下宽度全部留给完整文件名
 private val PlaylistThumbnailWidth = 96.dp
@@ -216,30 +216,30 @@ private fun ReorderableCollectionItemScope.PlaylistItemView(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            MiuixText(
+            AppText(
                 text = mediaItem.mediaMetadata.title?.toString() ?: stringResource(R.string.unknown),
                 maxLines = 3,
-                style = MiuixTheme.textStyles.body1,
+                role = AppTextRole.BODY1,
                 fontWeight = if (isCurrentItem) FontWeight.SemiBold else FontWeight.Medium,
                 overflow = TextOverflow.Ellipsis,
                 color = contentColor,
             )
             playlistResolutionLabel(mediaItem)?.let { resolution ->
-                MiuixText(
+                AppText(
                     text = resolution,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = MiuixTheme.textStyles.footnote1,
+                    role = AppTextRole.FOOTNOTE1,
                     color = secondaryColor,
                 )
             }
         }
         if (canDelete) {
-            MiuixIconButton(
+            AppIconButton(
                 modifier = Modifier.testTag("playlist_item_remove_$itemIndex"),
                 onClick = onDelete,
             ) {
-                MiuixIcon(
+                AppIcon(
                     painter = painterResource(R.drawable.ic_close),
                     contentDescription = stringResource(R.string.remove),
                     tint = secondaryColor,
@@ -263,7 +263,7 @@ private fun ThumbnailView(
             .background(tokens.contentColor.copy(alpha = 0.1f))
             .aspectRatio(16f / 10f),
     ) {
-        MiuixIcon(
+        AppIcon(
             imageVector = AppIcons.Video,
             contentDescription = null,
             tint = tokens.secondaryContentColor.copy(alpha = 0.4f),
@@ -290,9 +290,9 @@ private fun ThumbnailView(
         )
 
         mediaItem.mediaMetadata.durationMs?.takeIf { it > 0 }?.let { durationMs ->
-            MiuixText(
+            AppText(
                 text = Utils.formatDurationMillis(durationMs),
-                style = MiuixTheme.textStyles.footnote2,
+                role = AppTextRole.FOOTNOTE2,
                 color = Color.White,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -312,7 +312,7 @@ private fun ThumbnailView(
                     .background(Color.Black.copy(alpha = 0.55f)),
                 contentAlignment = Alignment.Center,
             ) {
-                MiuixIcon(
+                AppIcon(
                     imageVector = AppIcons.Play,
                     contentDescription = stringResource(R.string.now_playing),
                     tint = Color.White,
@@ -333,15 +333,15 @@ private fun EmptyPlaylistView() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        MiuixIcon(
+        AppIcon(
             imageVector = AppIcons.Video,
             contentDescription = null,
             tint = tokens.secondaryContentColor.copy(alpha = 0.6f),
             modifier = Modifier.fillMaxSize(0.3f),
         )
-        MiuixText(
+        AppText(
             text = stringResource(R.string.no_videos_in_queue),
-            style = MiuixTheme.textStyles.body2,
+            role = AppTextRole.BODY2,
             color = tokens.secondaryContentColor,
             textAlign = TextAlign.Center,
         )

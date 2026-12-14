@@ -25,7 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AppDialogHost
-import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
+import one.only.player.core.ui.components.AppIconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.CancelButton
@@ -35,13 +35,15 @@ import one.only.player.core.ui.components.PreferenceGroup
 import one.only.player.core.ui.components.PreferenceSwitch
 import one.only.player.core.ui.components.SettingsGroupGap
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextButton
+import one.only.player.core.ui.designsystem.components.AppTextRole
+import one.only.player.core.ui.designsystem.components.appListSpacing
+import one.only.player.core.ui.designsystem.components.appPageHorizontalPadding
+import one.only.player.core.ui.designsystem.components.appPageTopPadding
+import one.only.player.core.ui.designsystem.components.rememberAppScrollBehavior
 import one.only.player.core.ui.extensions.withBottomFallback
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun GeneralPreferencesScreen(
@@ -105,7 +107,8 @@ private fun GeneralPreferencesContent(
         onEvent(GeneralPreferencesUiEvent.ClearResultMessage)
     }
 
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
+    val horizontalPadding = appPageHorizontalPadding()
 
     AppScaffold(
         topBar = {
@@ -113,16 +116,15 @@ private fun GeneralPreferencesContent(
                 title = stringResource(id = R.string.general_name),
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    MiuixIconButton(
+                    AppIconButton(
                         onClick = onNavigateUp,
                         modifier = Modifier
                             .padding(start = 12.dp)
                             .testTag("button_general_back"),
                     ) {
-                        MiuixIcon(
+                        AppIcon(
                             imageVector = AppIcons.ArrowBack,
                             contentDescription = stringResource(id = R.string.navigate_up),
-                            tint = MiuixTheme.colorScheme.onBackground,
                         )
                     }
                 },
@@ -135,9 +137,9 @@ private fun GeneralPreferencesContent(
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(state = rememberScrollState())
                 .padding(innerPadding.withBottomFallback())
-                .padding(top = PageContentTopPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
+                .padding(top = appPageTopPadding(PageContentTopPadding))
+                .padding(horizontal = horizontalPadding),
+            verticalArrangement = Arrangement.spacedBy(appListSpacing(SettingsGroupGap)),
         ) {
             val isHideInRecentsAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
@@ -202,10 +204,10 @@ private fun GeneralPreferencesContent(
                         onDismissRequest = { onEvent(GeneralPreferencesUiEvent.ShowDialog(null)) },
                         title = stringResource(R.string.delete_video_cache),
                         confirmButton = {
-                            TextButton(
+                            AppTextButton(
                                 text = stringResource(R.string.delete),
                                 modifier = Modifier.testTag("btn_confirm_settings_general_clear_video_cache"),
-                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                                isPrimary = true,
                                 onClick = {
                                     onEvent(GeneralPreferencesUiEvent.ClearVideoCache)
                                     onEvent(GeneralPreferencesUiEvent.ShowDialog(null))
@@ -214,9 +216,9 @@ private fun GeneralPreferencesContent(
                         },
                         dismissButton = { CancelButton(onClick = { onEvent(GeneralPreferencesUiEvent.ShowDialog(null)) }) },
                         content = {
-                            Text(
+                            AppText(
                                 text = stringResource(R.string.delete_video_cache_confirmation),
-                                style = MiuixTheme.textStyles.body1,
+                                role = AppTextRole.BODY1,
                             )
                         },
                     )
@@ -226,10 +228,10 @@ private fun GeneralPreferencesContent(
                         onDismissRequest = { onEvent(GeneralPreferencesUiEvent.ShowDialog(null)) },
                         title = stringResource(R.string.reset_settings),
                         confirmButton = {
-                            TextButton(
+                            AppTextButton(
                                 text = stringResource(R.string.reset),
                                 modifier = Modifier.testTag("btn_confirm_settings_general_reset_settings"),
-                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                                isPrimary = true,
                                 onClick = {
                                     onEvent(GeneralPreferencesUiEvent.ResetSettings)
                                     onEvent(GeneralPreferencesUiEvent.ShowDialog(null))
@@ -238,9 +240,9 @@ private fun GeneralPreferencesContent(
                         },
                         dismissButton = { CancelButton(onClick = { onEvent(GeneralPreferencesUiEvent.ShowDialog(null)) }) },
                         content = {
-                            Text(
+                            AppText(
                                 text = stringResource(R.string.reset_settings_confirmation),
-                                style = MiuixTheme.textStyles.body1,
+                                role = AppTextRole.BODY1,
                             )
                         },
                     )

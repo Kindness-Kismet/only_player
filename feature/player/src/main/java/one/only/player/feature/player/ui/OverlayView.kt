@@ -8,12 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import one.only.player.core.ui.designsystem.components.AppText
 import one.only.player.core.ui.theme.OnlyPlayerTheme
 import one.only.player.feature.player.ui.panel.FloatingPlayerPanel
 import one.only.player.feature.player.ui.panel.LocalFloatingPlayerPanelState
 import one.only.player.feature.player.ui.panel.rememberFloatingPlayerPanelState
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
 
 @Composable
 fun BoxScope.OverlayView(
@@ -43,7 +43,7 @@ private fun PreviewOverlayView() {
         Box(modifier = Modifier.fillMaxSize()) {
             OverlayView(title = "Selector view", shouldShow = true) {
                 val tokens = rememberPlayerPanelTokens()
-                MiuixText(
+                AppText(
                     text = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Lorem ipsum",
                     color = tokens.contentColor,
                 )

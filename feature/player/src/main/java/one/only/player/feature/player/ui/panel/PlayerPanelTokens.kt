@@ -10,6 +10,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import one.only.player.core.model.DesignSystem
+import one.only.player.core.ui.designsystem.LocalDesignSystem
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 import top.yukonga.miuix.kmp.theme.Colors as MiuixColors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -39,52 +42,69 @@ val PlayerPanelTokens.optionShape: RoundedCornerShape
 
 @Composable
 fun rememberPlayerPanelTokens(): PlayerPanelTokens {
-    val colorScheme = MiuixTheme.colorScheme
+    val colorScheme = rememberAppColors()
+    val designSystem = LocalDesignSystem.current
     val isDarkTheme = colorScheme.background.luminance() < 0.5f
     val primary = colorScheme.primary
     val onPrimary = colorScheme.onPrimary
-    return remember(isDarkTheme, primary, onPrimary) {
+    // 面板圆角按设计系统区分：M3 与 MIUIX(上游原版) 大圆角、COUI 条目胶囊
+    val containerCornerRadius = when (designSystem) {
+        DesignSystem.MATERIAL3 -> 28.dp
+        DesignSystem.MIUIX -> 28.dp
+        DesignSystem.COUI -> 24.dp
+    }
+    val itemCornerRadius = when (designSystem) {
+        DesignSystem.MATERIAL3 -> 20.dp
+        DesignSystem.MIUIX -> 20.dp
+        DesignSystem.COUI -> 999.dp
+    }
+    val tileCornerRadius = when (designSystem) {
+        DesignSystem.MATERIAL3 -> 18.dp
+        DesignSystem.MIUIX -> 18.dp
+        DesignSystem.COUI -> 20.dp
+    }
+    return remember(isDarkTheme, primary, onPrimary, designSystem) {
         if (isDarkTheme) {
             PlayerPanelTokens(
                 containerColor = Color(0xE61E1E22),
-                containerCornerRadius = 28.dp,
+                containerCornerRadius = containerCornerRadius,
                 containerBorderColor = Color.White.copy(alpha = 0.1f),
                 contentColor = Color(0xFFF2F2F7),
                 secondaryContentColor = Color(0x99F2F2F7),
                 accentColor = primary,
                 onAccentColor = onPrimary,
-                itemCornerRadius = 20.dp,
+                itemCornerRadius = itemCornerRadius,
                 itemSpacing = 8.dp,
                 itemVerticalPadding = 14.dp,
                 itemColor = Color.White.copy(alpha = 0.1f),
                 itemSelectedColor = primary,
                 itemContentColor = Color(0xFFF2F2F7),
                 itemSelectedContentColor = onPrimary,
-                tileCornerRadius = 18.dp,
+                tileCornerRadius = tileCornerRadius,
             )
         } else {
             PlayerPanelTokens(
                 containerColor = Color(0xE6F2F2F7),
-                containerCornerRadius = 28.dp,
+                containerCornerRadius = containerCornerRadius,
                 containerBorderColor = Color.White.copy(alpha = 0.5f),
                 contentColor = Color(0xFF1C1C1E),
                 secondaryContentColor = Color(0x991C1C1E),
                 accentColor = primary,
                 onAccentColor = onPrimary,
-                itemCornerRadius = 20.dp,
+                itemCornerRadius = itemCornerRadius,
                 itemSpacing = 8.dp,
                 itemVerticalPadding = 14.dp,
                 itemColor = Color.White.copy(alpha = 0.72f),
                 itemSelectedColor = primary,
                 itemContentColor = Color(0xFF1C1C1E),
                 itemSelectedContentColor = onPrimary,
-                tileCornerRadius = 18.dp,
+                tileCornerRadius = tileCornerRadius,
             )
         }
     }
 }
 
-// 面板内 miuix 组件（Preference 系列、按钮、开关等）跟随面板风格换色。
+// Panel-local Miuix colors for Preference rows, buttons and switches inside the panel.
 @Composable
 fun PlayerPanelTokens.rememberPanelMiuixColors(): MiuixColors {
     val baseColors = MiuixTheme.colorScheme
@@ -129,7 +149,7 @@ fun PlayerPanelTokens.rememberPanelMiuixColors(): MiuixColors {
     }
 }
 
-// 面板内沿用 Material 组件的内容跟随面板风格换色，避免逐个组件手工适配。
+// Panel-local Material color scheme for Material components inside the panel.
 @Composable
 fun PlayerPanelTokens.rememberPanelMaterialColorScheme(): ColorScheme {
     val baseScheme = MaterialTheme.colorScheme

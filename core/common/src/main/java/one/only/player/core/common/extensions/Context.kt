@@ -457,7 +457,7 @@ suspend fun ContentResolver.updateMedia(
             null,
         ) > 0
     } catch (e: Exception) {
-        e.printStackTrace()
+        Logger.error("ContentResolver", "Failed to update media", e)
         false
     }
 }
@@ -468,7 +468,7 @@ suspend fun ContentResolver.deleteMedia(
     return@withContext try {
         delete(uri, null, null) > 0
     } catch (e: Exception) {
-        e.printStackTrace()
+        Logger.error("ContentResolver", "Failed to delete media", e)
         false
     }
 }

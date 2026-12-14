@@ -46,8 +46,13 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.compose.material.iconsExtended)
     implementation(libs.androidx.navigationevent.compose)
+    api(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.lifecycle.viewModelCompose)
+    implementation(libs.androidx.lifecycle.viewModel.savedstate)
+    implementation(libs.androidx.lifecycle.viewModelNavigation3)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtimeCompose)
 
@@ -59,6 +64,11 @@ dependencies {
     api(libs.miuix.glass)
     api(libs.miuix.material)
     implementation(libs.miuix.nav)
+
+    implementation(libs.coui.material3)
+    implementation(libs.coui.icons)
+    api(libs.coui)
+    implementation(libs.material.kolor.material3)
 
     implementation(libs.androidx.hilt.navigation.compose)
     debugImplementation(libs.androidx.compose.ui.tooling)

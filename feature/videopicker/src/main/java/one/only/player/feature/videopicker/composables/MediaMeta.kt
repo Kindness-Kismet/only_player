@@ -13,8 +13,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.Video
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 
 private const val META_SEPARATOR = " · "
 
@@ -38,11 +39,12 @@ internal fun MediaMetaText(
 ) {
     if (parts.isEmpty()) return
 
-    Text(
+    AppText(
         text = parts.joinToString(META_SEPARATOR),
         modifier = modifier,
-        style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Normal),
-        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        role = AppTextRole.FOOTNOTE1,
+        fontWeight = FontWeight.Normal,
+        color = rememberAppColors().onSurfaceVariant,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
         textAlign = textAlign,
@@ -55,9 +57,10 @@ internal fun ThumbnailBadge(
     text: String,
     modifier: Modifier = Modifier,
 ) {
-    Text(
+    AppText(
         text = text,
-        style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.Medium),
+        role = AppTextRole.FOOTNOTE2,
+        fontWeight = FontWeight.Medium,
         color = Color.White,
         modifier = modifier
             .clip(CircleShape)

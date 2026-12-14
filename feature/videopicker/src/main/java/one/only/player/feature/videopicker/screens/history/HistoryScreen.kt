@@ -39,6 +39,14 @@ import one.only.player.core.ui.components.CardItemGap
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.SearchTopAppBar
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextButton
+import one.only.player.core.ui.designsystem.components.appListSpacing
+import one.only.player.core.ui.designsystem.components.appPageHorizontalPadding
+import one.only.player.core.ui.designsystem.components.appPageTopPadding
+import one.only.player.core.ui.designsystem.components.rememberAppColors
+import one.only.player.core.ui.designsystem.components.rememberAppScrollBehavior
 import one.only.player.core.ui.extensions.copy
 import one.only.player.core.ui.extensions.subtractBottomPadding
 import one.only.player.core.ui.extensions.withBottomFallback
@@ -48,12 +56,6 @@ import one.only.player.feature.videopicker.composables.MediaMessageState
 import one.only.player.feature.videopicker.composables.MenuAction
 import one.only.player.feature.videopicker.composables.VideoName
 import one.only.player.feature.videopicker.composables.VideoThumbnail
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun HistoryRoute(
@@ -79,7 +81,7 @@ internal fun HistoryScreen(
 ) {
     var isSearchActive by rememberSaveable { mutableStateOf(uiState.searchQuery.isNotEmpty()) }
     var shouldShowClearDialog by rememberSaveable { mutableStateOf(false) }
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
 
     LaunchedEffect(uiState.searchQuery) {
         if (uiState.searchQuery.isNotEmpty()) {
@@ -117,10 +119,10 @@ internal fun HistoryScreen(
                                     .padding(start = 12.dp)
                                     .testTag("btn_history_back"),
                             ) {
-                                MiuixIcon(
+                                AppIcon(
                                     imageVector = AppIcons.ArrowBack,
                                     contentDescription = stringResource(id = R.string.navigate_up),
-                                    tint = MiuixTheme.colorScheme.onSurface,
+                                    tint = rememberAppColors().onSurface,
                                 )
                             }
                         },
@@ -129,10 +131,10 @@ internal fun HistoryScreen(
                                 onClick = { isSearchActive = true },
                                 modifier = Modifier.testTag("btn_history_search"),
                             ) {
-                                MiuixIcon(
+                                AppIcon(
                                     imageVector = AppIcons.Search,
                                     contentDescription = stringResource(R.string.search),
-                                    tint = MiuixTheme.colorScheme.onSurface,
+                                    tint = rememberAppColors().onSurface,
                                 )
                             }
                             if (uiState.videos.isNotEmpty()) {
@@ -140,10 +142,10 @@ internal fun HistoryScreen(
                                     onClick = { shouldShowClearDialog = true },
                                     modifier = Modifier.testTag("btn_history_clear"),
                                 ) {
-                                    MiuixIcon(
+                                    AppIcon(
                                         imageVector = AppIcons.DeleteSweep,
                                         contentDescription = stringResource(R.string.clear_watch_history),
-                                        tint = MiuixTheme.colorScheme.onSurface,
+                                        tint = rememberAppColors().onSurface,
                                     )
                                 }
                             }
@@ -166,17 +168,17 @@ internal fun HistoryScreen(
                     icon = AppIcons.History,
                     title = stringResource(R.string.no_watch_history),
                     message = stringResource(R.string.empty_watch_history_hint),
-                    contentPadding = innerPadding.copy(top = PageContentTopPadding, start = 0.dp).withBottomFallback(),
+                    contentPadding = innerPadding.copy(top = appPageTopPadding(PageContentTopPadding), start = 0.dp).withBottomFallback(),
                 )
             } else {
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = appPageHorizontalPadding()),
                     contentPadding = innerPadding.copy(top = PageContentTopPadding, start = 0.dp)
                         .withBottomFallback()
                         .subtractBottomPadding(MediaItemContentPadding),
-                    verticalArrangement = Arrangement.spacedBy(CardItemGap),
+                    verticalArrangement = Arrangement.spacedBy(appListSpacing(CardItemGap)),
                 ) {
                     items(
                         uiState.videos,
@@ -199,13 +201,13 @@ internal fun HistoryScreen(
             onDismissRequest = { shouldShowClearDialog = false },
             title = stringResource(R.string.clear_watch_history),
             content = {
-                Text(text = stringResource(R.string.clear_watch_history_description))
+                AppText(text = stringResource(R.string.clear_watch_history_description))
             },
             confirmButton = {
-                TextButton(
+                AppTextButton(
                     modifier = Modifier.testTag("btn_history_clear_confirm"),
                     text = stringResource(R.string.clear_watch_history),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    isPrimary = true,
                     onClick = {
                         onEvent(HistoryUiEvent.Clear)
                         shouldShowClearDialog = false

@@ -10,7 +10,15 @@ data class ApplicationPreferences(
     val sortBy: Sort.By = Sort.By.TITLE,
     val sortOrder: Sort.Order = Sort.Order.ASCENDING,
     val themeConfig: ThemeConfig = ThemeConfig.SYSTEM,
-    val shouldUseDynamicColors: Boolean = true,
+    val colorSource: ColorSource = ColorSource.SYSTEM,
+    val seedColor: Long = DEFAULT_SEED_COLOR,
+    val paletteStyle: AppPaletteStyle = AppPaletteStyle.TONAL_SPOT,
+    val designSystem: DesignSystem = DesignSystem.MIUIX,
+    val couiColorMode: CouiColorMode = CouiColorMode.NATIVE,
+    val couiMaterialStyle: CouiMaterialStyle = CouiMaterialStyle.BLUR,
+    val miuixColorMode: MiuixColorMode = MiuixColorMode.MONET,
+    val material3TopBarStyle: Material3TopBarStyle = Material3TopBarStyle.SMALL,
+    val material3NavigationBarStyle: Material3NavigationBarStyle = Material3NavigationBarStyle.STANDARD,
     val shouldNavigateHomeOnTitleLongPress: Boolean = false,
     val topBarStyle: TopBarStyle = TopBarStyle.STANDARD,
     val navigationBarStyle: NavigationBarStyle = NavigationBarStyle.STANDARD,
@@ -98,6 +106,7 @@ data class ApplicationPreferences(
     )
 
     companion object {
+        const val DEFAULT_SEED_COLOR = 0xFF4EA3FFL
         const val DEFAULT_THUMBNAIL_FRAME_POSITION = 0.5f
         const val DEFAULT_MEDIA_LAYOUT_SCALE = 1f
         const val MIN_MEDIA_LAYOUT_SCALE = 0.75f

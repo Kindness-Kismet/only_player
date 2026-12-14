@@ -1,28 +1,27 @@
 package one.only.player.feature.videopicker.navigation
 
 import android.net.Uri
-import androidx.navigation.NavController
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavOptions
+import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
-import one.only.player.core.ui.navigation.miuixComposable
+import one.only.player.core.ui.navigation.AppNavRegistry
+import one.only.player.core.ui.navigation.AppNavigator
 import one.only.player.feature.videopicker.screens.favorites.FavoritesRoute as FavoritesScreenRoute
 
 @Serializable
-data object FavoritesRoute
+data object FavoritesRoute : NavKey
 
-fun NavController.navigateToFavorites(navOptions: NavOptions? = null) {
-    this.navigate(FavoritesRoute, navOptions)
+fun AppNavigator.navigateToFavorites() {
+    navigate(FavoritesRoute)
 }
 
-fun NavGraphBuilder.favoritesScreen(
+fun AppNavRegistry.favoritesScreen(
     onNavigateUp: () -> Unit,
     onPlayLocalVideo: (Uri) -> Unit,
     onOpenLocalFolder: (String) -> Unit,
     onOpenRemoteDirectory: (Long, String) -> Unit,
     onPlayRemoteVideo: (Uri, Map<String, String>, Uri?, List<Uri>, List<String>) -> Unit,
 ) {
-    miuixComposable<FavoritesRoute> {
+    screen(FavoritesRoute::class) {
         FavoritesScreenRoute(
             onNavigateUp = onNavigateUp,
             onPlayLocalVideo = onPlayLocalVideo,

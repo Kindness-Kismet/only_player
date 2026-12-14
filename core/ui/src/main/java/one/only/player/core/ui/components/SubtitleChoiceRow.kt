@@ -15,9 +15,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import one.only.player.core.ui.designsystem.AppIcons
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 
 @Composable
 fun SubtitleChoiceRow(
@@ -27,7 +27,7 @@ fun SubtitleChoiceRow(
     modifier: Modifier = Modifier,
     isEnabled: Boolean = true,
 ) {
-    val colors = MiuixTheme.colorScheme
+    val colors = rememberAppColors()
     val contentColor = if (isSelected) colors.onPrimary else colors.onSurface
     Row(
         modifier = modifier
@@ -38,7 +38,7 @@ fun SubtitleChoiceRow(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MiuixText(
+        AppText(
             modifier = Modifier.weight(1f),
             text = title,
             color = contentColor,
@@ -46,7 +46,7 @@ fun SubtitleChoiceRow(
             overflow = TextOverflow.Ellipsis,
         )
         if (isSelected) {
-            MiuixIcon(
+            AppIcon(
                 modifier = Modifier.padding(start = 12.dp).size(20.dp),
                 imageVector = AppIcons.Check,
                 contentDescription = null,

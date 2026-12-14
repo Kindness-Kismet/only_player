@@ -26,6 +26,9 @@ import kotlin.math.sin
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import one.only.player.core.model.DesignSystem
+import one.only.player.core.ui.designsystem.LocalDesignSystem
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 import top.yukonga.miuix.kmp.material.RuntimeShader
 import top.yukonga.miuix.kmp.material.asBrush
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
@@ -39,6 +42,11 @@ fun FlowLightBackground(
     backgroundModifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    // 非 MIUIX 使用共享页面底色，不渲染 Miuix 流光背景
+    if (LocalDesignSystem.current != DesignSystem.MIUIX) {
+        Box(modifier = modifier.background(rememberAppColors().background), content = content)
+        return
+    }
     if (!isRuntimeShaderSupported()) {
         Box(modifier = modifier.background(MiuixTheme.colorScheme.surface), content = content)
         return

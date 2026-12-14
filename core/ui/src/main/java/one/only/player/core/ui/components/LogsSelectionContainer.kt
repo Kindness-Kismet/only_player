@@ -10,8 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 
 @Composable
 fun LogsSelectionContainer(
@@ -22,13 +23,13 @@ fun LogsSelectionContainer(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(MiuixTheme.colorScheme.surfaceVariant)
+            .background(rememberAppColors().surfaceVariant)
             .padding(2.dp),
     ) {
-        Text(
+        AppText(
             text = logs,
             fontFamily = FontFamily.Monospace,
-            style = MiuixTheme.textStyles.body2,
+            role = AppTextRole.BODY2,
             modifier = Modifier.padding(4.dp),
         )
     }

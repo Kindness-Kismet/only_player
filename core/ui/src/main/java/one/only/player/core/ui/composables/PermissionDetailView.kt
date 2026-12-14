@@ -19,12 +19,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import one.only.player.core.ui.R
+import one.only.player.core.ui.designsystem.components.AppButton
+import one.only.player.core.ui.designsystem.components.AppSurface
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
 import one.only.player.core.ui.preview.DayNightPreview
 import one.only.player.core.ui.theme.OnlyPlayerTheme
-import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.Surface
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun PermissionDetailView(
@@ -37,22 +37,23 @@ fun PermissionDetailView(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(
+        AppText(
             text = stringResource(id = R.string.permission_not_granted),
-            style = MiuixTheme.textStyles.title2,
+            role = AppTextRole.TITLE2,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 5.dp),
         )
         Spacer(modifier = Modifier.height(10.dp))
-        Text(
+        AppText(
             text = text,
-            style = MiuixTheme.textStyles.body1,
+            role = AppTextRole.BODY1,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 5.dp),
         )
         Spacer(modifier = Modifier.height(10.dp))
-        Button(
+        AppButton(
+            text = stringResource(R.string.open_settings),
             onClick = {
                 if (onOpenSettings != null) {
                     onOpenSettings()
@@ -63,9 +64,7 @@ fun PermissionDetailView(
                     }
                 }
             },
-        ) {
-            Text(text = stringResource(R.string.open_settings))
-        }
+        )
     }
 }
 
@@ -73,7 +72,7 @@ fun PermissionDetailView(
 @Composable
 fun PermissionDetailViewPreview() {
     OnlyPlayerTheme {
-        Surface {
+        AppSurface {
             PermissionDetailView(
                 text = stringResource(
                     id = R.string.permission_settings,

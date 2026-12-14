@@ -19,9 +19,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import one.only.player.core.ui.R
+import one.only.player.core.ui.components.AppIconButton
 import one.only.player.core.ui.components.SubtitleSettingsPage
 import one.only.player.core.ui.components.title
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppIcon
 import one.only.player.feature.player.ui.panel.FloatingPlayerPanel
 import one.only.player.feature.player.ui.panel.FloatingPlayerPanelState
 import one.only.player.feature.player.ui.panel.PanelSizeTier
@@ -222,11 +224,11 @@ fun BoxScope.MenuOverlayView(
         miniIslandActions = displayedMiniIslandActions,
         navigationIcon = if (displayedCanGoBack) {
             {
-                MiuixIconButton(
+                AppIconButton(
                     modifier = Modifier.testTag("btn_menu_back"),
                     onClick = onBack,
                 ) {
-                    MiuixIcon(
+                    AppIcon(
                         imageVector = AppIcons.ArrowBack,
                         contentDescription = stringResource(R.string.navigate_up),
                         tint = tokens.contentColor,

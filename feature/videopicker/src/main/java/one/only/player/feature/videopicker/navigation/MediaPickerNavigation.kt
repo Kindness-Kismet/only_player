@@ -2,13 +2,13 @@ package one.only.player.feature.videopicker.navigation
 
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
-import androidx.navigation.NavController
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavOptions
+import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.Video
-import one.only.player.core.ui.navigation.miuixComposable
+import one.only.player.core.ui.navigation.AppNavRegistry
+import one.only.player.core.ui.navigation.AppNavigator
+import one.only.player.core.ui.navigation.ProvideNavEntryArguments
 import one.only.player.feature.videopicker.screens.mediapicker.MediaPickerRoute
 
 const val folderIdArg = "folderId"
@@ -42,26 +42,25 @@ enum class MediaPickerScreenMode {
 data class MediaPickerRoute(
     val folderId: String? = null,
     val screenMode: MediaPickerScreenMode = MediaPickerScreenMode.LIBRARY,
-)
+) : NavKey
 
-fun NavController.navigateToMediaPickerScreen(
+fun AppNavigator.navigateToMediaPickerScreen(
     folderId: String,
     screenMode: MediaPickerScreenMode = MediaPickerScreenMode.LIBRARY,
-    navOptions: NavOptions? = null,
 ) {
     val encodedFolderId = Uri.encode(folderId)
-    this.navigate(MediaPickerRoute(folderId = encodedFolderId, screenMode = screenMode), navOptions)
+    navigate(MediaPickerRoute(folderId = encodedFolderId, screenMode = screenMode))
 }
 
-fun NavController.navigateToRecycleBinScreen(navOptions: NavOptions? = null) {
-    this.navigate(MediaPickerRoute(screenMode = MediaPickerScreenMode.RECYCLE_BIN), navOptions)
+fun AppNavigator.navigateToRecycleBinScreen() {
+    navigate(MediaPickerRoute(screenMode = MediaPickerScreenMode.RECYCLE_BIN))
 }
 
-fun NavController.navigateToMoveTargetScreen(navOptions: NavOptions? = null) {
-    this.navigate(MediaPickerRoute(), navOptions)
+fun AppNavigator.navigateToMoveTargetScreen() {
+    navigate(MediaPickerRoute())
 }
 
-fun NavGraphBuilder.mediaPickerScreen(
+fun AppNavRegistry.mediaPickerScreen(
     onNavigateUp: () -> Unit,
     onNavigateHome: () -> Unit,
     onPlayVideo: (video: Video, playerPreferences: PlayerPreferences) -> Unit,
@@ -79,24 +78,29 @@ fun NavGraphBuilder.mediaPickerScreen(
     onMoveSelectionStarted: () -> Unit,
     onMoveSelectionClosed: () -> Unit,
 ) {
-    miuixComposable<MediaPickerRoute> {
-        MediaPickerRoute(
-            onPlayVideo = onPlayVideo,
-            onPlayUri = onPlayUri,
-            onNavigateUp = onNavigateUp,
-            onNavigateHome = onNavigateHome,
-            onFolderClick = onFolderClick,
-            onAncestorFolderClick = onAncestorFolderClick,
-            onRecycleBinClick = onRecycleBinClick,
-            onSearchClick = onSearchClick,
-            onHistoryClick = onHistoryClick,
-            onPlaylistsClick = onPlaylistsClick,
-            onCloudClick = onCloudClick,
-            onFavoritesClick = onFavoritesClick,
-            onSettingsClick = onSettingsClick,
-            onExitAppClick = onExitAppClick,
-            onMoveSelectionStarted = onMoveSelectionStarted,
-            onMoveSelectionClosed = onMoveSelectionClosed,
-        )
+    screen(MediaPickerRoute::class) { key ->
+        ProvideNavEntryArguments(
+            folderIdArg to key.folderId,
+            screenModeArg to key.screenMode,
+        ) {
+            MediaPickerRoute(
+                onPlayVideo = onPlayVideo,
+                onPlayUri = onPlayUri,
+                onNavigateUp = onNavigateUp,
+                onNavigateHome = onNavigateHome,
+                onFolderClick = onFolderClick,
+                onAncestorFolderClick = onAncestorFolderClick,
+                onRecycleBinClick = onRecycleBinClick,
+                onSearchClick = onSearchClick,
+                onHistoryClick = onHistoryClick,
+                onPlaylistsClick = onPlaylistsClick,
+                onCloudClick = onCloudClick,
+                onFavoritesClick = onFavoritesClick,
+                onSettingsClick = onSettingsClick,
+                onExitAppClick = onExitAppClick,
+                onMoveSelectionStarted = onMoveSelectionStarted,
+                onMoveSelectionClosed = onMoveSelectionClosed,
+            )
+        }
     }
 }

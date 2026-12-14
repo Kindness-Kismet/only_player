@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -43,12 +43,13 @@ import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.DoneButton
 import one.only.player.core.ui.components.PreferenceSwitch
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.AppSurface
+import one.only.player.core.ui.designsystem.components.AppTabRow
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 import one.only.player.feature.videopicker.extensions.name
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Surface
-import top.yukonga.miuix.kmp.basic.TabRowWithContour
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 enum class QuickSettingsTarget {
     LOCAL,
@@ -116,7 +117,7 @@ fun QuickSettingsDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(AppDialogDefaults.contentMaxHeight)
+                    .heightIn(max = AppDialogDefaults.contentMaxHeight)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(SectionSpacing),
             ) {
@@ -146,17 +147,17 @@ fun QuickSettingsDialog(
                         modifier = Modifier.fillMaxWidth().testTag("switch_independent_config"),
                     )
                     if (!hasIndependentSettings) {
-                        Text(
+                        AppText(
                             text = stringResource(R.string.quick_settings_edit_global),
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            role = AppTextRole.FOOTNOTE1,
+                            color = rememberAppColors().onSurfaceVariant,
                             modifier = Modifier.testTag("text_quick_settings_scope"),
                         )
                         if (hasInheritedSettings) {
-                            Text(
+                            AppText(
                                 text = stringResource(R.string.quick_settings_parent_override),
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                role = AppTextRole.FOOTNOTE1,
+                                color = rememberAppColors().onSurfaceVariant,
                                 modifier = Modifier.testTag("text_quick_settings_parent_override"),
                             )
                         }
@@ -225,17 +226,17 @@ internal fun QuickSettingsSection(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
+        AppText(
             text = title,
-            style = MiuixTheme.textStyles.subtitle,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            role = AppTextRole.SUBTITLE,
+            color = rememberAppColors().onSurfaceVariant,
             modifier = Modifier.padding(start = 4.dp),
         )
         content()
     }
 }
 
-// 单选项使用 miuix 分段控件，选项少时自动铺满整行，多时可横向滚动。
+// 单选项使用当前设计系统的分段控件，选项少时自动铺满整行，多时可横向滚动。
 @Composable
 internal fun <T> QuickSettingsTabRow(
     options: List<T>,
@@ -244,9 +245,9 @@ internal fun <T> QuickSettingsTabRow(
     onOptionSelected: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    TabRowWithContour(
+    AppTabRow(
         tabs = options.map { option -> label(option) },
-        selectedTabIndex = options.indexOf(selectedOption).coerceAtLeast(0),
+        selectedIndex = options.indexOf(selectedOption).coerceAtLeast(0),
         onTabSelected = { index -> onOptionSelected(options[index]) },
         modifier = modifier,
     )
@@ -267,15 +268,15 @@ internal fun MediaLayoutScaleControls(
             .fillMaxWidth()
             .padding(horizontal = 4.dp),
     ) {
-        Text(
+        AppText(
             text = stringResource(R.string.media_layout_scale),
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            role = AppTextRole.BODY2,
+            color = rememberAppColors().onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
-        Text(
+        AppText(
             text = "${(scale * 100).roundToInt()}%",
-            style = MiuixTheme.textStyles.body1,
+            role = AppTextRole.BODY1,
             modifier = Modifier.testTag("text_${testTagPrefix}_layout_scale"),
         )
         ScaleIconButton(
@@ -306,16 +307,16 @@ private fun ScaleIconButton(
     testTag: String,
     onClick: () -> Unit,
 ) {
-    Surface(
+    AppSurface(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),
-        color = MiuixTheme.colorScheme.secondaryContainer,
+        color = rememberAppColors().secondaryContainer,
         modifier = Modifier.testTag(testTag),
     ) {
-        Icon(
+        AppIcon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = MiuixTheme.colorScheme.onSurface,
+            tint = rememberAppColors().onSurface,
             modifier = Modifier
                 .padding(7.dp)
                 .size(18.dp),
@@ -387,16 +388,16 @@ fun FieldChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    AppSurface(
         onClick = onClick,
         shape = RoundedCornerShape(50),
-        color = if (isSelected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.secondaryContainer,
+        color = if (isSelected) rememberAppColors().primary else rememberAppColors().secondaryContainer,
         modifier = modifier.testTag("chip_quick_settings_field_$key"),
     ) {
-        Text(
+        AppText(
             text = label,
-            style = MiuixTheme.textStyles.body2,
-            color = if (isSelected) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
+            role = AppTextRole.BODY2,
+            color = if (isSelected) rememberAppColors().onPrimary else rememberAppColors().onSurface,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
         )
     }
@@ -426,7 +427,7 @@ private fun Sort.By.label(): String = when (this) {
 @Preview
 @Composable
 fun QuickSettingsPreview() {
-    Surface {
+    AppSurface {
         QuickSettingsDialog(applicationPreferences = ApplicationPreferences(), onDismiss = { }, updatePreferences = {})
     }
 }

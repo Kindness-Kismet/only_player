@@ -7,7 +7,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import top.yukonga.miuix.kmp.basic.Card
+import one.only.player.core.ui.designsystem.components.AppPreferenceCard
 
 @Composable
 fun OptionsDialog(
@@ -21,7 +21,7 @@ fun OptionsDialog(
         onDismissRequest = onDismissClick,
         title = title,
         content = {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            AppPreferenceCard(modifier = Modifier.fillMaxWidth()) {
                 LazyColumn(
                     modifier = Modifier
                         .heightIn(max = AppDialogDefaults.contentMaxHeight)

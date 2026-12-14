@@ -27,8 +27,8 @@ import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.equalizerBandLevel
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import one.only.player.core.ui.designsystem.components.AppIcon
+import one.only.player.core.ui.designsystem.components.rememberAppColors
 
 // 十段增益都按整数分贝保存，滑杆刻度与存储值一一对应
 private val AUDIO_EQUALIZER_GAIN_INT_RANGE =
@@ -107,11 +107,10 @@ fun AudioEqualizerControls(
             isEnabled = true,
             onClick = { isAdvancedExpanded = !isAdvancedExpanded },
             trailingContent = {
-                Icon(
+                AppIcon(
                     modifier = Modifier.rotate(if (isAdvancedExpanded) 180f else 0f),
                     imageVector = AppIcons.ExpandMore,
                     contentDescription = null,
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             },
         )
@@ -144,7 +143,7 @@ private fun AudioEqualizerBandSliders(
             modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 4.dp),
             text = stringResource(labelRes),
             style = MaterialTheme.typography.titleSmall,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            color = rememberAppColors().onSurfaceVariant,
         )
         bands.forEach { band ->
             AudioEqualizerBandSlider(

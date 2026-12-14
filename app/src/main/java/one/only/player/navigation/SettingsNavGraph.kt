@@ -1,8 +1,8 @@
 package one.only.player.navigation
 
 import androidx.compose.runtime.Composable
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavHostController
+import one.only.player.core.ui.navigation.AppNavRegistry
+import one.only.player.core.ui.navigation.AppNavigator
 import one.only.player.settings.Setting
 import one.only.player.settings.SettingsScreen
 import one.only.player.settings.navigation.aboutPreferencesScreen
@@ -39,73 +39,73 @@ import one.only.player.settings.screens.about.AppUpdateViewModel
 
 @Composable
 fun SettingsRootPage(
-    navController: NavHostController,
+    navigator: AppNavigator,
 ) {
     SettingsScreen(
         onNavigateUp = null,
-        onItemClick = { setting -> navController.navigateToSetting(setting) },
+        onItemClick = { setting -> navigator.navigateToSetting(setting) },
     )
 }
 
-fun NavGraphBuilder.settingsDetailNavGraph(
-    navController: NavHostController,
+fun AppNavRegistry.settingsDetailNavGraph(
+    navigator: AppNavigator,
     appUpdateViewModel: AppUpdateViewModel,
 ) {
     appearancePreferencesScreen(
-        onNavigateUp = navController::navigateUp,
+        onNavigateUp = navigator::navigateUp,
     )
     mediaLibraryPreferencesScreen(
-        onNavigateUp = navController::navigateUp,
-        onFolderSettingClick = navController::navigateToFolderPreferencesScreen,
-        onScanFolderSettingClick = navController::navigateToScanFolderPreferencesScreen,
-        onThumbnailSettingClick = navController::navigateToThumbnailPreferencesScreen,
+        onNavigateUp = navigator::navigateUp,
+        onFolderSettingClick = navigator::navigateToFolderPreferencesScreen,
+        onScanFolderSettingClick = navigator::navigateToScanFolderPreferencesScreen,
+        onThumbnailSettingClick = navigator::navigateToThumbnailPreferencesScreen,
     )
     thumbnailPreferencesScreen(
-        onNavigateUp = navController::navigateUp,
+        onNavigateUp = navigator::navigateUp,
     )
     folderPreferencesScreen(
-        onNavigateUp = navController::navigateUp,
+        onNavigateUp = navigator::navigateUp,
     )
     scanFolderPreferencesScreen(
-        onNavigateUp = navController::navigateUp,
+        onNavigateUp = navigator::navigateUp,
     )
     playerPreferencesScreen(
-        onNavigateUp = navController::navigateUp,
-        onCustomizeControlsClick = navController::navigateToPlayerControlsCustomize,
+        onNavigateUp = navigator::navigateUp,
+        onCustomizeControlsClick = navigator::navigateToPlayerControlsCustomize,
     )
     playerControlsCustomizeScreen(
-        onNavigateUp = navController::navigateUp,
+        onNavigateUp = navigator::navigateUp,
     )
     gesturePreferencesScreen(
-        onNavigateUp = navController::navigateUp,
+        onNavigateUp = navigator::navigateUp,
     )
     decoderPreferencesScreen(
-        onNavigateUp = navController::navigateUp,
+        onNavigateUp = navigator::navigateUp,
     )
     audioPreferencesScreen(
-        onNavigateUp = navController::navigateUp,
+        onNavigateUp = navigator::navigateUp,
     )
     subtitlePreferencesScreen(
-        onNavigateUp = navController::navigateUp,
+        onNavigateUp = navigator::navigateUp,
     )
     generalPreferencesScreen(
-        onNavigateUp = navController::navigateUp,
+        onNavigateUp = navigator::navigateUp,
     )
     aboutPreferencesScreen(
         viewModel = appUpdateViewModel,
-        onLibrariesClick = navController::navigateToLibraries,
-        onLogsClick = navController::navigateToLogs,
-        onNavigateUp = navController::navigateUp,
+        onLibrariesClick = navigator::navigateToLibraries,
+        onLogsClick = navigator::navigateToLogs,
+        onNavigateUp = navigator::navigateUp,
     )
     librariesScreen(
-        onNavigateUp = navController::navigateUp,
+        onNavigateUp = navigator::navigateUp,
     )
     logsScreen(
-        onNavigateUp = navController::navigateUp,
+        onNavigateUp = navigator::navigateUp,
     )
 }
 
-private fun NavHostController.navigateToSetting(setting: Setting) {
+private fun AppNavigator.navigateToSetting(setting: Setting) {
     when (setting) {
         Setting.APPEARANCE -> navigateToAppearancePreferences()
         Setting.MEDIA_LIBRARY -> navigateToMediaLibraryPreferencesScreen()

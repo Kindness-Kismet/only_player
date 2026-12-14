@@ -30,6 +30,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import one.only.player.core.model.PlayerControl
+import one.only.player.core.ui.designsystem.components.AppText
+import one.only.player.core.ui.designsystem.components.AppTextRole
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
@@ -172,17 +174,17 @@ private fun MenuTileButton(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        MiuixIcon(
-            imageVector = binding.icon,
+        PlayerModeIcon(
+            glyph = binding.control.toPlayerGlyph(),
             contentDescription = null,
-            tint = tokens.itemContentColor.copy(alpha = contentAlpha),
             modifier = Modifier.size(24.dp),
+            tint = tokens.itemContentColor.copy(alpha = contentAlpha),
         )
         Spacer(modifier = Modifier.size(6.dp))
-        MiuixText(
+        AppText(
             text = binding.label,
             color = tokens.itemContentColor.copy(alpha = contentAlpha),
-            style = MiuixTheme.textStyles.footnote1,
+            role = AppTextRole.FOOTNOTE1,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

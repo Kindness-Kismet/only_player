@@ -7,16 +7,24 @@ import kotlinx.coroutines.runBlocking
 import one.only.player.core.common.AppLanguageManager
 import one.only.player.core.common.AppThemeMode
 import one.only.player.core.common.AppThemeModeManager
+import one.only.player.core.model.AppPaletteStyle
 import one.only.player.core.model.AppScale
 import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.AudioEqualizerBand
 import one.only.player.core.model.AudioEqualizerBuiltInPreset
 import one.only.player.core.model.AudioEqualizerPreset
+import one.only.player.core.model.ColorSource
 import one.only.player.core.model.ControllerAutoHidePreset
+import one.only.player.core.model.CouiColorMode
+import one.only.player.core.model.CouiMaterialStyle
 import one.only.player.core.model.DecoderPriority
+import one.only.player.core.model.DesignSystem
 import one.only.player.core.model.DoubleTapGesture
 import one.only.player.core.model.Font
 import one.only.player.core.model.HyperOsBottomBarDefaults
+import one.only.player.core.model.Material3NavigationBarStyle
+import one.only.player.core.model.Material3TopBarStyle
+import one.only.player.core.model.MiuixColorMode
 import one.only.player.core.model.NavigationBarStyle
 import one.only.player.core.model.PictureInPictureMode
 import one.only.player.core.model.PlayerControl
@@ -102,11 +110,26 @@ internal suspend fun DebugCommandEntryPoint.setSetting(
             preferencesRepository().updateApplicationPreferences { it.copy(appLanguage = languageTag) }
             AppLanguageManager.applyToCurrent(languageTag)
         }
-        "appearance.dynamic_colors" -> updateApplicationBoolean(value) { preferences, isEnabled ->
-            preferences.copy(shouldUseDynamicColors = isEnabled)
+        "appearance.color_source" -> {
+            val colorSource = enumValue<ColorSource>(value.requiredString(EXTRA_VALUE))
+            preferencesRepository().updateApplicationPreferences { it.copy(colorSource = colorSource) }
+        }
+        "appearance.seed_color" -> {
+            val raw = value.requiredString(EXTRA_VALUE).removePrefix("#").removePrefix("0x")
+            val parsed = raw.toLong(16)
+            val seedColor = if (parsed <= 0xFFFFFF) parsed or 0xFF000000L else parsed
+            preferencesRepository().updateApplicationPreferences { it.copy(seedColor = seedColor) }
+        }
+        "appearance.palette_style" -> {
+            val paletteStyle = enumValue<AppPaletteStyle>(value.requiredString(EXTRA_VALUE))
+            preferencesRepository().updateApplicationPreferences { it.copy(paletteStyle = paletteStyle) }
         }
         "appearance.title_long_press_home" -> updateApplicationBoolean(value) { preferences, isEnabled ->
             preferences.copy(shouldNavigateHomeOnTitleLongPress = isEnabled)
+        }
+        "appearance.miuix_color_mode" -> {
+            val miuixColorMode = enumValue<MiuixColorMode>(value.requiredString(EXTRA_VALUE))
+            preferencesRepository().updateApplicationPreferences { it.copy(miuixColorMode = miuixColorMode) }
         }
         "appearance.top_bar_style" -> {
             val style = enumValue<TopBarStyle>(value.requiredString(EXTRA_VALUE))
@@ -139,6 +162,26 @@ internal suspend fun DebugCommandEntryPoint.setSetting(
         }
         "appearance.predictive_back" -> updateApplicationBoolean(value) { preferences, isEnabled ->
             preferences.copy(shouldEnablePredictiveBack = isEnabled)
+        }
+        "appearance.design_system" -> {
+            val designSystem = enumValue<DesignSystem>(value.requiredString(EXTRA_VALUE))
+            preferencesRepository().updateApplicationPreferences { it.copy(designSystem = designSystem) }
+        }
+        "appearance.coui_color_mode" -> {
+            val couiColorMode = enumValue<CouiColorMode>(value.requiredString(EXTRA_VALUE))
+            preferencesRepository().updateApplicationPreferences { it.copy(couiColorMode = couiColorMode) }
+        }
+        "appearance.coui_material_style" -> {
+            val couiMaterialStyle = enumValue<CouiMaterialStyle>(value.requiredString(EXTRA_VALUE))
+            preferencesRepository().updateApplicationPreferences { it.copy(couiMaterialStyle = couiMaterialStyle) }
+        }
+        "appearance.material3_top_bar_style" -> {
+            val style = enumValue<Material3TopBarStyle>(value.requiredString(EXTRA_VALUE))
+            preferencesRepository().updateApplicationPreferences { it.copy(material3TopBarStyle = style) }
+        }
+        "appearance.material3_navigation_bar_style" -> {
+            val style = enumValue<Material3NavigationBarStyle>(value.requiredString(EXTRA_VALUE))
+            preferencesRepository().updateApplicationPreferences { it.copy(material3NavigationBarStyle = style) }
         }
         "appearance.show_cloud_tab" -> updateApplicationBoolean(value) { preferences, isEnabled ->
             preferences.copy(shouldShowCloudTab = isEnabled)
@@ -389,7 +432,9 @@ internal suspend fun DebugCommandEntryPoint.setSetting(
 
 internal suspend fun DebugCommandEntryPoint.toggleSetting(target: String?) {
     when (target) {
-        "appearance.dynamic_colors" -> toggleApplication { it.copy(shouldUseDynamicColors = !it.shouldUseDynamicColors) }
+        "appearance.color_source" -> toggleApplication {
+            it.copy(colorSource = if (it.colorSource == ColorSource.SYSTEM) ColorSource.CUSTOM else ColorSource.SYSTEM)
+        }
         "appearance.title_long_press_home" -> toggleApplication { it.copy(shouldNavigateHomeOnTitleLongPress = !it.shouldNavigateHomeOnTitleLongPress) }
         "appearance.top_bar_blur" -> toggleApplication { it.copy(shouldBlurTopBar = !it.shouldBlurTopBar) }
         "appearance.navigation_bar_blur" -> toggleApplication { it.copy(shouldBlurNavigationBar = !it.shouldBlurNavigationBar) }
