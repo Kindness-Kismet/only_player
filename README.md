@@ -84,7 +84,7 @@ Open the downloaded APK and follow Android's installation prompts. Allow install
 | Media library | Folder, tree, and video views; list or grid layouts; sorting by title, duration, size, or date; folder exclusions and optional `.nomedia` scanning |
 | Playback | Resume, autoplay the next video in the folder, picture-in-picture, background playback, speed, zoom, aspect ratio, and per-file track memory |
 | Subtitles and audio | Embedded and external tracks, ASS effects, preferred languages, decoder preferences, and subtitle font, size, bold text, background, delay, speed, and encoding |
-| Appearance | Light and dark themes, dynamic color on Android 12+, in-app language switching, and thumbnail settings |
+| Appearance | Light and dark themes, dynamic color, Material 3, Miuix or COUI-Kit design system, in-app language switching, and thumbnail settings |
 | Settings | Configurable gestures, player controls, and orientation; export, import, or reset app and player settings |
 
 ### Playback Gestures

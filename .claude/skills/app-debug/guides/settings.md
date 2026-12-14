@@ -14,7 +14,9 @@
 |---|---|---|
 | `settings.set` | `appearance.theme` | 设置主题：`SYSTEM`/`OFF`/`ON` |
 | `settings.set` | `appearance.language` | 设置应用语言，空字符串为系统默认 |
-| `settings.set` | `appearance.dynamic_colors` | 设置动态取色开关 |
+| `settings.set` | `appearance.color_source` | 设置取色来源：`SYSTEM`（跟随系统壁纸）/`CUSTOM`（自定义种子色） |
+| `settings.set` | `appearance.seed_color` | 设置种子颜色，十六进制 ARGB 或 RGB，例如 `FF4EA3FF` 或 `4EA3FF` |
+| `settings.set` | `appearance.palette_style` | 设置调色板样式：`TONAL_SPOT`/`NEUTRAL`/`VIBRANT`/`EXPRESSIVE`/`MONOCHROME`/`FIDELITY`/`RAINBOW`/`FRUIT_SALAD`/`CONTENT` |
 | `settings.set` | `appearance.title_long_press_home` | 设置首页标题长按回根目录 |
 | `settings.set` | `appearance.top_bar_style` | 设置顶栏样式：`STANDARD`（标准）/`HYPER_OS_4`（HyperOS 4 玻璃） |
 | `settings.set` | `appearance.navigation_bar_style` | 设置底栏样式：`STANDARD`（标准）/`FLOATING`（自定义悬浮）/`MIUIX`（Miuix 原生悬浮，仅图标）/`HYPER_OS_4`（HyperOS 4 玻璃） |
@@ -23,6 +25,12 @@
 | `settings.set` | `appearance.top_bar_blur` | 设置顶部标题栏模糊开关 |
 | `settings.set` | `appearance.navigation_bar_blur` | 设置底栏模糊开关；标准、悬浮和 HyperOS 4 样式生效，需 Android 13 及以上；切换到原生样式时保留设置 |
 | `settings.set` | `appearance.predictive_back` | 设置预测性返回手势开关，重启应用后生效 |
+| `settings.set` | `appearance.design_system` | 设置设计系统：`MATERIAL3`（Material 3）/`MIUIX`（Miuix 外观，默认）/`COUI`（COUI-Kit） |
+| `settings.set` | `appearance.coui_color_mode` | COUI 配色模式：`NATIVE`（COUI 原生中性面 + 强调色）/`MONET`（系统取色生成完整色板） |
+| `settings.set` | `appearance.coui_material_style` | COUI 材质风格：`SOLID`（纯色）/`BLUR`（模糊）/`GLASS`（玻璃 + 轮廓光） |
+| `settings.set` | `appearance.material3_top_bar_style` | Material 3 顶栏样式：`SMALL`/`MEDIUM`/`LARGE`/`CENTER_ALIGNED` |
+| `settings.set` | `appearance.miuix_color_mode` | Miuix 配色模式：`NATIVE`（Miuix 原生色板）/`MONET`（共享色板） |
+| `settings.set` | `appearance.material3_navigation_bar_style` | Material 3 底栏样式：`STANDARD`/`FLOATING` |
 | `settings.set` | `appearance.app_scale` | 设置全应用缩放：`0.8..1.2`，步进 `0.05`；保存后自动重建当前页面，`1.0` 恢复默认，保留系统字体倍率 |
 | `settings.set` | `appearance.show_cloud_tab` | 设置底部导航是否显示云端入口；关闭后 `page.open cloud` 无效 |
 | `settings.set` | `media.mark_last_played` | 设置标记最近播放媒体 |

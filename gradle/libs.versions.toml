@@ -4,7 +4,7 @@ android-cmake = "3.22.1"
 android-compileSdk = "37"
 android-compileSdkMinor = "2"
 android-jvm = "25"
-android-minSdk = "30"
+android-minSdk = "31"
 android-ndk = "28.2.13676358"
 android-targetSdk = "37"
 androidGradlePlugin = "9.6.0-alpha08"
@@ -20,10 +20,12 @@ androidxHiltNavigationCompose = "1.4.0"
 androidxLifecycle = "2.11.1"
 androidxMaterial3 = "1.6.0-alpha02"
 androidxMedia3 = "1.11.1"
+androidxNavigation3 = "1.2.1"
 androidxNavigation = "2.10.2"
 androidxNavigationEvent = "1.2.0"
 coil = "3.7.0"
 commonsNet = "3.13.0"
+coui = "17.0.1"
 hiddenapibypass = "6.2"
 hilt = "2.61"
 junit4 = "4.13.2"
@@ -31,7 +33,9 @@ kotlin = "2.5.0"
 kotlinxCoroutines = "1.11.0"
 kotlinxSerializationJson = "1.13.0"
 ksp = "2.3.15"
+lucide = "2.2.1"
 ktlint = "15.0.1"
+materialKolor = "6.1.0"
 miuix = "0.9.5-rc06"
 nextlib = "1.11.1-0.19.0"
 okhttp = "5.5.1"
@@ -63,6 +67,8 @@ androidx-hilt-navigation-compose = { module = "androidx.hilt:hilt-navigation-com
 androidx-lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "androidxLifecycle" }
 androidx-lifecycle-runtimeCompose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidxLifecycle" }
 androidx-lifecycle-viewModel-ktx = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version.ref = "androidxLifecycle" }
+androidx-lifecycle-viewModel-savedstate = { module = "androidx.lifecycle:lifecycle-viewmodel-savedstate", version.ref = "androidxLifecycle" }
+androidx-lifecycle-viewModelNavigation3 = { module = "androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "androidxLifecycle" }
 androidx-lifecycle-viewModelCompose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidxLifecycle" }
 androidx-media3-common = { module = "androidx.media3:media3-common", version.ref = "androidxMedia3" }
 androidx-media3-datasource-okhttp = { module = "androidx.media3:media3-datasource-okhttp", version.ref = "androidxMedia3" }
@@ -75,12 +81,17 @@ androidx-media3-session = { module = "androidx.media3:media3-session", version.r
 androidx-media3-ui = { module = "androidx.media3:media3-ui", version.ref = "androidxMedia3" }
 androidx-media3-ui-compose = { module = "androidx.media3:media3-ui-compose", version.ref = "androidxMedia3" }
 androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "androidxNavigation" }
+androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "androidxNavigation3" }
+androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "androidxNavigation3" }
 androidx-navigationevent-compose = { module = "androidx.navigationevent:navigationevent-compose", version.ref = "androidxNavigationEvent" }
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 commons-net = { module = "commons-net:commons-net", version.ref = "commonsNet" }
+coui = { module = "io.github.itoseo:coui", version.ref = "coui" }
+coui-icons = { module = "io.github.itoseo:coui-icons", version.ref = "coui" }
+coui-material3 = { module = "io.github.itoseo:coui-material3", version.ref = "coui" }
 github-albfernandez-juniversalchardet = { module = "com.github.albfernandez:juniversalchardet", version.ref = "universalChardet" }
 github-anilbeesetti-nextlib-media3ext = { module = "io.github.anilbeesetti:nextlib-media3ext", version.ref = "nextlib" }
 github-anilbeesetti-nextlib-mediainfo = { module = "io.github.anilbeesetti:nextlib-mediainfo", version.ref = "nextlib" }
@@ -94,6 +105,7 @@ kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutine
 kotlinx-coroutines-guava = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-guava", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
+material-kolor-material3 = { module = "com.materialkolor:material-kolor-material3", version.ref = "materialKolor" }
 miuix-blur = { module = "top.yukonga.miuix.kmp:miuix-blur-android", version.ref = "miuix" }
 miuix-glass = { module = "top.yukonga.miuix.kmp:miuix-glass-android", version.ref = "miuix" }
 miuix-icons-symbol = { module = "top.yukonga.miuix.kmp:miuix-icons-symbol-android", version.ref = "miuix" }
@@ -101,6 +113,7 @@ miuix-material = { module = "top.yukonga.miuix.kmp:miuix-material-android", vers
 miuix-nav = { module = "top.yukonga.miuix.kmp:miuix-nav-android", version.ref = "miuix" }
 miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference-android", version.ref = "miuix" }
 miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui-android", version.ref = "miuix" }
+lucide-android = { module = "com.composables:icons-lucide-android", version.ref = "lucide" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
 smbj = { module = "com.hierynomus:smbj", version.ref = "smbj" }
