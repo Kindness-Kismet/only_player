@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -243,6 +244,11 @@ class MainActivity : AppCompatActivity() {
                             shouldShowCloudTab = shellPreferences.shouldShowCloudTab,
                             shouldEnablePredictiveBack = persistedStartupPreferences.shouldEnablePredictiveBack,
                             onMediaAccessAvailable = { synchronizer.get().startSync() },
+                            onAllFilesAccessGranted = {
+                                lifecycleScope.launch {
+                                    synchronizer.get().refresh()
+                                }
+                            },
                         )
                     }
                 }
@@ -378,27 +384,43 @@ class MainActivity : AppCompatActivity() {
         shouldShowCloudTab: Boolean,
         shouldEnablePredictiveBack: Boolean,
         onMediaAccessAvailable: () -> Unit,
+        onAllFilesAccessGranted: () -> Unit,
     ) {
-        val storagePermissionState = rememberRuntimePermissionState(permission = storagePermission)
+        var hasFinishedStoragePrompt by rememberSaveable { mutableStateOf(false) }
+        var hasRequestedStoragePermission by rememberSaveable { mutableStateOf(false) }
+        var hasDismissedAllFilesAccessDialog by rememberSaveable { mutableStateOf(false) }
+        val storagePermissionState = rememberRuntimePermissionState(
+            permission = storagePermission,
+            onPermissionResult = { hasFinishedStoragePrompt = true },
+        )
         var hasAllFilesAccess by remember {
             mutableStateOf(hasManageExternalStorageAccess())
         }
 
         LifecycleEventEffect(event = Lifecycle.Event.ON_START) {
+            if (storagePermissionState.isGranted || hasRequestedStoragePermission) {
+                hasFinishedStoragePrompt = true
+                return@LifecycleEventEffect
+            }
+            hasRequestedStoragePermission = true
             storagePermissionState.launchPermissionRequest()
         }
 
         LaunchedEffect(storagePermissionState.isGranted, hasAllFilesAccess) {
-            if (!storagePermissionState.isGranted || !hasAllFilesAccess) return@LaunchedEffect
+            if (!storagePermissionState.isGranted && !hasAllFilesAccess) return@LaunchedEffect
             onMediaAccessAvailable()
         }
 
         LifecycleEventEffect(event = Lifecycle.Event.ON_RESUME) {
-            if (!storagePermissionState.isGranted) return@LifecycleEventEffect
             val hasAccess = hasManageExternalStorageAccess()
+            val didGainAllFilesAccess = !hasAllFilesAccess && hasAccess
             hasAllFilesAccess = hasAccess
-            if (!hasAccess) return@LifecycleEventEffect
-            onMediaAccessAvailable()
+            if (storagePermissionState.isGranted || hasAccess) {
+                onMediaAccessAvailable()
+            }
+            if (didGainAllFilesAccess) {
+                onAllFilesAccessGranted()
+            }
         }
 
         val surfaceColor = MiuixTheme.colorScheme.surface
@@ -409,13 +431,16 @@ class MainActivity : AppCompatActivity() {
             shouldUseDarkIcons = surfaceColor.luminance() > 0.5f,
         )
 
-        if (storagePermissionState.isGranted && !hasAllFilesAccess) {
+        val shouldShowAllFilesAccessDialog = hasFinishedStoragePrompt &&
+            !hasAllFilesAccess &&
+            !hasDismissedAllFilesAccessDialog
+        AppDialogHost(dialog = Unit.takeIf { shouldShowAllFilesAccessDialog }) {
             AllFilesAccessDialog(
+                onDismissClick = { hasDismissedAllFilesAccessDialog = true },
                 onGrantClick = {
                     startActivity(createManageExternalStorageAccessIntent(this@MainActivity))
                 },
             )
-            return
         }
 
         AppUpdateDialogHost(viewModel = appUpdateViewModel)
@@ -602,16 +627,24 @@ fun shouldUseDynamicTheming(
 
 @Composable
 private fun AllFilesAccessDialog(
+    onDismissClick: () -> Unit,
     onGrantClick: () -> Unit,
 ) {
     AppDialog(
-        onDismissRequest = {},
+        onDismissRequest = onDismissClick,
         title = stringResource(UiR.string.all_files_access_title),
         content = { Text(text = stringResource(UiR.string.all_files_access_required_desc)) },
+        dismissButton = {
+            TextButton(
+                modifier = Modifier.testTag("btn_all_files_access_cancel"),
+                text = stringResource(UiR.string.cancel),
+                onClick = onDismissClick,
+            )
+        },
         confirmButton = {
             TextButton(
                 modifier = Modifier.testTag("btn_all_files_access_grant"),
-                text = stringResource(UiR.string.grant_permission),
+                text = stringResource(UiR.string.open_settings),
                 colors = ButtonDefaults.textButtonColorsPrimary(),
                 onClick = onGrantClick,
             )

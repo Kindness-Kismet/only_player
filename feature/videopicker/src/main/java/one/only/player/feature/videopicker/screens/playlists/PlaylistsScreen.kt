@@ -51,6 +51,7 @@ import one.only.player.feature.videopicker.composables.FolderThumbnail
 import one.only.player.feature.videopicker.composables.LibraryEntryItem
 import one.only.player.feature.videopicker.composables.LibraryIconThumb
 import one.only.player.feature.videopicker.composables.MediaItemContentPadding
+import one.only.player.feature.videopicker.composables.MediaMessageActionButton
 import one.only.player.feature.videopicker.composables.MediaMessageState
 import one.only.player.feature.videopicker.composables.MenuAction
 import one.only.player.feature.videopicker.composables.VideoName
@@ -208,7 +209,20 @@ internal fun PlaylistsScreen(
                 MediaMessageState(
                     icon = AppIcons.PlaylistPlay,
                     title = stringResource(if (isDetail) R.string.empty_playlist else R.string.no_playlists),
+                    message = stringResource(if (isDetail) R.string.empty_playlist_hint else R.string.empty_playlists_hint),
                     contentPadding = innerPadding.copy(top = PageContentTopPadding, start = 0.dp).withBottomFallback(),
+                    action = if (isDetail) {
+                        null
+                    } else {
+                        {
+                            MediaMessageActionButton(
+                                text = stringResource(R.string.create_playlist),
+                                icon = AppIcons.Add,
+                                onClick = { shouldShowCreateDialog = true },
+                                testTag = "btn_playlists_empty_create",
+                            )
+                        }
+                    },
                 )
             } else {
                 LazyColumn(

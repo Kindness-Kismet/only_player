@@ -1,13 +1,11 @@
-- Keep startup and manual update checks in sync and avoid duplicate checks
-- Remove extra space below the standard bottom bar when system navigation is hidden
-- Restore full-width video thumbnails in local and cloud grids
-- Add a portrait option to the player screen orientation settings
-- Fix an intermittent crash when switching pages or navigating back
+- Show seekbar buffer progress only for network and cloud videos
+- Redesign empty pages with a soft animated emblem, helpful hints, and quick actions
+- Display single-column local and cloud video grids as spacious standalone cards
+- Make all-files access optional with clearer impact notes and remove the home permission blocker
 
 ---
 
-- 让启动时和手动检查更新保持同步，避免重复检查
-- 去掉系统导航栏隐藏时标准底栏下方的多余留白
-- 让本地和云端视频网格的缩略图铺满卡片宽度
-- 新增播放器屏幕方向的竖屏选项
-- 修复切换页面或返回时偶发的崩溃
+- 仅在播放网络和云端视频时于进度条显示缓冲进度
+- 优化空内容页面的中心视觉，补充简洁引导说明与快捷操作按钮
+- 将本地与云端单列视频网格改为更舒展的独立圆角卡片
+- 移除主页的权限拦截提示，并将所有文件访问权限弹窗改为可取消的非强制提醒

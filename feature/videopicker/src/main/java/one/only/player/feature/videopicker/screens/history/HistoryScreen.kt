@@ -165,6 +165,7 @@ internal fun HistoryScreen(
                 MediaMessageState(
                     icon = AppIcons.History,
                     title = stringResource(R.string.no_watch_history),
+                    message = stringResource(R.string.empty_watch_history_hint),
                     contentPadding = innerPadding.copy(top = PageContentTopPadding, start = 0.dp).withBottomFallback(),
                 )
             } else {

@@ -55,6 +55,7 @@ import one.only.player.core.ui.components.PreferenceSwitch
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.copy
 import one.only.player.core.ui.extensions.withBottomFallback
+import one.only.player.feature.videopicker.composables.MediaMessageActionButton
 import one.only.player.feature.videopicker.composables.MediaMessageState
 import one.only.player.feature.videopicker.composables.RequestLocalNetworkPermissionIfNeeded
 import one.only.player.feature.videopicker.composables.rememberLocalNetworkPermissionState
@@ -153,7 +154,10 @@ internal fun CloudHomeScreen(
         ) {
             val contentPadding = innerPadding.copy(top = PageContentTopPadding, start = 0.dp).withBottomFallback()
             if (uiState.servers.isEmpty()) {
-                EmptyCloudHomeContent(contentPadding = contentPadding)
+                EmptyCloudHomeContent(
+                    contentPadding = contentPadding,
+                    onAddServerClick = { shouldShowAddDialog = true },
+                )
             } else {
                 LazyColumn(
                     modifier = Modifier
@@ -222,11 +226,21 @@ internal fun CloudHomeScreen(
 @Composable
 private fun EmptyCloudHomeContent(
     contentPadding: PaddingValues,
+    onAddServerClick: () -> Unit,
 ) {
     MediaMessageState(
         icon = AppIcons.Cloud,
         title = stringResource(R.string.no_servers_configured),
+        message = stringResource(R.string.empty_cloud_servers_hint),
         contentPadding = contentPadding,
+        action = {
+            MediaMessageActionButton(
+                text = stringResource(R.string.add_server),
+                icon = AppIcons.Add,
+                onClick = onAddServerClick,
+                testTag = "btn_cloud_empty_add_server",
+            )
+        },
     )
 }
 

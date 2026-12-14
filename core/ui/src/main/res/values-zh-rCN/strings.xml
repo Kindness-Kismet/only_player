@@ -492,7 +492,7 @@
     <string name="android_version">安卓版本</string>
     <string name="error_opening_link">未找到可打开此链接的应用</string>
     <string name="all_files_access_title">允许所有文件访问</string>
-    <string name="all_files_access_required_desc">Only Player 需要“所有文件访问权限”，才能扫描并管理任意文件夹中的视频。请前往系统设置授予权限后继续。</string>
+    <string name="all_files_access_required_desc">不授予“所有文件访问权限”也可继续使用，但可能会遇到以下问题：\n• 无法扫描系统媒体库未收录或含 .nomedia 目录中的视频\n• 无法自动加载同目录下的外挂字幕文件\n• 无法启用回收站与忽略 .nomedia，部分移动、删除或重命名操作可能失败\n\n随时可在“设置 → 媒体库”中重新授权。</string>
     <string name="media_library_all_files_access_desc">忽略 .nomedia 和回收站功能需要所有文件访问权限，授权后才能启用这两项功能。</string>
     <string name="not_now">暂不</string>
     <string name="list">列表</string>
@@ -654,6 +654,10 @@
     <string name="favorites">收藏夹</string>
     <string name="search_favorites">搜索收藏</string>
     <string name="no_favorites">暂无收藏</string>
+    <string name="empty_favorites_hint">长按视频或文件夹即可收藏，也可新建收藏夹分类整理</string>
+    <string name="empty_videos_hint">下拉即可重新扫描本地视频，或在设置中调整扫描目录</string>
+    <string name="rescan">重新扫描</string>
+    <string name="last_played_badge">上次观看</string>
     <string name="add_to_favorites">添加到收藏夹</string>
     <string name="add_favorite_folder">添加收藏夹文件夹</string>
     <string name="favorites_root">收藏夹根目录</string>
@@ -664,13 +668,16 @@
     <string name="watch_history">观看历史</string>
     <string name="search_watch_history">搜索历史</string>
     <string name="no_watch_history">暂无观看记录</string>
+    <string name="empty_watch_history_hint">播放过的视频会记录在这里，方便随时续播</string>
     <string name="remove_from_history">从历史中移除</string>
     <string name="clear_watch_history">清空观看历史</string>
     <string name="clear_watch_history_description">只会清空历史列表，不会改动媒体库里的文件。</string>
     <string name="playlists">播放列表</string>
     <string name="search_playlists">搜索播放列表</string>
     <string name="no_playlists">暂无播放列表</string>
+    <string name="empty_playlists_hint">新建播放列表，将常看视频整理在一起连播</string>
     <string name="empty_playlist">这个播放列表还是空的</string>
+    <string name="empty_playlist_hint">在媒体库长按视频即可添加到此播放列表</string>
     <string name="create_playlist">新建播放列表</string>
     <string name="rename_playlist">重命名播放列表</string>
     <string name="delete_playlist">删除播放列表</string>
@@ -679,6 +686,7 @@
     <string name="remove_from_playlist">从播放列表移除</string>
     <string name="play_all">全部播放</string>
     <string name="no_servers_configured">暂无配置</string>
+    <string name="empty_cloud_servers_hint">添加 WebDAV、SMB 或 FTP 服务器，直接串流远程视频</string>
     <string name="add_server">添加服务器</string>
     <string name="edit_server">编辑服务器</string>
     <string name="delete_server">删除服务器</string>

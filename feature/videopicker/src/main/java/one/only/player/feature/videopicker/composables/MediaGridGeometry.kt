@@ -16,6 +16,8 @@ import one.only.player.core.ui.components.CardItemGap
 
 internal data class MediaGridGeometry(
     val slots: Int,
+    val folderColumns: Int,
+    val videoColumns: Int,
     val folderSpan: Int,
     val videoSpan: Int,
 )
@@ -40,7 +42,13 @@ internal fun mediaGridGeometry(
         b = remainder
     }
     val slots = folders / a * videos
-    return MediaGridGeometry(slots, slots / folders, slots / videos)
+    return MediaGridGeometry(
+        slots = slots,
+        folderColumns = folders,
+        videoColumns = videos,
+        folderSpan = slots / folders,
+        videoSpan = slots / videos,
+    )
 }
 
 @Composable

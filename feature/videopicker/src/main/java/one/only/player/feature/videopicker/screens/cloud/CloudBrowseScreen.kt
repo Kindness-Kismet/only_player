@@ -2,7 +2,13 @@ package one.only.player.feature.videopicker.screens.cloud
 
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,6 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -83,8 +91,10 @@ import one.only.player.core.ui.navigation.MiuixBackHandler
 import one.only.player.feature.videopicker.composables.FolderGridThumbnail
 import one.only.player.feature.videopicker.composables.FolderName
 import one.only.player.feature.videopicker.composables.FolderThumbnail
+import one.only.player.feature.videopicker.composables.LastPlayedPillBadge
 import one.only.player.feature.videopicker.composables.LocalNetworkPermissionMissingScreen
 import one.only.player.feature.videopicker.composables.MediaItemContentPadding
+import one.only.player.feature.videopicker.composables.MediaMessageActionButton
 import one.only.player.feature.videopicker.composables.MediaMessageState
 import one.only.player.feature.videopicker.composables.MediaMetaText
 import one.only.player.feature.videopicker.composables.MediaSectionTitleStartPadding
@@ -94,7 +104,11 @@ import one.only.player.feature.videopicker.composables.PreserveMediaLayoutScroll
 import one.only.player.feature.videopicker.composables.QuickSettingsDialog
 import one.only.player.feature.videopicker.composables.QuickSettingsTarget
 import one.only.player.feature.videopicker.composables.RequestLocalNetworkPermissionIfNeeded
+import one.only.player.feature.videopicker.composables.SINGLE_COLUMN_THUMBNAIL_ASPECT_RATIO
 import one.only.player.feature.videopicker.composables.SelectionCheckIndicator
+import one.only.player.feature.videopicker.composables.SingleColumnCardHorizontalPadding
+import one.only.player.feature.videopicker.composables.SingleColumnCardShape
+import one.only.player.feature.videopicker.composables.SingleColumnCardVerticalPadding
 import one.only.player.feature.videopicker.composables.VideoInfoDialog
 import one.only.player.feature.videopicker.composables.VideoName
 import one.only.player.feature.videopicker.composables.VideoThumbnailWidth
@@ -106,8 +120,8 @@ import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.PullToRefresh
+import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -552,6 +566,8 @@ private fun CloudRemoteMediaView(
             hasFolders = folders.isNotEmpty(),
             hasVideos = videos.isNotEmpty(),
         )
+        val isSingleColumnFolderGrid = layouts.folders.layout.mode == MediaLayoutMode.GRID && geometry.folderColumns == 1
+        val isSingleColumnVideoGrid = layouts.videos.layout.mode == MediaLayoutMode.GRID && geometry.videoColumns == 1
 
         LazyVerticalGrid(
             modifier = Modifier.fillMaxSize(),
@@ -583,6 +599,7 @@ private fun CloudRemoteMediaView(
                 RemoteFileItem(
                     file = file,
                     layoutMode = layouts.folders.layout.mode,
+                    isSingleColumn = isSingleColumnFolderGrid,
                     settings = displaySettings,
                     thumbnailUri = null,
                     shouldScrollName = file.path in idleVisibleKeys,
@@ -635,6 +652,7 @@ private fun CloudRemoteMediaView(
                 RemoteFileItem(
                     file = file,
                     layoutMode = layouts.videos.layout.mode,
+                    isSingleColumn = isSingleColumnVideoGrid,
                     settings = displaySettings,
                     thumbnailUri = thumbnailUri,
                     canLoadThumbnail = canLoadThumbnail,
@@ -671,7 +689,7 @@ private fun CloudBrowseMessageState(
         contentPadding = contentPadding,
         message = message,
         action = if (!actionText.isNullOrBlank() && onActionClick != null) {
-            { TextButton(text = actionText, onClick = onActionClick) }
+            { MediaMessageActionButton(text = actionText, onClick = onActionClick) }
         } else {
             null
         },
@@ -685,6 +703,7 @@ private fun RemoteFileItem(
     settings: CloudQuickSettings,
     thumbnailUri: Uri?,
     shouldMarkLastPlayedMedia: Boolean,
+    isSingleColumn: Boolean = false,
     canLoadThumbnail: Boolean = false,
     shouldScrollName: Boolean = false,
     isRecentlyPlayed: Boolean = false,
@@ -694,8 +713,8 @@ private fun RemoteFileItem(
     onLongClick: (() -> Unit)? = null,
 ) {
     androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = CardItemGap / 2)) {
-        when (layoutMode) {
-            MediaLayoutMode.LIST -> RemoteFileListItem(
+        when {
+            layoutMode == MediaLayoutMode.LIST -> RemoteFileListItem(
                 file = file,
                 shouldScrollName = shouldScrollName,
                 settings = settings,
@@ -708,7 +727,20 @@ private fun RemoteFileItem(
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
-            MediaLayoutMode.GRID -> RemoteFileGridItem(
+            isSingleColumn && !file.isDirectory -> RemoteFileSingleColumnCardItem(
+                file = file,
+                shouldScrollName = shouldScrollName,
+                settings = settings,
+                thumbnailUri = thumbnailUri,
+                canLoadThumbnail = canLoadThumbnail,
+                shouldMarkLastPlayedMedia = shouldMarkLastPlayedMedia,
+                isRecentlyPlayed = isRecentlyPlayed,
+                hasBeenPlayed = hasBeenPlayed,
+                isSelected = isSelected,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
+            else -> RemoteFileGridItem(
                 file = file,
                 shouldScrollName = shouldScrollName,
                 settings = settings,
@@ -811,6 +843,118 @@ private fun RemoteFileListItem(
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun RemoteFileSingleColumnCardItem(
+    file: RemoteFile,
+    shouldScrollName: Boolean,
+    settings: CloudQuickSettings,
+    thumbnailUri: Uri?,
+    canLoadThumbnail: Boolean,
+    shouldMarkLastPlayedMedia: Boolean,
+    isRecentlyPlayed: Boolean,
+    hasBeenPlayed: Boolean,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
+) {
+    val shouldHighlight = isRecentlyPlayed && shouldMarkLastPlayedMedia
+    val highlightColor = MiuixTheme.colorScheme.primary
+    val formattedFileSize = file.size
+        ?.takeIf { settings.shouldShowSizeField }
+        ?.let(::formatFileSize)
+    val shouldShowPlayedDot = settings.shouldShowPlayedProgress && hasBeenPlayed
+    val interactionSource = remember { MutableInteractionSource() }
+    val borderStroke = if (isSelected) {
+        BorderStroke(1.5.dp, highlightColor)
+    } else {
+        BorderStroke(0.5.dp, MiuixTheme.colorScheme.outline.copy(alpha = 0.14f))
+    }
+
+    Surface(
+        shape = SingleColumnCardShape,
+        color = MiuixTheme.colorScheme.surfaceContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                horizontal = SingleColumnCardHorizontalPadding,
+                vertical = SingleColumnCardVerticalPadding,
+            )
+            .testTag("remote_file_${file.name}")
+            .border(borderStroke, SingleColumnCardShape)
+            .clip(SingleColumnCardShape)
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                RemoteThumbnailView(
+                    file = file,
+                    thumbnailUri = thumbnailUri,
+                    shouldShowThumbnail = settings.shouldShowThumbnailField,
+                    canLoadThumbnail = canLoadThumbnail,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RectangleShape,
+                    aspectRatio = SINGLE_COLUMN_THUMBNAIL_ASPECT_RATIO,
+                )
+                if (isSelected) {
+                    SelectionCheckIndicator(
+                        isSelected = true,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(10.dp),
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    RemoteFileName(
+                        file = file,
+                        settings = settings,
+                        shouldScroll = shouldScrollName,
+                        color = if (shouldHighlight) highlightColor else MiuixTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Start,
+                    )
+                    if (formattedFileSize != null || shouldShowPlayedDot) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (formattedFileSize != null) {
+                                MediaMetaText(parts = listOf(formattedFileSize))
+                            }
+                            if (shouldShowPlayedDot) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .background(highlightColor, CircleShape),
+                                )
+                            }
+                        }
+                    }
+                }
+                if (shouldHighlight) {
+                    LastPlayedPillBadge()
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun RemoteFileGridItem(
     file: RemoteFile,
@@ -897,6 +1041,8 @@ private fun RemoteThumbnailView(
     shouldShowThumbnail: Boolean,
     canLoadThumbnail: Boolean,
     modifier: Modifier,
+    shape: Shape = RoundedCornerShape(8.dp),
+    aspectRatio: Float = 16f / 10f,
 ) {
     val context = LocalContext.current
     val cacheKey = thumbnailUri?.let(file::remoteThumbnailCacheKey)
@@ -911,10 +1057,10 @@ private fun RemoteThumbnailView(
     }
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(shape)
             .background(MiuixTheme.colorScheme.surfaceContainerHigh)
             .testTag("remote_thumbnail_${thumbnailUri?.scheme ?: "none"}")
-            .aspectRatio(16f / 10f),
+            .aspectRatio(aspectRatio),
     ) {
         if (!shouldShowThumbnail) {
             MiuixIcon(

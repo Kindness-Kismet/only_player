@@ -58,6 +58,7 @@ import one.only.player.feature.videopicker.composables.FolderThumbnail
 import one.only.player.feature.videopicker.composables.LibraryEntryItem
 import one.only.player.feature.videopicker.composables.LibraryIconThumb
 import one.only.player.feature.videopicker.composables.MediaItemContentPadding
+import one.only.player.feature.videopicker.composables.MediaMessageActionButton
 import one.only.player.feature.videopicker.composables.MediaMessageState
 import one.only.player.feature.videopicker.composables.MenuAction
 import one.only.player.feature.videopicker.composables.VideoName
@@ -214,7 +215,9 @@ internal fun FavoritesScreen(
         ) {
             if (uiState.visibleItems.isEmpty()) {
                 EmptyFavoritesContent(
+                    isSearching = uiState.searchQuery.isNotBlank(),
                     contentPadding = innerPadding.copy(top = PageContentTopPadding, start = 0.dp).withBottomFallback(),
+                    onAddFolderClick = { shouldShowAddFolderDialog = true },
                 )
             } else {
                 val listState = rememberLazyListState()
@@ -286,11 +289,32 @@ internal fun FavoritesScreen(
 }
 
 @Composable
-private fun EmptyFavoritesContent(contentPadding: PaddingValues) {
+private fun EmptyFavoritesContent(
+    isSearching: Boolean,
+    contentPadding: PaddingValues,
+    onAddFolderClick: () -> Unit,
+) {
+    if (isSearching) {
+        MediaMessageState(
+            icon = AppIcons.Search,
+            title = stringResource(R.string.no_results_found),
+            contentPadding = contentPadding,
+        )
+        return
+    }
     MediaMessageState(
         icon = AppIcons.FavoritesLine,
         title = stringResource(R.string.no_favorites),
+        message = stringResource(R.string.empty_favorites_hint),
         contentPadding = contentPadding,
+        action = {
+            MediaMessageActionButton(
+                text = stringResource(R.string.add_favorite_folder),
+                icon = AppIcons.Add,
+                onClick = onAddFolderClick,
+                testTag = "btn_favorites_empty_add_folder",
+            )
+        },
     )
 }
 
