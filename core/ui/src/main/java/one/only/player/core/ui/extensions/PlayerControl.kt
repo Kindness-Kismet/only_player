@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import one.only.player.core.model.PlayerControl
+import one.only.player.core.model.PlayerControlsLayout
+import one.only.player.core.model.isCentered
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
 
@@ -82,14 +84,27 @@ data class PlayerCornerControlsCapacity(
     val bottomRight: Int,
 )
 
-// 角落控件可无限编排，容量只决定各方向一次最多显示多少个。
-fun playerCornerControlsCapacity(isPortrait: Boolean): PlayerCornerControlsCapacity = if (isPortrait) {
-    PlayerCornerControlsCapacity(
+// 角落控件可无限编排，容量只决定各方向一次最多显示多少个；居中布局会释放底栏左侧空间。
+fun playerCornerControlsCapacity(
+    isPortrait: Boolean,
+    controlsLayout: PlayerControlsLayout = PlayerControlsLayout.CLASSIC,
+): PlayerCornerControlsCapacity = when {
+    isPortrait && controlsLayout.isCentered -> PlayerCornerControlsCapacity(
+        topRight = 5,
+        bottomRight = 5,
+    )
+
+    isPortrait -> PlayerCornerControlsCapacity(
         topRight = 5,
         bottomRight = 3,
     )
-} else {
-    PlayerCornerControlsCapacity(
+
+    controlsLayout.isCentered -> PlayerCornerControlsCapacity(
+        topRight = 9,
+        bottomRight = 8,
+    )
+
+    else -> PlayerCornerControlsCapacity(
         topRight = 9,
         bottomRight = 6,
     )

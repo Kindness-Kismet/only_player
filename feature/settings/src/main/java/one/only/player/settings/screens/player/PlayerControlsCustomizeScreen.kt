@@ -129,6 +129,8 @@ fun PlayerControlsCustomizeScreen(
                 topRightControls = arrangement.controlsIn(PlayerControlSlot.TOP_RIGHT),
                 bottomRightControls = arrangement.controlsIn(PlayerControlSlot.BOTTOM_RIGHT),
                 menuControls = arrangement.controlsIn(PlayerControlSlot.MENU),
+                controlsLayout = uiState.preferences.controlsLayout,
+                centeredBottomTimeStyle = uiState.preferences.centeredBottomTimeStyle,
             )
             PlayerControlSlot.entries.forEach { slot ->
                 ArrangementSection(

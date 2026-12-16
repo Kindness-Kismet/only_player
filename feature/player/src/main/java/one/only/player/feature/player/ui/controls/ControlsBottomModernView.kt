@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -44,10 +45,14 @@ import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.time.Duration.Companion.milliseconds
+import one.only.player.core.model.CenteredBottomTimeStyle
 import one.only.player.core.model.PlayerControl
+import one.only.player.core.model.PlayerControlsLayout
+import one.only.player.core.model.isCentered
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.feature.player.LocalControlsVisibilityState
@@ -57,6 +62,7 @@ import one.only.player.feature.player.state.MediaPresentationState
 import one.only.player.feature.player.state.durationFormatted
 import one.only.player.feature.player.ui.MenuRoute
 import one.only.player.feature.player.ui.PlayerControlBinding
+import one.only.player.feature.player.ui.resolve
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
@@ -79,17 +85,68 @@ internal fun ControlsBottomModernView(
     onOpenPanel: (MenuRoute) -> Unit,
     onSeek: (Long) -> Unit,
     onSeekEnd: () -> Unit,
+    controlsLayout: PlayerControlsLayout = PlayerControlsLayout.CLASSIC,
+    centeredBottomTimeStyle: CenteredBottomTimeStyle = CenteredBottomTimeStyle.STACKED,
 ) {
     val systemBarsPadding = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
     val controlsVisibilityState = LocalControlsVisibilityState.current
     val displayedPosition = pendingSeekPosition ?: mediaPresentationState.position
     val displayedPendingPosition = (mediaPresentationState.duration - displayedPosition).coerceAtLeast(0L)
+    var shouldShowPendingPosition by rememberSaveable { mutableStateOf(false) }
+    val positionText = when (shouldShowPendingPosition) {
+        true -> "-${displayedPendingPosition.milliseconds.formatted()}"
+        false -> displayedPosition.milliseconds.formatted()
+    }
+    val bufferedPosition = if (mediaPresentationState.isNetworkSource && pendingSeekPosition == null) {
+        mediaPresentationState.bufferedPosition.toFloat()
+    } else {
+        null
+    }
+    val handleSeek: (Float) -> Unit = {
+        controlsVisibilityState?.showControls()
+        onSeek(it.toLong())
+    }
+    val toggleRemainingTime: () -> Unit = {
+        shouldShowPendingPosition = !shouldShowPendingPosition
+    }
+
     Column(
         modifier = modifier
             .padding(systemBarsPadding)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        val isSeekbarSidesMode = controlsLayout.isCentered &&
+            centeredBottomTimeStyle == CenteredBottomTimeStyle.SEEKBAR_SIDES
+        if (isSeekbarSidesMode) {
+            SeekbarWithSideTimes(
+                position = displayedPosition.toFloat(),
+                bufferedPosition = bufferedPosition,
+                duration = mediaPresentationState.duration.toFloat(),
+                positionText = positionText,
+                durationText = mediaPresentationState.durationFormatted,
+                onToggleRemainingTime = toggleRemainingTime,
+                onSeek = handleSeek,
+                onSeekFinished = onSeekEnd,
+            )
+            val resolvedBottomControls = bindings.resolve(bottomRightControls)
+            if (resolvedBottomControls.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PlayerCornerControls(
+                        controls = bottomRightControls,
+                        bindings = bindings,
+                        maxVisibleControls = maxVisibleControls,
+                        onOpenPanel = onOpenPanel,
+                    )
+                }
+            }
+            return@Column
+        }
+
         ModernSeekbar(
             modifier = Modifier.padding(
                 playerProgressHorizontalPadding(
@@ -98,99 +155,262 @@ internal fun ControlsBottomModernView(
                 ),
             ),
             position = displayedPosition.toFloat(),
-            bufferedPosition = if (mediaPresentationState.isNetworkSource && pendingSeekPosition == null) {
-                mediaPresentationState.bufferedPosition.toFloat()
-            } else {
-                null
-            },
+            bufferedPosition = bufferedPosition,
             duration = mediaPresentationState.duration.toFloat(),
-            onSeek = {
-                controlsVisibilityState?.showControls()
-                onSeek(it.toLong())
-            },
-            onSeekFinished = { onSeekEnd() },
+            onSeek = handleSeek,
+            onSeekFinished = onSeekEnd,
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CompositionLocalProvider(LocalIndication provides NoOpIndication) {
-                MiuixIconButton(
-                    modifier = Modifier.testTag("btn_play_pause_modern"),
-                    onClick = onPlayPauseClick,
-                ) {
-                    Crossfade(
-                        targetState = isPlaying,
-                        animationSpec = tween(durationMillis = 120),
-                        label = "play_pause_icon",
-                    ) { playing ->
-                        MiuixIcon(
-                            modifier = Modifier.size(28.dp),
-                            imageVector = if (playing) AppIcons.Pause else AppIcons.Play,
-                            contentDescription = stringResource(R.string.player_controls_play_pause),
-                            tint = Color.White,
-                        )
-                    }
-                }
-            }
-            var shouldShowPendingPosition by rememberSaveable { mutableStateOf(false) }
-            val positionText = when (shouldShowPendingPosition) {
-                true -> "-${displayedPendingPosition.milliseconds.formatted()}"
-                false -> displayedPosition.milliseconds.formatted()
-            }
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 4.dp)
-                    .noRippleClickable {
-                        shouldShowPendingPosition = !shouldShowPendingPosition
-                    },
-                verticalArrangement = Arrangement.Center,
-            ) {
-                MiuixText(
-                    text = positionText,
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = Color.White,
-                    maxLines = 1,
-                )
-                MiuixText(
-                    text = mediaPresentationState.durationFormatted,
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = Color.White.copy(alpha = 0.6f),
-                    maxLines = 1,
-                )
-            }
-            MiuixIconButton(
-                modifier = Modifier.testTag("btn_previous_modern"),
-                onClick = onPreviousClick,
-                enabled = hasPrevious,
-            ) {
-                MiuixIcon(
-                    modifier = Modifier.size(24.dp),
-                    imageVector = AppIcons.SkipPrevious,
-                    contentDescription = stringResource(R.string.player_controls_previous),
-                    tint = if (hasPrevious) Color.White else Color.White.copy(alpha = 0.4f),
-                )
-            }
-            MiuixIconButton(
-                modifier = Modifier.testTag("btn_next_modern"),
-                onClick = onNextClick,
-                enabled = hasNext,
-            ) {
-                MiuixIcon(
-                    modifier = Modifier.size(24.dp),
-                    imageVector = AppIcons.SkipNext,
-                    contentDescription = stringResource(R.string.player_controls_next),
-                    tint = if (hasNext) Color.White else Color.White.copy(alpha = 0.4f),
-                )
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            PlayerCornerControls(
-                controls = bottomRightControls,
+
+        if (controlsLayout.isCentered) {
+            CenteredBottomActionRow(
+                timeStyle = centeredBottomTimeStyle,
+                positionText = positionText,
+                durationText = mediaPresentationState.durationFormatted,
+                onToggleRemainingTime = toggleRemainingTime,
+                bottomRightControls = bottomRightControls,
+                bindings = bindings,
+                maxVisibleControls = maxVisibleControls,
+                onOpenPanel = onOpenPanel,
+            )
+        } else {
+            ClassicBottomActionRow(
+                isPlaying = isPlaying,
+                hasPrevious = hasPrevious,
+                hasNext = hasNext,
+                positionText = positionText,
+                durationText = mediaPresentationState.durationFormatted,
+                onPlayPauseClick = onPlayPauseClick,
+                onPreviousClick = onPreviousClick,
+                onNextClick = onNextClick,
+                onToggleRemainingTime = toggleRemainingTime,
+                bottomRightControls = bottomRightControls,
                 bindings = bindings,
                 maxVisibleControls = maxVisibleControls,
                 onOpenPanel = onOpenPanel,
             )
         }
+    }
+}
+
+@Composable
+private fun ClassicBottomActionRow(
+    isPlaying: Boolean,
+    hasPrevious: Boolean,
+    hasNext: Boolean,
+    positionText: String,
+    durationText: String,
+    onPlayPauseClick: () -> Unit,
+    onPreviousClick: () -> Unit,
+    onNextClick: () -> Unit,
+    onToggleRemainingTime: () -> Unit,
+    bottomRightControls: List<PlayerControl>,
+    bindings: Map<PlayerControl, PlayerControlBinding>,
+    maxVisibleControls: Int,
+    onOpenPanel: (MenuRoute) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CompositionLocalProvider(LocalIndication provides NoOpIndication) {
+            MiuixIconButton(
+                modifier = Modifier.testTag("btn_play_pause_modern"),
+                onClick = onPlayPauseClick,
+            ) {
+                Crossfade(
+                    targetState = isPlaying,
+                    animationSpec = tween(durationMillis = 120),
+                    label = "play_pause_icon",
+                ) { playing ->
+                    MiuixIcon(
+                        modifier = Modifier.size(28.dp),
+                        imageVector = if (playing) AppIcons.Pause else AppIcons.Play,
+                        contentDescription = stringResource(R.string.player_controls_play_pause),
+                        tint = Color.White,
+                    )
+                }
+            }
+        }
+        StackedTimeDisplay(
+            modifier = Modifier
+                .padding(horizontal = 4.dp)
+                .noRippleClickable(onClick = onToggleRemainingTime),
+            positionText = positionText,
+            durationText = durationText,
+        )
+        MiuixIconButton(
+            modifier = Modifier.testTag("btn_previous_modern"),
+            onClick = onPreviousClick,
+            enabled = hasPrevious,
+        ) {
+            MiuixIcon(
+                modifier = Modifier.size(24.dp),
+                imageVector = AppIcons.SkipPrevious,
+                contentDescription = stringResource(R.string.player_controls_previous),
+                tint = if (hasPrevious) Color.White else Color.White.copy(alpha = 0.4f),
+            )
+        }
+        MiuixIconButton(
+            modifier = Modifier.testTag("btn_next_modern"),
+            onClick = onNextClick,
+            enabled = hasNext,
+        ) {
+            MiuixIcon(
+                modifier = Modifier.size(24.dp),
+                imageVector = AppIcons.SkipNext,
+                contentDescription = stringResource(R.string.player_controls_next),
+                tint = if (hasNext) Color.White else Color.White.copy(alpha = 0.4f),
+            )
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        PlayerCornerControls(
+            controls = bottomRightControls,
+            bindings = bindings,
+            maxVisibleControls = maxVisibleControls,
+            onOpenPanel = onOpenPanel,
+        )
+    }
+}
+
+@Composable
+private fun CenteredBottomActionRow(
+    timeStyle: CenteredBottomTimeStyle,
+    positionText: String,
+    durationText: String,
+    onToggleRemainingTime: () -> Unit,
+    bottomRightControls: List<PlayerControl>,
+    bindings: Map<PlayerControl, PlayerControlBinding>,
+    maxVisibleControls: Int,
+    onOpenPanel: (MenuRoute) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 40.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // 左侧时间区吸收剩余宽度，避免大字号或长视频时长把右下角按钮挤出屏幕。
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 40.dp)
+                .padding(start = 12.dp, end = 8.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (timeStyle == CenteredBottomTimeStyle.INLINE) {
+                Row(
+                    modifier = Modifier
+                        .noRippleClickable(onClick = onToggleRemainingTime)
+                        .testTag("text_time_inline"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MiuixText(
+                        text = positionText,
+                        style = MiuixTheme.textStyles.footnote1.copy(fontFeatureSettings = "tnum"),
+                        color = Color.White,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    MiuixText(
+                        text = " / $durationText",
+                        style = MiuixTheme.textStyles.footnote1.copy(fontFeatureSettings = "tnum"),
+                        color = Color.White.copy(alpha = 0.6f),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                StackedTimeDisplay(
+                    modifier = Modifier
+                        .noRippleClickable(onClick = onToggleRemainingTime)
+                        .testTag("text_time_stacked"),
+                    positionText = positionText,
+                    durationText = durationText,
+                )
+            }
+        }
+        PlayerCornerControls(
+            controls = bottomRightControls,
+            bindings = bindings,
+            maxVisibleControls = maxVisibleControls,
+            onOpenPanel = onOpenPanel,
+        )
+    }
+}
+
+@Composable
+private fun StackedTimeDisplay(
+    positionText: String,
+    durationText: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        MiuixText(
+            text = positionText,
+            style = MiuixTheme.textStyles.footnote1.copy(fontFeatureSettings = "tnum"),
+            color = Color.White,
+            maxLines = 1,
+        )
+        MiuixText(
+            text = durationText,
+            style = MiuixTheme.textStyles.footnote1.copy(fontFeatureSettings = "tnum"),
+            color = Color.White.copy(alpha = 0.6f),
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun SeekbarWithSideTimes(
+    position: Float,
+    bufferedPosition: Float?,
+    duration: Float,
+    positionText: String,
+    durationText: String,
+    onToggleRemainingTime: () -> Unit,
+    onSeek: (Float) -> Unit,
+    onSeekFinished: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        MiuixText(
+            modifier = Modifier
+                .noRippleClickable(onClick = onToggleRemainingTime)
+                .padding(horizontal = 4.dp)
+                .testTag("text_position_seekbar_sides"),
+            text = positionText,
+            style = MiuixTheme.textStyles.footnote1.copy(fontFeatureSettings = "tnum"),
+            color = Color.White,
+            maxLines = 1,
+            softWrap = false,
+        )
+        ModernSeekbar(
+            modifier = Modifier.weight(1f),
+            position = position,
+            bufferedPosition = bufferedPosition,
+            duration = duration,
+            onSeek = onSeek,
+            onSeekFinished = onSeekFinished,
+        )
+        MiuixText(
+            modifier = Modifier
+                .padding(horizontal = 4.dp)
+                .testTag("text_duration_seekbar_sides"),
+            text = durationText,
+            style = MiuixTheme.textStyles.footnote1.copy(fontFeatureSettings = "tnum"),
+            color = Color.White.copy(alpha = 0.68f),
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 

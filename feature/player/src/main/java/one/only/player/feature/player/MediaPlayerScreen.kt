@@ -115,6 +115,7 @@ import one.only.player.core.model.PlayerControlSlot
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.Video
 import one.only.player.core.model.controllerAutoHideTimeoutSecondsOrNull
+import one.only.player.core.model.isCentered
 import one.only.player.core.model.playerControls
 import one.only.player.core.model.slotOf
 import one.only.player.core.ui.R as coreUiR
@@ -189,6 +190,7 @@ import one.only.player.feature.player.ui.VerticalProgressView
 import one.only.player.feature.player.ui.VideoContentScaleSelectorContent
 import one.only.player.feature.player.ui.VideoInfoContent
 import one.only.player.feature.player.ui.controls.ControlsBottomModernView
+import one.only.player.feature.player.ui.controls.ControlsCenterModernView
 import one.only.player.feature.player.ui.controls.ControlsTopModernView
 import one.only.player.feature.player.ui.controls.UnlockControlsButton
 import one.only.player.feature.player.ui.isStylePage
@@ -469,7 +471,10 @@ internal fun MediaPlayerScreen(
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
     val shouldShowPlayerTitle = !isPortrait
-    val cornerControlsCapacity = playerCornerControlsCapacity(isPortrait = isPortrait)
+    val cornerControlsCapacity = playerCornerControlsCapacity(
+        isPortrait = isPortrait,
+        controlsLayout = playerPreferences.controlsLayout,
+    )
     val sleepTimerState = rememberSleepTimerState(player = player)
     var shouldShowOverlay by remember { mutableStateOf(false) }
     var shouldAttachActivityVideoOutput by remember { mutableStateOf(true) }
@@ -1030,7 +1035,21 @@ internal fun MediaPlayerScreen(
                     )
                 }
 
-                if (mediaPresentationState.isBuffering && mediaPresentationState.hasRenderedFirstFrame) {
+                val isCenteredLayout = playerPreferences.controlsLayout.isCentered
+                val isBufferingVisible = mediaPresentationState.isBuffering && mediaPresentationState.hasRenderedFirstFrame
+                val hasMiddleInfoOverlay = seekGestureState.seekAmount != null ||
+                    videoZoomAndContentScaleState.isZooming ||
+                    videoZoomAndContentScaleState.shouldShowContentScaleIndicator
+                val isCenterGestureActive = tapGestureState.seekMillis != 0L ||
+                    volumeAndBrightnessGestureState.activeGesture != null
+                val shouldShowCenteredControls = isCenteredLayout &&
+                    controlsVisibilityState.isControlsVisible &&
+                    !controlsVisibilityState.isControlsLocked &&
+                    !controlsVisibilityState.isUnlockButtonVisible &&
+                    !hasMiddleInfoOverlay &&
+                    !isCenterGestureActive
+
+                if (isBufferingVisible && !shouldShowCenteredControls) {
                     CircularProgressIndicator(
                         modifier = Modifier
                             .align(Alignment.Center)
@@ -1096,6 +1115,34 @@ internal fun MediaPlayerScreen(
                             }
                         },
                         middleView = {
+                            AnimatedVisibility(
+                                visible = shouldShowCenteredControls,
+                                enter = fadeIn(),
+                                exit = fadeOut(),
+                            ) {
+                                ControlsCenterModernView(
+                                    layout = playerPreferences.controlsLayout,
+                                    bufferingStyle = playerPreferences.centeredBufferingStyle,
+                                    isPortrait = isPortrait,
+                                    isPlaying = mediaPresentationState.isPlaying,
+                                    isBuffering = isBufferingVisible,
+                                    hasPrevious = player.hasPreviousMediaItem(),
+                                    hasNext = player.hasNextMediaItem(),
+                                    shouldHideSingleVideoSkipControls = playerPreferences.shouldHideSingleVideoSkipControls,
+                                    onPlayPauseClick = {
+                                        if (player.isPlaying) player.pause() else player.play()
+                                        controlsVisibilityState.showControls()
+                                    },
+                                    onPreviousClick = {
+                                        player.seekToPrevious()
+                                        controlsVisibilityState.showControls()
+                                    },
+                                    onNextClick = {
+                                        player.seekToNext()
+                                        controlsVisibilityState.showControls()
+                                    },
+                                )
+                            }
                             when {
                                 seekGestureState.seekAmount != null -> InfoView(info = "${seekGestureState.seekAmountFormatted}\n[${seekGestureState.seekToPositionFormated}]")
 
@@ -1129,6 +1176,8 @@ internal fun MediaPlayerScreen(
                                     onOpenPanel = ::openOverlayPanel,
                                     onSeek = seekGestureState::onSeek,
                                     onSeekEnd = seekGestureState::onSeekEnd,
+                                    controlsLayout = playerPreferences.controlsLayout,
+                                    centeredBottomTimeStyle = playerPreferences.centeredBottomTimeStyle,
                                 )
                             }
                         },

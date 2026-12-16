@@ -35,6 +35,10 @@
 | `settings.set` | `player.controller_timeout` | 设置控制栏自动隐藏：`disabled`/`15s`/`1m`、`custom_<秒数>` 或 `value:i:<秒数>` |
 | `settings.set` | `player.controller_timeout_preset` | 设置控制栏自动隐藏预设：`DISABLED`/`FIFTEEN_SECONDS`/`ONE_MINUTE`/`CUSTOM` |
 | `settings.set` | `player.dim_video_controls` | 设置控制栏显示时是否压暗视频 |
+| `settings.set` | `player.controls_layout` | 设置控制栏样式：`CLASSIC`（经典底栏）/`CENTERED_MINIMAL`（居中极简通透）/`CENTERED_FROSTED_CIRCLE`（居中柔雾圆钮）/`CENTERED_FOCAL_RING`（居中主次分离）/`CENTERED_FLOATING_PILL`（居中胶囊岛） |
+| `settings.set` | `player.centered_bottom_time_style` | 设置居中模式底栏时间样式：`STACKED`（双行堆叠）/`INLINE`（单行并排）/`SEEKBAR_SIDES`（进度条两侧） |
+| `settings.set` | `player.centered_buffering_style` | 设置居中模式缓冲样式：`OUTER_RING`（外环包裹）/`REPLACE_ICON`（替换中心图标） |
+| `settings.set` | `player.hide_single_video_skip_controls` | 设置单视频时是否隐藏居中上一项/下一项 |
 | `settings.set` | `player.screen_orientation` | 设置播放器方向，支持 `AUTOMATIC`、`PORTRAIT_FIXED`（默认竖屏）、`LANDSCAPE_AUTO`、`LANDSCAPE`、`LANDSCAPE_REVERSE`、`VIDEO_ORIENTATION` |
 | `settings.set` | `player.video_landscape_orientation` | 按视频方向播放时的横屏方向，`SENSOR` 跟随传感器，`LANDSCAPE` 顶部朝左，`REVERSE_LANDSCAPE` 顶部朝右 |
 | `settings.set` | `player.remember_orientation` | 设置记住旋转方向 |

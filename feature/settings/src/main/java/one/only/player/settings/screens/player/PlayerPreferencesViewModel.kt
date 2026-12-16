@@ -11,11 +11,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import one.only.player.core.common.extensions.round
 import one.only.player.core.data.repository.PreferencesRepository
+import one.only.player.core.model.CenteredBottomTimeStyle
+import one.only.player.core.model.CenteredBufferingStyle
 import one.only.player.core.model.ControllerAutoHidePreset
 import one.only.player.core.model.PictureInPictureMode
 import one.only.player.core.model.PlayerControl
 import one.only.player.core.model.PlayerControlSlot
 import one.only.player.core.model.PlayerControlsArrangement
+import one.only.player.core.model.PlayerControlsLayout
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.Resume
 import one.only.player.core.model.ScreenOrientation
@@ -60,6 +63,10 @@ class PlayerPreferencesViewModel @Inject constructor(
             is PlayerPreferencesUiEvent.UpdateControlAutoHidePreset -> updateControlAutoHidePreset(event.value)
             is PlayerPreferencesUiEvent.UpdateControlAutoHideTimeout -> updateControlAutoHideTimeout(event.value)
             PlayerPreferencesUiEvent.ToggleDimVideoWhenControlsVisible -> toggleDimVideoWhenControlsVisible()
+            is PlayerPreferencesUiEvent.UpdateControlsLayout -> updateControlsLayout(event.value)
+            is PlayerPreferencesUiEvent.UpdateCenteredBottomTimeStyle -> updateCenteredBottomTimeStyle(event.value)
+            is PlayerPreferencesUiEvent.UpdateCenteredBufferingStyle -> updateCenteredBufferingStyle(event.value)
+            PlayerPreferencesUiEvent.ToggleHideSingleVideoSkipControls -> toggleHideSingleVideoSkipControls()
             is PlayerPreferencesUiEvent.MoveControl -> moveControl(event.control, event.slot)
             is PlayerPreferencesUiEvent.ShiftControl -> shiftControl(event.control, event.offset)
             PlayerPreferencesUiEvent.ResetControlsArrangement -> resetControlsArrangement()
@@ -226,6 +233,38 @@ class PlayerPreferencesViewModel @Inject constructor(
             }
         }
     }
+
+    private fun updateControlsLayout(value: PlayerControlsLayout) {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(controlsLayout = value)
+            }
+        }
+    }
+
+    private fun updateCenteredBottomTimeStyle(value: CenteredBottomTimeStyle) {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(centeredBottomTimeStyle = value)
+            }
+        }
+    }
+
+    private fun updateCenteredBufferingStyle(value: CenteredBufferingStyle) {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(centeredBufferingStyle = value)
+            }
+        }
+    }
+
+    private fun toggleHideSingleVideoSkipControls() {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(shouldHideSingleVideoSkipControls = !it.shouldHideSingleVideoSkipControls)
+            }
+        }
+    }
 }
 
 @Stable
@@ -236,6 +275,9 @@ data class PlayerPreferencesUiState(
 
 sealed interface PlayerPreferenceDialog {
     data object ControllerAutoHideDialog : PlayerPreferenceDialog
+    data object PlayerControlsLayoutDialog : PlayerPreferenceDialog
+    data object CenteredBottomTimeStyleDialog : PlayerPreferenceDialog
+    data object CenteredBufferingStyleDialog : PlayerPreferenceDialog
     data object PlayerScreenOrientationDialog : PlayerPreferenceDialog
     data object VideoLandscapeOrientationDialog : PlayerPreferenceDialog
     data object PictureInPictureModeDialog : PlayerPreferenceDialog
@@ -257,6 +299,10 @@ sealed interface PlayerPreferencesUiEvent {
     data class UpdateControlAutoHidePreset(val value: ControllerAutoHidePreset) : PlayerPreferencesUiEvent
     data class UpdateControlAutoHideTimeout(val value: Int) : PlayerPreferencesUiEvent
     data object ToggleDimVideoWhenControlsVisible : PlayerPreferencesUiEvent
+    data class UpdateControlsLayout(val value: PlayerControlsLayout) : PlayerPreferencesUiEvent
+    data class UpdateCenteredBottomTimeStyle(val value: CenteredBottomTimeStyle) : PlayerPreferencesUiEvent
+    data class UpdateCenteredBufferingStyle(val value: CenteredBufferingStyle) : PlayerPreferencesUiEvent
+    data object ToggleHideSingleVideoSkipControls : PlayerPreferencesUiEvent
     data class MoveControl(val control: PlayerControl, val slot: PlayerControlSlot) : PlayerPreferencesUiEvent
 
     // offset 为 -1 上移、1 下移

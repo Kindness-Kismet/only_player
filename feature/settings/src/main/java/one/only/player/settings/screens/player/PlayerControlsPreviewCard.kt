@@ -1,6 +1,7 @@
 package one.only.player.settings.screens.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,7 +30,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import one.only.player.core.model.CenteredBottomTimeStyle
 import one.only.player.core.model.PlayerControl
+import one.only.player.core.model.PlayerControlsLayout
+import one.only.player.core.model.isCentered
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.icon
@@ -58,6 +62,8 @@ internal fun PlayerControlsPreviewCard(
     topRightControls: List<PlayerControl>,
     bottomRightControls: List<PlayerControl>,
     menuControls: List<PlayerControl>,
+    controlsLayout: PlayerControlsLayout = PlayerControlsLayout.CLASSIC,
+    centeredBottomTimeStyle: CenteredBottomTimeStyle = CenteredBottomTimeStyle.STACKED,
 ) {
     Box(
         modifier = Modifier.fillMaxWidth(),
@@ -78,26 +84,26 @@ internal fun PlayerControlsPreviewCard(
                 ControlsPreviewLayout.PORTRAIT,
                 ControlsPreviewLayout.LANDSCAPE,
                 -> {
+                    val isPortrait = layout == ControlsPreviewLayout.PORTRAIT
                     val capacity = playerCornerControlsCapacity(
-                        isPortrait = layout == ControlsPreviewLayout.PORTRAIT,
+                        isPortrait = isPortrait,
+                        controlsLayout = controlsLayout,
                     )
                     CustomizePreviewTopBar(
                         topRightControls = topRightControls,
                         maxVisibleControls = capacity.topRight,
                     )
-                    Spacer(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(if (layout == ControlsPreviewLayout.LANDSCAPE) 56.dp else 88.dp),
+                    CustomizePreviewCenterArea(
+                        isPortrait = isPortrait,
+                        controlsLayout = controlsLayout,
                     )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.18f)),
+                    CustomizePreviewSeekbar(
+                        isSeekbarSides = controlsLayout.isCentered &&
+                            centeredBottomTimeStyle == CenteredBottomTimeStyle.SEEKBAR_SIDES,
                     )
                     CustomizePreviewBottomBar(
+                        controlsLayout = controlsLayout,
+                        centeredBottomTimeStyle = centeredBottomTimeStyle,
                         bottomRightControls = bottomRightControls,
                         maxVisibleControls = capacity.bottomRight,
                     )
@@ -150,7 +156,148 @@ private fun CustomizePreviewTopBar(
 }
 
 @Composable
+private fun CustomizePreviewCenterArea(
+    isPortrait: Boolean,
+    controlsLayout: PlayerControlsLayout,
+) {
+    val areaHeight = if (isPortrait) 88.dp else 56.dp
+    if (!controlsLayout.isCentered) {
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(areaHeight),
+        )
+        return
+    }
+
+    val isPill = controlsLayout == PlayerControlsLayout.CENTERED_FLOATING_PILL
+    val hasPlayCircle = controlsLayout != PlayerControlsLayout.CENTERED_MINIMAL
+    val hasSkipCircle = controlsLayout == PlayerControlsLayout.CENTERED_FROSTED_CIRCLE
+    val gap = when {
+        isPill -> 8.dp
+        isPortrait -> 14.dp
+        else -> 24.dp
+    }
+    val rowModifier = if (isPill) {
+        Modifier
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.1f))
+            .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    } else {
+        Modifier
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(areaHeight),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = rowModifier,
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PreviewCenterButton(
+                imageVector = AppIcons.SkipPrevious,
+                buttonSize = 24.dp,
+                iconSize = 14.dp,
+                hasCircle = hasSkipCircle,
+                isPrimary = false,
+            )
+            PreviewCenterButton(
+                imageVector = AppIcons.Play,
+                buttonSize = if (isPill) 30.dp else 36.dp,
+                iconSize = if (hasPlayCircle) 18.dp else 24.dp,
+                hasCircle = hasPlayCircle,
+                isPrimary = true,
+            )
+            PreviewCenterButton(
+                imageVector = AppIcons.SkipNext,
+                buttonSize = 24.dp,
+                iconSize = 14.dp,
+                hasCircle = hasSkipCircle,
+                isPrimary = false,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PreviewCenterButton(
+    imageVector: ImageVector,
+    buttonSize: Dp,
+    iconSize: Dp,
+    hasCircle: Boolean,
+    isPrimary: Boolean,
+) {
+    val circleModifier = if (hasCircle) {
+        Modifier
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = if (isPrimary) 0.16f else 0.1f))
+            .border(1.dp, Color.White.copy(alpha = if (isPrimary) 0.22f else 0.12f), CircleShape)
+    } else {
+        Modifier
+    }
+    Box(
+        modifier = Modifier
+            .size(buttonSize)
+            .then(circleModifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        MiuixIcon(
+            imageVector = imageVector,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
+@Composable
+private fun CustomizePreviewSeekbar(isSeekbarSides: Boolean) {
+    if (!isSeekbarSides) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.18f)),
+        )
+        return
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        MiuixText(
+            text = "12:34",
+            color = PreviewGlyphTint,
+            style = MiuixTheme.textStyles.footnote2,
+            maxLines = 1,
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(3.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.18f)),
+        )
+        MiuixText(
+            text = "45:00",
+            color = PreviewGlyphTint.copy(alpha = 0.65f),
+            style = MiuixTheme.textStyles.footnote2,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
 private fun CustomizePreviewBottomBar(
+    controlsLayout: PlayerControlsLayout,
+    centeredBottomTimeStyle: CenteredBottomTimeStyle,
     bottomRightControls: List<PlayerControl>,
     maxVisibleControls: Int,
 ) {
@@ -159,9 +306,34 @@ private fun CustomizePreviewBottomBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        PreviewGlyph(imageVector = AppIcons.Play)
-        PreviewGlyph(imageVector = AppIcons.SkipPrevious)
-        PreviewGlyph(imageVector = AppIcons.SkipNext)
+        if (!controlsLayout.isCentered) {
+            PreviewGlyph(imageVector = AppIcons.Play)
+            PreviewGlyph(imageVector = AppIcons.SkipPrevious)
+            PreviewGlyph(imageVector = AppIcons.SkipNext)
+        } else if (centeredBottomTimeStyle == CenteredBottomTimeStyle.INLINE) {
+            MiuixText(
+                text = "12:34 / 45:00",
+                color = PreviewGlyphTint,
+                style = MiuixTheme.textStyles.footnote2,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        } else if (centeredBottomTimeStyle == CenteredBottomTimeStyle.STACKED) {
+            Column(modifier = Modifier.padding(start = 4.dp)) {
+                MiuixText(
+                    text = "12:34",
+                    color = PreviewGlyphTint,
+                    style = MiuixTheme.textStyles.footnote2,
+                    maxLines = 1,
+                )
+                MiuixText(
+                    text = "45:00",
+                    color = PreviewGlyphTint.copy(alpha = 0.6f),
+                    style = MiuixTheme.textStyles.footnote2,
+                    maxLines = 1,
+                )
+            }
+        }
         Spacer(modifier = Modifier.weight(1f))
         PreviewCornerControls(
             controls = bottomRightControls,

@@ -30,11 +30,15 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import one.only.player.core.common.extensions.isPipFeatureSupported
 import one.only.player.core.common.extensions.round
+import one.only.player.core.model.CenteredBottomTimeStyle
+import one.only.player.core.model.CenteredBufferingStyle
 import one.only.player.core.model.ControllerAutoHidePreset
 import one.only.player.core.model.PictureInPictureMode
+import one.only.player.core.model.PlayerControlsLayout
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.ScreenOrientation
 import one.only.player.core.model.VideoLandscapeOrientation
+import one.only.player.core.model.isCentered
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AppDialogDefaults
@@ -144,6 +148,51 @@ private fun PlayerPreferencesContent(
                     isChecked = uiState.preferences.shouldDimVideoWhenControlsVisible,
                     onClick = { onEvent(PlayerPreferencesUiEvent.ToggleDimVideoWhenControlsVisible) },
                 )
+                ClickablePreferenceItem(
+                    modifier = Modifier.testTag("item_settings_player_controls_layout"),
+                    title = stringResource(id = R.string.player_controls_layout),
+                    description = uiState.preferences.controlsLayout.displayName(),
+                    icon = AppIcons.DashBoard,
+                    onClick = {
+                        onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.PlayerControlsLayoutDialog))
+                    },
+                )
+                if (uiState.preferences.controlsLayout.isCentered) {
+                    ClickablePreferenceItem(
+                        modifier = Modifier.testTag("item_settings_player_centered_bottom_time_style"),
+                        title = stringResource(id = R.string.player_centered_bottom_time_style),
+                        description = uiState.preferences.centeredBottomTimeStyle.displayName(),
+                        icon = AppIcons.History,
+                        onClick = {
+                            onEvent(
+                                PlayerPreferencesUiEvent.ShowDialog(
+                                    PlayerPreferenceDialog.CenteredBottomTimeStyleDialog,
+                                ),
+                            )
+                        },
+                    )
+                    ClickablePreferenceItem(
+                        modifier = Modifier.testTag("item_settings_player_centered_buffering_style"),
+                        title = stringResource(id = R.string.player_centered_buffering_style),
+                        description = uiState.preferences.centeredBufferingStyle.displayName(),
+                        icon = AppIcons.Update,
+                        onClick = {
+                            onEvent(
+                                PlayerPreferencesUiEvent.ShowDialog(
+                                    PlayerPreferenceDialog.CenteredBufferingStyleDialog,
+                                ),
+                            )
+                        },
+                    )
+                    PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_player_hide_single_video_skip_controls"),
+                        title = stringResource(id = R.string.player_hide_single_video_skip_controls),
+                        description = stringResource(id = R.string.player_hide_single_video_skip_controls_description),
+                        icon = AppIcons.SkipNext,
+                        isChecked = uiState.preferences.shouldHideSingleVideoSkipControls,
+                        onClick = { onEvent(PlayerPreferencesUiEvent.ToggleHideSingleVideoSkipControls) },
+                    )
+                }
                 ClickablePreferenceItem(
                     modifier = Modifier.testTag("item_settings_player_customize_controls"),
                     title = stringResource(id = R.string.customize_player_controls),
@@ -291,6 +340,63 @@ private fun PlayerPreferencesContent(
                     )
                 }
 
+                PlayerPreferenceDialog.PlayerControlsLayoutDialog -> {
+                    OptionsDialog(
+                        text = stringResource(id = R.string.player_controls_layout),
+                        onDismissClick = { onEvent(PlayerPreferencesUiEvent.ShowDialog(null)) },
+                    ) {
+                        items(PlayerControlsLayout.entries) { layout ->
+                            RadioTextButton(
+                                modifier = Modifier.testTag("option_settings_player_controls_layout_${layout.name.lowercase()}"),
+                                text = layout.displayName(),
+                                isSelected = layout == uiState.preferences.controlsLayout,
+                                onClick = {
+                                    onEvent(PlayerPreferencesUiEvent.UpdateControlsLayout(layout))
+                                    onEvent(PlayerPreferencesUiEvent.ShowDialog(null))
+                                },
+                            )
+                        }
+                    }
+                }
+
+                PlayerPreferenceDialog.CenteredBottomTimeStyleDialog -> {
+                    OptionsDialog(
+                        text = stringResource(id = R.string.player_centered_bottom_time_style),
+                        onDismissClick = { onEvent(PlayerPreferencesUiEvent.ShowDialog(null)) },
+                    ) {
+                        items(CenteredBottomTimeStyle.entries) { timeStyle ->
+                            RadioTextButton(
+                                modifier = Modifier.testTag("option_settings_player_centered_bottom_time_style_${timeStyle.name.lowercase()}"),
+                                text = timeStyle.displayName(),
+                                isSelected = timeStyle == uiState.preferences.centeredBottomTimeStyle,
+                                onClick = {
+                                    onEvent(PlayerPreferencesUiEvent.UpdateCenteredBottomTimeStyle(timeStyle))
+                                    onEvent(PlayerPreferencesUiEvent.ShowDialog(null))
+                                },
+                            )
+                        }
+                    }
+                }
+
+                PlayerPreferenceDialog.CenteredBufferingStyleDialog -> {
+                    OptionsDialog(
+                        text = stringResource(id = R.string.player_centered_buffering_style),
+                        onDismissClick = { onEvent(PlayerPreferencesUiEvent.ShowDialog(null)) },
+                    ) {
+                        items(CenteredBufferingStyle.entries) { bufferingStyle ->
+                            RadioTextButton(
+                                modifier = Modifier.testTag("option_settings_player_centered_buffering_style_${bufferingStyle.name.lowercase()}"),
+                                text = bufferingStyle.displayName(),
+                                isSelected = bufferingStyle == uiState.preferences.centeredBufferingStyle,
+                                onClick = {
+                                    onEvent(PlayerPreferencesUiEvent.UpdateCenteredBufferingStyle(bufferingStyle))
+                                    onEvent(PlayerPreferencesUiEvent.ShowDialog(null))
+                                },
+                            )
+                        }
+                    }
+                }
+
                 PlayerPreferenceDialog.PlayerScreenOrientationDialog -> {
                     OptionsDialog(
                         text = stringResource(id = R.string.player_screen_orientation),
@@ -363,6 +469,28 @@ private fun VideoLandscapeOrientation.displayName(): String = when (this) {
 private fun PictureInPictureMode.displayName(): String = when (this) {
     PictureInPictureMode.NATIVE -> stringResource(R.string.pip_mode_native)
     PictureInPictureMode.CUSTOM -> stringResource(R.string.pip_mode_custom)
+}
+
+@Composable
+private fun PlayerControlsLayout.displayName(): String = when (this) {
+    PlayerControlsLayout.CLASSIC -> stringResource(R.string.player_controls_layout_classic)
+    PlayerControlsLayout.CENTERED_MINIMAL -> stringResource(R.string.player_controls_layout_centered_minimal)
+    PlayerControlsLayout.CENTERED_FROSTED_CIRCLE -> stringResource(R.string.player_controls_layout_centered_frosted_circle)
+    PlayerControlsLayout.CENTERED_FOCAL_RING -> stringResource(R.string.player_controls_layout_centered_focal_ring)
+    PlayerControlsLayout.CENTERED_FLOATING_PILL -> stringResource(R.string.player_controls_layout_centered_floating_pill)
+}
+
+@Composable
+private fun CenteredBottomTimeStyle.displayName(): String = when (this) {
+    CenteredBottomTimeStyle.STACKED -> stringResource(R.string.player_centered_bottom_time_stacked)
+    CenteredBottomTimeStyle.INLINE -> stringResource(R.string.player_centered_bottom_time_inline)
+    CenteredBottomTimeStyle.SEEKBAR_SIDES -> stringResource(R.string.player_centered_bottom_time_seekbar_sides)
+}
+
+@Composable
+private fun CenteredBufferingStyle.displayName(): String = when (this) {
+    CenteredBufferingStyle.OUTER_RING -> stringResource(R.string.player_centered_buffering_outer_ring)
+    CenteredBufferingStyle.REPLACE_ICON -> stringResource(R.string.player_centered_buffering_replace_icon)
 }
 
 @Composable
