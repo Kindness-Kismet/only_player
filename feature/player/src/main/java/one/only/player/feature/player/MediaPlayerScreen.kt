@@ -115,6 +115,7 @@ import one.only.player.core.model.PlayerControlSlot
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.Video
 import one.only.player.core.model.controllerAutoHideTimeoutSecondsOrNull
+import one.only.player.core.model.isCentered
 import one.only.player.core.model.playerControls
 import one.only.player.core.model.slotOf
 import one.only.player.core.ui.R as coreUiR
@@ -125,7 +126,6 @@ import one.only.player.core.ui.components.SavePresetNameDialog
 import one.only.player.core.ui.components.SubtitleSettingsPage
 import one.only.player.core.ui.components.VideoFilterPresetListContent
 import one.only.player.core.ui.components.VideoFiltersPanel
-import one.only.player.core.ui.components.title
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.copy
 import one.only.player.core.ui.extensions.playerCornerControlsCapacity
@@ -168,9 +168,11 @@ import one.only.player.feature.player.ui.ChaptersContent
 import one.only.player.feature.player.ui.DecoderPrioritySelectorContent
 import one.only.player.feature.player.ui.DoubleTapIndicator
 import one.only.player.feature.player.ui.LoopModeSelectorContent
+import one.only.player.feature.player.ui.MenuMiniIslandContent
 import one.only.player.feature.player.ui.MenuOverlayView
 import one.only.player.feature.player.ui.MenuRootContent
 import one.only.player.feature.player.ui.MenuRoute
+import one.only.player.feature.player.ui.MiniIslandTwinActions
 import one.only.player.feature.player.ui.OnlineSubtitleLanguageContent
 import one.only.player.feature.player.ui.OnlineSubtitleSearchContent
 import one.only.player.feature.player.ui.PlaybackMarksContent
@@ -188,11 +190,14 @@ import one.only.player.feature.player.ui.VerticalProgressView
 import one.only.player.feature.player.ui.VideoContentScaleSelectorContent
 import one.only.player.feature.player.ui.VideoInfoContent
 import one.only.player.feature.player.ui.controls.ControlsBottomModernView
+import one.only.player.feature.player.ui.controls.ControlsCenterModernView
 import one.only.player.feature.player.ui.controls.ControlsTopModernView
 import one.only.player.feature.player.ui.controls.UnlockControlsButton
 import one.only.player.feature.player.ui.isStylePage
 import one.only.player.feature.player.ui.panel.rememberFloatingPlayerPanelState
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
+import one.only.player.feature.player.ui.panelSizeTier
+import one.only.player.feature.player.ui.panelTitle
 import one.only.player.feature.player.ui.playerControlBindings
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
@@ -267,6 +272,7 @@ internal fun MediaPlayerScreen(
     )
     var menuRouteStack by remember { mutableStateOf<List<MenuRoute>>(emptyList()) }
     var isSubtitlePreviewing by remember { mutableStateOf(false) }
+    var isAudioEqualizerAdvancedExpanded by remember { mutableStateOf(false) }
     val menuContentState = rememberSaveableStateHolder()
     player ?: return
     val subtitlePanelState by subtitlePanelViewModel.state.collectAsStateWithLifecycle()
@@ -465,7 +471,10 @@ internal fun MediaPlayerScreen(
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
     val shouldShowPlayerTitle = !isPortrait
-    val cornerControlsCapacity = playerCornerControlsCapacity(isPortrait = isPortrait)
+    val cornerControlsCapacity = playerCornerControlsCapacity(
+        isPortrait = isPortrait,
+        controlsLayout = playerPreferences.controlsLayout,
+    )
     val sleepTimerState = rememberSleepTimerState(player = player)
     var shouldShowOverlay by remember { mutableStateOf(false) }
     var shouldAttachActivityVideoOutput by remember { mutableStateOf(true) }
@@ -1026,7 +1035,21 @@ internal fun MediaPlayerScreen(
                     )
                 }
 
-                if (mediaPresentationState.isBuffering && mediaPresentationState.hasRenderedFirstFrame) {
+                val isCenteredLayout = playerPreferences.controlsLayout.isCentered
+                val isBufferingVisible = mediaPresentationState.isBuffering && mediaPresentationState.hasRenderedFirstFrame
+                val hasMiddleInfoOverlay = seekGestureState.seekAmount != null ||
+                    videoZoomAndContentScaleState.isZooming ||
+                    videoZoomAndContentScaleState.shouldShowContentScaleIndicator
+                val isCenterGestureActive = tapGestureState.seekMillis != 0L ||
+                    volumeAndBrightnessGestureState.activeGesture != null
+                val shouldShowCenteredControls = isCenteredLayout &&
+                    controlsVisibilityState.isControlsVisible &&
+                    !controlsVisibilityState.isControlsLocked &&
+                    !controlsVisibilityState.isUnlockButtonVisible &&
+                    !hasMiddleInfoOverlay &&
+                    !isCenterGestureActive
+
+                if (isBufferingVisible && !shouldShowCenteredControls) {
                     CircularProgressIndicator(
                         modifier = Modifier
                             .align(Alignment.Center)
@@ -1092,6 +1115,34 @@ internal fun MediaPlayerScreen(
                             }
                         },
                         middleView = {
+                            AnimatedVisibility(
+                                visible = shouldShowCenteredControls,
+                                enter = fadeIn(),
+                                exit = fadeOut(),
+                            ) {
+                                ControlsCenterModernView(
+                                    layout = playerPreferences.controlsLayout,
+                                    bufferingStyle = playerPreferences.centeredBufferingStyle,
+                                    isPortrait = isPortrait,
+                                    isPlaying = mediaPresentationState.isPlaying,
+                                    isBuffering = isBufferingVisible,
+                                    hasPrevious = player.hasPreviousMediaItem(),
+                                    hasNext = player.hasNextMediaItem(),
+                                    shouldHideSingleVideoSkipControls = playerPreferences.shouldHideSingleVideoSkipControls,
+                                    onPlayPauseClick = {
+                                        if (player.isPlaying) player.pause() else player.play()
+                                        controlsVisibilityState.showControls()
+                                    },
+                                    onPreviousClick = {
+                                        player.seekToPrevious()
+                                        controlsVisibilityState.showControls()
+                                    },
+                                    onNextClick = {
+                                        player.seekToNext()
+                                        controlsVisibilityState.showControls()
+                                    },
+                                )
+                            }
                             when {
                                 seekGestureState.seekAmount != null -> InfoView(info = "${seekGestureState.seekAmountFormatted}\n[${seekGestureState.seekToPositionFormated}]")
 
@@ -1125,6 +1176,8 @@ internal fun MediaPlayerScreen(
                                     onOpenPanel = ::openOverlayPanel,
                                     onSeek = seekGestureState::onSeek,
                                     onSeekEnd = seekGestureState::onSeekEnd,
+                                    controlsLayout = playerPreferences.controlsLayout,
+                                    centeredBottomTimeStyle = playerPreferences.centeredBottomTimeStyle,
                                 )
                             }
                         },
@@ -1176,18 +1229,30 @@ internal fun MediaPlayerScreen(
                 )
             }
             val menuPanelTokens = rememberPlayerPanelTokens()
+            val activeSizeTier = currentRoute.panelSizeTier(
+                isAudioEqualizerAdvancedExpanded = isAudioEqualizerAdvancedExpanded,
+                hasOnlineSubtitleResults = onlineSubtitleSearch.results.isNotEmpty(),
+            )
             MenuOverlayView(
                 externalRoute = currentRoute.takeUnless { isSubtitlePreviewing },
-                title = titleForMenuRoute(
-                    route = currentRoute,
-                    playlistItemCount = playlistState.playlist.size,
-                ),
+                title = currentRoute.panelTitle(playlistItemCount = playlistState.playlist.size),
                 canGoBack = canGoBack,
+                sizeTier = activeSizeTier,
                 panelState = floatingPanelState,
                 onBack = {
                     if (canGoBack) popMenuRoute() else dismissOverlay()
                 },
                 onDismiss = ::dismissOverlay,
+                miniIslandActions = if (currentRoute == MenuRoute.Root) {
+                    {
+                        MiniIslandTwinActions(
+                            onExpandAll = { navigateToMenuRoute(MenuRoute.AllMenu) },
+                            onDismiss = ::dismissOverlay,
+                        )
+                    }
+                } else {
+                    null
+                },
                 trailingActions = when (currentRoute) {
                     is MenuRoute.SubtitlePreferences -> if (currentRoute.page.isStylePage) {
                         {
@@ -1248,7 +1313,14 @@ internal fun MediaPlayerScreen(
             ) { route ->
                 menuContentState.SaveableStateProvider(route.toString()) {
                     when (route) {
-                        MenuRoute.Root -> MenuRootContent(
+                        MenuRoute.Root -> MenuMiniIslandContent(
+                            menuControls = playerPreferences.playerControls(PlayerControlSlot.MENU),
+                            bindings = controlBindings,
+                            onNavigate = ::navigateToMenuRoute,
+                            onDismiss = ::dismissOverlay,
+                        )
+
+                        MenuRoute.AllMenu -> MenuRootContent(
                             menuControls = playerPreferences.playerControls(PlayerControlSlot.MENU),
                             bindings = controlBindings,
                             onNavigate = ::navigateToMenuRoute,
@@ -1403,6 +1475,7 @@ internal fun MediaPlayerScreen(
                             onBandLevelChange = viewModel::updateAudioEqualizerBand,
                             onShowPresets = { navigateToMenuRoute(MenuRoute.AudioEqualizerPresets) },
                             onSavePreset = { isSaveEqualizerPresetDialogVisible = true },
+                            onAdvancedExpandedChange = { isAudioEqualizerAdvancedExpanded = it },
                         )
                         MenuRoute.AudioEqualizerPresets -> Column(
                             modifier = Modifier
@@ -1601,40 +1674,6 @@ private fun unlockControlsButtonPadding(isLockControlInTopBar: Boolean): Padding
             end = endPadding,
         )
     }
-}
-
-@Composable
-private fun titleForMenuRoute(
-    route: MenuRoute?,
-    playlistItemCount: Int = 0,
-): String = when (route) {
-    null, MenuRoute.Root -> stringResource(coreUiR.string.menu)
-    MenuRoute.Mute -> stringResource(coreUiR.string.mute_switch)
-    MenuRoute.AmbienceMode -> stringResource(coreUiR.string.ambience_mode)
-    MenuRoute.MirrorVideo -> stringResource(coreUiR.string.mirror_video)
-    MenuRoute.Audio -> stringResource(coreUiR.string.select_audio_track)
-    MenuRoute.Subtitle -> stringResource(coreUiR.string.subtitle_management)
-    MenuRoute.SubtitleAdd -> stringResource(coreUiR.string.subtitle_add)
-    MenuRoute.SubtitleSync -> stringResource(coreUiR.string.subtitle_sync)
-    is MenuRoute.SubtitlePreferences -> route.page.title()
-    is MenuRoute.SubtitleDetails -> stringResource(coreUiR.string.subtitle_details)
-    MenuRoute.SubtitleSearch -> stringResource(coreUiR.string.online_subtitle_search)
-    MenuRoute.SubtitleSearchSettings -> stringResource(coreUiR.string.online_subtitle_search_settings)
-    MenuRoute.SubtitleSearchLanguage -> stringResource(coreUiR.string.online_subtitle_search_language)
-    MenuRoute.PlaybackSpeed -> stringResource(coreUiR.string.select_playback_speed)
-    MenuRoute.VideoContentScale -> stringResource(coreUiR.string.video_zoom)
-    MenuRoute.VideoInfo -> stringResource(coreUiR.string.video_info)
-    MenuRoute.VideoFilters -> stringResource(coreUiR.string.video_filters)
-    MenuRoute.VideoFilterPresets -> stringResource(coreUiR.string.video_filter_presets)
-    MenuRoute.AudioEqualizer -> stringResource(coreUiR.string.audio_equalizer)
-    MenuRoute.AudioEqualizerPresets -> stringResource(coreUiR.string.audio_equalizer_presets)
-    MenuRoute.Playlist -> stringResource(coreUiR.string.now_playing_with_count, playlistItemCount)
-    MenuRoute.SleepTimer -> stringResource(coreUiR.string.sleep_timer)
-    MenuRoute.Decoder -> stringResource(coreUiR.string.decoder_priority)
-    MenuRoute.PlaybackMarks -> stringResource(coreUiR.string.playback_marks)
-    MenuRoute.Chapters -> stringResource(coreUiR.string.chapters)
-    MenuRoute.LoopMode -> stringResource(coreUiR.string.loop_mode)
-    MenuRoute.ShuffleMode -> stringResource(coreUiR.string.shuffle)
 }
 
 @Composable

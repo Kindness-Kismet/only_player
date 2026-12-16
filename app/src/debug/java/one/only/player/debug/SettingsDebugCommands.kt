@@ -12,6 +12,8 @@ import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.AudioEqualizerBand
 import one.only.player.core.model.AudioEqualizerBuiltInPreset
 import one.only.player.core.model.AudioEqualizerPreset
+import one.only.player.core.model.CenteredBottomTimeStyle
+import one.only.player.core.model.CenteredBufferingStyle
 import one.only.player.core.model.ControllerAutoHidePreset
 import one.only.player.core.model.DecoderPriority
 import one.only.player.core.model.DoubleTapGesture
@@ -22,6 +24,7 @@ import one.only.player.core.model.PictureInPictureMode
 import one.only.player.core.model.PlayerControl
 import one.only.player.core.model.PlayerControlSlot
 import one.only.player.core.model.PlayerControlsArrangement
+import one.only.player.core.model.PlayerControlsLayout
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.Resume
 import one.only.player.core.model.ScreenOrientation
@@ -186,6 +189,21 @@ internal suspend fun DebugCommandEntryPoint.setSetting(
         }
         "player.dim_video_controls" -> updatePlayerBoolean(value) { preferences, isEnabled ->
             preferences.copy(shouldDimVideoWhenControlsVisible = isEnabled)
+        }
+        "player.controls_layout" -> {
+            val layout = enumValue<PlayerControlsLayout>(value.requiredString(EXTRA_VALUE))
+            preferencesRepository().updatePlayerPreferences { it.copy(controlsLayout = layout) }
+        }
+        "player.centered_bottom_time_style" -> {
+            val style = enumValue<CenteredBottomTimeStyle>(value.requiredString(EXTRA_VALUE))
+            preferencesRepository().updatePlayerPreferences { it.copy(centeredBottomTimeStyle = style) }
+        }
+        "player.centered_buffering_style" -> {
+            val style = enumValue<CenteredBufferingStyle>(value.requiredString(EXTRA_VALUE))
+            preferencesRepository().updatePlayerPreferences { it.copy(centeredBufferingStyle = style) }
+        }
+        "player.hide_single_video_skip_controls" -> updatePlayerBoolean(value) { preferences, isEnabled ->
+            preferences.copy(shouldHideSingleVideoSkipControls = isEnabled)
         }
         "player.screen_orientation" -> {
             val orientation = enumValue<ScreenOrientation>(value.requiredString(EXTRA_VALUE))
@@ -407,6 +425,9 @@ internal suspend fun DebugCommandEntryPoint.toggleSetting(target: String?) {
         "player.background_play" -> togglePlayer { it.copy(shouldAutoPlayInBackground = !it.shouldAutoPlayInBackground) }
         "player.remember_brightness" -> togglePlayer { it.copy(shouldRememberPlayerBrightness = !it.shouldRememberPlayerBrightness) }
         "player.dim_video_controls" -> togglePlayer { it.copy(shouldDimVideoWhenControlsVisible = !it.shouldDimVideoWhenControlsVisible) }
+        "player.hide_single_video_skip_controls" -> togglePlayer {
+            it.copy(shouldHideSingleVideoSkipControls = !it.shouldHideSingleVideoSkipControls)
+        }
         "gesture.seek" -> togglePlayer { it.copy(shouldUseSeekControls = !it.shouldUseSeekControls) }
         "gesture.seek_preview_frame" -> togglePlayer { it.copy(isSeekPreviewFrameEnabled = !it.isSeekPreviewFrameEnabled) }
         "gesture.brightness" -> togglePlayer { it.copy(isBrightnessSwipeGestureEnabled = !it.isBrightnessSwipeGestureEnabled) }

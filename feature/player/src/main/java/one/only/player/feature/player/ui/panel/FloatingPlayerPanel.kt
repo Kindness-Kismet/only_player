@@ -2,21 +2,33 @@ package one.only.player.feature.player.ui.panel
 
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -27,9 +39,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
@@ -59,6 +73,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
@@ -70,16 +85,30 @@ internal val LocalFloatingPlayerPanelState = compositionLocalOf<FloatingPlayerPa
 
 internal val LocalFloatingPlayerPanelOnDismiss = compositionLocalOf<(() -> Unit)?> { null }
 
+// 播放器面板尺寸档位，从极简悬浮岛到大型扩展面板按功能自适应过渡。
+enum class PanelSizeTier {
+    MINI,
+    COMPACT,
+    STANDARD,
+    MEDIUM,
+    EXPANDED,
+    LARGE,
+}
+
 internal object FloatingPlayerPanelDefaults {
     val Margin = 12.dp
-    val MinWidth = 280.dp
-    val MinHeight = 220.dp
+    val MinWidth = 260.dp
+    val MinHeight = 168.dp
+    val MiniLandscapeHeight = 58.dp
+    val MiniPortraitHeight = 64.dp
     val MaxPortraitWidth = 560.dp
-    val MaxLandscapeWidth = 400.dp
+    val TwinOrbGap = 8.dp
+    val TwinOrbLandscapeWidth = 96.dp
+    val TwinOrbPortraitWidth = 104.dp
+    val TwinOrbPortraitHeight = 42.dp
     val Elevation = 16.dp
     val HeaderTopPadding = 10.dp
-    const val DefaultPortraitHeightFraction = 0.45f
-    const val DefaultLandscapeWidthFraction = 0.45f
+    const val PortraitLargeHeightFraction = 0.82f
 }
 
 @Stable
@@ -226,6 +255,7 @@ internal data class FloatingPanelLayout(
     val y: Int,
     val width: Int,
     val height: Int,
+    val cornerRadiusDp: Float,
     val minWidth: Int,
     val minHeight: Int,
     val maxWidth: Int,
@@ -235,6 +265,9 @@ internal data class FloatingPanelLayout(
     val contentWidth: Int,
     val contentHeight: Int,
     val isPortrait: Boolean,
+    val twinOrbWidthPx: Int,
+    val twinOrbHeightPx: Int,
+    val twinOrbGapPx: Int,
 )
 
 internal fun resolveFloatingPanelLayout(
@@ -247,6 +280,8 @@ internal fun resolveFloatingPanelLayout(
     insetTop: Int,
     insetRight: Int,
     insetBottom: Int,
+    sizeTier: PanelSizeTier,
+    hasTwinOrb: Boolean,
     intendedWidthPx: Float,
     intendedHeightPx: Float,
     intendedOffsetXPx: Float,
@@ -260,44 +295,59 @@ internal fun resolveFloatingPanelLayout(
     val contentWidth = (contentRight - contentLeft).coerceAtLeast(0)
     val contentHeight = (contentBottom - contentTop).coerceAtLeast(0)
 
+    val twinOrbGapPx = (FloatingPlayerPanelDefaults.TwinOrbGap.value * density).roundToInt()
+    val twinOrbWidthPx = if (isPortrait) {
+        (FloatingPlayerPanelDefaults.TwinOrbPortraitWidth.value * density).roundToInt()
+    } else {
+        (FloatingPlayerPanelDefaults.TwinOrbLandscapeWidth.value * density).roundToInt()
+    }
+    val twinOrbHeightPx = if (isPortrait) {
+        (FloatingPlayerPanelDefaults.TwinOrbPortraitHeight.value * density).roundToInt()
+    } else {
+        (FloatingPlayerPanelDefaults.MiniLandscapeHeight.value * density).roundToInt()
+    }
+
+    val isMini = sizeTier == PanelSizeTier.MINI
     val minWidth = minOf((FloatingPlayerPanelDefaults.MinWidth.value * density).roundToInt(), contentWidth)
         .coerceAtLeast(0)
-    val minHeight = minOf((FloatingPlayerPanelDefaults.MinHeight.value * density).roundToInt(), contentHeight)
-        .coerceAtLeast(0)
+    val rawMinHeightDp = if (isMini) {
+        if (isPortrait) {
+            FloatingPlayerPanelDefaults.MiniPortraitHeight.value
+        } else {
+            FloatingPlayerPanelDefaults.MiniLandscapeHeight.value
+        }
+    } else {
+        FloatingPlayerPanelDefaults.MinHeight.value
+    }
+    val minHeight = minOf((rawMinHeightDp * density).roundToInt(), contentHeight).coerceAtLeast(0)
     val maxWidth = contentWidth
     val maxHeight = contentHeight
 
-    val defaultWidth = if (isPortrait) {
-        minOf(contentWidth, (FloatingPlayerPanelDefaults.MaxPortraitWidth.value * density).roundToInt())
-    } else {
-        minOf(
-            (contentWidth * FloatingPlayerPanelDefaults.DefaultLandscapeWidthFraction).roundToInt(),
-            (FloatingPlayerPanelDefaults.MaxLandscapeWidth.value * density).roundToInt(),
-        )
-    }.coerceIn(minWidth, maxWidth.coerceAtLeast(minWidth))
+    val defaultSpec = resolveTierDefaultSpec(
+        sizeTier = sizeTier,
+        isPortrait = isPortrait,
+        hasTwinOrb = hasTwinOrb,
+        density = density,
+        contentWidth = contentWidth,
+        contentHeight = contentHeight,
+        twinOrbReservePx = twinOrbWidthPx + twinOrbGapPx,
+    )
+    val width = coercePanelDimension(intendedWidthPx, defaultSpec.widthPx, minWidth, maxWidth)
+    val height = coercePanelDimension(intendedHeightPx, defaultSpec.heightPx, minHeight, maxHeight)
 
-    val defaultHeight = if (isPortrait) {
-        (contentHeight * FloatingPlayerPanelDefaults.DefaultPortraitHeightFraction).roundToInt()
+    // 底部居中锚定，Mini 岛生长为完整面板时底边稳固向上与向两侧同步展开。
+    val horizontalClusterWidth = if (isMini && !isPortrait && hasTwinOrb) {
+        width + twinOrbGapPx + twinOrbWidthPx
     } else {
-        contentHeight
-    }.coerceIn(minHeight, maxHeight.coerceAtLeast(minHeight))
-
-    val width = coercePanelDimension(intendedWidthPx, defaultWidth, minWidth, maxWidth)
-    val height = coercePanelDimension(intendedHeightPx, defaultHeight, minHeight, maxHeight)
-
-    val defaultOffsetX = if (isPortrait) {
-        (contentWidth - width) / 2
-    } else if (isRtl) {
-        0
+        width
+    }
+    val clusterOffsetX = ((contentWidth - horizontalClusterWidth) / 2).coerceAtLeast(0)
+    val defaultOffsetX = if (isMini && !isPortrait && hasTwinOrb && isRtl) {
+        (clusterOffsetX + twinOrbWidthPx + twinOrbGapPx).coerceIn(0, (contentWidth - width).coerceAtLeast(0))
     } else {
-        contentWidth - width
-    }.coerceAtLeast(0)
-
-    val defaultOffsetY = if (isPortrait) {
-        contentHeight - height
-    } else {
-        (contentHeight - height) / 2
-    }.coerceAtLeast(0)
+        clusterOffsetX.coerceIn(0, (contentWidth - width).coerceAtLeast(0))
+    }
+    val defaultOffsetY = (contentHeight - height).coerceAtLeast(0)
 
     val maxOffsetX = (contentWidth - width).coerceAtLeast(0)
     val maxOffsetY = (contentHeight - height).coerceAtLeast(0)
@@ -317,6 +367,7 @@ internal fun resolveFloatingPanelLayout(
         y = contentTop + offsetY,
         width = width,
         height = height,
+        cornerRadiusDp = defaultSpec.cornerRadiusDp,
         minWidth = minWidth,
         minHeight = minHeight,
         maxWidth = maxWidth,
@@ -326,7 +377,113 @@ internal fun resolveFloatingPanelLayout(
         contentWidth = contentWidth,
         contentHeight = contentHeight,
         isPortrait = isPortrait,
+        twinOrbWidthPx = twinOrbWidthPx,
+        twinOrbHeightPx = twinOrbHeightPx,
+        twinOrbGapPx = twinOrbGapPx,
     )
+}
+
+private data class TierDefaultSpec(
+    val widthPx: Int,
+    val heightPx: Int,
+    val cornerRadiusDp: Float,
+)
+
+private fun resolveTierDefaultSpec(
+    sizeTier: PanelSizeTier,
+    isPortrait: Boolean,
+    hasTwinOrb: Boolean,
+    density: Float,
+    contentWidth: Int,
+    contentHeight: Int,
+    twinOrbReservePx: Int,
+): TierDefaultSpec {
+    fun dpToPx(dpValue: Float): Int = (dpValue * density).roundToInt()
+
+    if (isPortrait) {
+        val portraitWidth = minOf(contentWidth, dpToPx(FloatingPlayerPanelDefaults.MaxPortraitWidth.value))
+        val maxLargeHeight = (contentHeight * FloatingPlayerPanelDefaults.PortraitLargeHeightFraction).roundToInt()
+        return when (sizeTier) {
+            PanelSizeTier.MINI -> TierDefaultSpec(
+                widthPx = portraitWidth,
+                heightPx = dpToPx(FloatingPlayerPanelDefaults.MiniPortraitHeight.value),
+                cornerRadiusDp = 30f,
+            )
+
+            PanelSizeTier.COMPACT -> TierDefaultSpec(
+                widthPx = portraitWidth,
+                heightPx = minOf(contentHeight, dpToPx(220f)),
+                cornerRadiusDp = 26f,
+            )
+
+            PanelSizeTier.STANDARD -> TierDefaultSpec(
+                widthPx = portraitWidth,
+                heightPx = minOf(contentHeight, dpToPx(328f)),
+                cornerRadiusDp = 28f,
+            )
+
+            PanelSizeTier.MEDIUM -> TierDefaultSpec(
+                widthPx = portraitWidth,
+                heightPx = minOf(contentHeight, dpToPx(436f)),
+                cornerRadiusDp = 28f,
+            )
+
+            PanelSizeTier.EXPANDED -> TierDefaultSpec(
+                widthPx = portraitWidth,
+                heightPx = minOf(contentHeight, dpToPx(548f)),
+                cornerRadiusDp = 28f,
+            )
+
+            PanelSizeTier.LARGE -> TierDefaultSpec(
+                widthPx = portraitWidth,
+                heightPx = minOf(contentHeight, maxOf(maxLargeHeight, dpToPx(580f))),
+                cornerRadiusDp = 28f,
+            )
+        }
+    }
+
+    val miniMaxWidth = if (hasTwinOrb) {
+        (contentWidth - twinOrbReservePx).coerceAtLeast(0)
+    } else {
+        contentWidth
+    }
+    return when (sizeTier) {
+        PanelSizeTier.MINI -> TierDefaultSpec(
+            widthPx = minOf(miniMaxWidth, dpToPx(520f)),
+            heightPx = dpToPx(FloatingPlayerPanelDefaults.MiniLandscapeHeight.value),
+            cornerRadiusDp = 29f,
+        )
+
+        PanelSizeTier.COMPACT -> TierDefaultSpec(
+            widthPx = minOf(contentWidth, dpToPx(324f)),
+            heightPx = minOf(contentHeight, dpToPx(196f)),
+            cornerRadiusDp = 24f,
+        )
+
+        PanelSizeTier.STANDARD -> TierDefaultSpec(
+            widthPx = minOf(contentWidth, dpToPx(404f)),
+            heightPx = minOf(contentHeight, dpToPx(268f)),
+            cornerRadiusDp = 26f,
+        )
+
+        PanelSizeTier.MEDIUM -> TierDefaultSpec(
+            widthPx = minOf(contentWidth, dpToPx(468f)),
+            heightPx = minOf(contentHeight, dpToPx(320f)),
+            cornerRadiusDp = 26f,
+        )
+
+        PanelSizeTier.EXPANDED -> TierDefaultSpec(
+            widthPx = minOf(contentWidth, dpToPx(560f)),
+            heightPx = minOf(contentHeight, dpToPx(344f)),
+            cornerRadiusDp = 26f,
+        )
+
+        PanelSizeTier.LARGE -> TierDefaultSpec(
+            widthPx = minOf(contentWidth, dpToPx(648f)),
+            heightPx = contentHeight,
+            cornerRadiusDp = 26f,
+        )
+    }
 }
 
 @Composable
@@ -335,10 +492,12 @@ fun BoxScope.FloatingPlayerPanel(
     title: String,
     panelState: FloatingPlayerPanelState,
     modifier: Modifier = Modifier,
+    sizeTier: PanelSizeTier = PanelSizeTier.MEDIUM,
     testTag: String? = null,
     contentPadding: PaddingValues = PaddingValues(),
     navigationIcon: @Composable (() -> Unit)? = null,
     trailingActions: @Composable (() -> Unit)? = null,
+    miniIslandActions: (@Composable RowScope.() -> Unit)? = null,
     onDismiss: (() -> Unit)? = LocalFloatingPlayerPanelOnDismiss.current,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -353,6 +512,8 @@ fun BoxScope.FloatingPlayerPanel(
     val fallbackHeight = with(density) { configuration.screenHeightDp.dp.roundToPx() }
     val containerWidth = panelState.viewportWidth.takeIf { it > 0 } ?: fallbackWidth
     val containerHeight = panelState.viewportHeight.takeIf { it > 0 } ?: fallbackHeight
+    val isMiniIsland = sizeTier == PanelSizeTier.MINI
+    val hasTwinOrb = isMiniIsland && miniIslandActions != null
 
     val layout = resolveFloatingPanelLayout(
         containerWidth = containerWidth,
@@ -364,6 +525,8 @@ fun BoxScope.FloatingPlayerPanel(
         insetTop = with(density) { safeDrawingPadding.calculateTopPadding().roundToPx() },
         insetRight = with(density) { safeDrawingPadding.calculateRightPadding(layoutDirection).roundToPx() },
         insetBottom = with(density) { safeDrawingPadding.calculateBottomPadding().roundToPx() },
+        sizeTier = sizeTier,
+        hasTwinOrb = hasTwinOrb,
         intendedWidthPx = panelState.intendedWidthPx,
         intendedHeightPx = panelState.intendedHeightPx,
         intendedOffsetXPx = panelState.intendedOffsetXPx,
@@ -375,17 +538,134 @@ fun BoxScope.FloatingPlayerPanel(
         }
     }
 
-    val panelWidth = with(density) { layout.width.toDp() }
-    val panelHeight = with(density) { layout.height.toDp() }
-    val panelShape = RoundedCornerShape(tokens.containerCornerRadius)
+    var isMovingByDrag by remember { mutableStateOf(false) }
+    var hasSyncedVisibleGeometry by remember { mutableStateOf(false) }
+    val animX = remember { Animatable(layout.x.toFloat()) }
+    val animY = remember { Animatable(layout.y.toFloat()) }
+    val animWidth = remember { Animatable(layout.width.toFloat()) }
+    val animHeight = remember { Animatable(layout.height.toFloat()) }
+    val animCornerDp = remember { Animatable(layout.cornerRadiusDp) }
+
+    LaunchedEffect(
+        shouldShow,
+        layout.x,
+        layout.y,
+        layout.width,
+        layout.height,
+        layout.cornerRadiusDp,
+        isMovingByDrag,
+    ) {
+        if (!shouldShow) {
+            hasSyncedVisibleGeometry = false
+            return@LaunchedEffect
+        }
+        val shouldSnap = !hasSyncedVisibleGeometry || isMovingByDrag
+        hasSyncedVisibleGeometry = true
+        if (shouldSnap) {
+            animX.snapTo(layout.x.toFloat())
+            animY.snapTo(layout.y.toFloat())
+            animWidth.snapTo(layout.width.toFloat())
+            animHeight.snapTo(layout.height.toFloat())
+            animCornerDp.snapTo(layout.cornerRadiusDp)
+            return@LaunchedEffect
+        }
+        val morphSpec = spring<Float>(
+            dampingRatio = 0.84f,
+            stiffness = Spring.StiffnessMediumLow,
+        )
+        launch { animX.animateTo(layout.x.toFloat(), morphSpec) }
+        launch { animY.animateTo(layout.y.toFloat(), morphSpec) }
+        launch { animWidth.animateTo(layout.width.toFloat(), morphSpec) }
+        launch { animHeight.animateTo(layout.height.toFloat(), morphSpec) }
+        launch { animCornerDp.animateTo(layout.cornerRadiusDp, morphSpec) }
+    }
+
+    val panelX = if (isMovingByDrag) layout.x else animX.value.roundToInt()
+    val panelY = if (isMovingByDrag) layout.y else animY.value.roundToInt()
+    val panelWidthPx = animWidth.value.roundToInt().coerceAtLeast(1)
+    val panelHeightPx = animHeight.value.roundToInt().coerceAtLeast(1)
+    val panelWidth = with(density) { panelWidthPx.toDp() }
+    val panelHeight = with(density) { panelHeightPx.toDp() }
+    val panelShape = RoundedCornerShape(animCornerDp.value.dp)
+
+    // 分段双岛副岛：横屏悬浮在主岛外侧，竖屏居中悬浮在主岛上方；展开子面板时自动融合退场。
+    val twinOrbX = if (isPortrait) {
+        panelX + (panelWidthPx - layout.twinOrbWidthPx) / 2
+    } else if (isRtl) {
+        panelX - layout.twinOrbGapPx - layout.twinOrbWidthPx
+    } else {
+        panelX + panelWidthPx + layout.twinOrbGapPx
+    }
+    val twinOrbY = if (isPortrait) {
+        (panelY - layout.twinOrbGapPx - layout.twinOrbHeightPx).coerceAtLeast(layout.contentTop)
+    } else {
+        panelY + (panelHeightPx - layout.twinOrbHeightPx) / 2
+    }
+    val twinOrbWidthDp = with(density) { layout.twinOrbWidthPx.toDp() }
+    val twinOrbHeightDp = with(density) { layout.twinOrbHeightPx.toDp() }
 
     AnimatedVisibility(
         modifier = Modifier
             .align(Alignment.TopStart)
-            .offset { IntOffset(layout.x, layout.y) },
+            .offset { IntOffset(twinOrbX, twinOrbY) },
+        visible = shouldShow && hasTwinOrb,
+        enter = fadeIn(tween(180)) + scaleIn(
+            initialScale = 0.84f,
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+        ) + if (isPortrait) {
+            slideInVertically(initialOffsetY = { it / 2 })
+        } else {
+            slideInHorizontally(initialOffsetX = { if (isRtl) it / 2 else -it / 2 })
+        },
+        exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.82f) + if (isPortrait) {
+            slideOutVertically(targetOffsetY = { it / 2 })
+        } else {
+            slideOutHorizontally(targetOffsetX = { if (isRtl) it / 2 else -it / 2 })
+        },
+    ) {
+        Box(
+            modifier = Modifier
+                .testTag("panel_mini_twin_orb")
+                .requiredSize(twinOrbWidthDp, twinOrbHeightDp)
+                .shadow(
+                    elevation = FloatingPlayerPanelDefaults.Elevation,
+                    shape = CircleShape,
+                    clip = false,
+                )
+                .clip(CircleShape)
+                .background(tokens.containerColor)
+                .border(1.dp, tokens.containerBorderColor, CircleShape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            MiuixTheme(colors = tokens.rememberPanelMiuixColors()) {
+                MaterialTheme(colorScheme = tokens.rememberPanelMaterialColorScheme()) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        miniIslandActions?.invoke(this)
+                    }
+                }
+            }
+        }
+    }
+
+    AnimatedVisibility(
+        modifier = Modifier
+            .align(Alignment.TopStart)
+            .offset { IntOffset(panelX, panelY) },
         visible = shouldShow,
-        enter = fadeIn() + scaleIn(initialScale = 0.96f),
-        exit = fadeOut() + scaleOut(targetScale = 0.96f),
+        enter = fadeIn(tween(180)) + scaleIn(
+            initialScale = 0.94f,
+            animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow),
+        ) + slideInVertically(initialOffsetY = { it / 6 }),
+        exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.94f) + slideOutVertically(targetOffsetY = { it / 6 }),
     ) {
         Box(
             modifier = modifier
@@ -416,16 +696,23 @@ fun BoxScope.FloatingPlayerPanel(
             MiuixTheme(colors = tokens.rememberPanelMiuixColors()) {
                 MaterialTheme(colorScheme = tokens.rememberPanelMaterialColorScheme()) {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        PanelHeader(
-                            title = title,
-                            titleColor = tokens.contentColor,
-                            navigationIcon = navigationIcon,
-                            trailingActions = trailingActions,
-                            onDismiss = onDismiss,
-                            onMove = { dragAmount ->
-                                panelState.moveBy(dragAmount.x, dragAmount.y, layout)
-                            },
-                        )
+                        AnimatedVisibility(
+                            visible = !isMiniIsland,
+                            enter = fadeIn(tween(180)) + expandVertically(expandFrom = Alignment.Top),
+                            exit = fadeOut(tween(120)) + shrinkVertically(shrinkTowards = Alignment.Top),
+                        ) {
+                            PanelHeader(
+                                title = title,
+                                titleColor = tokens.contentColor,
+                                navigationIcon = navigationIcon,
+                                trailingActions = trailingActions,
+                                onDismiss = onDismiss,
+                                onDragStateChange = { isMovingByDrag = it },
+                                onMove = { dragAmount ->
+                                    panelState.moveBy(dragAmount.x, dragAmount.y, layout)
+                                },
+                            )
+                        }
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -447,6 +734,7 @@ private fun PanelHeader(
     navigationIcon: @Composable (() -> Unit)?,
     trailingActions: @Composable (() -> Unit)?,
     onDismiss: (() -> Unit)?,
+    onDragStateChange: (Boolean) -> Unit,
     onMove: (Offset) -> Unit,
 ) {
     Row(
@@ -461,12 +749,17 @@ private fun PanelHeader(
             Spacer(modifier = Modifier.size(8.dp))
         }
         val latestOnMove = rememberUpdatedState(onMove)
+        val latestOnDragStateChange = rememberUpdatedState(onDragStateChange)
         MiuixText(
             modifier = Modifier
                 .weight(1f)
                 .padding(horizontal = 8.dp)
                 .pointerInput(Unit) {
-                    detectDragGestures { change, dragAmount ->
+                    detectDragGestures(
+                        onDragStart = { latestOnDragStateChange.value(true) },
+                        onDragEnd = { latestOnDragStateChange.value(false) },
+                        onDragCancel = { latestOnDragStateChange.value(false) },
+                    ) { change, dragAmount ->
                         change.consume()
                         latestOnMove.value(dragAmount)
                     }
