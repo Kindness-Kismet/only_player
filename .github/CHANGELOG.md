@@ -1,11 +1,11 @@
-- Redesign the player menu into a compact floating bar with quick shortcuts and one-tap expansion
-- Resize floating player panels smoothly to fit the content of each panel
-- Add four centered playback control styles alongside the classic bottom-bar layout in player settings
-- Support customizing bottom time placement, buffering indicator style, and hiding skip buttons for single videos in centered mode
+- Add DLNA casting to play videos on TVs and speakers over the same Wi-Fi, with remote playback and volume controls
+- Redesign the custom picture-in-picture window with a collapsible bottom control bar, seekable progress bar, and crisp subtitles with a quick toggle
+- Apply real-time frosted glass blur to floating player panels, centered playback controls, and the casting control screen
+- Allow dragging the mini player menu anywhere on screen and keep its position until you close the player
 
 ---
 
-- 将播放器初始菜单改为紧凑的悬浮快捷条，支持横向点选常用项与一键展开全部
-- 优化播放器悬浮面板的展开体验，根据不同功能页面的内容自动平滑调整大小
-- 新增四种居中播控样式，可在播放器设置中与经典底栏布局自由切换
-- 支持在居中模式下调整底栏时间排布、缓冲提示样式，以及单视频时隐藏切换键
+- 新增局域网 DLNA 投屏功能，支持在同一 Wi-Fi 下将视频投射到电视或音响，并在手机上远程控制播放和音量
+- 重新设计自定义画中画小窗，在底部提供可收起的独立控制栏、可拖动进度条以及带快捷开关的清晰字幕
+- 为播放器悬浮面板、居中播控按钮和投屏控制界面换上实时磨砂玻璃效果
+- 支持自由拖动迷你菜单到屏幕任意位置，并在关闭播放器前一直记住你摆好的位置
