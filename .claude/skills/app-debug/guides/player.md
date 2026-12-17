@@ -64,6 +64,11 @@
 | `player.panel_resize` | 尺寸 | 缩放播放器悬浮面板；`arg` 或 `value` 可填 `max`/`min`/`default`/`height_max`/`width_max`，成功后 `value` 返回当前布局快照 |
 | `player.panel_move` | 位置 | 移动播放器悬浮面板；`arg` 或 `value` 可填 `center`/`default`，成功后 `value` 返回当前布局快照 |
 | `player.panel_state` | 空 | 读取悬浮面板布局快照，`value` 形如 `w=360,h=720,x=24,y=80,...` |
+| `player.ab_loop.enable` | 空 | 以当前播放位置初始化并开启区间循环，返回状态快照 |
+| `player.ab_loop.disable` | 空 | 关闭区间循环并返回状态快照 |
+| `player.ab_loop.set` | 参数串 | 设置区间循环参数，`value` 形如 `start=5000,end=10000,limit=3,collapsed=false` |
+| `player.ab_loop.state` | 空 | 读取区间循环状态快照，`value` 形如 `active=true,startMs=...,endMs=...,activeEnd=...,limit=...,iteration=...,collapsed=...,positionMs=...,isPlaying=...,dragging=...` |
+| `player.ab_loop.collapse` | 布尔值 | 切换或指定竖屏区间循环折叠态（`true`/`false`，省略则翻转） |
 | `player.back` | 空 | 退出播放器并结束当前播放 |
 | `player.state` | 空 | 读取播放器完整状态，返回播放进度、来源、缓冲、错误及卡顿统计；同时返回 `queue_size`、`current_media_index`、`current_media_title`、`subtitle_track_count`、`selected_subtitle_index`、`selected_subtitle_id`、`selected_subtitle_label`。轨道索引从 0 开始，未选中为 -1；选中标识用于核对重开或轨道重排后的字幕身份 |
 | `player.position` | 空 | 读取当前位置，返回 `current_position_ms` |
@@ -72,7 +77,7 @@
 | `player.video_format` | 空 | 读取 decoder、尺寸、色彩、HDR 判定和 video effects 状态 |
 | `player.chapters` | 空 | 读取章节数量和列表；`message` 中每项格式为 `index@startMs@endMs@title` |
 
-播放、暂停、上一集、下一集、跳转、长按倍速、随机播放和循环模式会直接连到播放器服务；面板和界面按钮需要播放器页面正在前台。
+播放、暂停、上一集、下一集、跳转、长按倍速、随机播放和循环模式会直接连到播放器服务；面板和界面按钮需要播放器页面正在前台。区间循环由播放服务持有。启用或编辑完成时，当前进度到达或超过 B 则立即回到 A；当前进度在 A 前或区间内时继续原进度，保留播放或暂停状态。A/B 手柄拖动过程仅调整边界，松手后判断位置；进度条用于跳转，更换视频时清除区间。
 
 播放列表与字幕记忆验收先调用 `player.state` 核对队列数量和选中字幕，再通过 `player.show_playlist` 或 `player.show_subtitle` 检查控件。示例：`python <skill_dir>/scripts/run.py player.show_subtitle --device <device_id> + player.state + player.cues`。字幕选择按稳定标识保存；从系统选择器添加字幕后，重开视频、切换队列再返回和停用字幕都应分别核对。
 

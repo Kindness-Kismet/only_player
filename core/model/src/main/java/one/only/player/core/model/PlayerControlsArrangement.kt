@@ -41,6 +41,7 @@ private val DefaultMenuControls = listOf(
     PlayerControl.SCREENSHOT,
     PlayerControl.BACKGROUND_PLAY,
     PlayerControl.LOOP,
+    PlayerControl.AB_LOOP,
     PlayerControl.SHUFFLE,
 )
 

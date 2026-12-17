@@ -182,6 +182,11 @@ internal val PLAYER_ACTION_METHODS = setOf(
     "player.cast.disconnect",
     "player.cast.state",
     "player.cast.volume",
+    "player.ab_loop.enable",
+    "player.ab_loop.disable",
+    "player.ab_loop.set",
+    "player.ab_loop.state",
+    "player.ab_loop.collapse",
     "player.back",
 )
 
@@ -238,6 +243,11 @@ internal val UI_PLAYER_ACTIONS = setOf(
     PlayerDebugCommandBridge.ACTION_CAST_DISCONNECT,
     PlayerDebugCommandBridge.ACTION_CAST_STATE,
     PlayerDebugCommandBridge.ACTION_CAST_VOLUME,
+    PlayerDebugCommandBridge.ACTION_AB_LOOP_ENABLE,
+    PlayerDebugCommandBridge.ACTION_AB_LOOP_DISABLE,
+    PlayerDebugCommandBridge.ACTION_AB_LOOP_SET,
+    PlayerDebugCommandBridge.ACTION_AB_LOOP_STATE,
+    PlayerDebugCommandBridge.ACTION_AB_LOOP_COLLAPSE,
 )
 
 internal fun debugResult(

@@ -989,6 +989,7 @@ open class PlayerActivity : AppCompatActivity() {
             updateKeepScreenOnFlag()
             when (playbackState) {
                 Player.STATE_ENDED -> {
+                    if (viewModel.abLoopState.isActive) return
                     val controller = mediaController
                     if (controller != null && !hasPausedAtEndOfQueue && controller.shouldPauseAtEndOfQueue()) {
                         hasPausedAtEndOfQueue = true
@@ -1039,7 +1040,7 @@ open class PlayerActivity : AppCompatActivity() {
                 return
             }
 
-            if (mediaController?.repeatMode != Player.REPEAT_MODE_OFF) return
+            if (viewModel.abLoopState.isActive || mediaController?.repeatMode != Player.REPEAT_MODE_OFF) return
             val controller = mediaController ?: return
             if (controller.shouldPauseAtEndOfQueue()) {
                 hasPausedAtEndOfQueue = true

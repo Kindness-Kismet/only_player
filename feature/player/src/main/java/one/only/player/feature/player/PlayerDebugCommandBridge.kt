@@ -52,6 +52,11 @@ object PlayerDebugCommandBridge {
     const val ACTION_CAST_DISCONNECT = "cast.disconnect"
     const val ACTION_CAST_STATE = "cast.state"
     const val ACTION_CAST_VOLUME = "cast.volume"
+    const val ACTION_AB_LOOP_ENABLE = "ab_loop.enable"
+    const val ACTION_AB_LOOP_DISABLE = "ab_loop.disable"
+    const val ACTION_AB_LOOP_SET = "ab_loop.set"
+    const val ACTION_AB_LOOP_STATE = "ab_loop.state"
+    const val ACTION_AB_LOOP_COLLAPSE = "ab_loop.collapse"
 
     private val mainHandler = Handler(Looper.getMainLooper())
 

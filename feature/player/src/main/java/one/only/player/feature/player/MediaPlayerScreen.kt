@@ -167,6 +167,7 @@ import one.only.player.feature.player.ui.ToggleOptionSelectorContent
 import one.only.player.feature.player.ui.VerticalProgressView
 import one.only.player.feature.player.ui.VideoContentScaleSelectorContent
 import one.only.player.feature.player.ui.VideoInfoContent
+import one.only.player.feature.player.ui.controls.AbLoopFeedbackIndicator
 import one.only.player.feature.player.ui.controls.ControlsBottomModernView
 import one.only.player.feature.player.ui.controls.ControlsCenterModernView
 import one.only.player.feature.player.ui.controls.ControlsTopModernView
@@ -190,6 +191,7 @@ import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 private const val TAG = "MediaPlayerScreen"
 private const val GESTURE_PREFERENCE_SAVE_DEBOUNCE_MS = 300L
 private const val CHAPTER_SWITCH_FEEDBACK_DURATION_MS = 1_400L
+private const val AB_LOOP_FEEDBACK_DURATION_MS = 1_300L
 private const val CAST_VOLUME_STEP = 5
 private const val FROSTED_BACKDROP_REFRESH_INTERVAL_NS = 33_000_000L
 
@@ -281,6 +283,19 @@ internal fun MediaPlayerScreen(
         isSeekGestureEnabled = playerPreferences.shouldUseSeekControls,
         isSeekPreviewFrameEnabled = playerPreferences.isSeekPreviewFrameEnabled,
     )
+    val abLoopState = viewModel.abLoopState
+    DisposableEffect(abLoopState, seekGestureState) {
+        abLoopState.updateSeekingProvider { seekGestureState.isSeeking }
+        onDispose {
+            abLoopState.updateSeekingProvider { false }
+            abLoopState.updateDraggingHandle(false)
+        }
+    }
+    LaunchedEffect(abLoopState.feedbackSequence) {
+        if (abLoopState.feedback == null) return@LaunchedEffect
+        delay(AB_LOOP_FEEDBACK_DURATION_MS)
+        abLoopState.clearFeedback()
+    }
     val pictureInPictureState = rememberPictureInPictureState(
         player = player,
         shouldAutoEnter = playerPreferences.shouldAutoEnterPip &&
@@ -669,17 +684,41 @@ internal fun MediaPlayerScreen(
         menuRouteStack = menuRouteStack + target
     }
 
+    fun openAbLoop() {
+        if (castState.isCastingActive) return
+        if (!abLoopState.isActive) {
+            abLoopState.activate(
+                durationMs = mediaPresentationState.duration,
+                currentPositionMs = mediaPresentationState.position,
+            )
+        }
+        if (abLoopState.isActive) {
+            controlsVisibilityState.showControls()
+        }
+    }
+
+    fun toggleAbLoop() {
+        if (castState.isCastingActive) return
+        if (abLoopState.isActive) {
+            abLoopState.deactivate()
+        } else {
+            openAbLoop()
+        }
+    }
+
     val controlBindings = playerControlBindings(
         isPipSupported = pictureInPictureState.isPipSupported,
         isTakingScreenshot = isTakingScreenshot,
         hasChapters = chaptersState.chapters.isNotEmpty(),
         isCastingActive = castState.isCastingActive,
         isCastConnecting = castState.isConnecting,
+        isAbLoopActive = abLoopState.isActive,
         onRotate = { rotationState.rotate() },
         onPictureInPicture = ::enterPictureInPicture,
         onScreenshot = onScreenshotClick,
         onPlayInBackground = onPlayInBackgroundClick,
         onToggleControlsLock = { setControlsLocked(!controlsVisibilityState.isControlsLocked) },
+        onToggleAbLoop = ::toggleAbLoop,
     )
     var longPressOverlayAnimationStep by remember { mutableIntStateOf(0) }
     val keyboardInteractionEnabledState = rememberUpdatedState(
@@ -1048,6 +1087,65 @@ internal fun MediaPlayerScreen(
                 extras?.putString("value", viewModel.castSessionManager.debugSnapshot())
             }
 
+            PlayerDebugCommandBridge.ACTION_AB_LOOP_ENABLE -> {
+                if (castState.isCastingActive) return false
+                val didEnable = abLoopState.activate(
+                    durationMs = mediaPresentationState.duration,
+                    currentPositionMs = mediaPresentationState.position,
+                )
+                if (!didEnable) return false
+                dismissOverlay()
+                controlsVisibilityState.showControls()
+                extras?.putString("value", abLoopState.debugSnapshot())
+            }
+
+            PlayerDebugCommandBridge.ACTION_AB_LOOP_DISABLE -> {
+                abLoopState.deactivate()
+                extras?.putString("value", abLoopState.debugSnapshot())
+            }
+
+            PlayerDebugCommandBridge.ACTION_AB_LOOP_SET -> {
+                if (castState.isCastingActive) return false
+                val raw = extras?.getString("value") ?: return false
+                val params = mutableMapOf<String, String>()
+                for (entry in raw.split(",")) {
+                    val parts = entry.split("=", limit = 2)
+                    if (parts.size != 2) return false
+                    val key = parts[0].trim().lowercase()
+                    if (key !in setOf("start", "end", "limit", "collapsed") || key in params) return false
+                    params[key] = parts[1].trim()
+                }
+                val targetStart = params["start"]?.let { it.toLongOrNull() ?: return false } ?: abLoopState.startMs
+                val targetEnd = params["end"]?.let { it.toLongOrNull() ?: return false } ?: abLoopState.endMs
+                val targetLimit = params["limit"]?.let { it.toIntOrNull() ?: return false }
+                val isTargetCollapsed = params["collapsed"]?.let { it.toBooleanStrictOrNull() ?: return false }
+                if (targetStart < 0L || targetEnd <= targetStart || (targetLimit != null && targetLimit < 0)) return false
+                val didSet = abLoopState.setRange(
+                    newStartMs = targetStart,
+                    newEndMs = targetEnd,
+                    durationMs = mediaPresentationState.duration,
+                    limit = targetLimit,
+                    isCollapsed = isTargetCollapsed,
+                )
+                if (!didSet) return false
+                dismissOverlay()
+                controlsVisibilityState.showControls()
+                extras?.putString("value", abLoopState.debugSnapshot())
+            }
+
+            PlayerDebugCommandBridge.ACTION_AB_LOOP_STATE -> {
+                extras?.putString("value", abLoopState.debugSnapshot())
+            }
+
+            PlayerDebugCommandBridge.ACTION_AB_LOOP_COLLAPSE -> {
+                if (!abLoopState.isActive) return false
+                val isTargetCollapsed = extras?.getString("value")?.let { it.trim().toBooleanStrictOrNull() ?: return false }
+                    ?: !abLoopState.isPortraitCollapsed
+                abLoopState.updatePortraitCollapsed(isTargetCollapsed)
+                controlsVisibilityState.showControls()
+                extras?.putString("value", abLoopState.debugSnapshot())
+            }
+
             else -> return false
         }
         return true
@@ -1087,7 +1185,13 @@ internal fun MediaPlayerScreen(
         null
     }
     val isFrostedBackdropActive = playerBackdrop != null &&
-        (menuRouteStack.isNotEmpty() || shouldShowCenteredControls || castState.phase != CastPhase.IDLE)
+        (
+            menuRouteStack.isNotEmpty() ||
+                shouldShowCenteredControls ||
+                castState.phase != CastPhase.IDLE ||
+                (abLoopState.isActive && controlsVisibilityState.isControlsVisible) ||
+                abLoopState.feedback != null
+            )
     var backdropFrameTick by remember { mutableIntStateOf(0) }
     LaunchedEffect(
         isFrostedBackdropActive,
@@ -1257,6 +1361,19 @@ internal fun MediaPlayerScreen(
                     }
                 }
 
+                AnimatedVisibility(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = longPressOverlayTopPadding),
+                    visible = chapterSwitchFeedback == null && longPressOverlayUiState == null && abLoopState.feedback != null,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
+                    abLoopState.feedback?.let { feedback ->
+                        AbLoopFeedbackIndicator(feedback = feedback)
+                    }
+                }
+
                 if (longPressOverlayUiState != null) {
                     LongPressSpeedOverlay(
                         modifier = Modifier
@@ -1391,6 +1508,8 @@ internal fun MediaPlayerScreen(
                                     },
                                     controlsLayout = playerPreferences.controlsLayout,
                                     centeredBottomTimeStyle = playerPreferences.centeredBottomTimeStyle,
+                                    isPortrait = isPortrait,
+                                    abLoopState = abLoopState,
                                     positionOverrideMs = castState.positionMs.takeIf { isCasting },
                                     durationOverrideMs = castState.durationMs.takeIf { isCasting && it > 0L },
                                 )
@@ -1758,6 +1877,8 @@ internal fun MediaPlayerScreen(
                         MenuRoute.LoopMode -> LoopModeSelectorContent(
                             player = player,
                             onDismiss = ::dismissOverlay,
+                            isAbLoopActive = abLoopState.isActive,
+                            onOpenAbLoop = if (castState.isCastingActive) null else ::openAbLoop,
                         )
 
                         MenuRoute.ShuffleMode -> ShuffleModeSelectorContent(

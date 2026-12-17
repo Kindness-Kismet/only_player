@@ -37,11 +37,13 @@ internal fun playerControlBindings(
     hasChapters: Boolean,
     isCastingActive: Boolean = false,
     isCastConnecting: Boolean = false,
+    isAbLoopActive: Boolean = false,
     onRotate: () -> Unit,
     onPictureInPicture: () -> Unit,
     onScreenshot: () -> Unit,
     onPlayInBackground: () -> Unit,
     onToggleControlsLock: () -> Unit,
+    onToggleAbLoop: () -> Unit,
 ): Map<PlayerControl, PlayerControlBinding> {
     val isLocalRenderControlEnabled = !isCastingActive
     val bindings = listOf(
@@ -146,6 +148,13 @@ internal fun playerControlBindings(
         binding(
             control = PlayerControl.LOOP,
             action = PlayerControlAction.OpenPanel(MenuRoute.LoopMode),
+        ),
+        binding(
+            control = PlayerControl.AB_LOOP,
+            action = PlayerControlAction.Execute(onToggleAbLoop),
+            isEnabled = isLocalRenderControlEnabled,
+            isHighlighted = isAbLoopActive,
+            hasStatusDot = isAbLoopActive,
         ),
         binding(
             control = PlayerControl.SHUFFLE,

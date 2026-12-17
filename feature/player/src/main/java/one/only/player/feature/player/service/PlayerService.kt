@@ -154,6 +154,7 @@ import one.only.player.feature.player.service.seek.PreciseSeekCoordinator
 import one.only.player.feature.player.service.subtitle.ExternalSubtitleLoader
 import one.only.player.feature.player.service.subtitle.SubtitleCalibrationCoordinator
 import one.only.player.feature.player.service.subtitle.SubtitleTrackSelector
+import one.only.player.feature.player.state.AbLoopState
 import one.only.player.feature.player.subtitle.NormalizingSubtitleExtractorsFactory
 import one.only.player.feature.player.subtitle.OnlineSubtitleRepository
 
@@ -182,6 +183,9 @@ class PlayerService : MediaSessionService() {
 
     @Inject
     lateinit var preferencesRepository: PreferencesRepository
+
+    @Inject
+    lateinit var abLoopState: AbLoopState
 
     @Inject
     lateinit var mediaRepository: MediaRepository
@@ -360,7 +364,7 @@ class PlayerService : MediaSessionService() {
     }
 
     private fun Player.updatePauseAtEndOfMediaItems(preferences: PlayerPreferences = playerPreferences) {
-        (this as? ExoPlayer)?.pauseAtEndOfMediaItems = !preferences.shouldAutoPlay || shouldPauseAtEndOfQueue(preferences)
+        (this as? ExoPlayer)?.pauseAtEndOfMediaItems = abLoopState.isActive || !preferences.shouldAutoPlay || shouldPauseAtEndOfQueue(preferences)
     }
 
     private val playbackStateListener = object : Player.Listener {
@@ -654,6 +658,7 @@ class PlayerService : MediaSessionService() {
             }
 
             if (playbackState == Player.STATE_ENDED) {
+                if (abLoopState.isActive) return
                 val player = mediaSession?.player ?: return
                 player.setPlaybackSpeed(playerPreferences.defaultPlaybackSpeed)
                 if (player.isEndOfQueuePauseEnabled()) {
@@ -677,6 +682,7 @@ class PlayerService : MediaSessionService() {
 
         override fun onPlayWhenReadyChanged(shouldPlayWhenReady: Boolean, reason: Int) {
             super.onPlayWhenReadyChanged(shouldPlayWhenReady, reason)
+            if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && abLoopState.isActive) return
             if (reason != Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
                 val player = mediaSession?.player ?: return
                 if (shouldPlayWhenReady && hasPausedAtEndOfQueue && player.repeatMode == Player.REPEAT_MODE_OFF && player.isCurrentMediaItemLast()) {
@@ -1732,6 +1738,7 @@ class PlayerService : MediaSessionService() {
             .build()
             .also {
                 applySeekParameters(it)
+                abLoopState.bindPlayer(it, serviceScope) { it.updatePauseAtEndOfMediaItems() }
                 it.addListener(playbackStateListener)
                 it.addAnalyticsListener(startupAnalyticsListener)
                 it.repeatMode = when (preferences.loopMode) {
@@ -1890,6 +1897,7 @@ class PlayerService : MediaSessionService() {
         customPictureInPictureOverlay = null
         audioEffectsCoordinator.releaseLoudnessEnhancer()
         preciseSeekCoordinator.release()
+        abLoopState.release()
         mediaSession?.run {
             player.clearMediaItems()
             player.stop()

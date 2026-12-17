@@ -6,9 +6,11 @@ import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,11 +20,13 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -31,8 +35,10 @@ import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,14 +46,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.node.DelegatableNode
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 import one.only.player.core.model.CenteredBottomTimeStyle
 import one.only.player.core.model.PlayerControl
@@ -56,8 +71,11 @@ import one.only.player.core.model.isCentered
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.feature.player.LocalControlsVisibilityState
+import one.only.player.feature.player.extensions.formatAbLoopDurationShort
 import one.only.player.feature.player.extensions.formatted
 import one.only.player.feature.player.extensions.noRippleClickable
+import one.only.player.feature.player.state.AbLoopEndpoint
+import one.only.player.feature.player.state.AbLoopState
 import one.only.player.feature.player.state.MediaPresentationState
 import one.only.player.feature.player.state.durationFormatted
 import one.only.player.feature.player.ui.MenuRoute
@@ -87,6 +105,8 @@ internal fun ControlsBottomModernView(
     onSeekEnd: () -> Unit,
     controlsLayout: PlayerControlsLayout = PlayerControlsLayout.CLASSIC,
     centeredBottomTimeStyle: CenteredBottomTimeStyle = CenteredBottomTimeStyle.STACKED,
+    isPortrait: Boolean = false,
+    abLoopState: AbLoopState? = null,
     positionOverrideMs: Long? = null,
     durationOverrideMs: Long? = null,
 ) {
@@ -118,12 +138,26 @@ internal fun ControlsBottomModernView(
         shouldShowPendingPosition = !shouldShowPendingPosition
     }
 
+    val showAbLoop = abLoopState?.isActive == true && positionOverrideMs == null && effectiveDuration > 0L
+    val activeAbLoopState = abLoopState.takeIf { showAbLoop }
+    val keepControlsVisible: () -> Unit = { controlsVisibilityState?.showControls() }
+
     Column(
         modifier = modifier
             .padding(systemBarsPadding)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        if (activeAbLoopState != null) {
+            AbLoopControlDock(
+                modifier = Modifier.padding(bottom = 4.dp),
+                state = activeAbLoopState,
+                durationMs = effectiveDuration,
+                isPortrait = isPortrait,
+                onInteraction = keepControlsVisible,
+            )
+        }
+
         val isSeekbarSidesMode = controlsLayout.isCentered &&
             centeredBottomTimeStyle == CenteredBottomTimeStyle.SEEKBAR_SIDES
         if (isSeekbarSidesMode) {
@@ -133,23 +167,34 @@ internal fun ControlsBottomModernView(
                 duration = effectiveDuration.toFloat(),
                 positionText = positionText,
                 durationText = durationText,
+                abLoopState = activeAbLoopState,
+                onKeepControlsVisible = keepControlsVisible,
                 onToggleRemainingTime = toggleRemainingTime,
                 onSeek = handleSeek,
                 onSeekFinished = onSeekEnd,
             )
             val resolvedBottomControls = bindings.resolve(bottomRightControls)
-            if (resolvedBottomControls.isNotEmpty()) {
+            if (resolvedBottomControls.isNotEmpty() || activeAbLoopState != null) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PlayerCornerControls(
-                        controls = bottomRightControls,
-                        bindings = bindings,
-                        maxVisibleControls = maxVisibleControls,
-                        onOpenPanel = onOpenPanel,
-                    )
+                    if (activeAbLoopState != null) {
+                        AbLoopBottomBadge(durationMs = activeAbLoopState.segmentDurationMs)
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                    if (resolvedBottomControls.isNotEmpty()) {
+                        PlayerCornerControls(
+                            controls = bottomRightControls,
+                            bindings = bindings,
+                            maxVisibleControls = maxVisibleControls,
+                            onOpenPanel = onOpenPanel,
+                        )
+                    }
                 }
             }
             return@Column
@@ -165,6 +210,8 @@ internal fun ControlsBottomModernView(
             position = displayedPosition.toFloat(),
             bufferedPosition = bufferedPosition,
             duration = effectiveDuration.toFloat(),
+            abLoopState = activeAbLoopState,
+            onKeepControlsVisible = keepControlsVisible,
             onSeek = handleSeek,
             onSeekFinished = onSeekEnd,
         )
@@ -174,6 +221,7 @@ internal fun ControlsBottomModernView(
                 timeStyle = centeredBottomTimeStyle,
                 positionText = positionText,
                 durationText = durationText,
+                abLoopDurationMs = activeAbLoopState?.segmentDurationMs,
                 onToggleRemainingTime = toggleRemainingTime,
                 bottomRightControls = bottomRightControls,
                 bindings = bindings,
@@ -187,6 +235,7 @@ internal fun ControlsBottomModernView(
                 hasNext = hasNext,
                 positionText = positionText,
                 durationText = durationText,
+                abLoopDurationMs = activeAbLoopState?.segmentDurationMs,
                 onPlayPauseClick = onPlayPauseClick,
                 onPreviousClick = onPreviousClick,
                 onNextClick = onNextClick,
@@ -207,6 +256,7 @@ private fun ClassicBottomActionRow(
     hasNext: Boolean,
     positionText: String,
     durationText: String,
+    abLoopDurationMs: Long?,
     onPlayPauseClick: () -> Unit,
     onPreviousClick: () -> Unit,
     onNextClick: () -> Unit,
@@ -270,6 +320,12 @@ private fun ClassicBottomActionRow(
                 tint = if (hasNext) Color.White else Color.White.copy(alpha = 0.4f),
             )
         }
+        if (abLoopDurationMs != null) {
+            AbLoopBottomBadge(
+                modifier = Modifier.padding(start = 4.dp),
+                durationMs = abLoopDurationMs,
+            )
+        }
         Spacer(modifier = Modifier.weight(1f))
         PlayerCornerControls(
             controls = bottomRightControls,
@@ -285,6 +341,7 @@ private fun CenteredBottomActionRow(
     timeStyle: CenteredBottomTimeStyle,
     positionText: String,
     durationText: String,
+    abLoopDurationMs: Long?,
     onToggleRemainingTime: () -> Unit,
     bottomRightControls: List<PlayerControl>,
     bindings: Map<PlayerControl, PlayerControlBinding>,
@@ -298,12 +355,13 @@ private fun CenteredBottomActionRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // 左侧时间区吸收剩余宽度，避免大字号或长视频时长把右下角按钮挤出屏幕。
-        Box(
+        Row(
             modifier = Modifier
                 .weight(1f)
                 .heightIn(min = 40.dp)
                 .padding(start = 12.dp, end = 8.dp),
-            contentAlignment = Alignment.CenterStart,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             if (timeStyle == CenteredBottomTimeStyle.INLINE) {
                 Row(
@@ -337,12 +395,48 @@ private fun CenteredBottomActionRow(
                     durationText = durationText,
                 )
             }
+            if (abLoopDurationMs != null) {
+                AbLoopBottomBadge(durationMs = abLoopDurationMs)
+            }
         }
         PlayerCornerControls(
             controls = bottomRightControls,
             bindings = bindings,
             maxVisibleControls = maxVisibleControls,
             onOpenPanel = onOpenPanel,
+        )
+    }
+}
+
+@Composable
+private fun AbLoopBottomBadge(
+    durationMs: Long,
+    modifier: Modifier = Modifier,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    Row(
+        modifier = modifier
+            .testTag("ab_loop_bottom_badge")
+            .clip(CircleShape)
+            .background(accent.copy(alpha = 0.28f))
+            .border(1.dp, accent.copy(alpha = 0.55f), CircleShape)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MiuixIcon(
+            imageVector = AppIcons.Loop,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(11.dp),
+        )
+        MiuixText(
+            text = stringResource(R.string.ab_loop_badge, durationMs.formatAbLoopDurationShort()),
+            style = MiuixTheme.textStyles.footnote2.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
@@ -379,6 +473,8 @@ private fun SeekbarWithSideTimes(
     duration: Float,
     positionText: String,
     durationText: String,
+    abLoopState: AbLoopState?,
+    onKeepControlsVisible: () -> Unit,
     onToggleRemainingTime: () -> Unit,
     onSeek: (Float) -> Unit,
     onSeekFinished: () -> Unit,
@@ -406,6 +502,8 @@ private fun SeekbarWithSideTimes(
             position = position,
             bufferedPosition = bufferedPosition,
             duration = duration,
+            abLoopState = abLoopState,
+            onKeepControlsVisible = onKeepControlsVisible,
             onSeek = onSeek,
             onSeekFinished = onSeekFinished,
         )
@@ -439,57 +537,213 @@ private fun ModernSeekbar(
     position: Float,
     bufferedPosition: Float?,
     duration: Float,
+    abLoopState: AbLoopState?,
+    onKeepControlsVisible: () -> Unit,
     onSeek: (Float) -> Unit,
     onSeekFinished: () -> Unit,
 ) {
     val accentColor = MaterialTheme.colorScheme.primary
+    val abRangeHighlight = remember(accentColor) {
+        Brush.horizontalGradient(
+            listOf(
+                accentColor,
+                Color(0xFF60A5FA),
+                Color(0xFF38BDF8),
+            ),
+        )
+    }
     val valueRange = 0f..duration.coerceAtLeast(0f)
     val sliderState = remember(valueRange) { SliderState(trackRange = valueRange) }
+    val showAbLoop = abLoopState?.isActive == true && duration > 0f
 
     // 播放进度推进时同步外部位置；拖动中 onValueChange 已把最新值写回 position，同值赋值无跳变
     sliderState.value = position.coerceIn(valueRange)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Slider(
-            state = sliderState,
-            modifier = modifier
-                .fillMaxWidth()
-                .testTag("seekbar_modern"),
-            onValueChange = onSeek,
-            onValueChangeFinished = onSeekFinished,
-            thumb = {
-                Box(
-                    modifier = Modifier
-                        .size(14.dp)
-                        .border(2.dp, Color.White, CircleShape)
-                        .padding(2.dp)
-                        .clip(CircleShape)
-                        .background(accentColor),
+        BoxWithConstraints(
+            modifier = modifier.fillMaxWidth(),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Slider(
+                state = sliderState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("seekbar_modern"),
+                onValueChange = onSeek,
+                onValueChangeFinished = onSeekFinished,
+                thumb = {
+                    Box(
+                        modifier = Modifier
+                            .size(14.dp)
+                            .border(2.dp, Color.White, CircleShape)
+                            .padding(2.dp)
+                            .clip(CircleShape)
+                            .background(accentColor),
+                    )
+                },
+                track = { state ->
+                    SliderDefaults.Track(
+                        sliderState = state,
+                        modifier = Modifier
+                            .height(4.dp)
+                            .background(Color.White.copy(alpha = 0.3f), CircleShape)
+                            .drawBehind {
+                                if (bufferedPosition != null && duration > 0f) {
+                                    val bufferedEnd = bufferedPosition.coerceIn(valueRange)
+                                    if (bufferedEnd > state.value) {
+                                        drawRoundRect(
+                                            color = Color.White.copy(alpha = 0.4f),
+                                            size = size.copy(width = size.width * (bufferedEnd / duration)),
+                                            cornerRadius = CornerRadius(size.height / 2f),
+                                        )
+                                    }
+                                }
+                                if (showAbLoop && abLoopState != null) {
+                                    val startFrac = (abLoopState.startMs / duration).coerceIn(0f, 1f)
+                                    val endFrac = (abLoopState.endMs / duration).coerceIn(startFrac, 1f)
+                                    val barHeight = size.height * 1.6f
+                                    val topY = (size.height - barHeight) / 2f
+                                    val startX = size.width * startFrac
+                                    val segWidth = (size.width * (endFrac - startFrac)).coerceAtLeast(size.height)
+                                    drawRoundRect(
+                                        brush = abRangeHighlight,
+                                        topLeft = Offset(startX, topY),
+                                        size = size.copy(width = segWidth, height = barHeight),
+                                        cornerRadius = CornerRadius(barHeight / 2f),
+                                    )
+                                }
+                            },
+                        colors = SliderDefaults.colors(
+                            activeTrackColor = accentColor,
+                            inactiveTrackColor = Color.Transparent,
+                        ),
+                        thumbTrackGapSize = 0.dp,
+                        drawStopIndicator = null,
+                    )
+                },
+            )
+
+            if (showAbLoop && abLoopState != null) {
+                val density = LocalDensity.current
+                val totalWidthPx = with(density) { maxWidth.toPx() }
+                val thumbRadiusPx = with(density) { 7.dp.toPx() }
+                val handleWidthPx = with(density) { 18.dp.toPx() }
+                val usableWidthPx = (totalWidthPx - thumbRadiusPx * 2f).coerceAtLeast(1f)
+                val durationLong = duration.toLong()
+
+                val startCenterPx = thumbRadiusPx + (abLoopState.startMs / duration).coerceIn(0f, 1f) * usableWidthPx
+                val endCenterPx = thumbRadiusPx + (abLoopState.endMs / duration).coerceIn(0f, 1f) * usableWidthPx
+
+                AbLoopClampHandle(
+                    label = "A",
+                    contentDesc = stringResource(R.string.ab_loop_handle_start),
+                    testTag = "ab_loop_handle_a",
+                    isSelected = abLoopState.activeEnd == AbLoopEndpoint.START,
+                    accentColor = accentColor,
+                    offsetXPx = (startCenterPx - handleWidthPx / 2f).roundToInt(),
+                    usableWidthPx = usableWidthPx,
+                    durationMs = durationLong,
+                    currentMsProvider = { abLoopState.startMs },
+                    onDragStart = {
+                        onKeepControlsVisible()
+                        abLoopState.selectEndpoint(AbLoopEndpoint.START)
+                        abLoopState.updateDraggingHandle(true)
+                    },
+                    onDragTargetMs = { targetMs ->
+                        onKeepControlsVisible()
+                        abLoopState.setStart(targetMs, durationLong)
+                    },
+                    onDragEnd = { abLoopState.updateDraggingHandle(false) },
+                )
+
+                AbLoopClampHandle(
+                    label = "B",
+                    contentDesc = stringResource(R.string.ab_loop_handle_end),
+                    testTag = "ab_loop_handle_b",
+                    isSelected = abLoopState.activeEnd == AbLoopEndpoint.END,
+                    accentColor = accentColor,
+                    offsetXPx = (endCenterPx - handleWidthPx / 2f).roundToInt(),
+                    usableWidthPx = usableWidthPx,
+                    durationMs = durationLong,
+                    currentMsProvider = { abLoopState.endMs },
+                    onDragStart = {
+                        onKeepControlsVisible()
+                        abLoopState.selectEndpoint(AbLoopEndpoint.END)
+                        abLoopState.updateDraggingHandle(true)
+                    },
+                    onDragTargetMs = { targetMs ->
+                        onKeepControlsVisible()
+                        abLoopState.setEnd(targetMs, durationLong)
+                    },
+                    onDragEnd = { abLoopState.updateDraggingHandle(false) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AbLoopClampHandle(
+    label: String,
+    contentDesc: String,
+    testTag: String,
+    isSelected: Boolean,
+    accentColor: Color,
+    offsetXPx: Int,
+    usableWidthPx: Float,
+    durationMs: Long,
+    currentMsProvider: () -> Long,
+    onDragStart: () -> Unit,
+    onDragTargetMs: (Long) -> Unit,
+    onDragEnd: () -> Unit,
+) {
+    val shape = RoundedCornerShape(7.dp)
+    val latestDurationMs by rememberUpdatedState(durationMs)
+    val latestUsableWidthPx by rememberUpdatedState(usableWidthPx)
+    val latestCurrentMsProvider by rememberUpdatedState(currentMsProvider)
+    val latestOnDragStart by rememberUpdatedState(onDragStart)
+    val latestOnDragTargetMs by rememberUpdatedState(onDragTargetMs)
+    val latestOnDragEnd by rememberUpdatedState(onDragEnd)
+    var dragOriginMs by remember { mutableFloatStateOf(0f) }
+    var dragAccumulatedPx by remember { mutableFloatStateOf(0f) }
+
+    val bgColor = if (isSelected) accentColor else Color.White
+    val textColor = if (isSelected) Color.White else accentColor
+    val borderColor = if (isSelected) Color.White else accentColor
+
+    Box(
+        modifier = Modifier
+            .offset { IntOffset(x = offsetXPx, y = 0) }
+            .size(width = 18.dp, height = 22.dp)
+            .testTag(testTag)
+            .semantics { contentDescription = contentDesc }
+            .clip(shape)
+            .background(bgColor)
+            .border(1.5.dp, borderColor, shape)
+            .pointerInput(testTag) {
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        dragOriginMs = latestCurrentMsProvider().toFloat()
+                        dragAccumulatedPx = 0f
+                        latestOnDragStart()
+                    },
+                    onDragEnd = { latestOnDragEnd() },
+                    onDragCancel = { latestOnDragEnd() },
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        dragAccumulatedPx += dragAmount
+                        val deltaMs = (dragAccumulatedPx / latestUsableWidthPx) * latestDurationMs
+                        latestOnDragTargetMs((dragOriginMs + deltaMs).toLong())
+                    },
                 )
             },
-            track = { state ->
-                SliderDefaults.Track(
-                    sliderState = state,
-                    modifier = Modifier
-                        .height(4.dp)
-                        .background(Color.White.copy(alpha = 0.3f), CircleShape)
-                        .drawBehind {
-                            if (bufferedPosition == null || duration <= 0f) return@drawBehind
-                            val bufferedEnd = bufferedPosition.coerceIn(valueRange)
-                            if (bufferedEnd <= state.value) return@drawBehind
-                            drawRoundRect(
-                                color = Color.White.copy(alpha = 0.4f),
-                                size = size.copy(width = size.width * (bufferedEnd / duration)),
-                                cornerRadius = CornerRadius(size.height / 2f),
-                            )
-                        },
-                    colors = SliderDefaults.colors(
-                        activeTrackColor = accentColor,
-                        inactiveTrackColor = Color.Transparent,
-                    ),
-                    thumbTrackGapSize = 0.dp,
-                    drawStopIndicator = null,
-                )
-            },
+        contentAlignment = Alignment.Center,
+    ) {
+        MiuixText(
+            text = label,
+            style = MiuixTheme.textStyles.footnote2,
+            fontWeight = FontWeight.ExtraBold,
+            color = textColor,
+            maxLines = 1,
         )
     }
 }
