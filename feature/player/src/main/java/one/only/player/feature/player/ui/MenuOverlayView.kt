@@ -65,6 +65,7 @@ internal fun MenuRoute?.panelSizeTier(
     MenuRoute.Subtitle,
     MenuRoute.PlaybackMarks,
     MenuRoute.SubtitleSearchSettings,
+    MenuRoute.Cast,
     -> PanelSizeTier.MEDIUM
 
     is MenuRoute.SubtitlePreferences -> if (page.isStylePage) {
@@ -117,6 +118,7 @@ internal fun MenuRoute?.panelTitle(playlistItemCount: Int = 0): String = when (t
     MenuRoute.Chapters -> stringResource(R.string.chapters)
     MenuRoute.LoopMode -> stringResource(R.string.loop_mode)
     MenuRoute.ShuffleMode -> stringResource(R.string.shuffle)
+    MenuRoute.Cast -> stringResource(R.string.cast_to_device)
 }
 
 @Composable
@@ -176,6 +178,7 @@ sealed interface MenuRoute {
     data object AudioEqualizerPresets : MenuRoute
     data object PlaybackMarks : MenuRoute
     data object Chapters : MenuRoute
+    data object Cast : MenuRoute
 }
 
 @Composable

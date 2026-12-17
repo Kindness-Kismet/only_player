@@ -13,10 +13,12 @@ import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.theme.Colors as MiuixColors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-// 播放器面板统一使用半透明深浅底：亮色主题浅底，暗色主题深底。
+// 播放器面板复用底栏同款 surfaceBlur 模糊与 surface 80% 混色算法，配四边等宽 1dp 边框。
 @Stable
 data class PlayerPanelTokens(
+    val isDarkTheme: Boolean,
     val containerColor: Color,
+    val containerFallbackColor: Color,
     val containerCornerRadius: Dp,
     val containerBorderColor: Color,
     val contentColor: Color,
@@ -27,6 +29,7 @@ data class PlayerPanelTokens(
     val itemSpacing: Dp,
     val itemVerticalPadding: Dp,
     val itemColor: Color,
+    val itemBorderColor: Color,
     val itemSelectedColor: Color,
     val itemContentColor: Color,
     val itemSelectedContentColor: Color,
@@ -41,42 +44,49 @@ val PlayerPanelTokens.optionShape: RoundedCornerShape
 fun rememberPlayerPanelTokens(): PlayerPanelTokens {
     val colorScheme = MiuixTheme.colorScheme
     val isDarkTheme = colorScheme.background.luminance() < 0.5f
+    val surface = colorScheme.surface
     val primary = colorScheme.primary
     val onPrimary = colorScheme.onPrimary
-    return remember(isDarkTheme, primary, onPrimary) {
+    return remember(isDarkTheme, surface, primary, onPrimary) {
         if (isDarkTheme) {
             PlayerPanelTokens(
-                containerColor = Color(0xE61E1E22),
+                isDarkTheme = true,
+                containerColor = surface.copy(alpha = 0.8f),
+                containerFallbackColor = surface.copy(alpha = 0.92f),
                 containerCornerRadius = 28.dp,
-                containerBorderColor = Color.White.copy(alpha = 0.1f),
-                contentColor = Color(0xFFF2F2F7),
-                secondaryContentColor = Color(0x99F2F2F7),
+                containerBorderColor = Color.White.copy(alpha = 0.16f),
+                contentColor = Color(0xFFF4F6FF),
+                secondaryContentColor = Color(0xA6F4F6FF),
                 accentColor = primary,
                 onAccentColor = onPrimary,
                 itemCornerRadius = 20.dp,
                 itemSpacing = 8.dp,
                 itemVerticalPadding = 14.dp,
-                itemColor = Color.White.copy(alpha = 0.1f),
+                itemColor = Color.White.copy(alpha = 0.10f),
+                itemBorderColor = Color.White.copy(alpha = 0.08f),
                 itemSelectedColor = primary,
-                itemContentColor = Color(0xFFF2F2F7),
+                itemContentColor = Color(0xFFF4F6FF),
                 itemSelectedContentColor = onPrimary,
                 tileCornerRadius = 18.dp,
             )
         } else {
             PlayerPanelTokens(
-                containerColor = Color(0xE6F2F2F7),
+                isDarkTheme = false,
+                containerColor = surface.copy(alpha = 0.8f),
+                containerFallbackColor = surface.copy(alpha = 0.92f),
                 containerCornerRadius = 28.dp,
-                containerBorderColor = Color.White.copy(alpha = 0.5f),
-                contentColor = Color(0xFF1C1C1E),
-                secondaryContentColor = Color(0x991C1C1E),
+                containerBorderColor = Color.White.copy(alpha = 0.72f),
+                contentColor = Color(0xFF14171F),
+                secondaryContentColor = Color(0x9E14171F),
                 accentColor = primary,
                 onAccentColor = onPrimary,
                 itemCornerRadius = 20.dp,
                 itemSpacing = 8.dp,
                 itemVerticalPadding = 14.dp,
-                itemColor = Color.White.copy(alpha = 0.72f),
+                itemColor = Color.White.copy(alpha = 0.62f),
+                itemBorderColor = Color.White.copy(alpha = 0.65f),
                 itemSelectedColor = primary,
-                itemContentColor = Color(0xFF1C1C1E),
+                itemContentColor = Color(0xFF14171F),
                 itemSelectedContentColor = onPrimary,
                 tileCornerRadius = 18.dp,
             )

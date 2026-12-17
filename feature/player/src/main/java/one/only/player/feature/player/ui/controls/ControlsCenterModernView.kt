@@ -36,6 +36,10 @@ import one.only.player.core.model.CenteredBufferingStyle
 import one.only.player.core.model.PlayerControlsLayout
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.feature.player.ui.panel.controlBlurRadiusPill
+import one.only.player.feature.player.ui.panel.controlBlurRadiusPrimary
+import one.only.player.feature.player.ui.panel.controlBlurRadiusSecondary
+import one.only.player.feature.player.ui.panel.playerFrostedControlSurface
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 
 private enum class CenterPlayGlyphState {
@@ -53,9 +57,11 @@ private data class CenteredStyleMetrics(
     val outerRingSize: Dp,
     val outerRingStrokeWidth: Dp,
     val playContainerColor: Color,
+    val playFallbackContainerColor: Color,
     val playBorderColor: Color,
     val playBorderWidth: Dp,
     val skipContainerColor: Color,
+    val skipFallbackContainerColor: Color,
     val skipDisabledContainerColor: Color,
     val skipBorderColor: Color,
     val shouldDrawPlayShadowHalo: Boolean,
@@ -83,9 +89,14 @@ internal fun ControlsCenterModernView(
     val containerModifier = if (layout == PlayerControlsLayout.CENTERED_FLOATING_PILL) {
         val horizontalPadding = if (shouldShowSkipControls) 10.dp else 6.dp
         modifier
-            .clip(CircleShape)
-            .background(Color(0xFF181A22).copy(alpha = 0.74f))
-            .border(1.dp, Color.White.copy(alpha = 0.15f), CircleShape)
+            .playerFrostedControlSurface(
+                shape = CircleShape,
+                containerColor = Color(0xFF141822).copy(alpha = 0.48f),
+                fallbackContainerColor = Color(0xFF181A22).copy(alpha = 0.74f),
+                borderColor = Color.White.copy(alpha = 0.24f),
+                borderWidth = 1.dp,
+                blurRadius = controlBlurRadiusPill(),
+            )
             .padding(horizontal = horizontalPadding, vertical = 6.dp)
     } else {
         modifier
@@ -112,6 +123,7 @@ internal fun ControlsCenterModernView(
             isBuffering = isBuffering,
             bufferingStyle = bufferingStyle,
             metrics = metrics,
+            shouldUseFrostedBlur = layout != PlayerControlsLayout.CENTERED_FLOATING_PILL,
             onClick = onPlayPauseClick,
         )
 
@@ -134,6 +146,7 @@ private fun CenterPlayPauseButton(
     isBuffering: Boolean,
     bufferingStyle: CenteredBufferingStyle,
     metrics: CenteredStyleMetrics,
+    shouldUseFrostedBlur: Boolean,
     onClick: () -> Unit,
 ) {
     val accentColor = MaterialTheme.colorScheme.primary
@@ -160,6 +173,34 @@ private fun CenterPlayPauseButton(
             )
         }
 
+        val buttonSurfaceModifier = if (shouldUseFrostedBlur) {
+            Modifier.playerFrostedControlSurface(
+                shape = CircleShape,
+                containerColor = metrics.playContainerColor,
+                fallbackContainerColor = metrics.playFallbackContainerColor,
+                borderColor = metrics.playBorderColor,
+                borderWidth = metrics.playBorderWidth,
+                blurRadius = controlBlurRadiusPrimary(),
+            )
+        } else {
+            Modifier
+                .clip(CircleShape)
+                .then(
+                    if (metrics.playContainerColor != Color.Transparent) {
+                        Modifier.background(metrics.playContainerColor)
+                    } else {
+                        Modifier
+                    },
+                )
+                .then(
+                    if (metrics.playBorderWidth > 0.dp) {
+                        Modifier.border(metrics.playBorderWidth, metrics.playBorderColor, CircleShape)
+                    } else {
+                        Modifier
+                    },
+                )
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -180,21 +221,7 @@ private fun CenterPlayPauseButton(
                         Modifier
                     },
                 )
-                .clip(CircleShape)
-                .then(
-                    if (metrics.playContainerColor != Color.Transparent) {
-                        Modifier.background(metrics.playContainerColor)
-                    } else {
-                        Modifier
-                    },
-                )
-                .then(
-                    if (metrics.playBorderWidth > 0.dp) {
-                        Modifier.border(metrics.playBorderWidth, metrics.playBorderColor, CircleShape)
-                    } else {
-                        Modifier
-                    },
-                )
+                .then(buttonSurfaceModifier)
                 .clickable(
                     interactionSource = interactionSource,
                     indication = ripple(bounded = true, color = Color.White),
@@ -256,6 +283,7 @@ private fun CenterSkipButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val backgroundColor = if (enabled) metrics.skipContainerColor else metrics.skipDisabledContainerColor
+    val fallbackBackgroundColor = if (enabled) metrics.skipFallbackContainerColor else metrics.skipDisabledContainerColor
     val borderColor = if (enabled) {
         metrics.skipBorderColor
     } else {
@@ -283,20 +311,13 @@ private fun CenterSkipButton(
                     Modifier
                 },
             )
-            .clip(CircleShape)
-            .then(
-                if (backgroundColor != Color.Transparent) {
-                    Modifier.background(backgroundColor)
-                } else {
-                    Modifier
-                },
-            )
-            .then(
-                if (metrics.skipBorderColor != Color.Transparent) {
-                    Modifier.border(1.dp, borderColor, CircleShape)
-                } else {
-                    Modifier
-                },
+            .playerFrostedControlSurface(
+                shape = CircleShape,
+                containerColor = backgroundColor,
+                fallbackContainerColor = fallbackBackgroundColor,
+                borderColor = borderColor,
+                borderWidth = if (metrics.skipBorderColor != Color.Transparent) 1.dp else 0.dp,
+                blurRadius = controlBlurRadiusSecondary(),
             )
             .clickable(
                 enabled = enabled,
@@ -330,9 +351,11 @@ private fun centeredStyleMetrics(
         outerRingSize = 72.dp,
         outerRingStrokeWidth = 3.dp,
         playContainerColor = Color.Transparent,
+        playFallbackContainerColor = Color.Transparent,
         playBorderColor = Color.Transparent,
         playBorderWidth = 0.dp,
         skipContainerColor = Color.Transparent,
+        skipFallbackContainerColor = Color.Transparent,
         skipDisabledContainerColor = Color.Transparent,
         skipBorderColor = Color.Transparent,
         shouldDrawPlayShadowHalo = true,
@@ -349,12 +372,14 @@ private fun centeredStyleMetrics(
         buttonGap = if (isPortrait) 24.dp else 46.dp,
         outerRingSize = 72.dp,
         outerRingStrokeWidth = 3.dp,
-        playContainerColor = Color(0xFF10141C).copy(alpha = 0.56f),
-        playBorderColor = Color.White.copy(alpha = 0.18f),
+        playContainerColor = Color(0xFF141822).copy(alpha = 0.42f),
+        playFallbackContainerColor = Color(0xFF10141C).copy(alpha = 0.56f),
+        playBorderColor = Color.White.copy(alpha = 0.24f),
         playBorderWidth = 1.dp,
-        skipContainerColor = Color(0xFF10141C).copy(alpha = 0.44f),
-        skipDisabledContainerColor = Color(0xFF10141C).copy(alpha = 0.24f),
-        skipBorderColor = Color.White.copy(alpha = 0.14f),
+        skipContainerColor = Color(0xFF141822).copy(alpha = 0.34f),
+        skipFallbackContainerColor = Color(0xFF10141C).copy(alpha = 0.44f),
+        skipDisabledContainerColor = Color(0xFF141822).copy(alpha = 0.20f),
+        skipBorderColor = Color.White.copy(alpha = 0.20f),
         shouldDrawPlayShadowHalo = false,
         shouldDrawSkipShadowHalo = false,
     )
@@ -367,10 +392,12 @@ private fun centeredStyleMetrics(
         buttonGap = if (isPortrait) 24.dp else 46.dp,
         outerRingSize = 74.dp,
         outerRingStrokeWidth = 3.dp,
-        playContainerColor = Color(0xFF12161E).copy(alpha = 0.58f),
-        playBorderColor = Color.White.copy(alpha = 0.24f),
+        playContainerColor = Color(0xFF141822).copy(alpha = 0.44f),
+        playFallbackContainerColor = Color(0xFF12161E).copy(alpha = 0.58f),
+        playBorderColor = Color.White.copy(alpha = 0.26f),
         playBorderWidth = 1.5.dp,
         skipContainerColor = Color.Transparent,
+        skipFallbackContainerColor = Color.Transparent,
         skipDisabledContainerColor = Color.Transparent,
         skipBorderColor = Color.Transparent,
         shouldDrawPlayShadowHalo = false,
@@ -386,9 +413,11 @@ private fun centeredStyleMetrics(
         outerRingSize = 58.dp,
         outerRingStrokeWidth = 2.5.dp,
         playContainerColor = Color.White.copy(alpha = 0.14f),
-        playBorderColor = Color.White.copy(alpha = 0.18f),
+        playFallbackContainerColor = Color.White.copy(alpha = 0.14f),
+        playBorderColor = Color.White.copy(alpha = 0.20f),
         playBorderWidth = 1.dp,
         skipContainerColor = Color.Transparent,
+        skipFallbackContainerColor = Color.Transparent,
         skipDisabledContainerColor = Color.Transparent,
         skipBorderColor = Color.Transparent,
         shouldDrawPlayShadowHalo = false,

@@ -20,6 +20,7 @@ object AppIcons {
     val Brush: ImageVector get() = MingCuteBrush
     val BugReport: ImageVector get() = MingCuteBugReport
     val Caption: ImageVector get() = MingCuteCaption
+    val Cast: ImageVector get() = MingCuteCast
     val ChartLine: ImageVector get() = MingCuteChartLine
     val Check: ImageVector get() = MingCuteCheck
     val CheckBox: ImageVector get() = MingCuteCheckBox

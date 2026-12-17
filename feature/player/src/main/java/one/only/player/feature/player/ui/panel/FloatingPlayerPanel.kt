@@ -16,9 +16,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -56,11 +56,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -72,6 +73,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import one.only.player.core.ui.R
@@ -126,6 +129,10 @@ class FloatingPlayerPanelState {
         private set
     var intendedOffsetYPx by mutableFloatStateOf(Float.NaN)
         private set
+    var miniIntendedOffsetXPx by mutableFloatStateOf(Float.NaN)
+        private set
+    var miniIntendedOffsetYPx by mutableFloatStateOf(Float.NaN)
+        private set
 
     internal var lastResolved by mutableStateOf<FloatingPanelLayout?>(null)
 
@@ -144,11 +151,18 @@ class FloatingPlayerPanelState {
         intendedHeightPx = Float.NaN
         intendedOffsetXPx = Float.NaN
         intendedOffsetYPx = Float.NaN
+        miniIntendedOffsetXPx = Float.NaN
+        miniIntendedOffsetYPx = Float.NaN
     }
 
     fun resetOffset() {
-        intendedOffsetXPx = Float.NaN
-        intendedOffsetYPx = Float.NaN
+        if (lastResolved?.isMini == true) {
+            miniIntendedOffsetXPx = Float.NaN
+            miniIntendedOffsetYPx = Float.NaN
+        } else {
+            intendedOffsetXPx = Float.NaN
+            intendedOffsetYPx = Float.NaN
+        }
     }
 
     fun expandToMax() {
@@ -185,11 +199,26 @@ class FloatingPlayerPanelState {
 
     fun moveToCenter() {
         val layout = lastResolved ?: return
-        intendedOffsetXPx = ((layout.contentWidth - layout.width) / 2f).coerceAtLeast(0f)
-        intendedOffsetYPx = ((layout.contentHeight - layout.height) / 2f).coerceAtLeast(0f)
+        val centerX = ((layout.contentWidth - layout.width) / 2f)
+            .coerceIn(layout.minOffsetX.toFloat(), layout.maxOffsetX.toFloat())
+        val centerY = ((layout.contentHeight - layout.height) / 2f)
+            .coerceIn(layout.minOffsetY.toFloat(), layout.maxOffsetY.toFloat())
+        if (layout.isMini) {
+            miniIntendedOffsetXPx = centerX
+            miniIntendedOffsetYPx = centerY
+        } else {
+            intendedOffsetXPx = centerX
+            intendedOffsetYPx = centerY
+        }
     }
 
     internal fun beginMove(layout: FloatingPanelLayout) {
+        if (layout.isMini) {
+            if (miniIntendedOffsetXPx.isSpecified()) return
+            miniIntendedOffsetXPx = (layout.x - layout.contentLeft).toFloat()
+            miniIntendedOffsetYPx = (layout.y - layout.contentTop).toFloat()
+            return
+        }
         if (intendedOffsetXPx.isSpecified()) return
         intendedOffsetXPx = (layout.x - layout.contentLeft).toFloat()
         intendedOffsetYPx = (layout.y - layout.contentTop).toFloat()
@@ -201,10 +230,17 @@ class FloatingPlayerPanelState {
         layout: FloatingPanelLayout,
     ) {
         beginMove(layout)
-        val maxX = (layout.contentWidth - layout.width).coerceAtLeast(0).toFloat()
-        val maxY = (layout.contentHeight - layout.height).coerceAtLeast(0).toFloat()
-        intendedOffsetXPx = (intendedOffsetXPx + dragX).coerceIn(0f, maxX)
-        intendedOffsetYPx = (intendedOffsetYPx + dragY).coerceIn(0f, maxY)
+        val minX = layout.minOffsetX.toFloat()
+        val maxX = layout.maxOffsetX.toFloat()
+        val minY = layout.minOffsetY.toFloat()
+        val maxY = layout.maxOffsetY.toFloat()
+        if (layout.isMini) {
+            miniIntendedOffsetXPx = (miniIntendedOffsetXPx + dragX).coerceIn(minX, maxX)
+            miniIntendedOffsetYPx = (miniIntendedOffsetYPx + dragY).coerceIn(minY, maxY)
+        } else {
+            intendedOffsetXPx = (intendedOffsetXPx + dragX).coerceIn(minX, maxX)
+            intendedOffsetYPx = (intendedOffsetYPx + dragY).coerceIn(minY, maxY)
+        }
     }
 
     fun applyDebugCommand(command: String): Boolean {
@@ -230,6 +266,11 @@ class FloatingPlayerPanelState {
 
     fun debugSnapshot(): String {
         val layout = lastResolved
+        val hasCustomOffset = if (layout?.isMini == true) {
+            miniIntendedOffsetXPx.isSpecified() || miniIntendedOffsetYPx.isSpecified()
+        } else {
+            intendedOffsetXPx.isSpecified() || intendedOffsetYPx.isSpecified()
+        }
         return buildString {
             append("w=").append(layout?.width ?: -1)
             append(",h=").append(layout?.height ?: -1)
@@ -240,7 +281,8 @@ class FloatingPlayerPanelState {
             append(",maxW=").append(layout?.maxWidth ?: -1)
             append(",maxH=").append(layout?.maxHeight ?: -1)
             append(",customSize=").append(intendedWidthPx.isSpecified() || intendedHeightPx.isSpecified())
-            append(",customOffset=").append(intendedOffsetXPx.isSpecified() || intendedOffsetYPx.isSpecified())
+            append(",customOffset=").append(hasCustomOffset)
+            append(",mini=").append(layout?.isMini ?: false)
             append(",portrait=").append(layout?.isPortrait ?: false)
             append(",viewport=").append(viewportWidth).append("x").append(viewportHeight)
         }
@@ -264,6 +306,11 @@ internal data class FloatingPanelLayout(
     val contentTop: Int,
     val contentWidth: Int,
     val contentHeight: Int,
+    val minOffsetX: Int,
+    val maxOffsetX: Int,
+    val minOffsetY: Int,
+    val maxOffsetY: Int,
+    val isMini: Boolean,
     val isPortrait: Boolean,
     val twinOrbWidthPx: Int,
     val twinOrbHeightPx: Int,
@@ -349,17 +396,34 @@ internal fun resolveFloatingPanelLayout(
     }
     val defaultOffsetY = (contentHeight - height).coerceAtLeast(0)
 
-    val maxOffsetX = (contentWidth - width).coerceAtLeast(0)
-    val maxOffsetY = (contentHeight - height).coerceAtLeast(0)
-    val offsetX = if (intendedOffsetXPx.isSpecified()) {
-        intendedOffsetXPx.roundToInt().coerceIn(0, maxOffsetX)
+    val rawMaxOffsetX = (contentWidth - width).coerceAtLeast(0)
+    val rawMaxOffsetY = (contentHeight - height).coerceAtLeast(0)
+    val minOffsetX = if (isMini && !isPortrait && hasTwinOrb && isRtl) {
+        (twinOrbWidthPx + twinOrbGapPx).coerceAtMost(rawMaxOffsetX)
     } else {
-        defaultOffsetX
+        0
+    }
+    val maxOffsetX = if (isMini && !isPortrait && hasTwinOrb && !isRtl) {
+        (rawMaxOffsetX - twinOrbWidthPx - twinOrbGapPx).coerceAtLeast(minOffsetX)
+    } else {
+        rawMaxOffsetX
+    }
+    val minOffsetY = if (isMini && isPortrait && hasTwinOrb) {
+        (twinOrbHeightPx + twinOrbGapPx).coerceAtMost(rawMaxOffsetY)
+    } else {
+        0
+    }
+    val maxOffsetY = rawMaxOffsetY.coerceAtLeast(minOffsetY)
+
+    val offsetX = if (intendedOffsetXPx.isSpecified()) {
+        intendedOffsetXPx.roundToInt().coerceIn(minOffsetX, maxOffsetX)
+    } else {
+        defaultOffsetX.coerceIn(minOffsetX, maxOffsetX)
     }
     val offsetY = if (intendedOffsetYPx.isSpecified()) {
-        intendedOffsetYPx.roundToInt().coerceIn(0, maxOffsetY)
+        intendedOffsetYPx.roundToInt().coerceIn(minOffsetY, maxOffsetY)
     } else {
-        defaultOffsetY
+        defaultOffsetY.coerceIn(minOffsetY, maxOffsetY)
     }
 
     return FloatingPanelLayout(
@@ -376,6 +440,11 @@ internal fun resolveFloatingPanelLayout(
         contentTop = contentTop,
         contentWidth = contentWidth,
         contentHeight = contentHeight,
+        minOffsetX = minOffsetX,
+        maxOffsetX = maxOffsetX,
+        minOffsetY = minOffsetY,
+        maxOffsetY = maxOffsetY,
+        isMini = isMini,
         isPortrait = isPortrait,
         twinOrbWidthPx = twinOrbWidthPx,
         twinOrbHeightPx = twinOrbHeightPx,
@@ -529,8 +598,8 @@ fun BoxScope.FloatingPlayerPanel(
         hasTwinOrb = hasTwinOrb,
         intendedWidthPx = panelState.intendedWidthPx,
         intendedHeightPx = panelState.intendedHeightPx,
-        intendedOffsetXPx = panelState.intendedOffsetXPx,
-        intendedOffsetYPx = panelState.intendedOffsetYPx,
+        intendedOffsetXPx = if (isMiniIsland) panelState.miniIntendedOffsetXPx else panelState.intendedOffsetXPx,
+        intendedOffsetYPx = if (isMiniIsland) panelState.miniIntendedOffsetYPx else panelState.intendedOffsetYPx,
     )
     SideEffect {
         if (panelState.lastResolved != layout) {
@@ -604,6 +673,8 @@ fun BoxScope.FloatingPlayerPanel(
     val twinOrbWidthDp = with(density) { layout.twinOrbWidthPx.toDp() }
     val twinOrbHeightDp = with(density) { layout.twinOrbHeightPx.toDp() }
 
+    val latestLayout = rememberUpdatedState(layout)
+
     AnimatedVisibility(
         modifier = Modifier
             .align(Alignment.TopStart)
@@ -632,9 +703,19 @@ fun BoxScope.FloatingPlayerPanel(
                     shape = CircleShape,
                     clip = false,
                 )
-                .clip(CircleShape)
-                .background(tokens.containerColor)
-                .border(1.dp, tokens.containerBorderColor, CircleShape)
+                .playerFrostedPanelSurface(
+                    tokens = tokens,
+                    shape = CircleShape,
+                )
+                .miniIslandDragGesture(
+                    isEnabled = hasTwinOrb,
+                    shouldRequireVerticalFirst = false,
+                    onDragStart = { isMovingByDrag = true },
+                    onDragEnd = { isMovingByDrag = false },
+                    onMove = { dragAmount ->
+                        panelState.moveBy(dragAmount.x, dragAmount.y, latestLayout.value)
+                    },
+                )
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -684,9 +765,19 @@ fun BoxScope.FloatingPlayerPanel(
                     shape = panelShape,
                     clip = false,
                 )
-                .clip(panelShape)
-                .background(tokens.containerColor)
-                .border(1.dp, tokens.containerBorderColor, panelShape)
+                .playerFrostedPanelSurface(
+                    tokens = tokens,
+                    shape = panelShape,
+                )
+                .miniIslandDragGesture(
+                    isEnabled = isMiniIsland,
+                    shouldRequireVerticalFirst = true,
+                    onDragStart = { isMovingByDrag = true },
+                    onDragEnd = { isMovingByDrag = false },
+                    onMove = { dragAmount ->
+                        panelState.moveBy(dragAmount.x, dragAmount.y, latestLayout.value)
+                    },
+                )
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -787,6 +878,69 @@ private fun PanelHeader(
             }
         } else {
             Spacer(modifier = Modifier.size(8.dp))
+        }
+    }
+}
+
+// 迷你菜单拖动：副岛支持任意方向起拖，主岛先竖向越过阈值再自由二维拖动，避免抢占横向芯片滚动。
+@Composable
+private fun Modifier.miniIslandDragGesture(
+    isEnabled: Boolean,
+    shouldRequireVerticalFirst: Boolean,
+    onDragStart: () -> Unit,
+    onDragEnd: () -> Unit,
+    onMove: (Offset) -> Unit,
+): Modifier {
+    if (!isEnabled) return this
+    val latestOnDragStart = rememberUpdatedState(onDragStart)
+    val latestOnDragEnd = rememberUpdatedState(onDragEnd)
+    val latestOnMove = rememberUpdatedState(onMove)
+    return pointerInput(shouldRequireVerticalFirst) {
+        val touchSlop = viewConfiguration.touchSlop
+        awaitEachGesture {
+            val down = awaitFirstDown(
+                requireUnconsumed = false,
+                pass = PointerEventPass.Initial,
+            )
+            var totalX = 0f
+            var totalY = 0f
+            var isDragging = false
+            try {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) break
+                    val delta = change.positionChange()
+                    if (!isDragging) {
+                        if (change.isConsumed) break
+                        totalX += delta.x
+                        totalY += delta.y
+                        if (shouldRequireVerticalFirst) {
+                            if (abs(totalX) > touchSlop && abs(totalX) >= abs(totalY)) break
+                            if (abs(totalY) > touchSlop && abs(totalY) > abs(totalX)) {
+                                isDragging = true
+                                latestOnDragStart.value()
+                                change.consume()
+                                latestOnMove.value(Offset(totalX, totalY))
+                            }
+                        } else if (hypot(totalX, totalY) > touchSlop) {
+                            isDragging = true
+                            latestOnDragStart.value()
+                            change.consume()
+                            latestOnMove.value(Offset(totalX, totalY))
+                        }
+                    } else {
+                        change.consume()
+                        if (delta != Offset.Zero) {
+                            latestOnMove.value(delta)
+                        }
+                    }
+                }
+            } finally {
+                if (isDragging) {
+                    latestOnDragEnd.value()
+                }
+            }
         }
     }
 }

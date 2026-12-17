@@ -1,6 +1,7 @@
 package one.only.player.feature.player.ui.panel
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -77,6 +78,13 @@ fun PanelOptionRow(
             .fillMaxWidth()
             .clip(shape)
             .background(containerColor)
+            .then(
+                if (!isSelected) {
+                    Modifier.border(1.dp, tokens.itemBorderColor, shape)
+                } else {
+                    Modifier
+                },
+            )
             .selectable(
                 selected = isSelected,
                 enabled = isEnabled,

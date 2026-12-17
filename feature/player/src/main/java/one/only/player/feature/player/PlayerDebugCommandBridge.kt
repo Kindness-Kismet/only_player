@@ -47,6 +47,11 @@ object PlayerDebugCommandBridge {
     const val ACTION_PANEL_RESIZE = "panel_resize"
     const val ACTION_PANEL_MOVE = "panel_move"
     const val ACTION_PANEL_STATE = "panel_state"
+    const val ACTION_SHOW_CAST = "show_cast"
+    const val ACTION_CAST_CONNECT = "cast.connect"
+    const val ACTION_CAST_DISCONNECT = "cast.disconnect"
+    const val ACTION_CAST_STATE = "cast.state"
+    const val ACTION_CAST_VOLUME = "cast.volume"
 
     private val mainHandler = Handler(Looper.getMainLooper())
 

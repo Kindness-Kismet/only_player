@@ -177,6 +177,11 @@ internal val PLAYER_ACTION_METHODS = setOf(
     "player.panel_resize",
     "player.panel_move",
     "player.panel_state",
+    "player.show_cast",
+    "player.cast.connect",
+    "player.cast.disconnect",
+    "player.cast.state",
+    "player.cast.volume",
     "player.back",
 )
 
@@ -228,6 +233,11 @@ internal val UI_PLAYER_ACTIONS = setOf(
     PlayerDebugCommandBridge.ACTION_PANEL_RESIZE,
     PlayerDebugCommandBridge.ACTION_PANEL_MOVE,
     PlayerDebugCommandBridge.ACTION_PANEL_STATE,
+    PlayerDebugCommandBridge.ACTION_SHOW_CAST,
+    PlayerDebugCommandBridge.ACTION_CAST_CONNECT,
+    PlayerDebugCommandBridge.ACTION_CAST_DISCONNECT,
+    PlayerDebugCommandBridge.ACTION_CAST_STATE,
+    PlayerDebugCommandBridge.ACTION_CAST_VOLUME,
 )
 
 internal fun debugResult(

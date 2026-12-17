@@ -5,5 +5,8 @@
     <item name="custom_pip_close" type="id" />
     <item name="custom_pip_previous" type="id" />
     <item name="custom_pip_next" type="id" />
+    <item name="custom_pip_subtitles" type="id" />
+    <item name="custom_pip_seek_bar" type="id" />
+    <item name="custom_pip_time" type="id" />
     <item name="custom_pip_controls" type="id" />
 </resources>

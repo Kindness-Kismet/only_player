@@ -11,6 +11,10 @@ enum class PlayerControlSlot {
     HIDDEN,
 }
 
+private val DefaultTopRightControls = listOf(
+    PlayerControl.CAST,
+)
+
 private val DefaultBottomRightControls = listOf(
     PlayerControl.ROTATE,
     PlayerControl.PLAYLIST,
@@ -41,12 +45,13 @@ private val DefaultMenuControls = listOf(
 )
 
 // 可编排控件池；返回、上一项、播放、下一项和菜单键位置固定，不参与编排
-val ArrangeablePlayerControls: List<PlayerControl> = DefaultBottomRightControls + DefaultMenuControls
+val ArrangeablePlayerControls: List<PlayerControl> =
+    DefaultTopRightControls + DefaultBottomRightControls + DefaultMenuControls
 
 // 列表顺序即渲染顺序，不在任何列表里的控件按池顺序补到菜单末尾
 @Serializable
 data class PlayerControlsArrangement(
-    val topRight: List<PlayerControl> = emptyList(),
+    val topRight: List<PlayerControl> = DefaultTopRightControls,
     val bottomRight: List<PlayerControl> = DefaultBottomRightControls,
     val menu: List<PlayerControl> = DefaultMenuControls,
     val hidden: Set<PlayerControl> = emptySet(),
