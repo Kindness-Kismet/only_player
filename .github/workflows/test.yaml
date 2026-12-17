@@ -88,11 +88,52 @@ jobs:
           validate-wrappers: true
           cache-cleanup: on-success
 
+      - name: 准备 Gradle 重试辅助脚本
+        shell: bash
+        run: |
+          cat <<'EOF' > "$RUNNER_TEMP/run-gradle.sh"
+          #!/usr/bin/env bash
+          set -euo pipefail
+
+          max_attempts=3
+          delay_seconds=10
+          log_file="$(mktemp "${RUNNER_TEMP}/gradle-run.XXXXXX.log")"
+          trap 'rm -f "${log_file}"' EXIT
+
+          transient_pattern='was not found in any of the following sources|could not resolve plugin artifact|Could not resolve |Could not download |Could not GET |Could not HEAD |Repository .* is disabled due to earlier error|Received status code (429|500|502|503|504)|Connection reset|Read timed out|Connect timed out|Temporary failure in name resolution|UnknownHostException'
+
+          for ((attempt = 1; attempt <= max_attempts; attempt++)); do
+            extra_args=(--stacktrace)
+            if (( attempt > 1 )); then
+              extra_args+=(--refresh-dependencies)
+            fi
+
+            set +e
+            bash ./gradlew "$@" "${extra_args[@]}" 2>&1 | tee "${log_file}"
+            status=${PIPESTATUS[0]}
+            set -e
+
+            if (( status == 0 )); then
+              exit 0
+            fi
+
+            if (( attempt < max_attempts )) && grep -aEq "${transient_pattern}" "${log_file}"; then
+              echo "::warning::Gradle 依赖或插件解析出现瞬时失败（第 ${attempt}/${max_attempts} 次），${delay_seconds} 秒后使用 --refresh-dependencies 重试。"
+              sleep "${delay_seconds}"
+              delay_seconds=$((delay_seconds * 2))
+              continue
+            fi
+
+            exit "${status}"
+          done
+          EOF
+          chmod +x "$RUNNER_TEMP/run-gradle.sh"
+
       - name: 执行 Ktlint 格式化
         shell: bash
         run: |
-          bash ./gradlew --max-workers=12 ktlintFormat --warning-mode=all
-          bash ./gradlew --max-workers=12 ktlintCheck --warning-mode=all
+          bash "$RUNNER_TEMP/run-gradle.sh" --max-workers=12 ktlintFormat --warning-mode=all
+          bash "$RUNNER_TEMP/run-gradle.sh" --max-workers=12 ktlintCheck --warning-mode=all
 
       - name: 检查格式化结果
         shell: bash
@@ -100,7 +141,7 @@ jobs:
 
       - name: 校验 Windows Media 依赖接口
         shell: bash
-        run: bash ./gradlew --max-workers=12 :feature:player:checkWindowsMediaDependencies
+        run: bash "$RUNNER_TEMP/run-gradle.sh" --max-workers=12 :feature:player:checkWindowsMediaDependencies
 
       - name: 上传构建报告
         if: always()
@@ -109,6 +150,7 @@ jobs:
           name: build-reports
           path: |
             **/build/reports
+          if-no-files-found: ignore
 
   detect-beta-build-changes:
     name: 检测 Beta 版构建变更
