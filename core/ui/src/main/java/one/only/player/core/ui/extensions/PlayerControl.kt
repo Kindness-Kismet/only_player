@@ -44,6 +44,7 @@ fun PlayerControl.labelRes(): Int = when (this) {
     PlayerControl.ROTATE -> R.string.screen_rotation
     PlayerControl.MIRROR_VIDEO -> R.string.mirror_video
     PlayerControl.VIDEO_INFO -> R.string.video_info
+    PlayerControl.CAST -> R.string.cast
 }
 
 @Composable
@@ -77,6 +78,7 @@ fun PlayerControl.icon(): ImageVector = when (this) {
     PlayerControl.ROTATE -> AppIcons.Rotation
     PlayerControl.MIRROR_VIDEO -> AppIcons.Size
     PlayerControl.VIDEO_INFO -> AppIcons.Info
+    PlayerControl.CAST -> AppIcons.Cast
 }
 
 data class PlayerCornerControlsCapacity(

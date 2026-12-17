@@ -1,37 +1,18 @@
 package one.only.player.feature.player
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.content.res.Configuration
-import android.graphics.Bitmap
-import android.graphics.Rect as AndroidRect
-import android.os.Handler
-import android.os.HandlerThread
 import android.view.KeyEvent
-import android.view.PixelCopy
-import android.view.SurfaceView
-import android.view.TextureView
-import android.view.View
-import android.view.ViewGroup
-import android.view.Window
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -46,10 +27,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,18 +48,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -95,19 +71,14 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
-import java.lang.ref.WeakReference
 import java.util.Locale
-import kotlin.coroutines.resume
-import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.suspendCancellableCoroutine
 import one.only.player.core.common.Logger
 import one.only.player.core.data.repository.ExternalSubtitleFontSource
-import one.only.player.core.model.DecoderPriority
 import one.only.player.core.model.PictureInPictureMode
 import one.only.player.core.model.PlaybackMark
 import one.only.player.core.model.PlayerControl
@@ -129,6 +100,9 @@ import one.only.player.core.ui.components.VideoFiltersPanel
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.copy
 import one.only.player.core.ui.extensions.playerCornerControlsCapacity
+import one.only.player.feature.player.cast.CastMediaSource
+import one.only.player.feature.player.cast.CastPhase
+import one.only.player.feature.player.cast.CastTransportState
 import one.only.player.feature.player.extensions.externalSubtitleId
 import one.only.player.feature.player.extensions.externalSubtitleIds
 import one.only.player.feature.player.extensions.nameRes
@@ -162,11 +136,14 @@ import one.only.player.feature.player.state.seekAmountFormatted
 import one.only.player.feature.player.state.seekToPositionFormated
 import one.only.player.feature.player.ui.AddSubtitleContent
 import one.only.player.feature.player.ui.AudioTrackSelectorContent
+import one.only.player.feature.player.ui.CastPanelContent
+import one.only.player.feature.player.ui.CastStageOverlay
 import one.only.player.feature.player.ui.ChapterSwipeDirection
 import one.only.player.feature.player.ui.ChapterSwitchIndicator
 import one.only.player.feature.player.ui.ChaptersContent
 import one.only.player.feature.player.ui.DecoderPrioritySelectorContent
 import one.only.player.feature.player.ui.DoubleTapIndicator
+import one.only.player.feature.player.ui.LongPressSpeedOverlay
 import one.only.player.feature.player.ui.LoopModeSelectorContent
 import one.only.player.feature.player.ui.MenuMiniIslandContent
 import one.only.player.feature.player.ui.MenuOverlayView
@@ -177,6 +154,7 @@ import one.only.player.feature.player.ui.OnlineSubtitleLanguageContent
 import one.only.player.feature.player.ui.OnlineSubtitleSearchContent
 import one.only.player.feature.player.ui.PlaybackMarksContent
 import one.only.player.feature.player.ui.PlaybackSpeedSelectorContent
+import one.only.player.feature.player.ui.PlayerControlsView
 import one.only.player.feature.player.ui.PlaylistContent
 import one.only.player.feature.player.ui.ShuffleModeSelectorContent
 import one.only.player.feature.player.ui.SleepTimerSelectorContent
@@ -194,7 +172,8 @@ import one.only.player.feature.player.ui.controls.ControlsCenterModernView
 import one.only.player.feature.player.ui.controls.ControlsTopModernView
 import one.only.player.feature.player.ui.controls.UnlockControlsButton
 import one.only.player.feature.player.ui.isStylePage
-import one.only.player.feature.player.ui.panel.rememberFloatingPlayerPanelState
+import one.only.player.feature.player.ui.panel.LocalPlayerBackdrop
+import one.only.player.feature.player.ui.panel.canUseFrostedBackdrop
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
 import one.only.player.feature.player.ui.panelSizeTier
 import one.only.player.feature.player.ui.panelTitle
@@ -204,21 +183,15 @@ import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 
 private const val TAG = "MediaPlayerScreen"
-private const val AMBIENCE_FRAME_CAPTURE_MAX_SIZE = 240
 private const val GESTURE_PREFERENCE_SAVE_DEBOUNCE_MS = 300L
-private const val AMBIENCE_FRAME_CAPTURE_PLAYING_INTERVAL_MS = 300L
-private const val AMBIENCE_FRAME_CAPTURE_PAUSED_INTERVAL_MS = 1_000L
-private const val AMBIENCE_FRAME_CAPTURE_BUFFERING_RETRY_MS = 250L
-private const val AMBIENCE_FRAME_CAPTURE_MEDIA_TRANSITION_DELAY_MS = 350L
-private const val AMBIENCE_FRAME_CAPTURE_SEEK_RESUME_DELAY_MS = 350L
-private const val AMBIENCE_FRAME_NEAR_BLACK_CONFIRM_COUNT = 10
-private const val AMBIENCE_FRAME_NEAR_BLACK_AVERAGE_LUMA = 6f
-private const val AMBIENCE_FRAME_NEAR_BLACK_MAX_LUMA = 18f
-private const val AMBIENCE_SURFACE_COLOR_REFRESH_DELAY_MS = 150L
-private const val AMBIENCE_VISIBLE_ALPHA_THRESHOLD = 16
 private const val CHAPTER_SWITCH_FEEDBACK_DURATION_MS = 1_400L
+private const val CAST_VOLUME_STEP = 5
+private const val FROSTED_BACKDROP_REFRESH_INTERVAL_NS = 33_000_000L
 
 val LocalControlsVisibilityState = compositionLocalOf<ControlsVisibilityState?> { null }
 
@@ -283,6 +256,7 @@ internal fun MediaPlayerScreen(
     val onlineSubtitleSearch by viewModel.onlineSubtitleSearch.collectAsStateWithLifecycle()
     val pendingSubtitleExportUri by viewModel.pendingSubtitleExportUri.collectAsStateWithLifecycle()
     val metadataState = rememberMetadataState(player)
+    val videoTracksState = rememberTracksState(player, C.TRACK_TYPE_VIDEO)
     val subtitleTracksState = rememberTracksState(player, C.TRACK_TYPE_TEXT)
     val selectedSubtitleId = subtitleTracksState.tracks
         .firstOrNull { it.isSelected }
@@ -340,6 +314,64 @@ internal fun MediaPlayerScreen(
     var pendingRestoredVolumePercentage by remember { mutableStateOf<Int?>(null) }
     var chapterSwitchFeedback by remember { mutableStateOf<VideoChapter?>(null) }
     val errorState = rememberErrorState(player = player)
+    val castState by viewModel.castSessionManager.state.collectAsStateWithLifecycle()
+    var pendingCastSeekPosition by remember { mutableStateOf<Long?>(null) }
+    var lastPushedCastMediaId by remember { mutableStateOf<String?>(null) }
+
+    fun currentCastMediaSource(): CastMediaSource? {
+        val mediaItem = player.currentMediaItem ?: return null
+        val uri = mediaItem.localConfiguration?.uri ?: mediaItem.requestMetadata.mediaUri ?: return null
+        val title = metadataState.title?.takeIf { it.isNotBlank() }
+            ?: mediaItem.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() }
+            ?: uri.lastPathSegment
+            ?: "Video"
+        return CastMediaSource(
+            uri = uri,
+            title = title,
+            mimeType = mediaItem.localConfiguration?.mimeType,
+            durationMs = mediaPresentationState.duration.coerceAtLeast(0L),
+        )
+    }
+
+    fun disconnectCastAndResumeLocal() {
+        val resumePositionMs = viewModel.castSessionManager.disconnect()
+        pendingCastSeekPosition = null
+        lastPushedCastMediaId = null
+        if (resumePositionMs > 0L) {
+            player.seekToRequestedPosition(resumePositionMs)
+        }
+        player.play()
+        controlsVisibilityState.showControls()
+    }
+
+    LaunchedEffect(castState.isRemoteControlled) {
+        if (castState.isRemoteControlled && player.isPlaying) {
+            player.pause()
+        }
+        if (castState.isCastingActive) {
+            lastPushedCastMediaId = player.currentMediaItem?.mediaId
+            if (menuRouteStack.lastOrNull() == MenuRoute.Cast) {
+                isSubtitlePreviewing = false
+                menuRouteStack = emptyList()
+                controlsVisibilityState.showControls()
+            }
+        }
+    }
+
+    LaunchedEffect(castState.isCastingActive, player.currentMediaItem?.mediaId) {
+        if (!castState.isCastingActive) return@LaunchedEffect
+        val mediaId = player.currentMediaItem?.mediaId ?: return@LaunchedEffect
+        if (lastPushedCastMediaId == null) {
+            lastPushedCastMediaId = mediaId
+            return@LaunchedEffect
+        }
+        if (mediaId != lastPushedCastMediaId) {
+            lastPushedCastMediaId = mediaId
+            currentCastMediaSource()?.let { source ->
+                viewModel.castSessionManager.pushMedia(source, startPositionMs = 0L)
+            }
+        }
+    }
 
     LaunchedEffect(chapterSwitchFeedback) {
         if (chapterSwitchFeedback == null) return@LaunchedEffect
@@ -456,7 +488,7 @@ internal fun MediaPlayerScreen(
         }
     }
 
-    val floatingPanelState = rememberFloatingPlayerPanelState()
+    val floatingPanelState = viewModel.floatingPanelState
     val playlistState = rememberPlaylistState(player)
     var currentVideoInfo by remember { mutableStateOf<Video?>(null) }
     val currentMediaUri = player.currentMediaItem?.localConfiguration?.uri?.toString()
@@ -588,6 +620,10 @@ internal fun MediaPlayerScreen(
     }
 
     fun setMuted(isMuted: Boolean) {
+        if (castState.isCastingActive) {
+            viewModel.castSessionManager.setTvMuted(isMuted)
+            return
+        }
         if (volumeState.isMuted == isMuted) return
 
         volumeState.toggleMute()
@@ -637,6 +673,8 @@ internal fun MediaPlayerScreen(
         isPipSupported = pictureInPictureState.isPipSupported,
         isTakingScreenshot = isTakingScreenshot,
         hasChapters = chaptersState.chapters.isNotEmpty(),
+        isCastingActive = castState.isCastingActive,
+        isCastConnecting = castState.isConnecting,
         onRotate = { rotationState.rotate() },
         onPictureInPicture = ::enterPictureInPicture,
         onScreenshot = onScreenshotClick,
@@ -650,30 +688,58 @@ internal fun MediaPlayerScreen(
     )
     val seekIncrementState = rememberUpdatedState(playerPreferences.seekIncrement.seconds.inWholeMilliseconds)
     val currentPlayerState = rememberUpdatedState(player)
+    val currentCastState = rememberUpdatedState(castState)
     val currentTapGestureState = rememberUpdatedState(tapGestureState)
     val currentControlsVisibilityState = rememberUpdatedState(controlsVisibilityState)
     val currentVolumeState = rememberUpdatedState(volumeState)
     val keyboardController = remember {
         PlayerKeyboardController(
             onSeekBackward = {
+                if (currentCastState.value.isCastingActive) {
+                    val targetMs = (currentCastState.value.positionMs - seekIncrementState.value).coerceAtLeast(0L)
+                    viewModel.castSessionManager.seekTo(targetMs)
+                    currentControlsVisibilityState.value.showControls()
+                    return@PlayerKeyboardController
+                }
                 Logger.debug(TAG, "Keyboard seek: offsetMs=${-seekIncrementState.value}")
                 currentPlayerState.value.seekByRequestedOffset(-seekIncrementState.value)
                 currentControlsVisibilityState.value.showControls()
             },
             onSeekForward = {
+                if (currentCastState.value.isCastingActive) {
+                    val targetMs = currentCastState.value.positionMs + seekIncrementState.value
+                    viewModel.castSessionManager.seekTo(targetMs)
+                    currentControlsVisibilityState.value.showControls()
+                    return@PlayerKeyboardController
+                }
                 Logger.debug(TAG, "Keyboard seek: offsetMs=${seekIncrementState.value}")
                 currentPlayerState.value.seekByRequestedOffset(seekIncrementState.value)
                 currentControlsVisibilityState.value.showControls()
             },
             onIncreaseVolume = {
+                if (currentCastState.value.isCastingActive) {
+                    viewModel.castSessionManager.stepTvVolume(CAST_VOLUME_STEP)
+                    currentControlsVisibilityState.value.showControls()
+                    return@PlayerKeyboardController
+                }
                 currentVolumeState.value.increaseVolume(shouldShowVolumePanel = true)
                 currentControlsVisibilityState.value.showControls()
             },
             onDecreaseVolume = {
+                if (currentCastState.value.isCastingActive) {
+                    viewModel.castSessionManager.stepTvVolume(-CAST_VOLUME_STEP)
+                    currentControlsVisibilityState.value.showControls()
+                    return@PlayerKeyboardController
+                }
                 currentVolumeState.value.decreaseVolume(shouldShowVolumePanel = true)
                 currentControlsVisibilityState.value.showControls()
             },
             onTogglePlayPause = {
+                if (currentCastState.value.isCastingActive) {
+                    viewModel.castSessionManager.togglePlayPause()
+                    currentControlsVisibilityState.value.showControls()
+                    return@PlayerKeyboardController
+                }
                 if (currentPlayerState.value.isPlaying) {
                     currentPlayerState.value.pause()
                 } else {
@@ -682,6 +748,7 @@ internal fun MediaPlayerScreen(
                 currentControlsVisibilityState.value.showControls()
             },
             onStartTemporarySpeed = {
+                if (currentCastState.value.isCastingActive) return@PlayerKeyboardController false
                 val didStart = currentTapGestureState.value.handleKeyboardLongPress()
                 if (didStart) {
                     currentControlsVisibilityState.value.hideControls()
@@ -694,6 +761,24 @@ internal fun MediaPlayerScreen(
         )
     }
     val keyboardEventHandler: (KeyEvent) -> Boolean = keyboardHandler@{ event ->
+        if (currentCastState.value.isCastingActive && event.action == KeyEvent.ACTION_DOWN) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_VOLUME_UP -> {
+                    viewModel.castSessionManager.stepTvVolume(CAST_VOLUME_STEP)
+                    return@keyboardHandler true
+                }
+
+                KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                    viewModel.castSessionManager.stepTvVolume(-CAST_VOLUME_STEP)
+                    return@keyboardHandler true
+                }
+
+                KeyEvent.KEYCODE_VOLUME_MUTE -> {
+                    viewModel.castSessionManager.toggleTvMuted()
+                    return@keyboardHandler true
+                }
+            }
+        }
         if (!keyboardInteractionEnabledState.value) return@keyboardHandler false
         keyboardController.handleKeyEvent(event)
     }
@@ -936,6 +1021,33 @@ internal fun MediaPlayerScreen(
                 extras?.putString("value", floatingPanelState.debugSnapshot())
             }
 
+            PlayerDebugCommandBridge.ACTION_SHOW_CAST -> openOverlayPanel(MenuRoute.Cast)
+
+            PlayerDebugCommandBridge.ACTION_CAST_CONNECT -> {
+                val address = extras?.getString("value").orEmpty()
+                val source = currentCastMediaSource() ?: return false
+                val startPositionMs = mediaPresentationState.position.coerceAtLeast(0L)
+                viewModel.castSessionManager.connectToManualAddress(address, source, startPositionMs)
+                dismissOverlay()
+                controlsVisibilityState.showControls()
+                extras?.putString("value", viewModel.castSessionManager.debugSnapshot())
+            }
+
+            PlayerDebugCommandBridge.ACTION_CAST_DISCONNECT -> {
+                disconnectCastAndResumeLocal()
+                extras?.putString("value", viewModel.castSessionManager.debugSnapshot())
+            }
+
+            PlayerDebugCommandBridge.ACTION_CAST_STATE -> {
+                extras?.putString("value", viewModel.castSessionManager.debugSnapshot())
+            }
+
+            PlayerDebugCommandBridge.ACTION_CAST_VOLUME -> {
+                val targetVolume = extras?.getString("value")?.toIntOrNull() ?: return false
+                viewModel.castSessionManager.setTvVolume(targetVolume)
+                extras?.putString("value", viewModel.castSessionManager.debugSnapshot())
+            }
+
             else -> return false
         }
         return true
@@ -947,8 +1059,58 @@ internal fun MediaPlayerScreen(
         onDispose { PlayerDebugCommandBridge.clearHandler(token) }
     }
 
+    val isCenteredLayout = playerPreferences.controlsLayout.isCentered
+    val isBufferingVisible = mediaPresentationState.isBuffering && mediaPresentationState.hasRenderedFirstFrame
+    val hasMiddleInfoOverlay = seekGestureState.seekAmount != null ||
+        videoZoomAndContentScaleState.isZooming ||
+        videoZoomAndContentScaleState.shouldShowContentScaleIndicator
+    val isCenterGestureActive = tapGestureState.seekMillis != 0L ||
+        volumeAndBrightnessGestureState.activeGesture != null
+    val shouldShowCenteredControls = isCenteredLayout &&
+        !castState.isRemoteControlled &&
+        controlsVisibilityState.isControlsVisible &&
+        !controlsVisibilityState.isControlsLocked &&
+        !controlsVisibilityState.isUnlockButtonVisible &&
+        !hasMiddleInfoOverlay &&
+        !isCenterGestureActive
+
+    val shouldUseFrostedBackdrop = remember(
+        videoTracksState.tracks,
+        metadataState.title,
+        mediaPresentationState.hasRenderedFirstFrame,
+    ) {
+        isRuntimeShaderSupported() && player.canUseFrostedBackdrop()
+    }
+    val playerBackdrop = if (shouldUseFrostedBackdrop) {
+        rememberLayerBackdrop(backgroundColor = Color.Black)
+    } else {
+        null
+    }
+    val isFrostedBackdropActive = playerBackdrop != null &&
+        (menuRouteStack.isNotEmpty() || shouldShowCenteredControls || castState.phase != CastPhase.IDLE)
+    var backdropFrameTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(
+        isFrostedBackdropActive,
+        mediaPresentationState.isPlaying,
+        mediaPresentationState.hasRenderedFirstFrame,
+    ) {
+        if (!isFrostedBackdropActive) return@LaunchedEffect
+        backdropFrameTick++
+        if (!mediaPresentationState.isPlaying) return@LaunchedEffect
+        var lastRefreshNanos = 0L
+        while (true) {
+            withFrameNanos { frameNanos ->
+                if (frameNanos - lastRefreshNanos >= FROSTED_BACKDROP_REFRESH_INTERVAL_NS) {
+                    lastRefreshNanos = frameNanos
+                    backdropFrameTick++
+                }
+            }
+        }
+    }
+
     CompositionLocalProvider(
         LocalControlsVisibilityState provides controlsVisibilityState,
+        LocalPlayerBackdrop provides playerBackdrop,
     ) {
         Box(modifier = modifier) {
             Box(
@@ -969,85 +1131,109 @@ internal fun MediaPlayerScreen(
                         ?.let { with(LocalDensity.current) { it.toDp() } }
                         ?: 0.dp,
                 ) + 16.dp
-                val shouldRenderAmbienceBackground = isAmbienceModeEnabled && player.canUseTextureViewForAmbience()
-                if (shouldRenderAmbienceBackground) {
-                    val ambienceMediaKey = player.currentAmbienceMediaKey()
-                    AmbienceBackground(
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (playerBackdrop != null) {
+                                Modifier
+                                    .layerBackdrop(playerBackdrop)
+                                    .drawBehind {
+                                        // 仅在磨砂浮层展示时读取帧计数，驱动实时背景图层重录。
+                                        if (backdropFrameTick < 0) return@drawBehind
+                                    }
+                            } else {
+                                Modifier
+                            },
+                        ),
+                ) {
+                    val shouldRenderAmbienceBackground = isAmbienceModeEnabled && player.canUseTextureViewForAmbience()
+                    if (shouldRenderAmbienceBackground) {
+                        val ambienceMediaKey = player.currentAmbienceMediaKey()
+                        AmbienceBackground(
+                            player = player,
+                            mediaKey = ambienceMediaKey,
+                            videoOutputGeneration = videoOutputGeneration,
+                            decoderPriority = playerPreferences.decoderPriority,
+                            shouldApplyVideoFilters = playerPreferences.shouldApplyVideoFilters,
+                            videoViewRect = pictureInPictureState.videoViewRect,
+                            hasRenderedFirstFrame = mediaPresentationState.hasRenderedFirstFrame,
+                            isPlaying = mediaPresentationState.isPlaying,
+                            isBuffering = mediaPresentationState.isBuffering,
+                            isSeeking = seekGestureState.isSeeking,
+                            positionMsProvider = { mediaPresentationState.position },
+                            cachedFrameBitmap = viewModel.ambienceFrameFor(ambienceMediaKey)
+                                ?: viewModel.latestAmbienceFrame(),
+                            onFrameCaptured = viewModel::updateAmbienceFrame,
+                        )
+                    }
+
+                    PlayerContentFrame(
                         player = player,
-                        mediaKey = ambienceMediaKey,
                         videoOutputGeneration = videoOutputGeneration,
-                        decoderPriority = playerPreferences.decoderPriority,
-                        shouldApplyVideoFilters = playerPreferences.shouldApplyVideoFilters,
-                        videoViewRect = pictureInPictureState.videoViewRect,
-                        hasRenderedFirstFrame = mediaPresentationState.hasRenderedFirstFrame,
-                        isPlaying = mediaPresentationState.isPlaying,
-                        isBuffering = mediaPresentationState.isBuffering,
-                        isSeeking = seekGestureState.isSeeking,
-                        positionMsProvider = { mediaPresentationState.position },
-                        cachedFrameBitmap = viewModel.ambienceFrameFor(ambienceMediaKey)
-                            ?: viewModel.latestAmbienceFrame(),
-                        onFrameCaptured = viewModel::updateAmbienceFrame,
+                        pictureInPictureState = pictureInPictureState,
+                        controlsVisibilityState = controlsVisibilityState,
+                        tapGestureState = tapGestureState,
+                        seekGestureState = seekGestureState,
+                        videoZoomAndContentScaleState = videoZoomAndContentScaleState,
+                        volumeAndBrightnessGestureState = volumeAndBrightnessGestureState,
+                        subtitleConfiguration = SubtitleConfiguration(
+                            shouldUseSystemCaptionStyle = activePlayerPreferences.shouldUseSystemCaptionStyle,
+                            shouldShowBackground = activePlayerPreferences.shouldShowSubtitleBackground,
+                            font = activePlayerPreferences.subtitleFont,
+                            textSize = activePlayerPreferences.subtitleTextSize,
+                            shouldUseBoldText = activePlayerPreferences.shouldUseBoldSubtitleText,
+                            color = activePlayerPreferences.subtitleColor,
+                            edgeStyle = activePlayerPreferences.subtitleEdgeStyle,
+                            outlineThickness = activePlayerPreferences.subtitleOutlineThickness,
+                            shadowStrength = activePlayerPreferences.subtitleShadowStrength,
+                            bottomPaddingFraction = activePlayerPreferences.subtitleBottomPaddingFraction,
+                            shouldApplyEmbeddedStyles = activePlayerPreferences.shouldApplyEmbeddedStyles,
+                            subtitleScale = activePlayerPreferences.subtitleScale,
+                            externalSubtitleFontSource = externalSubtitleFontSource,
+                        ),
+                        shouldAttachVideoOutput = shouldAttachActivityVideoOutput,
+                        shouldUseTextureView = isVideoMirrored || shouldUseFrostedBackdrop,
+                        isVideoMirrored = isVideoMirrored,
+                        isChapterSwipeEnabled = chaptersState.chapters.size > 1,
+                        onChapterSwipe = { direction -> switchChapter(direction) },
                     )
+
+                    AnimatedVisibility(
+                        visible = shouldShowControlsScrim,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Color.Black.copy(alpha = 0.3f),
+                                ),
+                        )
+                    }
                 }
 
-                PlayerContentFrame(
-                    player = player,
-                    videoOutputGeneration = videoOutputGeneration,
-                    pictureInPictureState = pictureInPictureState,
-                    controlsVisibilityState = controlsVisibilityState,
-                    tapGestureState = tapGestureState,
-                    seekGestureState = seekGestureState,
-                    videoZoomAndContentScaleState = videoZoomAndContentScaleState,
-                    volumeAndBrightnessGestureState = volumeAndBrightnessGestureState,
-                    subtitleConfiguration = SubtitleConfiguration(
-                        shouldUseSystemCaptionStyle = activePlayerPreferences.shouldUseSystemCaptionStyle,
-                        shouldShowBackground = activePlayerPreferences.shouldShowSubtitleBackground,
-                        font = activePlayerPreferences.subtitleFont,
-                        textSize = activePlayerPreferences.subtitleTextSize,
-                        shouldUseBoldText = activePlayerPreferences.shouldUseBoldSubtitleText,
-                        color = activePlayerPreferences.subtitleColor,
-                        edgeStyle = activePlayerPreferences.subtitleEdgeStyle,
-                        outlineThickness = activePlayerPreferences.subtitleOutlineThickness,
-                        shadowStrength = activePlayerPreferences.subtitleShadowStrength,
-                        bottomPaddingFraction = activePlayerPreferences.subtitleBottomPaddingFraction,
-                        shouldApplyEmbeddedStyles = activePlayerPreferences.shouldApplyEmbeddedStyles,
-                        subtitleScale = activePlayerPreferences.subtitleScale,
-                        externalSubtitleFontSource = externalSubtitleFontSource,
-                    ),
-                    shouldAttachVideoOutput = shouldAttachActivityVideoOutput,
-                    shouldUseTextureView = isVideoMirrored,
-                    isVideoMirrored = isVideoMirrored,
-                    isChapterSwipeEnabled = chaptersState.chapters.size > 1,
-                    onChapterSwipe = { direction -> switchChapter(direction) },
-                )
-
                 AnimatedVisibility(
-                    visible = shouldShowControlsScrim,
+                    visible = menuRouteStack.isEmpty(),
                     enter = fadeIn(),
                     exit = fadeOut(),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Color.Black.copy(alpha = 0.3f),
-                            ),
+                    CastStageOverlay(
+                        castState = castState,
+                        shouldShowPlayPauseAction = playerPreferences.controlsLayout.isCentered,
+                        onTogglePlayPause = viewModel.castSessionManager::togglePlayPause,
+                        onVolumeDown = { viewModel.castSessionManager.stepTvVolume(-CAST_VOLUME_STEP) },
+                        onVolumeUp = { viewModel.castSessionManager.stepTvVolume(CAST_VOLUME_STEP) },
+                        onSwitchDevice = { openOverlayPanel(MenuRoute.Cast) },
+                        onDisconnect = ::disconnectCastAndResumeLocal,
+                        onRetry = {
+                            currentCastMediaSource()?.let { source ->
+                                viewModel.castSessionManager.retryConnection(source)
+                            }
+                        },
                     )
                 }
-
-                val isCenteredLayout = playerPreferences.controlsLayout.isCentered
-                val isBufferingVisible = mediaPresentationState.isBuffering && mediaPresentationState.hasRenderedFirstFrame
-                val hasMiddleInfoOverlay = seekGestureState.seekAmount != null ||
-                    videoZoomAndContentScaleState.isZooming ||
-                    videoZoomAndContentScaleState.shouldShowContentScaleIndicator
-                val isCenterGestureActive = tapGestureState.seekMillis != 0L ||
-                    volumeAndBrightnessGestureState.activeGesture != null
-                val shouldShowCenteredControls = isCenteredLayout &&
-                    controlsVisibilityState.isControlsVisible &&
-                    !controlsVisibilityState.isControlsLocked &&
-                    !controlsVisibilityState.isUnlockButtonVisible &&
-                    !hasMiddleInfoOverlay &&
-                    !isCenterGestureActive
 
                 if (isBufferingVisible && !shouldShowCenteredControls) {
                     CircularProgressIndicator(
@@ -1159,14 +1345,26 @@ internal fun MediaPlayerScreen(
                                 enter = fadeIn(),
                                 exit = fadeOut(),
                             ) {
+                                val isCasting = castState.isCastingActive
+                                val isDisplayedPlaying = if (isCasting) {
+                                    castState.transportState == CastTransportState.PLAYING
+                                } else {
+                                    mediaPresentationState.isPlaying
+                                }
                                 ControlsBottomModernView(
                                     mediaPresentationState = mediaPresentationState,
-                                    pendingSeekPosition = seekGestureState.pendingSeekPosition,
-                                    isPlaying = mediaPresentationState.isPlaying,
+                                    pendingSeekPosition = if (isCasting) pendingCastSeekPosition else seekGestureState.pendingSeekPosition,
+                                    isPlaying = isDisplayedPlaying,
                                     hasPrevious = player.hasPreviousMediaItem(),
                                     hasNext = player.hasNextMediaItem(),
                                     onPlayPauseClick = {
-                                        if (player.isPlaying) player.pause() else player.play()
+                                        if (isCasting) {
+                                            viewModel.castSessionManager.togglePlayPause()
+                                        } else if (player.isPlaying) {
+                                            player.pause()
+                                        } else {
+                                            player.play()
+                                        }
                                     },
                                     onPreviousClick = { player.seekToPrevious() },
                                     onNextClick = { player.seekToNext() },
@@ -1174,10 +1372,27 @@ internal fun MediaPlayerScreen(
                                     bindings = controlBindings,
                                     maxVisibleControls = cornerControlsCapacity.bottomRight,
                                     onOpenPanel = ::openOverlayPanel,
-                                    onSeek = seekGestureState::onSeek,
-                                    onSeekEnd = seekGestureState::onSeekEnd,
+                                    onSeek = { positionMs ->
+                                        if (isCasting) {
+                                            pendingCastSeekPosition = positionMs
+                                        } else {
+                                            seekGestureState.onSeek(positionMs)
+                                        }
+                                    },
+                                    onSeekEnd = {
+                                        if (isCasting) {
+                                            pendingCastSeekPosition?.let { targetMs ->
+                                                viewModel.castSessionManager.seekTo(targetMs)
+                                            }
+                                            pendingCastSeekPosition = null
+                                        } else {
+                                            seekGestureState.onSeekEnd()
+                                        }
+                                    },
                                     controlsLayout = playerPreferences.controlsLayout,
                                     centeredBottomTimeStyle = playerPreferences.centeredBottomTimeStyle,
+                                    positionOverrideMs = castState.positionMs.takeIf { isCasting },
+                                    durationOverrideMs = castState.durationMs.takeIf { isCasting && it > 0L },
                                 )
                             }
                         },
@@ -1329,7 +1544,7 @@ internal fun MediaPlayerScreen(
 
                         MenuRoute.Mute -> ToggleOptionSelectorContent(
                             panelTestTag = "panel_mute_switch",
-                            isEnabled = volumeState.isMuted,
+                            isEnabled = if (castState.isCastingActive) castState.isTvMuted else volumeState.isMuted,
                             offTestTag = "btn_mute_off",
                             onTestTag = "btn_mute_on",
                             onEnabledChanged = ::setMuted,
@@ -1549,6 +1764,30 @@ internal fun MediaPlayerScreen(
                             player = player,
                             onDismiss = ::dismissOverlay,
                         )
+
+                        MenuRoute.Cast -> CastPanelContent(
+                            castState = castState,
+                            onStartDiscovery = viewModel.castSessionManager::startDiscovery,
+                            onStopDiscovery = viewModel.castSessionManager::stopDiscovery,
+                            onSelectDevice = { device ->
+                                currentCastMediaSource()?.let { source ->
+                                    val startPositionMs = mediaPresentationState.position.coerceAtLeast(0L)
+                                    viewModel.castSessionManager.connectToDevice(device, source, startPositionMs)
+                                    dismissOverlay()
+                                    controlsVisibilityState.showControls()
+                                }
+                            },
+                            onManualConnect = { address ->
+                                currentCastMediaSource()?.let { source ->
+                                    val startPositionMs = mediaPresentationState.position.coerceAtLeast(0L)
+                                    viewModel.castSessionManager.connectToManualAddress(address, source, startPositionMs)
+                                }
+                            },
+                            onDisconnect = {
+                                disconnectCastAndResumeLocal()
+                                dismissOverlay()
+                            },
+                        )
                     }
                 }
             }
@@ -1699,701 +1938,5 @@ fun InfoView(
             color = Color.White,
             textAlign = TextAlign.Center,
         )
-    }
-}
-
-@Composable
-private fun AmbienceBackground(
-    player: Player,
-    mediaKey: String?,
-    videoOutputGeneration: Long,
-    decoderPriority: DecoderPriority,
-    shouldApplyVideoFilters: Boolean,
-    videoViewRect: AndroidRect?,
-    hasRenderedFirstFrame: Boolean,
-    isPlaying: Boolean,
-    isBuffering: Boolean,
-    isSeeking: Boolean,
-    positionMsProvider: () -> Long,
-    cachedFrameBitmap: Bitmap?,
-    onFrameCaptured: (String?, Bitmap) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val context = LocalContext.current
-    val view = LocalView.current
-    val rootView = view.rootView
-    val window = remember(context) { context.findActivity()?.window }
-    val captureRect = remember(videoViewRect, rootView.width, rootView.height) {
-        videoViewRect?.coerceToWindowBounds(rootView)
-    }
-    val currentCaptureRect = rememberUpdatedState(captureRect)
-    val currentIsBuffering = rememberUpdatedState(isBuffering)
-    val currentIsPlaying = rememberUpdatedState(isPlaying)
-    val currentPositionMsProvider = rememberUpdatedState(positionMsProvider)
-    var shouldPauseForSeek by remember { mutableStateOf(isSeeking) }
-    val currentShouldPauseForSeek = rememberUpdatedState(shouldPauseForSeek)
-    var shouldUseBt709ColorSpace by remember(player, mediaKey) { mutableStateOf(false) }
-    val currentShouldUseBt709ColorSpace = rememberUpdatedState(shouldUseBt709ColorSpace)
-    var frameBitmap by remember(mediaKey) { mutableStateOf(cachedFrameBitmap) }
-    val cachedRenderViewRef = remember(rootView) { WeakReference<View>(null) }
-    var renderViewRef by remember(rootView) { mutableStateOf(cachedRenderViewRef) }
-
-    LaunchedEffect(
-        player,
-        mediaKey,
-        hasRenderedFirstFrame,
-        videoOutputGeneration,
-        decoderPriority,
-        shouldApplyVideoFilters,
-    ) {
-        val controller = player as? MediaController
-        shouldUseBt709ColorSpace = controller.shouldUseBt709ForSurfacePixelCopy()
-        // 滤镜预览存在防抖与轨道重选延迟，稍后复查实际直出状态
-        delay(AMBIENCE_SURFACE_COLOR_REFRESH_DELAY_MS)
-        shouldUseBt709ColorSpace = controller.shouldUseBt709ForSurfacePixelCopy()
-    }
-
-    LaunchedEffect(isSeeking) {
-        if (isSeeking) {
-            shouldPauseForSeek = true
-            return@LaunchedEffect
-        }
-        if (!shouldPauseForSeek) return@LaunchedEffect
-
-        delay(AMBIENCE_FRAME_CAPTURE_SEEK_RESUME_DELAY_MS)
-        shouldPauseForSeek = false
-    }
-
-    DisposableEffect(mediaKey) {
-        Logger.info(TAG, "Ambience background mounted media=$mediaKey")
-        onDispose {
-            Logger.info(TAG, "Ambience background disposed media=$mediaKey hasImage=${frameBitmap != null}")
-        }
-    }
-
-    LaunchedEffect(mediaKey, rootView, window, hasRenderedFirstFrame) {
-        Logger.info(
-            TAG,
-            "Ambience capture effect start media=$mediaKey rect=${captureRect?.ambienceDebugString()} hasFrame=$hasRenderedFirstFrame playing=${currentIsPlaying.value} buffering=${currentIsBuffering.value} hasImage=${frameBitmap != null} root=${rootView.width}x${rootView.height}",
-        )
-        if (!hasRenderedFirstFrame) {
-            Logger.info(
-                TAG,
-                "Ambience capture delayed for media transition media=$mediaKey window=${window != null} rect=${captureRect?.ambienceDebugString()} keepImage=${frameBitmap != null}",
-            )
-            delay(AMBIENCE_FRAME_CAPTURE_MEDIA_TRANSITION_DELAY_MS)
-        }
-
-        var captureCount = 0
-        var consecutiveNearBlackFrameCount = 0
-        var isDisplayedFrameNearBlack = false
-        var lastCapturedPositionMs = C.TIME_UNSET
-        var lastCapturedRenderViewId = 0
-        var didLogBuffering = false
-        var didLogNearBlackFrame = false
-        var didLogWaitingForRect = false
-        var shouldLogNextSuccess = true
-        while (true) {
-            val sourceRect = currentCaptureRect.value
-            if (sourceRect == null) {
-                if (!didLogWaitingForRect) {
-                    Logger.info(
-                        TAG,
-                        "Ambience capture waiting media=$mediaKey window=${window != null} rect=null hasFrame=$hasRenderedFirstFrame keepImage=${frameBitmap != null}",
-                    )
-                }
-                didLogWaitingForRect = true
-                delay(AMBIENCE_FRAME_CAPTURE_BUFFERING_RETRY_MS)
-                continue
-            }
-
-            didLogWaitingForRect = false
-            val resolvedRenderView = renderViewRef.get()?.takeIf { it.isAttachedToWindow && it.isShown }
-                ?: rootView.findPlayerVideoRenderView()?.also { renderViewRef = WeakReference(it) }
-            val resolvedRenderViewId = System.identityHashCode(resolvedRenderView)
-            val currentPositionMs = currentPositionMsProvider.value()
-            if (
-                !currentIsPlaying.value &&
-                frameBitmap != null &&
-                !isDisplayedFrameNearBlack &&
-                currentPositionMs == lastCapturedPositionMs &&
-                resolvedRenderViewId == lastCapturedRenderViewId
-            ) {
-                delay(AMBIENCE_FRAME_CAPTURE_PAUSED_INTERVAL_MS)
-                continue
-            }
-            if (currentIsBuffering.value || currentShouldPauseForSeek.value) {
-                if (!didLogBuffering) {
-                    val reason = if (currentShouldPauseForSeek.value) "seek" else "buffering"
-                    Logger.info(
-                        TAG,
-                        "Ambience capture paused for $reason media=$mediaKey rect=${sourceRect.ambienceDebugString()} positionMs=$currentPositionMs keepImage=${frameBitmap != null}",
-                    )
-                }
-                didLogBuffering = true
-                shouldLogNextSuccess = true
-                delay(AMBIENCE_FRAME_CAPTURE_BUFFERING_RETRY_MS)
-                continue
-            }
-
-            didLogBuffering = false
-            captureCount++
-            when (
-                val result = capturePlayerFrame(
-                    renderView = resolvedRenderView,
-                    window = window,
-                    sourceRect = sourceRect,
-                    shouldUseBt709ColorSpace = currentShouldUseBt709ColorSpace.value,
-                )
-            ) {
-                is AmbienceFrameCaptureResult.Success -> {
-                    val isNearBlackFrame = result.luma.isNearBlackAmbienceFrame()
-                    val shouldUpdateFrame = when {
-                        !isNearBlackFrame -> {
-                            consecutiveNearBlackFrameCount = 0
-                            isDisplayedFrameNearBlack = false
-                            true
-                        }
-
-                        isDisplayedFrameNearBlack -> false
-                        else -> {
-                            consecutiveNearBlackFrameCount++
-                            consecutiveNearBlackFrameCount >= AMBIENCE_FRAME_NEAR_BLACK_CONFIRM_COUNT
-                        }
-                    }
-
-                    if (shouldUpdateFrame) {
-                        lastCapturedPositionMs = currentPositionMs
-                        lastCapturedRenderViewId = resolvedRenderViewId
-                        didLogNearBlackFrame = false
-                        frameBitmap = result.bitmap
-                        onFrameCaptured(mediaKey, result.bitmap)
-                        isDisplayedFrameNearBlack = isNearBlackFrame
-                        if (isNearBlackFrame) {
-                            Logger.info(
-                                TAG,
-                                "Ambience capture accepted stable near-black frame media=$mediaKey count=$captureCount nearBlackCount=$consecutiveNearBlackFrameCount rect=${sourceRect.ambienceDebugString()} positionMs=${currentPositionMsProvider.value()}",
-                            )
-                        } else if (shouldLogNextSuccess || captureCount % 10 == 0) {
-                            Logger.info(
-                                TAG,
-                                "Ambience capture success media=$mediaKey count=$captureCount source=${result.sourceDebug} rect=${sourceRect.ambienceDebugString()} capture=${result.size.width}x${result.size.height} avgLuma=${result.luma.average} maxLuma=${result.luma.max} visible=${result.luma.visiblePixelCount} positionMs=${currentPositionMsProvider.value()}",
-                            )
-                        }
-                    } else {
-                        result.bitmap.recycle()
-                        if (isNearBlackFrame && !isDisplayedFrameNearBlack && !didLogNearBlackFrame) {
-                            Logger.info(
-                                TAG,
-                                "Ambience capture skipped media=$mediaKey count=$captureCount reason=unconfirmed_near_black_frame nearBlackCount=$consecutiveNearBlackFrameCount rect=${sourceRect.ambienceDebugString()} positionMs=${currentPositionMsProvider.value()} keepImage=${frameBitmap != null}",
-                            )
-                        }
-                    }
-                    if (isNearBlackFrame && !isDisplayedFrameNearBlack) didLogNearBlackFrame = true
-                    shouldLogNextSuccess = !shouldUpdateFrame
-                }
-
-                is AmbienceFrameCaptureResult.Failure -> {
-                    if (!isDisplayedFrameNearBlack) consecutiveNearBlackFrameCount = 0
-                    didLogNearBlackFrame = false
-                    shouldLogNextSuccess = true
-                    Logger.info(
-                        TAG,
-                        "Ambience capture skipped media=$mediaKey count=$captureCount reason=${result.reason} source=${result.sourceDebug} pixelCopy=${result.pixelCopyResult} rect=${sourceRect.ambienceDebugString()} positionMs=${currentPositionMsProvider.value()} keepImage=${frameBitmap != null}",
-                    )
-                }
-            }
-            delay(
-                if (currentIsPlaying.value) {
-                    AMBIENCE_FRAME_CAPTURE_PLAYING_INTERVAL_MS
-                } else {
-                    AMBIENCE_FRAME_CAPTURE_PAUSED_INTERVAL_MS
-                },
-            )
-        }
-    }
-
-    frameBitmap?.let { currentFrameBitmap ->
-        Image(
-            bitmap = currentFrameBitmap.asImageBitmap(),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = modifier
-                .fillMaxSize()
-                .blur(48.dp),
-            alpha = 0.9f,
-        )
-    }
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.42f)),
-    )
-}
-
-private val ambiencePixelCopyHandler: Handler by lazy {
-    val thread = HandlerThread("AmbiencePixelCopy").apply {
-        isDaemon = true
-        start()
-    }
-    Handler(thread.looper)
-}
-
-private suspend fun capturePlayerFrame(
-    renderView: View?,
-    window: Window?,
-    sourceRect: AndroidRect,
-    shouldUseBt709ColorSpace: Boolean,
-): AmbienceFrameCaptureResult = when (renderView) {
-    is SurfaceView -> captureSurfaceViewFrame(
-        surfaceView = renderView,
-        shouldUseBt709ColorSpace = shouldUseBt709ColorSpace,
-    )
-    is TextureView -> captureTextureViewFrame(renderView)
-    null ->
-        window
-            ?.let { captureWindowFrame(window = it, sourceRect = sourceRect) }
-            ?: AmbienceFrameCaptureResult.Failure(
-                reason = "render_view_missing",
-                sourceDebug = "window_missing",
-            )
-    else -> AmbienceFrameCaptureResult.Failure(
-        reason = "unsupported_render_view",
-        sourceDebug = renderView.ambienceDebugString(),
-    )
-}
-
-private suspend fun captureSurfaceViewFrame(
-    surfaceView: SurfaceView,
-    shouldUseBt709ColorSpace: Boolean,
-): AmbienceFrameCaptureResult = suspendCancellableCoroutine { continuation ->
-    val sourceDebug = surfaceView.ambienceDebugString()
-    if (!surfaceView.canCaptureAmbienceFrame()) {
-        continuation.resume(
-            AmbienceFrameCaptureResult.Failure(
-                reason = "render_view_not_ready",
-                sourceDebug = sourceDebug,
-            ),
-        )
-        return@suspendCancellableCoroutine
-    }
-
-    val captureSize = surfaceView.ambienceCaptureSize() ?: run {
-        continuation.resume(
-            AmbienceFrameCaptureResult.Failure(
-                reason = "invalid_render_view_size",
-                sourceDebug = sourceDebug,
-            ),
-        )
-        return@suspendCancellableCoroutine
-    }
-    val bitmap = createSurfacePixelCopyBitmap(
-        width = captureSize.width,
-        height = captureSize.height,
-        shouldUseBt709ColorSpace = shouldUseBt709ColorSpace,
-    )
-
-    try {
-        PixelCopy.request(
-            surfaceView,
-            bitmap,
-            { result ->
-                when (result) {
-                    PixelCopy.SUCCESS -> {
-                        bitmap.finalizeSurfacePixelCopyColorSpace(shouldUseBt709ColorSpace)
-                        val captureResult = bitmap.toAmbienceCaptureResult(
-                            sourceDebug = sourceDebug,
-                            captureSize = captureSize,
-                        )
-                        if (continuation.isActive) {
-                            continuation.resume(captureResult)
-                        } else {
-                            bitmap.recycle()
-                        }
-                    }
-
-                    else -> {
-                        bitmap.recycle()
-                        if (continuation.isActive) {
-                            continuation.resume(
-                                AmbienceFrameCaptureResult.Failure(
-                                    reason = "pixel_copy_failed",
-                                    pixelCopyResult = result,
-                                    sourceDebug = sourceDebug,
-                                ),
-                            )
-                        }
-                    }
-                }
-            },
-            ambiencePixelCopyHandler,
-        )
-    } catch (exception: IllegalArgumentException) {
-        bitmap.recycle()
-        if (continuation.isActive) {
-            continuation.resume(
-                AmbienceFrameCaptureResult.Failure(
-                    reason = "pixel_copy_exception:${exception.javaClass.simpleName}",
-                    sourceDebug = sourceDebug,
-                ),
-            )
-        }
-    }
-}
-
-private fun captureTextureViewFrame(
-    textureView: TextureView,
-): AmbienceFrameCaptureResult {
-    val sourceDebug = textureView.ambienceDebugString()
-    if (!textureView.canCaptureAmbienceFrame()) {
-        return AmbienceFrameCaptureResult.Failure(
-            reason = "render_view_not_ready",
-            sourceDebug = sourceDebug,
-        )
-    }
-    if (!textureView.isAvailable) {
-        return AmbienceFrameCaptureResult.Failure(
-            reason = "texture_not_available",
-            sourceDebug = sourceDebug,
-        )
-    }
-
-    val captureSize = textureView.ambienceCaptureSize()
-        ?: return AmbienceFrameCaptureResult.Failure(
-            reason = "invalid_render_view_size",
-            sourceDebug = sourceDebug,
-        )
-    val bitmap = Bitmap.createBitmap(
-        captureSize.width,
-        captureSize.height,
-        Bitmap.Config.ARGB_8888,
-    )
-    textureView.getBitmap(bitmap)
-
-    return bitmap.toAmbienceCaptureResult(
-        sourceDebug = sourceDebug,
-        captureSize = captureSize,
-    )
-}
-
-private suspend fun captureWindowFrame(
-    window: Window,
-    sourceRect: AndroidRect,
-): AmbienceFrameCaptureResult = suspendCancellableCoroutine { continuation ->
-    val sourceDebug = "Window:${sourceRect.ambienceDebugString()}"
-    val captureSize = sourceRect.ambienceCaptureSize() ?: run {
-        continuation.resume(
-            AmbienceFrameCaptureResult.Failure(
-                reason = "invalid_source_rect",
-                sourceDebug = sourceDebug,
-            ),
-        )
-        return@suspendCancellableCoroutine
-    }
-    val bitmap = Bitmap.createBitmap(
-        captureSize.width,
-        captureSize.height,
-        Bitmap.Config.ARGB_8888,
-    )
-
-    try {
-        PixelCopy.request(
-            window,
-            sourceRect,
-            bitmap,
-            { result ->
-                when (result) {
-                    PixelCopy.SUCCESS -> {
-                        val captureResult = bitmap.toAmbienceCaptureResult(
-                            sourceDebug = sourceDebug,
-                            captureSize = captureSize,
-                        )
-                        if (continuation.isActive) {
-                            continuation.resume(captureResult)
-                        } else {
-                            bitmap.recycle()
-                        }
-                    }
-
-                    else -> {
-                        bitmap.recycle()
-                        if (continuation.isActive) {
-                            continuation.resume(
-                                AmbienceFrameCaptureResult.Failure(
-                                    reason = "pixel_copy_failed",
-                                    pixelCopyResult = result,
-                                    sourceDebug = sourceDebug,
-                                ),
-                            )
-                        }
-                    }
-                }
-            },
-            ambiencePixelCopyHandler,
-        )
-    } catch (exception: IllegalArgumentException) {
-        bitmap.recycle()
-        if (continuation.isActive) {
-            continuation.resume(
-                AmbienceFrameCaptureResult.Failure(
-                    reason = "pixel_copy_exception:${exception.javaClass.simpleName}",
-                    sourceDebug = sourceDebug,
-                ),
-            )
-        }
-    }
-}
-
-private sealed interface AmbienceFrameCaptureResult {
-    data class Success(
-        val bitmap: Bitmap,
-        val size: AmbienceCaptureSize,
-        val luma: AmbienceFrameLuma,
-        val sourceDebug: String,
-    ) : AmbienceFrameCaptureResult
-
-    data class Failure(
-        val reason: String,
-        val sourceDebug: String,
-        val pixelCopyResult: Int? = null,
-    ) : AmbienceFrameCaptureResult
-}
-
-private data class AmbienceCaptureSize(
-    val width: Int,
-    val height: Int,
-)
-
-private data class AmbienceFrameLuma(
-    val average: Float,
-    val max: Float,
-    val visiblePixelCount: Int,
-)
-
-private fun Bitmap.toAmbienceCaptureResult(
-    sourceDebug: String,
-    captureSize: AmbienceCaptureSize,
-): AmbienceFrameCaptureResult {
-    val luma = ambienceFrameLuma()
-    return AmbienceFrameCaptureResult.Success(
-        bitmap = this,
-        size = captureSize,
-        luma = luma,
-        sourceDebug = sourceDebug,
-    )
-}
-
-private fun View.findPlayerVideoRenderView(): View? {
-    if (this is SurfaceView || this is TextureView) return this
-
-    val viewGroup = this as? ViewGroup ?: return null
-    for (index in 0 until viewGroup.childCount) {
-        viewGroup.getChildAt(index).findPlayerVideoRenderView()?.let { return it }
-    }
-    return null
-}
-
-private fun View.canCaptureAmbienceFrame(): Boolean = isAttachedToWindow && isShown && width > 0 && height > 0
-
-private fun View.ambienceCaptureSize(): AmbienceCaptureSize? = ambienceCaptureSize(
-    sourceWidth = width,
-    sourceHeight = height,
-)
-
-private fun AndroidRect.ambienceCaptureSize(): AmbienceCaptureSize? = ambienceCaptureSize(
-    sourceWidth = width(),
-    sourceHeight = height(),
-)
-
-private fun ambienceCaptureSize(
-    sourceWidth: Int,
-    sourceHeight: Int,
-): AmbienceCaptureSize? {
-    if (sourceWidth <= 0 || sourceHeight <= 0) return null
-
-    val scale = (AMBIENCE_FRAME_CAPTURE_MAX_SIZE.toFloat() / maxOf(sourceWidth, sourceHeight)).coerceAtMost(1f)
-    return AmbienceCaptureSize(
-        width = (sourceWidth * scale).roundToInt().coerceAtLeast(1),
-        height = (sourceHeight * scale).roundToInt().coerceAtLeast(1),
-    )
-}
-
-private fun AndroidRect.ambienceDebugString(): String = "${width()}x${height()}@$left,$top"
-
-private fun View.ambienceDebugString(): String = "${javaClass.simpleName}:${width}x$height@$left,$top shown=$isShown attached=$isAttachedToWindow"
-
-private fun Bitmap.ambienceFrameLuma(): AmbienceFrameLuma {
-    var visiblePixelCount = 0
-    var totalLuma = 0f
-    var maxLuma = 0f
-    val pixels = IntArray(width)
-
-    for (y in 0 until height) {
-        getPixels(pixels, 0, width, 0, y, width, 1)
-        for (pixel in pixels) {
-            val alpha = pixel ushr 24
-            if (alpha <= AMBIENCE_VISIBLE_ALPHA_THRESHOLD) continue
-
-            val red = pixel shr 16 and 0xff
-            val green = pixel shr 8 and 0xff
-            val blue = pixel and 0xff
-            val luma = red * 0.299f + green * 0.587f + blue * 0.114f
-
-            visiblePixelCount++
-            totalLuma += luma
-            maxLuma = maxOf(maxLuma, luma)
-        }
-    }
-
-    if (visiblePixelCount == 0) {
-        return AmbienceFrameLuma(
-            average = 0f,
-            max = 0f,
-            visiblePixelCount = 0,
-        )
-    }
-
-    return AmbienceFrameLuma(
-        average = totalLuma / visiblePixelCount,
-        max = maxLuma,
-        visiblePixelCount = visiblePixelCount,
-    )
-}
-
-private fun AmbienceFrameLuma.isNearBlackAmbienceFrame(): Boolean = visiblePixelCount == 0 ||
-    (average <= AMBIENCE_FRAME_NEAR_BLACK_AVERAGE_LUMA && max <= AMBIENCE_FRAME_NEAR_BLACK_MAX_LUMA)
-
-private fun Player.canUseTextureViewForAmbience(): Boolean {
-    if (currentMediaItem?.localConfiguration?.drmConfiguration != null) return false
-
-    val videoFormat = currentTracks.groups
-        .firstOrNull { it.type == C.TRACK_TYPE_VIDEO }
-        ?.getTrackFormat(0)
-        ?: return false
-    if (videoFormat.drmInitData != null) return false
-
-    val colorTransfer = videoFormat.colorInfo?.colorTransfer
-    return colorTransfer != C.COLOR_TRANSFER_ST2084 && colorTransfer != C.COLOR_TRANSFER_HLG
-}
-
-private fun Player.currentAmbienceMediaKey(): String {
-    val mediaItem = currentMediaItem
-    val uri = mediaItem?.localConfiguration?.uri ?: mediaItem?.requestMetadata?.mediaUri
-    return "$currentMediaItemIndex:${mediaItem?.mediaId}:$uri"
-}
-
-private fun AndroidRect.coerceToWindowBounds(view: View): AndroidRect? {
-    val windowWidth = view.width
-    val windowHeight = view.height
-    if (windowWidth <= 0 || windowHeight <= 0) return null
-
-    val safeLeft = maxOf(left, 0)
-    val safeTop = maxOf(top, 0)
-    val safeRight = minOf(right, windowWidth)
-    val safeBottom = minOf(bottom, windowHeight)
-    if (safeRight <= safeLeft || safeBottom <= safeTop) return null
-
-    return AndroidRect(safeLeft, safeTop, safeRight, safeBottom)
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
-
-@Composable
-private fun LongPressSpeedOverlay(
-    speedText: String,
-    animationStep: Int,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .background(
-                color = Color.Black.copy(alpha = 0.08f),
-                shape = RoundedCornerShape(8.dp),
-            )
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LongPressSpeedIndicator(animationStep = animationStep)
-        Text(
-            text = speedText,
-            modifier = Modifier.testTag("long_press_speed_text"),
-            style = MaterialTheme.typography.titleSmall.copy(
-                fontWeight = FontWeight.Bold,
-                shadow = Shadow(
-                    color = Color.Black.copy(alpha = 0.10f),
-                    offset = Offset(0f, 1f),
-                    blurRadius = 2f,
-                ),
-            ),
-            color = Color.White,
-        )
-    }
-}
-
-@Composable
-private fun LongPressSpeedIndicator(
-    animationStep: Int,
-    modifier: Modifier = Modifier,
-) {
-    val alpha1 by animateFloatAsState(
-        targetValue = if (animationStep >= 1) 1f else 0f,
-        animationSpec = tween(durationMillis = 120),
-        label = "long_press_arrow_1",
-    )
-    val alpha2 by animateFloatAsState(
-        targetValue = if (animationStep >= 2) 1f else 0f,
-        animationSpec = tween(durationMillis = 120),
-        label = "long_press_arrow_2",
-    )
-    val alpha3 by animateFloatAsState(
-        targetValue = if (animationStep >= 3) 1f else 0f,
-        animationSpec = tween(durationMillis = 120),
-        label = "long_press_arrow_3",
-    )
-
-    Row(
-        modifier = modifier.testTag("long_press_speed_indicator"),
-        horizontalArrangement = Arrangement.spacedBy((-1).dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LongPressSpeedArrow(alpha = alpha1)
-        LongPressSpeedArrow(alpha = alpha2)
-        LongPressSpeedArrow(alpha = alpha3)
-    }
-}
-
-@Composable
-private fun LongPressSpeedArrow(alpha: Float) {
-    Icon(
-        painter = painterResource(coreUiR.drawable.ic_play),
-        contentDescription = null,
-        modifier = Modifier.size(11.dp),
-        tint = Color.White.copy(alpha = alpha),
-    )
-}
-
-@Composable
-fun PlayerControlsView(
-    modifier: Modifier = Modifier,
-    topView: @Composable () -> Unit,
-    middleView: @Composable BoxScope.() -> Unit,
-    bottomView: @Composable () -> Unit,
-) {
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column {
-            topView()
-            Spacer(modifier = Modifier.weight(1f))
-            bottomView()
-        }
-
-        middleView()
     }
 }

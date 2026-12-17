@@ -87,17 +87,25 @@ internal fun ControlsBottomModernView(
     onSeekEnd: () -> Unit,
     controlsLayout: PlayerControlsLayout = PlayerControlsLayout.CLASSIC,
     centeredBottomTimeStyle: CenteredBottomTimeStyle = CenteredBottomTimeStyle.STACKED,
+    positionOverrideMs: Long? = null,
+    durationOverrideMs: Long? = null,
 ) {
     val systemBarsPadding = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
     val controlsVisibilityState = LocalControlsVisibilityState.current
-    val displayedPosition = pendingSeekPosition ?: mediaPresentationState.position
-    val displayedPendingPosition = (mediaPresentationState.duration - displayedPosition).coerceAtLeast(0L)
+    val effectiveDuration = (durationOverrideMs ?: mediaPresentationState.duration).coerceAtLeast(0L)
+    val durationText = if (durationOverrideMs != null) {
+        effectiveDuration.milliseconds.formatted()
+    } else {
+        mediaPresentationState.durationFormatted
+    }
+    val displayedPosition = pendingSeekPosition ?: positionOverrideMs ?: mediaPresentationState.position
+    val displayedPendingPosition = (effectiveDuration - displayedPosition).coerceAtLeast(0L)
     var shouldShowPendingPosition by rememberSaveable { mutableStateOf(false) }
     val positionText = when (shouldShowPendingPosition) {
         true -> "-${displayedPendingPosition.milliseconds.formatted()}"
         false -> displayedPosition.milliseconds.formatted()
     }
-    val bufferedPosition = if (mediaPresentationState.isNetworkSource && pendingSeekPosition == null) {
+    val bufferedPosition = if (positionOverrideMs == null && mediaPresentationState.isNetworkSource && pendingSeekPosition == null) {
         mediaPresentationState.bufferedPosition.toFloat()
     } else {
         null
@@ -122,9 +130,9 @@ internal fun ControlsBottomModernView(
             SeekbarWithSideTimes(
                 position = displayedPosition.toFloat(),
                 bufferedPosition = bufferedPosition,
-                duration = mediaPresentationState.duration.toFloat(),
+                duration = effectiveDuration.toFloat(),
                 positionText = positionText,
-                durationText = mediaPresentationState.durationFormatted,
+                durationText = durationText,
                 onToggleRemainingTime = toggleRemainingTime,
                 onSeek = handleSeek,
                 onSeekFinished = onSeekEnd,
@@ -156,7 +164,7 @@ internal fun ControlsBottomModernView(
             ),
             position = displayedPosition.toFloat(),
             bufferedPosition = bufferedPosition,
-            duration = mediaPresentationState.duration.toFloat(),
+            duration = effectiveDuration.toFloat(),
             onSeek = handleSeek,
             onSeekFinished = onSeekEnd,
         )
@@ -165,7 +173,7 @@ internal fun ControlsBottomModernView(
             CenteredBottomActionRow(
                 timeStyle = centeredBottomTimeStyle,
                 positionText = positionText,
-                durationText = mediaPresentationState.durationFormatted,
+                durationText = durationText,
                 onToggleRemainingTime = toggleRemainingTime,
                 bottomRightControls = bottomRightControls,
                 bindings = bindings,
@@ -178,7 +186,7 @@ internal fun ControlsBottomModernView(
                 hasPrevious = hasPrevious,
                 hasNext = hasNext,
                 positionText = positionText,
-                durationText = mediaPresentationState.durationFormatted,
+                durationText = durationText,
                 onPlayPauseClick = onPlayPauseClick,
                 onPreviousClick = onPreviousClick,
                 onNextClick = onNextClick,

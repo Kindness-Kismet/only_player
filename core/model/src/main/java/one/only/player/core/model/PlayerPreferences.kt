@@ -296,6 +296,7 @@ enum class PlayerControl {
     ROTATE,
     MIRROR_VIDEO,
     VIDEO_INFO,
+    CAST,
 }
 
 @Serializable

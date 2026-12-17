@@ -68,6 +68,7 @@ import one.only.player.core.model.withVideoFilterPresetDeleted
 import one.only.player.core.model.withVideoFilterPresetSaved
 import one.only.player.core.model.withVideoFiltersFrom
 import one.only.player.core.ui.base.DataState
+import one.only.player.feature.player.cast.CastSessionManager
 import one.only.player.feature.player.extensions.remoteFilePath
 import one.only.player.feature.player.extensions.remoteProtocol
 import one.only.player.feature.player.extensions.remoteServerId
@@ -78,6 +79,7 @@ import one.only.player.feature.player.state.OnlineSubtitleSearchUiState
 import one.only.player.feature.player.state.VideoZoomEvent
 import one.only.player.feature.player.subtitle.OnlineSubtitleRepository
 import one.only.player.feature.player.subtitle.SubtitleExportRepository
+import one.only.player.feature.player.ui.panel.FloatingPlayerPanelState
 
 private fun Float.normalizeVideoFilter(
     minimumValue: Float,
@@ -105,6 +107,7 @@ class PlayerViewModel @Inject constructor(
     private val downloadOnlineSubtitleUseCase: DownloadOnlineSubtitleUseCase,
     private val getSortedPlaylistUseCase: GetSortedPlaylistUseCase,
     private val subtitleExportRepository: SubtitleExportRepository,
+    val castSessionManager: CastSessionManager,
     @ApplicationScope private val applicationScope: CoroutineScope,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
@@ -121,6 +124,9 @@ class PlayerViewModel @Inject constructor(
     }
 
     var shouldPlayWhenReady: Boolean = true
+
+    // 仅在当前播放器会话内保存在内存中，关闭播放器即自动重置。
+    val floatingPanelState = FloatingPlayerPanelState()
 
     private val internalUiState = MutableStateFlow(
         PlayerUiState(
