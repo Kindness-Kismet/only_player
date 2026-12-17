@@ -55,6 +55,8 @@
     <string name="enable_custom_pip_from_settings">Allow display over other apps to use the custom floating player.</string>
     <string name="custom_pip_open_player">Open player</string>
     <string name="custom_pip_drag">Move floating player</string>
+    <string name="custom_pip_toggle_subtitles">Toggle subtitles</string>
+    <string name="custom_pip_seek_bar">Playback progress</string>
     <string name="player_panel_close">Close</string>
     <string name="remember_brightness_level">Remember brightness level</string>
     <string name="remember_brightness_level_description">Remember brightness level between playback sessions</string>

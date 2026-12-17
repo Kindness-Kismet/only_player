@@ -355,6 +355,8 @@
     <string name="enable_custom_pip_from_settings">使用自繪懸浮播放器前，請允許顯示在其他應用程式上層。</string>
     <string name="custom_pip_open_player">開啟播放器</string>
     <string name="custom_pip_drag">移動懸浮播放器</string>
+    <string name="custom_pip_toggle_subtitles">切換字幕</string>
+    <string name="custom_pip_seek_bar">播放進度</string>
     <string name="player_panel_close">關閉</string>
     <string name="open_subtitle">開啟本機字幕</string>
     <string name="add_online_subtitle">新增線上字幕</string>
