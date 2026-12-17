@@ -115,6 +115,7 @@ import one.only.player.feature.player.extensions.getManuallySelectedTrackIndex
 import one.only.player.feature.player.extensions.isApproximateSeekEnabled
 import one.only.player.feature.player.extensions.isAtEndOfCurrentMediaItem
 import one.only.player.feature.player.extensions.isCurrentMediaItemLast
+import one.only.player.feature.player.extensions.isDecoderError
 import one.only.player.feature.player.extensions.isVideoEffectsAvailable
 import one.only.player.feature.player.extensions.manuallySelectedSubtitleKey
 import one.only.player.feature.player.extensions.positionMs
@@ -140,7 +141,6 @@ import one.only.player.feature.player.service.decoder.extensionRendererMode
 import one.only.player.feature.player.service.decoder.logName
 import one.only.player.feature.player.service.decoder.shouldEnableDecoderFallback
 import one.only.player.feature.player.service.decoder.shouldRetryWithSoftwareDecoder
-import one.only.player.feature.player.service.decoder.shouldUseAudioExtensionFallback
 import one.only.player.feature.player.service.effects.VideoEffectsCoordinator
 import one.only.player.feature.player.service.effects.isHdrVideoFormat
 import one.only.player.feature.player.service.effects.shouldApplyVideoEffects
@@ -291,6 +291,7 @@ class PlayerService : MediaSessionService() {
     }
     private val mediaParserRetried = mutableSetOf<String>()
     private val softwareDecoderRetried = mutableSetOf<String>()
+    private var softwareFallbackMediaId: String? = null
     private var videoFrameProcessingRetryMediaId: String? = null
     private var videoOutputGeneration = 0L
     private var isRestoringTrackSelection = false
@@ -395,6 +396,17 @@ class PlayerService : MediaSessionService() {
             pendingRememberedSubtitleSelection = null
             if (pendingExternalSubtitleSelection?.mediaId != mediaItem?.mediaId) pendingExternalSubtitleSelection = null
             if (mediaItem != null) {
+                if (softwareFallbackMediaId != null && mediaItem.mediaId != softwareFallbackMediaId) {
+                    softwareFallbackMediaId = null
+                    val preferredPriority = playerPreferences.decoderPriority
+                    if (activeDecoderPriority != preferredPriority) {
+                        serviceScope.launch {
+                            if (softwareFallbackMediaId == null) {
+                                switchPlayerDecoderPriority(playerPreferences.decoderPriority)
+                            }
+                        }
+                    }
+                }
                 artworkLoader.loadForItem(mediaItem)
                 serviceScope.launch {
                     val playbackStateUri = playbackStateCoordinator.resolvePlaybackStateUri(mediaItem)
@@ -813,60 +825,18 @@ class PlayerService : MediaSessionService() {
                 videoFrameProcessingRetryMediaId = mediaId
                 activeDecoderPriority
             }
-            isHardwareVideoDecoderError(error) -> {
+            isRecoverableHardwareDecoderError(error) -> {
                 if (!softwareDecoderRetried.add(mediaId)) return false
+                softwareFallbackMediaId = mediaId
                 DecoderPriority.PREFER_APP
             }
             else -> return false
         }
-        val mediaItems = (0 until failedPlayer.mediaItemCount).map {
-            failedPlayer.getMediaItemAt(it).copy(
-                hasRenderedFirstFrame = false,
-                isVideoEffectsAvailable = shouldApplyVideoEffects(retryDecoderPriority),
-            )
-        }
-        if (mediaItems.isEmpty()) return false
-
-        val currentIndex = failedPlayer.currentMediaItemIndex.coerceIn(0, mediaItems.lastIndex)
-        val playbackPosition = failedPlayer.currentPosition.coerceAtLeast(0L)
-        val shouldPlayWhenReady = failedPlayer.playWhenReady
-        val playbackParameters = failedPlayer.playbackParameters
-        val trackSelectionParameters = failedPlayer.trackSelectionParameters
-        val shuffleModeEnabled = failedPlayer.shuffleModeEnabled
-        val repeatMode = failedPlayer.repeatMode
-        val isSkipSilenceEnabled = failedPlayer.isSkipSilenceEnabledForPlayer
-        val subtitleDelayMilliseconds = failedPlayer.playerSpecificSubtitleDelayMilliseconds
-        val subtitleSpeed = failedPlayer.playerSpecificSubtitleSpeed
-        val retryPlayer = createPlayer(
+        Logger.info(TAG, "Retrying renderer error=${error.errorCodeName} decoder=${retryDecoderPriority.logName()}: ${mediaId.toPrivateMediaLogSummary()}")
+        return rebuildPlayerForDecoderPriority(
             decoderPriority = retryDecoderPriority,
+            shouldForcePlayWhenReady = true,
         )
-        Logger.info(TAG, "Retrying video renderer error=${error.errorCodeName} decoder=${retryDecoderPriority.logName()}: ${mediaId.toPrivateMediaLogSummary()}")
-
-        retryPlayer.setMediaItems(mediaItems, currentIndex, playbackPosition)
-        retryPlayer.restoreRuntimeState(
-            trackSelectionParameters = trackSelectionParameters,
-            shuffleModeEnabled = shuffleModeEnabled,
-            repeatMode = repeatMode,
-            isSkipSilenceEnabled = isSkipSilenceEnabled,
-            subtitleDelayMilliseconds = subtitleDelayMilliseconds,
-            subtitleSpeed = subtitleSpeed,
-            playbackParameters = playbackParameters,
-            mediaItemIndex = currentIndex,
-            positionMs = playbackPosition,
-        )
-        retryPlayer.playWhenReady = shouldPlayWhenReady
-
-        audioEffectsCoordinator.releaseLoudnessEnhancer()
-        failedPlayer.removeListener(playbackStateListener)
-        failedPlayer.removeAnalyticsListener(startupAnalyticsListener)
-        session.replacePlayer(retryPlayer)
-        retryPlayer.prepare()
-        failedPlayer.clearMediaItems()
-        failedPlayer.stop()
-        failedPlayer.release()
-        videoEffectsCoordinator.updateAvailability(retryPlayer)
-        applyAmbienceModeToPlayer(retryPlayer)
-        return true
     }
 
     private fun isVideoFrameProcessingError(error: PlaybackException): Boolean {
@@ -900,10 +870,25 @@ class PlayerService : MediaSessionService() {
         seekTo(mediaItemIndex, positionMs)
     }
 
-    private fun switchPlayerDecoderPriority(decoderPriority: DecoderPriority) {
-        if (decoderPriority == activeDecoderPriority) return
-        val session = mediaSession ?: return
-        val currentPlayer = session.player as? ExoPlayer ?: return
+    private fun switchPlayerDecoderPriority(
+        decoderPriority: DecoderPriority,
+        shouldForceRebuildIfErrored: Boolean = false,
+    ) {
+        val currentPlayer = mediaSession?.player as? ExoPlayer ?: return
+        val hasError = currentPlayer.playerError != null
+        if (decoderPriority == activeDecoderPriority && !(shouldForceRebuildIfErrored && hasError)) return
+        rebuildPlayerForDecoderPriority(
+            decoderPriority = decoderPriority,
+            shouldForcePlayWhenReady = hasError,
+        )
+    }
+
+    private fun rebuildPlayerForDecoderPriority(
+        decoderPriority: DecoderPriority,
+        shouldForcePlayWhenReady: Boolean,
+    ): Boolean {
+        val session = mediaSession ?: return false
+        val currentPlayer = session.player as? ExoPlayer ?: return false
         // 会话接入新播放器前，整条队列必须携带新解码器的可用状态。
         val mediaItems = (0 until currentPlayer.mediaItemCount).map {
             currentPlayer.getMediaItemAt(it).copy(
@@ -913,21 +898,19 @@ class PlayerService : MediaSessionService() {
         }
         if (mediaItems.isEmpty()) {
             Logger.info(TAG, "Switch decoder to ${decoderPriority.logName()} without active media items")
-            val nextPlayer = createPlayer(
-                decoderPriority = decoderPriority,
-            )
+            val nextPlayer = createPlayer(decoderPriority = decoderPriority)
             audioEffectsCoordinator.releaseLoudnessEnhancer()
             currentPlayer.removeListener(playbackStateListener)
             currentPlayer.removeAnalyticsListener(startupAnalyticsListener)
             session.replacePlayer(nextPlayer)
             currentPlayer.release()
             applyAmbienceModeToPlayer(nextPlayer)
-            return
+            return true
         }
 
         val currentIndex = currentPlayer.currentMediaItemIndex.coerceIn(0, mediaItems.lastIndex)
         val playbackPosition = currentPlayer.currentPosition.coerceAtLeast(0L)
-        val shouldPlayWhenReady = currentPlayer.playWhenReady
+        val shouldPlayWhenReady = shouldForcePlayWhenReady || currentPlayer.playWhenReady
         val playbackParameters = currentPlayer.playbackParameters
         val trackSelectionParameters = currentPlayer.trackSelectionParameters
         val shuffleModeEnabled = currentPlayer.shuffleModeEnabled
@@ -936,9 +919,7 @@ class PlayerService : MediaSessionService() {
         val subtitleDelayMilliseconds = currentPlayer.playerSpecificSubtitleDelayMilliseconds
         val subtitleSpeed = currentPlayer.playerSpecificSubtitleSpeed
         val currentDecoderPriority = activeDecoderPriority
-        val nextPlayer = createPlayer(
-            decoderPriority = decoderPriority,
-        )
+        val nextPlayer = createPlayer(decoderPriority = decoderPriority)
         Logger.info(
             TAG,
             "Switch decoder from ${currentDecoderPriority.logName()} to ${decoderPriority.logName()} at index=$currentIndex position=$playbackPosition",
@@ -968,14 +949,16 @@ class PlayerService : MediaSessionService() {
         currentPlayer.release()
         videoEffectsCoordinator.updateAvailability(nextPlayer)
         applyAmbienceModeToPlayer(nextPlayer)
+        return true
     }
 
     private fun MediaSession.replacePlayer(nextPlayer: ExoPlayer) {
         nextPlayer.playlistMetadata = player.playlistMetadata
         player = nextPlayer
-        // Controller 不随播放器替换，用会话 extras 通知画面重新绑定。
+        // Controller 跨播放器实例复用，通过会话 extras 通知画面重新绑定。
         sessionExtras = Bundle(sessionExtras).apply {
             putLong(CustomCommands.VIDEO_OUTPUT_GENERATION_KEY, ++videoOutputGeneration)
+            putString(CustomCommands.VIDEO_DECODER_PRIORITY_KEY, activeDecoderPriority.name)
         }
         customPictureInPictureOverlay?.replacePlayer(nextPlayer)
         Logger.info(TAG, "Rebind video output generation=$videoOutputGeneration decoder=${activeDecoderPriority.logName()}")
@@ -989,16 +972,13 @@ class PlayerService : MediaSessionService() {
         )
     }
 
-    private fun isHardwareVideoDecoderError(error: PlaybackException): Boolean {
+    private fun isRecoverableHardwareDecoderError(error: PlaybackException): Boolean {
         if (!activeDecoderPriority.shouldRetryWithSoftwareDecoder()) return false
-        if (error.errorCode != PlaybackException.ERROR_CODE_DECODER_INIT_FAILED &&
-            error.errorCode != PlaybackException.ERROR_CODE_DECODING_FAILED
-        ) {
-            return false
-        }
+        if (!error.isDecoderError()) return false
         val exoError = error as? ExoPlaybackException ?: return false
         if (exoError.type != ExoPlaybackException.TYPE_RENDERER) return false
-        return exoError.rendererFormat?.sampleMimeType?.startsWith("video/") == true
+        val mimeType = exoError.rendererFormat?.sampleMimeType
+        return mimeType == null || mimeType.startsWith("video/") || mimeType.startsWith("audio/")
     }
 
     // 解析失败后只对已识别的结构异常做定向容错重试
@@ -1711,20 +1691,18 @@ class PlayerService : MediaSessionService() {
         videoEffectsCoordinator.setDecoderPriority(decoderPriority)
         val extensionRendererMode = decoderPriority.extensionRendererMode()
         val shouldEnableDecoderFallback = decoderPriority.shouldEnableDecoderFallback()
-        val shouldUseAudioExtensionFallback = decoderPriority.shouldUseAudioExtensionFallback()
         val preferences = playerPreferences
         serviceScope.launch(ioDispatcher) {
             val spatializer = DolbyAudioCapabilities.spatializerStatus(applicationContext)
             val oemDolby = DolbyAudioCapabilities.oemDolbyProcessing(applicationContext)
             Logger.info(
                 TAG,
-                "Create player decoder=${decoderPriority.logName()} policy=$decoderPriority extensionRendererMode=$extensionRendererMode decoderFallback=$shouldEnableDecoderFallback audioExtensionFallback=$shouldUseAudioExtensionFallback spatial=${preferences.isSpatialAudioEnabled} spatializer(supported=${spatializer.isSupported}, available=${spatializer.isAvailable}, enabled=${spatializer.isEnabled}) oemDolby(present=${oemDolby.isPresent}, implementer=${oemDolby.implementer}, effect=${oemDolby.effectName})",
+                "Create player decoder=${decoderPriority.logName()} policy=$decoderPriority extensionRendererMode=$extensionRendererMode decoderFallback=$shouldEnableDecoderFallback spatial=${preferences.isSpatialAudioEnabled} spatializer(supported=${spatializer.isSupported}, available=${spatializer.isAvailable}, enabled=${spatializer.isEnabled}) oemDolby(present=${oemDolby.isPresent}, implementer=${oemDolby.implementer}, effect=${oemDolby.effectName})",
             )
         }
         val renderersFactory = NormalizingRenderersFactory(
             context = applicationContext,
             audioProcessors = audioEffectsCoordinator.createAudioProcessors(preferences),
-            shouldUseAudioExtensionFallback = shouldUseAudioExtensionFallback,
             shouldUseWindowsMediaFallback = decoderPriority != DecoderPriority.DEVICE_ONLY,
         )
             .setMediaCodecSelector(DolbyPreferringMediaCodecSelector)
@@ -1774,7 +1752,14 @@ class PlayerService : MediaSessionService() {
         serviceScope.launch {
             preferencesRepository.playerPreferences
                 .distinctUntilChanged { old, new -> old.decoderPriority == new.decoderPriority }
-                .collect { preferences -> switchPlayerDecoderPriority(preferences.decoderPriority) }
+                .collect { preferences ->
+                    softwareFallbackMediaId = null
+                    softwareDecoderRetried.clear()
+                    switchPlayerDecoderPriority(
+                        decoderPriority = preferences.decoderPriority,
+                        shouldForceRebuildIfErrored = true,
+                    )
+                }
         }
         serviceScope.launch {
             preferencesRepository.playerPreferences
@@ -1881,6 +1866,11 @@ class PlayerService : MediaSessionService() {
                             .build(),
                     ),
                 )
+                setExtras(
+                    Bundle().apply {
+                        putString(CustomCommands.VIDEO_DECODER_PRIORITY_KEY, activeDecoderPriority.name)
+                    },
+                )
             }.build()
         } catch (e: Exception) {
             Logger.error(TAG, "Failed to create media session", e)
@@ -1929,6 +1919,7 @@ class PlayerService : MediaSessionService() {
         }
         mediaParserRetried.clear()
         softwareDecoderRetried.clear()
+        softwareFallbackMediaId = null
         serviceScope.cancel()
     }
 

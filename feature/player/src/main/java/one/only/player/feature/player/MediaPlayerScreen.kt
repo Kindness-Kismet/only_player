@@ -1802,7 +1802,7 @@ internal fun MediaPlayerScreen(
     }
 
     errorState.error?.let { error ->
-        // 只有单个媒体项时不提供播放下一个，退出按钮独占整行
+        // 队列存在下一项时展示播放下一个按钮，单项时仅保留退出按钮
         val hasNextMediaItem = player.hasNextMediaItem()
         AppDialog(
             onDismissRequest = { },

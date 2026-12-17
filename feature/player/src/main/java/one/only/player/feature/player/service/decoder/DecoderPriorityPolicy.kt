@@ -4,7 +4,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import one.only.player.core.model.DecoderPriority
 
 internal fun DecoderPriority.extensionRendererMode(): Int = when (this) {
-    DecoderPriority.AUTOMATIC -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
+    DecoderPriority.AUTOMATIC -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
     DecoderPriority.AUTOMATIC_PREFER_DEVICE -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
     DecoderPriority.DEVICE_ONLY -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
     DecoderPriority.PREFER_DEVICE -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
@@ -27,16 +27,6 @@ internal fun DecoderPriority.shouldRetryWithSoftwareDecoder(): Boolean = when (t
     DecoderPriority.PREFER_DEVICE,
     -> true
     DecoderPriority.DEVICE_ONLY,
-    DecoderPriority.PREFER_APP,
-    -> false
-}
-
-internal fun DecoderPriority.shouldUseAudioExtensionFallback(): Boolean = when (this) {
-    DecoderPriority.AUTOMATIC,
-    DecoderPriority.AUTOMATIC_PREFER_DEVICE,
-    -> true
-    DecoderPriority.DEVICE_ONLY,
-    DecoderPriority.PREFER_DEVICE,
     DecoderPriority.PREFER_APP,
     -> false
 }

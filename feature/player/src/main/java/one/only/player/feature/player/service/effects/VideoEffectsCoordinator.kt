@@ -76,8 +76,12 @@ internal class VideoEffectsCoordinator(
         transition = VideoFilterTransition.default()
     }
 
-    fun setDecoderName(decoderName: String) {
+    fun setDecoderName(
+        player: ExoPlayer?,
+        decoderName: String,
+    ) {
         currentDecoderName = decoderName
+        player?.let(::updateAvailability)
     }
 
     fun onVideoInputFormatChanged(
@@ -165,7 +169,11 @@ internal class VideoEffectsCoordinator(
         Logger.debug(TAG, "Video effects availability: available=$isVideoEffectsAvailable decoder=$activeDecoderPriority")
     }
 
-    fun isAvailable(): Boolean = shouldApplyVideoEffects(activeDecoderPriority, currentFormat)
+    fun isAvailable(): Boolean = shouldApplyVideoEffects(
+        decoderPriority = activeDecoderPriority,
+        format = currentFormat,
+        decoderName = currentDecoderName,
+    )
 
     private fun schedule(
         player: ExoPlayer,

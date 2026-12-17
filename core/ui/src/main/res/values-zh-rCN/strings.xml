@@ -233,7 +233,7 @@
     <string name="auto_hw_plus_decoder">自动检测（硬件解码+优先）</string>
     <string name="hw_decoder">硬件解码</string>
     <string name="hw_plus_decoder">硬件解码+</string>
-    <string name="sw_decoder">软解解码</string>
+    <string name="sw_decoder">软件解码</string>
     <string name="decoder">解码器</string>
     <string name="decoder_desc">解码器、视频滤镜选项</string>
     <string name="embedded_styles_desc">应用字幕文件（如 ASS 等）中存在的嵌入样式</string>
