@@ -1,0 +1,119 @@
+package one.only.player.feature.player.ui.panel
+
+import androidx.annotation.OptIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.media3.common.C
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.BlendColorEntry
+import top.yukonga.miuix.kmp.blur.BlurDefaults
+import top.yukonga.miuix.kmp.blur.textureBlur
+
+// 播放器视频层的共享 Backdrop，供悬浮面板、副岛与居中播控按钮实时模糊采样。
+internal val LocalPlayerBackdrop = compositionLocalOf<Backdrop?> { null }
+
+private const val PANEL_SURFACE_BLUR_RADIUS = 25f
+private const val CONTROL_PRIMARY_BLUR_RADIUS = 20f
+private const val CONTROL_SECONDARY_BLUR_RADIUS = 16f
+private const val CONTROL_PILL_BLUR_RADIUS = 25f
+
+// 仅在检测到 DRM 或 HDR（PQ/HLG）轨时避开 TextureView；普通 SDR 视频直接启用实时模糊采样，避免起播重建画面。
+@OptIn(UnstableApi::class)
+internal fun Player.canUseFrostedBackdrop(): Boolean {
+    if (currentMediaItem?.localConfiguration?.drmConfiguration != null) return false
+
+    val videoFormat = currentTracks.groups
+        .firstOrNull { it.type == C.TRACK_TYPE_VIDEO }
+        ?.takeIf { it.length > 0 }
+        ?.getTrackFormat(0)
+        ?: return true
+    if (videoFormat.drmInitData != null) return false
+
+    val colorTransfer = videoFormat.colorInfo?.colorTransfer
+    return colorTransfer != C.COLOR_TRANSFER_ST2084 && colorTransfer != C.COLOR_TRANSFER_HLG
+}
+
+// 复用底栏/顶栏 surfaceBlur 同款算法（blurRadius=25f、默认抗条带微噪点、着色器内 SrcOver 混色），外加四边等宽 1dp 边框。
+@Composable
+internal fun Modifier.playerFrostedPanelSurface(
+    tokens: PlayerPanelTokens,
+    shape: Shape,
+): Modifier {
+    val backdrop = LocalPlayerBackdrop.current
+    val baseModifier = if (backdrop != null) {
+        this.textureBlur(
+            backdrop = backdrop,
+            shape = shape,
+            blurRadius = PANEL_SURFACE_BLUR_RADIUS,
+            colors = BlurDefaults.blurColors(
+                blendColors = listOf(
+                    BlendColorEntry(color = tokens.containerColor),
+                ),
+            ),
+        )
+    } else {
+        this
+            .clip(shape)
+            .background(tokens.containerFallbackColor)
+    }
+    return baseModifier
+        .clip(shape)
+        .border(1.dp, tokens.containerBorderColor, shape)
+}
+
+// 居中播控按钮与胶囊复用同套 textureBlur 着色器内混色算法与四边等宽边框。
+@Composable
+internal fun Modifier.playerFrostedControlSurface(
+    shape: Shape,
+    containerColor: Color,
+    fallbackContainerColor: Color,
+    borderColor: Color,
+    borderWidth: Dp = 1.dp,
+    blurRadius: Float = CONTROL_PRIMARY_BLUR_RADIUS,
+): Modifier {
+    if (containerColor == Color.Transparent && borderColor == Color.Transparent) return this
+    val backdrop = LocalPlayerBackdrop.current
+    val baseModifier = if (backdrop != null && containerColor != Color.Transparent) {
+        this.textureBlur(
+            backdrop = backdrop,
+            shape = shape,
+            blurRadius = blurRadius,
+            colors = BlurDefaults.blurColors(
+                blendColors = listOf(
+                    BlendColorEntry(color = containerColor),
+                ),
+            ),
+        )
+    } else if (fallbackContainerColor != Color.Transparent) {
+        this
+            .clip(shape)
+            .background(fallbackContainerColor)
+    } else {
+        this
+    }
+    return baseModifier
+        .clip(shape)
+        .then(
+            if (borderColor != Color.Transparent && borderWidth > 0.dp) {
+                Modifier.border(borderWidth, borderColor, shape)
+            } else {
+                Modifier
+            },
+        )
+}
+
+internal fun controlBlurRadiusPrimary(): Float = CONTROL_PRIMARY_BLUR_RADIUS
+
+internal fun controlBlurRadiusSecondary(): Float = CONTROL_SECONDARY_BLUR_RADIUS
+
+internal fun controlBlurRadiusPill(): Float = CONTROL_PILL_BLUR_RADIUS
