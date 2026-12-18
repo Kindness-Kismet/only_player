@@ -172,7 +172,6 @@ private fun CustomizePreviewCenterArea(
 
     val isPill = controlsLayout == PlayerControlsLayout.CENTERED_FLOATING_PILL
     val hasPlayCircle = controlsLayout != PlayerControlsLayout.CENTERED_MINIMAL
-    val hasSkipCircle = controlsLayout == PlayerControlsLayout.CENTERED_FROSTED_CIRCLE
     val gap = when {
         isPill -> 8.dp
         isPortrait -> 14.dp
@@ -203,7 +202,7 @@ private fun CustomizePreviewCenterArea(
                 imageVector = AppIcons.SkipPrevious,
                 buttonSize = 24.dp,
                 iconSize = 14.dp,
-                hasCircle = hasSkipCircle,
+                hasCircle = false,
                 isPrimary = false,
             )
             PreviewCenterButton(
@@ -217,7 +216,7 @@ private fun CustomizePreviewCenterArea(
                 imageVector = AppIcons.SkipNext,
                 buttonSize = 24.dp,
                 iconSize = 14.dp,
-                hasCircle = hasSkipCircle,
+                hasCircle = false,
                 isPrimary = false,
             )
         }

@@ -5,7 +5,6 @@ import android.os.Handler
 import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.audio.AudioProcessor
-import androidx.media3.common.util.Log
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
@@ -15,7 +14,6 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
-import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegAudioRenderer
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegTextRenderer
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegVideoRenderer
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
@@ -28,7 +26,6 @@ import one.only.player.feature.player.service.decoder.windows.WindowsMediaVideoR
 class NormalizingRenderersFactory(
     context: Context,
     private val audioProcessors: Array<AudioProcessor>,
-    private val shouldUseAudioExtensionFallback: Boolean,
     private val shouldUseWindowsMediaFallback: Boolean,
 ) : NextRenderersFactory(context) {
 
@@ -132,16 +129,8 @@ class NormalizingRenderersFactory(
             eventListener,
             out,
         )
-        if (shouldUseAudioExtensionFallback && extensionRendererMode == EXTENSION_RENDERER_MODE_OFF) {
-            out.add(FfmpegAudioRenderer(eventHandler, eventListener, audioSink))
-            Log.i(TAG, "Loaded FfmpegAudioRenderer as audio fallback.")
-        }
         if (shouldUseWindowsMediaFallback) {
             out.add(WindowsMediaAudioRenderer(eventHandler, eventListener, audioSink))
         }
-    }
-
-    private companion object {
-        private const val TAG = "NormalizingRenderersFactory"
     }
 }

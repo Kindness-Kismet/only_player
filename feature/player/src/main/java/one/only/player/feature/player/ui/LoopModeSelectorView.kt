@@ -44,6 +44,8 @@ fun BoxScope.LoopModeSelectorView(
 fun LoopModeSelectorContent(
     player: Player,
     onDismiss: () -> Unit,
+    isAbLoopActive: Boolean = false,
+    onOpenAbLoop: (() -> Unit)? = null,
 ) {
     val state = rememberRepeatButtonState(player)
     val options = loopModeOptions()
@@ -54,7 +56,7 @@ fun LoopModeSelectorContent(
             .padding(horizontal = 16.dp)
             .selectableGroup(),
     ) {
-        options.forEachIndexed { index, option ->
+        options.forEach { option ->
             PanelOptionRow(
                 isSelected = state.repeatModeState == option.repeatMode,
                 text = stringResource(option.labelRes),
@@ -62,6 +64,17 @@ fun LoopModeSelectorContent(
                 onClick = {
                     player.repeatMode = option.repeatMode
                     onDismiss()
+                },
+            )
+        }
+        if (onOpenAbLoop != null) {
+            PanelOptionRow(
+                isSelected = isAbLoopActive,
+                text = stringResource(R.string.ab_loop),
+                testTag = "btn_loop_mode_ab",
+                onClick = {
+                    onDismiss()
+                    onOpenAbLoop()
                 },
             )
         }

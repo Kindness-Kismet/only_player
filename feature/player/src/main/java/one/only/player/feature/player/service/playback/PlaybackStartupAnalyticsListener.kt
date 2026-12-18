@@ -166,7 +166,10 @@ internal class PlaybackStartupAnalyticsListener(
         initializedTimestampMs: Long,
         initializationDurationMs: Long,
     ) {
-        videoEffectsCoordinator.setDecoderName(decoderName)
+        videoEffectsCoordinator.setDecoderName(
+            player = currentPlayerProvider(),
+            decoderName = decoderName,
+        )
         Logger.info(tag, "startup decoderInit=$decoderName dur=${initializationDurationMs}ms t=${elapsed()}ms")
     }
 

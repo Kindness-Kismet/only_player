@@ -291,6 +291,7 @@ enum class PlayerControl {
     SCREENSHOT,
     BACKGROUND_PLAY,
     LOOP,
+    AB_LOOP,
     SHUFFLE,
     SLEEP_TIMER,
     ROTATE,

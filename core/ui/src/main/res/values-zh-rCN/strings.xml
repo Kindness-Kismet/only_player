@@ -233,7 +233,7 @@
     <string name="auto_hw_plus_decoder">自动检测（硬件解码+优先）</string>
     <string name="hw_decoder">硬件解码</string>
     <string name="hw_plus_decoder">硬件解码+</string>
-    <string name="sw_decoder">软解解码</string>
+    <string name="sw_decoder">软件解码</string>
     <string name="decoder">解码器</string>
     <string name="decoder_desc">解码器、视频滤镜选项</string>
     <string name="embedded_styles_desc">应用字幕文件（如 ASS 等）中存在的嵌入样式</string>
@@ -473,6 +473,19 @@
     <string name="loop_mode_all">循环：全部</string>
     <string name="loop_mode_off">循环：关</string>
     <string name="loop_mode">循环模式</string>
+    <string name="ab_loop">区间循环</string>
+    <string name="ab_loop_start_label">循环起点</string>
+    <string name="ab_loop_end_label">循环终点</string>
+    <string name="ab_loop_duration_infinite">%1$s · ∞</string>
+    <string name="ab_loop_badge">A-B %1$s</string>
+    <string name="ab_loop_expand">调节</string>
+    <string name="ab_loop_confirm">确定并收起区间循环</string>
+    <string name="ab_loop_close">退出区间循环</string>
+    <string name="ab_loop_handle_start">区间循环起点 A 手柄</string>
+    <string name="ab_loop_handle_end">区间循环终点 B 手柄</string>
+    <string name="ab_loop_bounced">已回到起点 A（%1$s）</string>
+    <string name="ab_loop_updated_start">起点 A 已更新至 %1$s</string>
+    <string name="ab_loop_updated_end">终点 B 已更新至 %1$s</string>
     <string name="libraries">程序库</string>
     <string name="project_repository">项目仓库</string>
     <string name="telegram_group">Telegram 群组</string>
@@ -737,7 +750,6 @@
     <string name="player_controls_layout">控制栏样式</string>
     <string name="player_controls_layout_classic">经典布局（底栏左侧）</string>
     <string name="player_controls_layout_centered_minimal">居中 · 极简通透</string>
-    <string name="player_controls_layout_centered_frosted_circle">居中 · 柔雾圆钮</string>
     <string name="player_controls_layout_centered_focal_ring">居中 · 主次分离</string>
     <string name="player_controls_layout_centered_floating_pill">居中 · 胶囊岛</string>
     <string name="player_centered_bottom_time_style">底栏时间样式</string>

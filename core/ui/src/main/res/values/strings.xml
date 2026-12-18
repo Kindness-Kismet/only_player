@@ -482,6 +482,19 @@
     <string name="loop_mode_off">Loop: Off</string>
     <string name="loop_mode_one">Loop: One</string>
     <string name="loop_mode_all">Loop: All</string>
+    <string name="ab_loop">A-B loop</string>
+    <string name="ab_loop_start_label">Start</string>
+    <string name="ab_loop_end_label">End</string>
+    <string name="ab_loop_duration_infinite">%1$s · ∞</string>
+    <string name="ab_loop_badge">A-B %1$s</string>
+    <string name="ab_loop_expand">Adjust</string>
+    <string name="ab_loop_confirm">Confirm A-B loop</string>
+    <string name="ab_loop_close">Exit A-B loop</string>
+    <string name="ab_loop_handle_start">A-B loop start handle</string>
+    <string name="ab_loop_handle_end">A-B loop end handle</string>
+    <string name="ab_loop_bounced">Looped to A (%1$s)</string>
+    <string name="ab_loop_updated_start">Start A set to %1$s</string>
+    <string name="ab_loop_updated_end">End B set to %1$s</string>
     <string name="libraries">Libraries</string>
     <string name="project_repository">Project repository</string>
     <string name="telegram_group">Telegram group</string>
@@ -742,7 +755,6 @@
     <string name="player_controls_layout">Controls style</string>
     <string name="player_controls_layout_classic">Classic (Bottom bar)</string>
     <string name="player_controls_layout_centered_minimal">Centered · Minimal</string>
-    <string name="player_controls_layout_centered_frosted_circle">Centered · Frosted circle</string>
     <string name="player_controls_layout_centered_focal_ring">Centered · Focal ring</string>
     <string name="player_controls_layout_centered_floating_pill">Centered · Floating pill</string>
     <string name="player_centered_bottom_time_style">Bottom time display</string>

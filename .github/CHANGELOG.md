@@ -1,11 +1,15 @@
-- Add DLNA casting to play videos on TVs and speakers over the same Wi-Fi, with remote playback and volume controls
-- Redesign the custom picture-in-picture window with a collapsible bottom control bar, seekable progress bar, and crisp subtitles with a quick toggle
-- Apply real-time frosted glass blur to floating player panels, centered playback controls, and the casting control screen
-- Allow dragging the mini player menu anywhere on screen and keep its position until you close the player
+- Fall back to software decoding automatically when hardware decoding is unavailable
+- Add native A-B looping with draggable handles, infinite playback, 0.5s and 0.01s fine adjustments, and a checkmark confirm button
+- Keep the mini menu in place and remove its drag gesture
+- Remove the "Centered · Frosted circle" controls layout option
+- Fix color distortion during HDR and Dolby Vision video playback
+- Smooth player menu transitions and fix sharp shadow edges during animations
 
 ---
 
-- 新增局域网 DLNA 投屏功能，支持在同一 Wi-Fi 下将视频投射到电视或音响，并在手机上远程控制播放和音量
-- 重新设计自定义画中画小窗，在底部提供可收起的独立控制栏、可拖动进度条以及带快捷开关的清晰字幕
-- 为播放器悬浮面板、居中播控按钮和投屏控制界面换上实时磨砂玻璃效果
-- 支持自由拖动迷你菜单到屏幕任意位置，并在关闭播放器前一直记住你摆好的位置
+- 在硬件解码不可用时自动改用软件解码
+- 新增原生 A-B 无限循环，支持拖动手柄、0.5 秒与 0.01 秒微调以及勾号确认
+- 取消迷你菜单拖动，使其固定在原位
+- 移除控制栏样式中的“居中 · 柔雾圆钮”选项
+- 修复播放 HDR 和杜比视界视频时的偏色问题
+- 优化播放器菜单切换过渡，修复动画过程中面板阴影出现直角边的问题

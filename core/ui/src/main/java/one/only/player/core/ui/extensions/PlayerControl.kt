@@ -39,6 +39,7 @@ fun PlayerControl.labelRes(): Int = when (this) {
     PlayerControl.SCREENSHOT -> R.string.take_screenshot
     PlayerControl.BACKGROUND_PLAY -> R.string.background_play
     PlayerControl.LOOP -> R.string.loop_mode
+    PlayerControl.AB_LOOP -> R.string.ab_loop
     PlayerControl.SHUFFLE -> R.string.shuffle
     PlayerControl.SLEEP_TIMER -> R.string.sleep_timer
     PlayerControl.ROTATE -> R.string.screen_rotation
@@ -73,6 +74,7 @@ fun PlayerControl.icon(): ImageVector = when (this) {
     PlayerControl.SCREENSHOT -> AppIcons.Screenshot
     PlayerControl.BACKGROUND_PLAY -> AppIcons.Headset
     PlayerControl.LOOP -> AppIcons.Loop
+    PlayerControl.AB_LOOP -> AppIcons.Loop
     PlayerControl.SHUFFLE -> AppIcons.Shuffle
     PlayerControl.SLEEP_TIMER -> AppIcons.Timer
     PlayerControl.ROTATE -> AppIcons.Rotation

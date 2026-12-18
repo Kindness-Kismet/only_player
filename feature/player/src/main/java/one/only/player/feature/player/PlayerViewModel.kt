@@ -74,6 +74,7 @@ import one.only.player.feature.player.extensions.remoteProtocol
 import one.only.player.feature.player.extensions.remoteServerId
 import one.only.player.feature.player.extensions.toReleaseName
 import one.only.player.feature.player.extensions.toSearchQuery
+import one.only.player.feature.player.state.AbLoopState
 import one.only.player.feature.player.state.OnlineSubtitleEvent
 import one.only.player.feature.player.state.OnlineSubtitleSearchUiState
 import one.only.player.feature.player.state.VideoZoomEvent
@@ -108,6 +109,7 @@ class PlayerViewModel @Inject constructor(
     private val getSortedPlaylistUseCase: GetSortedPlaylistUseCase,
     private val subtitleExportRepository: SubtitleExportRepository,
     val castSessionManager: CastSessionManager,
+    val abLoopState: AbLoopState,
     @ApplicationScope private val applicationScope: CoroutineScope,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {

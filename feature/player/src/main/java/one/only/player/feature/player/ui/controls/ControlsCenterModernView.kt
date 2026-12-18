@@ -363,7 +363,6 @@ private fun centeredStyleMetrics(
     )
 
     PlayerControlsLayout.CLASSIC,
-    PlayerControlsLayout.CENTERED_FROSTED_CIRCLE,
     -> CenteredStyleMetrics(
         playButtonSize = 64.dp,
         playIconSize = 34.dp,

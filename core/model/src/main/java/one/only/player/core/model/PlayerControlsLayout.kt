@@ -6,7 +6,6 @@ import kotlinx.serialization.Serializable
 enum class PlayerControlsLayout {
     CLASSIC,
     CENTERED_MINIMAL,
-    CENTERED_FROSTED_CIRCLE,
     CENTERED_FOCAL_RING,
     CENTERED_FLOATING_PILL,
 }
