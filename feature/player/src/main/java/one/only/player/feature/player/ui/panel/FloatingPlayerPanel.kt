@@ -1,21 +1,19 @@
 package one.only.player.feature.player.ui.panel
 
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -54,9 +52,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -601,34 +599,59 @@ fun BoxScope.FloatingPlayerPanel(
     val twinOrbWidthDp = with(density) { layout.twinOrbWidthPx.toDp() }
     val twinOrbHeightDp = with(density) { layout.twinOrbHeightPx.toDp() }
 
-    AnimatedVisibility(
-        modifier = Modifier
-            .align(Alignment.TopStart)
-            .offset { IntOffset(twinOrbX, twinOrbY) },
-        visible = shouldShow && hasTwinOrb,
-        enter = fadeIn(tween(180)) + scaleIn(
-            initialScale = 0.84f,
-            animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
-        ) + if (isPortrait) {
-            slideInVertically(initialOffsetY = { it / 2 })
-        } else {
-            slideInHorizontally(initialOffsetX = { if (isRtl) it / 2 else -it / 2 })
-        },
-        exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.82f) + if (isPortrait) {
-            slideOutVertically(targetOffsetY = { it / 2 })
-        } else {
-            slideOutHorizontally(targetOffsetX = { if (isRtl) it / 2 else -it / 2 })
-        },
-    ) {
+    val isTwinOrbVisible = shouldShow && hasTwinOrb
+    var lastMiniIslandActions by remember { mutableStateOf(miniIslandActions) }
+    SideEffect {
+        if (miniIslandActions != null) {
+            lastMiniIslandActions = miniIslandActions
+        }
+    }
+    val twinOrbTransition = updateTransition(
+        targetState = isTwinOrbVisible,
+        label = "panel_twin_orb",
+    )
+    if (twinOrbTransition.currentState || twinOrbTransition.targetState) {
+        val twinOrbAlpha by twinOrbTransition.animateFloat(
+            transitionSpec = {
+                if (targetState) tween(180) else tween(140)
+            },
+            label = "twin_orb_alpha",
+        ) { visible -> if (visible) 1f else 0f }
+        val twinOrbScale by twinOrbTransition.animateFloat(
+            transitionSpec = {
+                if (targetState) {
+                    spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+                } else {
+                    spring(stiffness = Spring.StiffnessMediumLow)
+                }
+            },
+            label = "twin_orb_scale",
+        ) { visible -> if (visible) 1f else 0.84f }
+        val twinOrbSlideFraction by twinOrbTransition.animateFloat(
+            transitionSpec = { spring(stiffness = Spring.StiffnessMediumLow) },
+            label = "twin_orb_slide",
+        ) { visible -> if (visible) 0f else 0.5f }
+        val activeTwinOrbActions = miniIslandActions ?: lastMiniIslandActions
         Box(
             modifier = Modifier
+                .align(Alignment.TopStart)
+                .offset { IntOffset(twinOrbX, twinOrbY) }
                 .testTag("panel_mini_twin_orb")
                 .requiredSize(twinOrbWidthDp, twinOrbHeightDp)
-                .shadow(
-                    elevation = FloatingPlayerPanelDefaults.Elevation,
-                    shape = CircleShape,
-                    clip = false,
-                )
+                .graphicsLayer {
+                    // 进出场变换与阴影合在同一 RenderNode，随透明度同步更新阴影高度以刷新 Outline 透明度并避免离屏裁切。
+                    alpha = twinOrbAlpha
+                    scaleX = twinOrbScale
+                    scaleY = twinOrbScale
+                    if (isPortrait) {
+                        translationY = twinOrbSlideFraction * size.height
+                    } else {
+                        translationX = twinOrbSlideFraction * size.width * if (isRtl) 1f else -1f
+                    }
+                    shadowElevation = FloatingPlayerPanelDefaults.Elevation.toPx() * twinOrbAlpha
+                    shape = CircleShape
+                    clip = false
+                }
                 .playerFrostedPanelSurface(
                     tokens = tokens,
                     shape = CircleShape,
@@ -647,26 +670,43 @@ fun BoxScope.FloatingPlayerPanel(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        miniIslandActions?.invoke(this)
+                        activeTwinOrbActions?.invoke(this)
                     }
                 }
             }
         }
     }
 
-    AnimatedVisibility(
-        modifier = Modifier
-            .align(Alignment.TopStart)
-            .offset { IntOffset(panelX, panelY) },
-        visible = shouldShow,
-        enter = fadeIn(tween(180)) + scaleIn(
-            initialScale = 0.94f,
-            animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow),
-        ) + slideInVertically(initialOffsetY = { it / 6 }),
-        exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.94f) + slideOutVertically(targetOffsetY = { it / 6 }),
-    ) {
+    val panelTransition = updateTransition(
+        targetState = shouldShow,
+        label = "floating_player_panel",
+    )
+    if (panelTransition.currentState || panelTransition.targetState) {
+        val panelAlpha by panelTransition.animateFloat(
+            transitionSpec = {
+                if (targetState) tween(180) else tween(150)
+            },
+            label = "panel_alpha",
+        ) { visible -> if (visible) 1f else 0f }
+        val panelScale by panelTransition.animateFloat(
+            transitionSpec = {
+                if (targetState) {
+                    spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow)
+                } else {
+                    spring(stiffness = Spring.StiffnessMediumLow)
+                }
+            },
+            label = "panel_scale",
+        ) { visible -> if (visible) 1f else 0.94f }
+        val panelSlideFraction by panelTransition.animateFloat(
+            transitionSpec = { spring(stiffness = Spring.StiffnessMediumLow) },
+            label = "panel_slide",
+        ) { visible -> if (visible) 0f else 1f / 6f }
         Box(
-            modifier = modifier
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .offset { IntOffset(panelX, panelY) }
+                .then(modifier)
                 .then(
                     if (testTag != null) {
                         Modifier
@@ -677,11 +717,16 @@ fun BoxScope.FloatingPlayerPanel(
                     },
                 )
                 .requiredSize(panelWidth, panelHeight)
-                .shadow(
-                    elevation = FloatingPlayerPanelDefaults.Elevation,
-                    shape = panelShape,
-                    clip = false,
-                )
+                .graphicsLayer {
+                    // 进出场变换与阴影合在同一 RenderNode，随透明度同步更新阴影高度以刷新 Outline 透明度并避免离屏裁切。
+                    alpha = panelAlpha
+                    scaleX = panelScale
+                    scaleY = panelScale
+                    translationY = panelSlideFraction * size.height
+                    shadowElevation = FloatingPlayerPanelDefaults.Elevation.toPx() * panelAlpha
+                    shape = panelShape
+                    clip = false
+                }
                 .playerFrostedPanelSurface(
                     tokens = tokens,
                     shape = panelShape,
@@ -749,7 +794,13 @@ private fun PanelHeader(
         }
         val latestOnMove = rememberUpdatedState(onMove)
         val latestOnDragStateChange = rememberUpdatedState(onDragStateChange)
-        MiuixText(
+        // 标题随路由渐变切换，与内容渐变保持一致，避免瞬切突兀
+        AnimatedContent(
+            targetState = title,
+            transitionSpec = {
+                fadeIn(tween(140)) togetherWith fadeOut(tween(90))
+            },
+            label = "panel_title",
             modifier = Modifier
                 .weight(1f)
                 .padding(horizontal = 8.dp)
@@ -763,12 +814,15 @@ private fun PanelHeader(
                         latestOnMove.value(dragAmount)
                     }
                 },
-            text = title,
-            color = titleColor,
-            style = MiuixTheme.textStyles.title3,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-        )
+        ) { titleText ->
+            MiuixText(
+                text = titleText,
+                color = titleColor,
+                style = MiuixTheme.textStyles.title3,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+        }
         if (trailingActions != null) {
             trailingActions()
         }

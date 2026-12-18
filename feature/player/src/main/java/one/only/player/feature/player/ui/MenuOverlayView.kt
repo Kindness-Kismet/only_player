@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.RowScope
@@ -149,6 +148,10 @@ internal fun RowScope.MiniIslandTwinActions(
     }
 }
 
+// 路由内容交叉渐变时长：淡入略长于淡出，尺寸形变由面板 spring 承担过渡主体
+private const val MENU_ROUTE_ENTER_FADE_MS = 180
+private const val MENU_ROUTE_EXIT_FADE_MS = 120
+
 sealed interface MenuRoute {
     data object Root : MenuRoute
     data object AllMenu : MenuRoute
@@ -240,11 +243,11 @@ fun BoxScope.MenuOverlayView(
             null
         },
     ) {
+        // 内容纯渐变切换，去掉缩放弹入，避免叠影与尺寸形变脱节造成闪烁
         AnimatedContent(
             targetState = displayedRoute,
             transitionSpec = {
-                (fadeIn(tween(200)) + scaleIn(initialScale = 0.97f, animationSpec = tween(200)))
-                    .togetherWith(fadeOut(tween(130)))
+                fadeIn(tween(MENU_ROUTE_ENTER_FADE_MS)) togetherWith fadeOut(tween(MENU_ROUTE_EXIT_FADE_MS))
             },
             label = "menu_route",
             modifier = Modifier.fillMaxSize(),
