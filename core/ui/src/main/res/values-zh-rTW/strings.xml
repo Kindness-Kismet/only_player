@@ -742,7 +742,6 @@
     <string name="player_controls_layout">控制列樣式</string>
     <string name="player_controls_layout_classic">經典版面（底欄左側）</string>
     <string name="player_controls_layout_centered_minimal">置中 · 極簡通透</string>
-    <string name="player_controls_layout_centered_frosted_circle">置中 · 柔霧圓鈕</string>
     <string name="player_controls_layout_centered_focal_ring">置中 · 主次分離</string>
     <string name="player_controls_layout_centered_floating_pill">置中 · 膠囊島</string>
     <string name="player_centered_bottom_time_style">底欄時間樣式</string>

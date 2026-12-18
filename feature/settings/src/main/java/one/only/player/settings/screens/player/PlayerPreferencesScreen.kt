@@ -475,7 +475,6 @@ private fun PictureInPictureMode.displayName(): String = when (this) {
 private fun PlayerControlsLayout.displayName(): String = when (this) {
     PlayerControlsLayout.CLASSIC -> stringResource(R.string.player_controls_layout_classic)
     PlayerControlsLayout.CENTERED_MINIMAL -> stringResource(R.string.player_controls_layout_centered_minimal)
-    PlayerControlsLayout.CENTERED_FROSTED_CIRCLE -> stringResource(R.string.player_controls_layout_centered_frosted_circle)
     PlayerControlsLayout.CENTERED_FOCAL_RING -> stringResource(R.string.player_controls_layout_centered_focal_ring)
     PlayerControlsLayout.CENTERED_FLOATING_PILL -> stringResource(R.string.player_controls_layout_centered_floating_pill)
 }

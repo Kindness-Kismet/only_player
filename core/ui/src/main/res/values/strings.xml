@@ -755,7 +755,6 @@
     <string name="player_controls_layout">Controls style</string>
     <string name="player_controls_layout_classic">Classic (Bottom bar)</string>
     <string name="player_controls_layout_centered_minimal">Centered · Minimal</string>
-    <string name="player_controls_layout_centered_frosted_circle">Centered · Frosted circle</string>
     <string name="player_controls_layout_centered_focal_ring">Centered · Focal ring</string>
     <string name="player_controls_layout_centered_floating_pill">Centered · Floating pill</string>
     <string name="player_centered_bottom_time_style">Bottom time display</string>
