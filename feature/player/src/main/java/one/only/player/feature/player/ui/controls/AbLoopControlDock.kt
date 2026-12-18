@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -33,12 +35,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlin.time.Duration.Companion.milliseconds
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.feature.player.extensions.formatAbLoopDurationShort
 import one.only.player.feature.player.extensions.formatAbLoopTimestamp
-import one.only.player.feature.player.extensions.formatted
 import one.only.player.feature.player.state.AbLoopEndpoint
 import one.only.player.feature.player.state.AbLoopFeedback
 import one.only.player.feature.player.state.AbLoopState
@@ -50,6 +50,40 @@ import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val CloseAccentColor = Color(0xFFFB7185)
+
+private data class AbLoopNudgeOption(
+    val label: String,
+    val deltaMs: Long,
+    val testTag: String,
+    val isFine: Boolean,
+)
+
+private val AbLoopNudgeOptions = listOf(
+    AbLoopNudgeOption(
+        label = "-0.5s",
+        deltaMs = -AbLoopState.COARSE_NUDGE_STEP_MS,
+        testTag = "ab_loop_minus_500",
+        isFine = false,
+    ),
+    AbLoopNudgeOption(
+        label = "-0.01s",
+        deltaMs = -AbLoopState.FINE_NUDGE_STEP_MS,
+        testTag = "ab_loop_minus_10",
+        isFine = true,
+    ),
+    AbLoopNudgeOption(
+        label = "+0.01s",
+        deltaMs = AbLoopState.FINE_NUDGE_STEP_MS,
+        testTag = "ab_loop_plus_10",
+        isFine = true,
+    ),
+    AbLoopNudgeOption(
+        label = "+0.5s",
+        deltaMs = AbLoopState.COARSE_NUDGE_STEP_MS,
+        testTag = "ab_loop_plus_500",
+        isFine = false,
+    ),
+)
 
 @Composable
 internal fun AbLoopControlDock(
@@ -66,20 +100,33 @@ internal fun AbLoopControlDock(
             .testTag("ab_loop_dock"),
         contentAlignment = Alignment.Center,
     ) {
-        if (isPortrait) {
-            AbLoopPortraitDock(
-                state = state,
-                durationMs = durationMs,
-                tokens = tokens,
-                onInteraction = onInteraction,
-            )
-        } else {
-            AbLoopLandscapePill(
-                state = state,
-                durationMs = durationMs,
-                tokens = tokens,
-                onInteraction = onInteraction,
-            )
+        AnimatedContent(
+            targetState = state.isCollapsed,
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            label = "ab_loop_dock_mode",
+        ) { isCollapsed ->
+            if (isCollapsed) {
+                AbLoopCollapsedBar(
+                    state = state,
+                    tokens = tokens,
+                    isPortrait = isPortrait,
+                    onInteraction = onInteraction,
+                )
+            } else if (isPortrait) {
+                AbLoopPortraitExpandedCard(
+                    state = state,
+                    durationMs = durationMs,
+                    tokens = tokens,
+                    onInteraction = onInteraction,
+                )
+            } else {
+                AbLoopLandscapePill(
+                    state = state,
+                    durationMs = durationMs,
+                    tokens = tokens,
+                    onInteraction = onInteraction,
+                )
+            }
         }
     }
 }
@@ -91,15 +138,6 @@ private fun AbLoopLandscapePill(
     tokens: PlayerPanelTokens,
     onInteraction: () -> Unit,
 ) {
-    val limitText = abLoopLimitText(state.loopLimit)
-    val setNowText = stringResource(
-        if (state.activeEnd == AbLoopEndpoint.START) {
-            R.string.ab_loop_set_start_short
-        } else {
-            R.string.ab_loop_set_end_short
-        },
-    )
-
     Row(
         modifier = Modifier
             .playerFrostedPanelSurface(tokens = tokens, shape = CircleShape)
@@ -144,46 +182,33 @@ private fun AbLoopLandscapePill(
 
         PillVerticalDivider(tokens)
 
-        // 中段：微调与此刻落点
-        AbLoopPillButton(
-            text = "-0.5s",
-            tokens = tokens,
-            testTag = "ab_loop_minus",
-            onClick = {
-                onInteraction()
-                state.nudgeActiveEndpoint(-AbLoopState.NUDGE_STEP_MS, durationMs)
-            },
-        )
-        AbLoopPillButton(
-            text = setNowText,
-            tokens = tokens,
-            isPrimary = true,
-            testTag = "ab_loop_set_now",
-            onClick = {
-                onInteraction()
-                state.markActiveEndpointAtCurrentPosition(durationMs)
-            },
-        )
-        AbLoopPillButton(
-            text = "+0.5s",
-            tokens = tokens,
-            testTag = "ab_loop_plus",
-            onClick = {
-                onInteraction()
-                state.nudgeActiveEndpoint(AbLoopState.NUDGE_STEP_MS, durationMs)
-            },
-        )
+        // 中段：四档对称微调
+        AbLoopNudgeOptions.forEach { option ->
+            AbLoopPillButton(
+                text = option.label,
+                tokens = tokens,
+                isFine = option.isFine,
+                testTag = option.testTag,
+                onClick = {
+                    onInteraction()
+                    state.nudgeActiveEndpoint(option.deltaMs, durationMs)
+                },
+            )
+        }
 
         PillVerticalDivider(tokens)
 
-        // 右段：循环次数与关闭
-        AbLoopPillButton(
-            text = limitText,
+        // 右段：勾号确认收起与退出
+        AbLoopIconCircleButton(
+            icon = AppIcons.Check,
+            contentDescription = stringResource(R.string.ab_loop_confirm),
+            tint = tokens.onAccentColor,
             tokens = tokens,
-            testTag = "ab_loop_cycle_count",
+            isPrimary = true,
+            testTag = "ab_loop_confirm",
             onClick = {
                 onInteraction()
-                state.cycleLoopLimit()
+                state.confirm()
             },
         )
         AbLoopIconCircleButton(
@@ -201,35 +226,6 @@ private fun AbLoopLandscapePill(
 }
 
 @Composable
-private fun AbLoopPortraitDock(
-    state: AbLoopState,
-    durationMs: Long,
-    tokens: PlayerPanelTokens,
-    onInteraction: () -> Unit,
-) {
-    AnimatedContent(
-        targetState = state.isPortraitCollapsed,
-        transitionSpec = { fadeIn() togetherWith fadeOut() },
-        label = "ab_loop_portrait_mode",
-    ) { isCollapsed ->
-        if (isCollapsed) {
-            AbLoopPortraitCollapsedBar(
-                state = state,
-                tokens = tokens,
-                onInteraction = onInteraction,
-            )
-        } else {
-            AbLoopPortraitExpandedCard(
-                state = state,
-                durationMs = durationMs,
-                tokens = tokens,
-                onInteraction = onInteraction,
-            )
-        }
-    }
-}
-
-@Composable
 private fun AbLoopPortraitExpandedCard(
     state: AbLoopState,
     durationMs: Long,
@@ -237,20 +233,10 @@ private fun AbLoopPortraitExpandedCard(
     onInteraction: () -> Unit,
 ) {
     val cardShape = RoundedCornerShape(24.dp)
-    val durationLabel = state.segmentDurationMs.formatAbLoopDurationShort()
-    val iterationBadge = if (state.loopLimit > 0) {
-        stringResource(R.string.ab_loop_iteration_limited, durationLabel, state.currentIteration, state.loopLimit)
-    } else {
-        stringResource(R.string.ab_loop_iteration_infinite, durationLabel, state.currentIteration)
-    }
-    val setNowText = stringResource(
-        if (state.activeEnd == AbLoopEndpoint.START) {
-            R.string.ab_loop_set_start_now
-        } else {
-            R.string.ab_loop_set_end_now
-        },
+    val durationBadge = stringResource(
+        R.string.ab_loop_duration_infinite,
+        state.segmentDurationMs.formatAbLoopDurationShort(),
     )
-    val limitText = abLoopLimitText(state.loopLimit)
 
     Column(
         modifier = Modifier
@@ -260,7 +246,7 @@ private fun AbLoopPortraitExpandedCard(
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // 顶栏：标题、时长轮次徽章与收起/退出
+        // 顶栏：标题、无限循环时长徽章与勾号确认/退出
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -292,7 +278,7 @@ private fun AbLoopPortraitExpandedCard(
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                 ) {
                     MiuixText(
-                        text = iterationBadge,
+                        text = durationBadge,
                         style = MiuixTheme.textStyles.footnote2.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.SemiBold,
                         color = tokens.accentColor,
@@ -306,15 +292,16 @@ private fun AbLoopPortraitExpandedCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AbLoopIconCircleButton(
-                    icon = AppIcons.ExpandMore,
-                    contentDescription = stringResource(R.string.ab_loop_collapse),
-                    tint = tokens.contentColor,
+                    icon = AppIcons.Check,
+                    contentDescription = stringResource(R.string.ab_loop_confirm),
+                    tint = tokens.onAccentColor,
                     tokens = tokens,
                     sizeDp = 28,
-                    testTag = "ab_loop_collapse",
+                    isPrimary = true,
+                    testTag = "ab_loop_confirm",
                     onClick = {
                         onInteraction()
-                        state.updatePortraitCollapsed(true)
+                        state.confirm()
                     },
                 )
                 AbLoopIconCircleButton(
@@ -365,81 +352,56 @@ private fun AbLoopPortraitExpandedCard(
             )
         }
 
-        // 第 2 行：4 格对齐操作行
+        // 第 2 行：4 格等宽对称微调行
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val actionShape = RoundedCornerShape(13.dp)
-            AbLoopActionCell(
-                modifier = Modifier.width(54.dp),
-                text = "-0.5s",
-                shape = actionShape,
-                tokens = tokens,
-                testTag = "ab_loop_minus",
-                onClick = {
-                    onInteraction()
-                    state.nudgeActiveEndpoint(-AbLoopState.NUDGE_STEP_MS, durationMs)
-                },
-            )
-            AbLoopActionCell(
-                modifier = Modifier.weight(1f),
-                text = setNowText,
-                shape = actionShape,
-                tokens = tokens,
-                isPrimary = true,
-                testTag = "ab_loop_set_now",
-                onClick = {
-                    onInteraction()
-                    state.markActiveEndpointAtCurrentPosition(durationMs)
-                },
-            )
-            AbLoopActionCell(
-                modifier = Modifier.width(54.dp),
-                text = "+0.5s",
-                shape = actionShape,
-                tokens = tokens,
-                testTag = "ab_loop_plus",
-                onClick = {
-                    onInteraction()
-                    state.nudgeActiveEndpoint(AbLoopState.NUDGE_STEP_MS, durationMs)
-                },
-            )
-            AbLoopActionCell(
-                modifier = Modifier.width(58.dp),
-                text = limitText,
-                shape = actionShape,
-                tokens = tokens,
-                testTag = "ab_loop_cycle_count",
-                onClick = {
-                    onInteraction()
-                    state.cycleLoopLimit()
-                },
-            )
+            AbLoopNudgeOptions.forEach { option ->
+                AbLoopActionCell(
+                    modifier = Modifier.weight(1f),
+                    text = option.label,
+                    shape = actionShape,
+                    tokens = tokens,
+                    isFine = option.isFine,
+                    testTag = option.testTag,
+                    onClick = {
+                        onInteraction()
+                        state.nudgeActiveEndpoint(option.deltaMs, durationMs)
+                    },
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun AbLoopPortraitCollapsedBar(
+private fun AbLoopCollapsedBar(
     state: AbLoopState,
     tokens: PlayerPanelTokens,
+    isPortrait: Boolean,
     onInteraction: () -> Unit,
 ) {
-    val summaryText = "A ${state.startMs.milliseconds.formatted()} — B ${state.endMs.milliseconds.formatted()} · ${state.segmentDurationMs.formatAbLoopDurationShort()}"
-    Row(
-        modifier = Modifier
+    val summaryText = "A ${state.startMs.formatAbLoopTimestamp()} — B ${state.endMs.formatAbLoopTimestamp()} · ${state.segmentDurationMs.formatAbLoopDurationShort()}"
+    val barModifier = if (isPortrait) {
+        Modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp)
+    } else {
+        Modifier.widthIn(min = 340.dp, max = 540.dp)
+    }
+    Row(
+        modifier = barModifier
             .playerFrostedPanelSurface(tokens = tokens, shape = CircleShape)
             .padding(start = 12.dp, end = 6.dp, top = 5.dp, bottom = 5.dp)
             .testTag("ab_loop_collapsed_bar"),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            modifier = Modifier.weight(1f),
+            modifier = if (isPortrait) Modifier.weight(1f) else Modifier.weight(1f, fill = false),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -469,7 +431,7 @@ private fun AbLoopPortraitCollapsedBar(
                 testTag = "ab_loop_expand",
                 onClick = {
                     onInteraction()
-                    state.updatePortraitCollapsed(false)
+                    state.updateCollapsed(false)
                 },
             )
             AbLoopIconCircleButton(
@@ -606,11 +568,11 @@ private fun AbLoopPillButton(
     tokens: PlayerPanelTokens,
     testTag: String,
     onClick: () -> Unit,
-    isPrimary: Boolean = false,
+    isFine: Boolean = false,
     heightDp: Int = 30,
 ) {
-    val bgColor = if (isPrimary) tokens.accentColor else tokens.itemColor
-    val contentColor = if (isPrimary) tokens.onAccentColor else tokens.contentColor
+    val bgColor = if (isFine) tokens.accentColor.copy(alpha = 0.14f) else tokens.itemColor
+    val borderColor = if (isFine) tokens.accentColor.copy(alpha = 0.42f) else tokens.itemBorderColor
     Box(
         modifier = Modifier
             .testTag(testTag)
@@ -618,18 +580,16 @@ private fun AbLoopPillButton(
             .height(heightDp.dp)
             .clip(CircleShape)
             .background(bgColor)
-            .then(
-                if (isPrimary) Modifier else Modifier.border(1.dp, tokens.itemBorderColor, CircleShape),
-            )
+            .border(1.dp, borderColor, CircleShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
         MiuixText(
             text = text,
             style = MiuixTheme.textStyles.footnote1.copy(fontFeatureSettings = "tnum"),
             fontWeight = FontWeight.SemiBold,
-            color = contentColor,
+            color = tokens.contentColor,
             maxLines = 1,
         )
     }
@@ -643,10 +603,10 @@ private fun AbLoopActionCell(
     testTag: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    isPrimary: Boolean = false,
+    isFine: Boolean = false,
 ) {
-    val bgColor = if (isPrimary) tokens.accentColor else tokens.itemColor
-    val contentColor = if (isPrimary) tokens.onAccentColor else tokens.contentColor
+    val bgColor = if (isFine) tokens.accentColor.copy(alpha = 0.14f) else tokens.itemColor
+    val borderColor = if (isFine) tokens.accentColor.copy(alpha = 0.42f) else tokens.itemBorderColor
     Box(
         modifier = modifier
             .testTag(testTag)
@@ -654,18 +614,16 @@ private fun AbLoopActionCell(
             .height(36.dp)
             .clip(shape)
             .background(bgColor)
-            .then(
-                if (isPrimary) Modifier else Modifier.border(1.dp, tokens.itemBorderColor, shape),
-            )
+            .border(1.dp, borderColor, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp),
+            .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         MiuixText(
             text = text,
             style = MiuixTheme.textStyles.footnote1.copy(fontFeatureSettings = "tnum"),
             fontWeight = FontWeight.SemiBold,
-            color = contentColor,
+            color = tokens.contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -674,22 +632,25 @@ private fun AbLoopActionCell(
 
 @Composable
 private fun AbLoopIconCircleButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     contentDescription: String,
     tint: Color,
     tokens: PlayerPanelTokens,
     testTag: String,
     onClick: () -> Unit,
     sizeDp: Int = 30,
+    isPrimary: Boolean = false,
 ) {
+    val bgColor = if (isPrimary) tokens.accentColor else tokens.itemColor
+    val borderColor = if (isPrimary) Color.White.copy(alpha = 0.28f) else tokens.itemBorderColor
     Box(
         modifier = Modifier
             .testTag(testTag)
             .semantics { this.contentDescription = contentDescription }
             .size(sizeDp.dp)
             .clip(CircleShape)
-            .background(tokens.itemColor)
-            .border(1.dp, tokens.itemBorderColor, CircleShape)
+            .background(bgColor)
+            .border(1.dp, borderColor, CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -697,7 +658,7 @@ private fun AbLoopIconCircleButton(
             imageVector = icon,
             contentDescription = null,
             tint = tint,
-            modifier = Modifier.size(15.dp),
+            modifier = Modifier.size(if (isPrimary) 16.dp else 15.dp),
         )
     }
 }
@@ -720,7 +681,6 @@ internal fun AbLoopFeedbackIndicator(
     val tokens = rememberPlayerPanelTokens()
     val text = when (feedback) {
         is AbLoopFeedback.BouncedToStart -> stringResource(R.string.ab_loop_bounced, feedback.startMs.formatAbLoopTimestamp())
-        is AbLoopFeedback.Completed -> stringResource(R.string.ab_loop_completed, feedback.totalIterations)
         is AbLoopFeedback.EndpointUpdated -> when (feedback.endpoint) {
             AbLoopEndpoint.START -> stringResource(R.string.ab_loop_updated_start, feedback.positionMs.formatAbLoopTimestamp())
             AbLoopEndpoint.END -> stringResource(R.string.ab_loop_updated_end, feedback.positionMs.formatAbLoopTimestamp())
@@ -748,11 +708,4 @@ internal fun AbLoopFeedbackIndicator(
             maxLines = 1,
         )
     }
-}
-
-@Composable
-private fun abLoopLimitText(loopLimit: Int): String = if (loopLimit > 0) {
-    stringResource(R.string.ab_loop_limit_times, loopLimit)
-} else {
-    stringResource(R.string.ab_loop_limit_infinite)
 }

@@ -1112,19 +1112,17 @@ internal fun MediaPlayerScreen(
                     val parts = entry.split("=", limit = 2)
                     if (parts.size != 2) return false
                     val key = parts[0].trim().lowercase()
-                    if (key !in setOf("start", "end", "limit", "collapsed") || key in params) return false
+                    if (key !in setOf("start", "end", "collapsed") || key in params) return false
                     params[key] = parts[1].trim()
                 }
                 val targetStart = params["start"]?.let { it.toLongOrNull() ?: return false } ?: abLoopState.startMs
                 val targetEnd = params["end"]?.let { it.toLongOrNull() ?: return false } ?: abLoopState.endMs
-                val targetLimit = params["limit"]?.let { it.toIntOrNull() ?: return false }
                 val isTargetCollapsed = params["collapsed"]?.let { it.toBooleanStrictOrNull() ?: return false }
-                if (targetStart < 0L || targetEnd <= targetStart || (targetLimit != null && targetLimit < 0)) return false
+                if (targetStart < 0L || targetEnd <= targetStart) return false
                 val didSet = abLoopState.setRange(
                     newStartMs = targetStart,
                     newEndMs = targetEnd,
                     durationMs = mediaPresentationState.duration,
-                    limit = targetLimit,
                     isCollapsed = isTargetCollapsed,
                 )
                 if (!didSet) return false
@@ -1140,8 +1138,12 @@ internal fun MediaPlayerScreen(
             PlayerDebugCommandBridge.ACTION_AB_LOOP_COLLAPSE -> {
                 if (!abLoopState.isActive) return false
                 val isTargetCollapsed = extras?.getString("value")?.let { it.trim().toBooleanStrictOrNull() ?: return false }
-                    ?: !abLoopState.isPortraitCollapsed
-                abLoopState.updatePortraitCollapsed(isTargetCollapsed)
+                    ?: !abLoopState.isCollapsed
+                if (isTargetCollapsed) {
+                    abLoopState.confirm()
+                } else {
+                    abLoopState.updateCollapsed(false)
+                }
                 controlsVisibilityState.showControls()
                 extras?.putString("value", abLoopState.debugSnapshot())
             }

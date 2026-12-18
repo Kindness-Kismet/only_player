@@ -66,9 +66,9 @@
 | `player.panel_state` | 空 | 读取悬浮面板布局快照，`value` 形如 `w=360,h=720,x=24,y=80,...` |
 | `player.ab_loop.enable` | 空 | 以当前播放位置初始化并开启区间循环，返回状态快照 |
 | `player.ab_loop.disable` | 空 | 关闭区间循环并返回状态快照 |
-| `player.ab_loop.set` | 参数串 | 设置区间循环参数，`value` 形如 `start=5000,end=10000,limit=3,collapsed=false` |
-| `player.ab_loop.state` | 空 | 读取区间循环状态快照，`value` 形如 `active=true,startMs=...,endMs=...,activeEnd=...,limit=...,iteration=...,collapsed=...,positionMs=...,isPlaying=...,dragging=...` |
-| `player.ab_loop.collapse` | 布尔值 | 切换或指定竖屏区间循环折叠态（`true`/`false`，省略则翻转） |
+| `player.ab_loop.set` | 参数串 | 设置区间循环参数，`value` 形如 `start=5000,end=10000,collapsed=false` |
+| `player.ab_loop.state` | 空 | 读取区间循环状态快照，`value` 形如 `active=true,startMs=...,endMs=...,activeEnd=...,iteration=...,collapsed=...,positionMs=...,isPlaying=...,dragging=...` |
+| `player.ab_loop.collapse` | 布尔值 | 切换或指定区间循环折叠态（`true`/`false`，省略则翻转；`true` 同步确认并收起） |
 | `player.back` | 空 | 退出播放器并结束当前播放 |
 | `player.state` | 空 | 读取播放器完整状态，返回播放进度、来源、缓冲、错误及卡顿统计；同时返回 `queue_size`、`current_media_index`、`current_media_title`、`subtitle_track_count`、`selected_subtitle_index`、`selected_subtitle_id`、`selected_subtitle_label`。轨道索引从 0 开始，未选中为 -1；选中标识用于核对重开或轨道重排后的字幕身份 |
 | `player.position` | 空 | 读取当前位置，返回 `current_position_ms` |

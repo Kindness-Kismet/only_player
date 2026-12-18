@@ -24,8 +24,6 @@ enum class AbLoopEndpoint {
 sealed interface AbLoopFeedback {
     data class BouncedToStart(val startMs: Long) : AbLoopFeedback
 
-    data class Completed(val totalIterations: Int) : AbLoopFeedback
-
     data class EndpointUpdated(
         val endpoint: AbLoopEndpoint,
         val positionMs: Long,
@@ -109,14 +107,10 @@ class AbLoopState @Inject constructor() {
     var activeEnd: AbLoopEndpoint by mutableStateOf(AbLoopEndpoint.START)
         private set
 
-    // 0 表示无限循环；正整数表示总循环轮次
-    var loopLimit: Int by mutableIntStateOf(0)
-        private set
-
     var currentIteration: Int by mutableIntStateOf(1)
         private set
 
-    var isPortraitCollapsed: Boolean by mutableStateOf(false)
+    var isCollapsed: Boolean by mutableStateOf(false)
         private set
 
     var feedback: AbLoopFeedback? by mutableStateOf(null)
@@ -154,9 +148,8 @@ class AbLoopState @Inject constructor() {
         startMs = targetStart
         endMs = targetEnd
         activeEnd = AbLoopEndpoint.START
-        loopLimit = 0
         currentIteration = 1
-        isPortraitCollapsed = false
+        isCollapsed = false
         loopMediaId = currentPlayer.currentMediaItem?.mediaId
         feedback = null
         updateActive(true)
@@ -169,7 +162,7 @@ class AbLoopState @Inject constructor() {
         loopMediaId = null
         shouldResumeAtMediaEnd = false
         isDraggingHandle = false
-        isPortraitCollapsed = false
+        isCollapsed = false
         currentIteration = 1
         feedback = null
     }
@@ -178,8 +171,14 @@ class AbLoopState @Inject constructor() {
         activeEnd = endpoint
     }
 
-    fun updatePortraitCollapsed(isCollapsed: Boolean) {
-        isPortraitCollapsed = isCollapsed
+    fun updateCollapsed(isCollapsed: Boolean) {
+        this.isCollapsed = isCollapsed
+    }
+
+    fun confirm() {
+        if (!isActive) return
+        isCollapsed = true
+        alignPlaybackWithRange()
     }
 
     fun updateDraggingHandle(isDragging: Boolean) {
@@ -191,7 +190,6 @@ class AbLoopState @Inject constructor() {
     fun setStart(
         positionMs: Long,
         durationMs: Long,
-        shouldSeekPreview: Boolean = false,
     ) {
         val safeDuration = resolveDurationMs(durationMs)
         if (safeDuration < MIN_PLAYABLE_DURATION_MS) return
@@ -200,16 +198,12 @@ class AbLoopState @Inject constructor() {
         val clamped = positionMs.coerceIn(0L, maxStart)
         startMs = clamped
         activeEnd = AbLoopEndpoint.START
-        if (shouldSeekPreview) {
-            player?.seekTo(clamped)
-        }
         if (!isDraggingHandle) alignPlaybackWithRange()
     }
 
     fun setEnd(
         positionMs: Long,
         durationMs: Long,
-        shouldSeekPreview: Boolean = false,
     ) {
         val safeDuration = resolveDurationMs(durationMs)
         if (safeDuration < MIN_PLAYABLE_DURATION_MS) return
@@ -218,10 +212,6 @@ class AbLoopState @Inject constructor() {
         val clamped = positionMs.coerceIn(minEnd, safeDuration)
         endMs = clamped
         activeEnd = AbLoopEndpoint.END
-        if (shouldSeekPreview) {
-            val previewPos = (clamped - END_PREVIEW_OFFSET_MS).coerceAtLeast(startMs)
-            player?.seekTo(previewPos)
-        }
         if (!isDraggingHandle) alignPlaybackWithRange()
     }
 
@@ -229,7 +219,6 @@ class AbLoopState @Inject constructor() {
         newStartMs: Long,
         newEndMs: Long,
         durationMs: Long,
-        limit: Int? = null,
         isCollapsed: Boolean? = null,
     ): Boolean {
         val currentPlayer = player ?: return false
@@ -243,12 +232,8 @@ class AbLoopState @Inject constructor() {
 
         startMs = orderedStart
         endMs = orderedEnd
-        if (limit != null) {
-            loopLimit = limit.coerceAtLeast(0)
-            currentIteration = 1
-        }
         if (isCollapsed != null) {
-            isPortraitCollapsed = isCollapsed
+            this.isCollapsed = isCollapsed
         }
         loopMediaId = currentPlayer.currentMediaItem?.mediaId
         updateActive(true)
@@ -263,50 +248,15 @@ class AbLoopState @Inject constructor() {
         if (!isActive) return
         when (activeEnd) {
             AbLoopEndpoint.START -> {
-                setStart(startMs + deltaMs, durationMs, shouldSeekPreview = true)
+                setStart(startMs + deltaMs, durationMs)
                 emitFeedback(AbLoopFeedback.EndpointUpdated(AbLoopEndpoint.START, startMs))
             }
 
             AbLoopEndpoint.END -> {
-                setEnd(endMs + deltaMs, durationMs, shouldSeekPreview = true)
+                setEnd(endMs + deltaMs, durationMs)
                 emitFeedback(AbLoopFeedback.EndpointUpdated(AbLoopEndpoint.END, endMs))
             }
         }
-    }
-
-    fun markActiveEndpointAtCurrentPosition(durationMs: Long) {
-        if (!isActive) return
-        val safeDuration = resolveDurationMs(durationMs)
-        if (safeDuration < MIN_PLAYABLE_DURATION_MS) return
-        val minGap = minGapFor(safeDuration)
-        val nowMs = (player?.currentPosition ?: return).coerceIn(0L, safeDuration)
-
-        when (activeEnd) {
-            AbLoopEndpoint.START -> {
-                val targetStart = nowMs.coerceAtMost((safeDuration - minGap).coerceAtLeast(0L))
-                startMs = targetStart
-                if (endMs < targetStart + minGap) {
-                    endMs = (targetStart + minGap).coerceAtMost(safeDuration)
-                }
-                emitFeedback(AbLoopFeedback.EndpointUpdated(AbLoopEndpoint.START, startMs))
-            }
-
-            AbLoopEndpoint.END -> {
-                val targetEnd = nowMs.coerceAtLeast(minGap.coerceAtMost(safeDuration))
-                endMs = targetEnd
-                if (startMs > targetEnd - minGap) {
-                    startMs = (targetEnd - minGap).coerceAtLeast(0L)
-                }
-                emitFeedback(AbLoopFeedback.EndpointUpdated(AbLoopEndpoint.END, endMs))
-            }
-        }
-        alignPlaybackWithRange()
-    }
-
-    fun cycleLoopLimit() {
-        val currentIndex = LOOP_LIMIT_PRESETS.indexOf(loopLimit)
-        loopLimit = LOOP_LIMIT_PRESETS[(currentIndex + 1) % LOOP_LIMIT_PRESETS.size]
-        currentIteration = 1
     }
 
     fun clearFeedback() {
@@ -318,9 +268,8 @@ class AbLoopState @Inject constructor() {
         append(",startMs=").append(startMs)
         append(",endMs=").append(endMs)
         append(",activeEnd=").append(activeEnd.name)
-        append(",limit=").append(loopLimit)
         append(",iteration=").append(currentIteration)
-        append(",collapsed=").append(isPortraitCollapsed)
+        append(",collapsed=").append(isCollapsed)
         append(",positionMs=").append(player?.currentPosition ?: 0L)
         append(",isPlaying=").append(player?.isPlaying == true)
         append(",dragging=").append(isDraggingHandle)
@@ -378,13 +327,6 @@ class AbLoopState @Inject constructor() {
         }
         shouldResumeAtMediaEnd = false
 
-        if (loopLimit > 0 && currentIteration >= loopLimit) {
-            val completedTotal = loopLimit
-            deactivate()
-            emitFeedback(AbLoopFeedback.Completed(completedTotal))
-            return
-        }
-
         currentIteration += 1
         currentPlayer.seekTo(startMs)
         if (shouldResumePlayback) {
@@ -407,13 +349,12 @@ class AbLoopState @Inject constructor() {
     private fun minGapFor(durationMs: Long): Long = MIN_SEGMENT_MS.coerceAtMost((durationMs / 2L).coerceAtLeast(1L))
 
     companion object {
-        const val NUDGE_STEP_MS = 500L
+        const val FINE_NUDGE_STEP_MS = 10L
+        const val COARSE_NUDGE_STEP_MS = 500L
         private const val MIN_PLAYABLE_DURATION_MS = 200L
         private const val MIN_SEGMENT_MS = 1_000L
         private const val DEFAULT_WINDOW_MS = 30_000L
-        private const val END_PREVIEW_OFFSET_MS = 1_000L
         private const val POLL_INTERVAL_ACTIVE_MS = 50L
         private const val POLL_INTERVAL_IDLE_MS = 250L
-        private val LOOP_LIMIT_PRESETS = listOf(0, 3, 5, 10)
     }
 }
