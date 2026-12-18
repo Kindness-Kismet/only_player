@@ -1,19 +1,11 @@
 package one.only.player.feature.player.ui.panel
 
 import android.content.res.Configuration
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -35,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -50,8 +43,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -67,8 +62,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
@@ -103,8 +98,60 @@ internal object FloatingPlayerPanelDefaults {
     val TwinOrbPortraitHeight = 42.dp
     val Elevation = 16.dp
     val HeaderTopPadding = 10.dp
+    val EnterSlideOffset = 16.dp
     const val PortraitLargeHeightFraction = 0.82f
 }
+
+private const val PANEL_ENTER_DURATION_MS = 200
+private const val PANEL_EXIT_DURATION_MS = 140
+private const val PANEL_MORPH_DURATION_MS = 220
+private const val PANEL_CONTENT_FADE_OUT_MS = 55
+private const val PANEL_SAME_SIZE_FADE_IN_MS = 140
+private const val ENTER_CONTENT_REVEAL_START = 0.20f
+private const val MORPH_CONTENT_REVEAL_START = 0.15f
+private const val LAYOUT_SETTLE_EPSILON_PX = 1f
+private const val CORNER_SETTLE_EPSILON_DP = 0.5f
+private val PanelMotionEasing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
+private val PanelExitEasing = CubicBezierEasing(0.4f, 0f, 1f, 1f)
+
+private data class PanelGeometry(
+    val x: Float,
+    val y: Float,
+    val width: Float,
+    val height: Float,
+    val cornerDp: Float,
+)
+
+private fun FloatingPanelLayout.toGeometry(): PanelGeometry = PanelGeometry(
+    x = x.toFloat(),
+    y = y.toFloat(),
+    width = width.toFloat(),
+    height = height.toFloat(),
+    cornerDp = cornerRadiusDp,
+)
+
+private fun lerpFloat(
+    start: Float,
+    end: Float,
+    fraction: Float,
+): Float = start + (end - start) * fraction
+
+private fun lerpGeometry(
+    start: PanelGeometry,
+    end: PanelGeometry,
+    fraction: Float,
+): PanelGeometry = PanelGeometry(
+    x = lerpFloat(start.x, end.x, fraction),
+    y = lerpFloat(start.y, end.y, fraction),
+    width = lerpFloat(start.width, end.width, fraction),
+    height = lerpFloat(start.height, end.height, fraction),
+    cornerDp = lerpFloat(start.cornerDp, end.cornerDp, fraction),
+)
+
+private fun revealAlphaForProgress(
+    progress: Float,
+    startFraction: Float,
+): Float = ((progress - startFraction) / (1f - startFraction)).coerceIn(0f, 1f)
 
 @Stable
 class FloatingPlayerPanelState {
@@ -496,6 +543,39 @@ fun BoxScope.FloatingPlayerPanel(
     onDismiss: (() -> Unit)? = LocalFloatingPlayerPanelOnDismiss.current,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    FloatingPlayerPanel(
+        shouldShow = shouldShow,
+        contentKey = Unit,
+        title = { title },
+        panelState = panelState,
+        modifier = modifier,
+        sizeTier = sizeTier,
+        testTag = testTag,
+        contentPadding = contentPadding,
+        navigationIcon = navigationIcon?.let { icon -> { icon() } },
+        trailingActions = trailingActions?.let { actions -> { actions() } },
+        miniIslandActions = miniIslandActions,
+        onDismiss = onDismiss,
+        content = { content() },
+    )
+}
+
+@Composable
+fun <T> BoxScope.FloatingPlayerPanel(
+    shouldShow: Boolean,
+    contentKey: T,
+    title: @Composable (T) -> String,
+    panelState: FloatingPlayerPanelState,
+    modifier: Modifier = Modifier,
+    sizeTier: PanelSizeTier = PanelSizeTier.MEDIUM,
+    testTag: String? = null,
+    contentPadding: PaddingValues = PaddingValues(),
+    navigationIcon: (@Composable (T) -> Unit)? = null,
+    trailingActions: (@Composable (T) -> Unit)? = null,
+    miniIslandActions: (@Composable RowScope.() -> Unit)? = null,
+    onDismiss: (() -> Unit)? = LocalFloatingPlayerPanelOnDismiss.current,
+    content: @Composable ColumnScope.(T) -> Unit,
+) {
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val configuration = LocalConfiguration.current
@@ -533,55 +613,189 @@ fun BoxScope.FloatingPlayerPanel(
         }
     }
 
+    val targetGeometry = layout.toGeometry()
     var isMovingByDrag by remember { mutableStateOf(false) }
-    var hasSyncedVisibleGeometry by remember { mutableStateOf(false) }
-    val animX = remember { Animatable(layout.x.toFloat()) }
-    val animY = remember { Animatable(layout.y.toFloat()) }
-    val animWidth = remember { Animatable(layout.width.toFloat()) }
-    val animHeight = remember { Animatable(layout.height.toFloat()) }
-    val animCornerDp = remember { Animatable(layout.cornerRadiusDp) }
+    var hasEntered by remember { mutableStateOf(false) }
+    // 以不可变 key 与目标尺寸驱动内部渲染，形变进度与内容渐显共用同一时钟，避免滞后与重排。
+    var committedKey by remember { mutableStateOf(contentKey) }
+    var committedIsMiniIsland by remember { mutableStateOf(isMiniIsland) }
+    var committedWidthPx by remember { mutableIntStateOf(layout.width) }
+    var committedHeightPx by remember { mutableIntStateOf(layout.height) }
+
+    var fromGeometry by remember { mutableStateOf(targetGeometry) }
+    var toGeometry by remember { mutableStateOf(targetGeometry) }
+    var isRevealingWithMorph by remember { mutableStateOf(false) }
+    val morphProgress = remember { Animatable(1f) }
+    val contentAlpha = remember { Animatable(1f) }
+
+    val renderedKey = if (shouldShow && !hasEntered) contentKey else committedKey
+    val renderedIsMiniIsland = if (shouldShow && !hasEntered) isMiniIsland else committedIsMiniIsland
+    val renderedWidthPx = (if (shouldShow && !hasEntered) layout.width else committedWidthPx).coerceAtLeast(1)
+    val renderedHeightPx = (if (shouldShow && !hasEntered) layout.height else committedHeightPx).coerceAtLeast(1)
+    val renderedWidthDp = with(density) { renderedWidthPx.toDp() }
+    val renderedHeightDp = with(density) { renderedHeightPx.toDp() }
 
     LaunchedEffect(
         shouldShow,
-        layout.x,
-        layout.y,
-        layout.width,
-        layout.height,
-        layout.cornerRadiusDp,
+        targetGeometry,
+        contentKey,
+        isMiniIsland,
         isMovingByDrag,
     ) {
         if (!shouldShow) {
-            hasSyncedVisibleGeometry = false
+            hasEntered = false
+            isRevealingWithMorph = false
             return@LaunchedEffect
         }
-        val shouldSnap = !hasSyncedVisibleGeometry || isMovingByDrag
-        hasSyncedVisibleGeometry = true
-        if (shouldSnap) {
-            animX.snapTo(layout.x.toFloat())
-            animY.snapTo(layout.y.toFloat())
-            animWidth.snapTo(layout.width.toFloat())
-            animHeight.snapTo(layout.height.toFloat())
-            animCornerDp.snapTo(layout.cornerRadiusDp)
+
+        if (isMovingByDrag) {
+            fromGeometry = targetGeometry
+            toGeometry = targetGeometry
+            isRevealingWithMorph = false
+            morphProgress.snapTo(1f)
+            committedWidthPx = layout.width
+            committedHeightPx = layout.height
             return@LaunchedEffect
         }
-        val morphSpec = spring<Float>(
-            dampingRatio = 0.84f,
-            stiffness = Spring.StiffnessMediumLow,
-        )
-        launch { animX.animateTo(layout.x.toFloat(), morphSpec) }
-        launch { animY.animateTo(layout.y.toFloat(), morphSpec) }
-        launch { animWidth.animateTo(layout.width.toFloat(), morphSpec) }
-        launch { animHeight.animateTo(layout.height.toFloat(), morphSpec) }
-        launch { animCornerDp.animateTo(layout.cornerRadiusDp, morphSpec) }
+
+        // 首次进场：外壳定位于目标尺寸，进场动画与内部控件渐显由 panelTransition 同步驱动。
+        if (!hasEntered) {
+            fromGeometry = targetGeometry
+            toGeometry = targetGeometry
+            isRevealingWithMorph = false
+            morphProgress.snapTo(1f)
+            contentAlpha.snapTo(1f)
+            committedKey = contentKey
+            committedIsMiniIsland = isMiniIsland
+            committedWidthPx = layout.width
+            committedHeightPx = layout.height
+            hasEntered = true
+            return@LaunchedEffect
+        }
+
+        val currentGeometry = lerpGeometry(fromGeometry, toGeometry, morphProgress.value)
+        val currentVisibleAlpha = if (isRevealingWithMorph) {
+            revealAlphaForProgress(morphProgress.value, MORPH_CONTENT_REVEAL_START)
+        } else {
+            contentAlpha.value
+        }
+        val isContentChanging = contentKey != committedKey || isMiniIsland != committedIsMiniIsland
+        val isSizeChanging = abs(currentGeometry.width - targetGeometry.width) > LAYOUT_SETTLE_EPSILON_PX ||
+            abs(currentGeometry.height - targetGeometry.height) > LAYOUT_SETTLE_EPSILON_PX ||
+            abs(currentGeometry.cornerDp - targetGeometry.cornerDp) > CORNER_SETTLE_EPSILON_DP
+        val isPositionChanging = abs(currentGeometry.x - targetGeometry.x) > LAYOUT_SETTLE_EPSILON_PX ||
+            abs(currentGeometry.y - targetGeometry.y) > LAYOUT_SETTLE_EPSILON_PX
+
+        // 纯平移且内容未切换时保持内部控件可见，直接平滑移动外壳。
+        if (!isContentChanging && !isSizeChanging) {
+            committedWidthPx = layout.width
+            committedHeightPx = layout.height
+            isRevealingWithMorph = false
+            contentAlpha.snapTo(currentVisibleAlpha)
+            if (isPositionChanging) {
+                fromGeometry = currentGeometry
+                toGeometry = targetGeometry
+                morphProgress.snapTo(0f)
+                morphProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(PANEL_MORPH_DURATION_MS, easing = PanelMotionEasing),
+                )
+            }
+            if (contentAlpha.value < 1f) {
+                contentAlpha.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(PANEL_SAME_SIZE_FADE_IN_MS, easing = PanelMotionEasing),
+                )
+            }
+            return@LaunchedEffect
+        }
+
+        // 阶段 1：固定当前外壳几何，旧内容在原尺寸内快速淡出，避免被裁切或挤压。
+        fromGeometry = currentGeometry
+        toGeometry = currentGeometry
+        morphProgress.snapTo(1f)
+        isRevealingWithMorph = false
+        contentAlpha.snapTo(currentVisibleAlpha)
+        if (contentAlpha.value > 0f) {
+            contentAlpha.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(PANEL_CONTENT_FADE_OUT_MS, easing = PanelExitEasing),
+            )
+        }
+
+        // 阶段 2：在透明态挂载新内容并锁定最终目标尺寸，等布局首帧就绪后再同步展开与渐显。
+        committedKey = contentKey
+        committedIsMiniIsland = isMiniIsland
+        committedWidthPx = layout.width
+        committedHeightPx = layout.height
+
+        if (isSizeChanging || isPositionChanging) {
+            fromGeometry = currentGeometry
+            toGeometry = targetGeometry
+            morphProgress.snapTo(0f)
+            isRevealingWithMorph = true
+            withFrameNanos { }
+            morphProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(PANEL_MORPH_DURATION_MS, easing = PanelMotionEasing),
+            )
+            contentAlpha.snapTo(1f)
+            isRevealingWithMorph = false
+        } else {
+            withFrameNanos { }
+            contentAlpha.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(PANEL_SAME_SIZE_FADE_IN_MS, easing = PanelMotionEasing),
+            )
+        }
     }
 
-    val panelX = if (isMovingByDrag) layout.x else animX.value.roundToInt()
-    val panelY = if (isMovingByDrag) layout.y else animY.value.roundToInt()
-    val panelWidthPx = animWidth.value.roundToInt().coerceAtLeast(1)
-    val panelHeightPx = animHeight.value.roundToInt().coerceAtLeast(1)
+    val shouldUseDirectLayout = isMovingByDrag || (shouldShow && !hasEntered)
+    val animatedGeometry = if (shouldUseDirectLayout) {
+        targetGeometry
+    } else {
+        lerpGeometry(fromGeometry, toGeometry, morphProgress.value)
+    }
+    val panelX = animatedGeometry.x.roundToInt()
+    val panelY = animatedGeometry.y.roundToInt()
+    val panelWidthPx = animatedGeometry.width.roundToInt().coerceAtLeast(1)
+    val panelHeightPx = animatedGeometry.height.roundToInt().coerceAtLeast(1)
+    val panelCornerDp = animatedGeometry.cornerDp
     val panelWidth = with(density) { panelWidthPx.toDp() }
     val panelHeight = with(density) { panelHeightPx.toDp() }
-    val panelShape = RoundedCornerShape(animCornerDp.value.dp)
+    val panelShape = RoundedCornerShape(panelCornerDp.dp)
+
+    val panelTransition = updateTransition(
+        targetState = shouldShow,
+        label = "floating_player_panel",
+    )
+    val panelEnterProgress by panelTransition.animateFloat(
+        transitionSpec = {
+            if (targetState) {
+                tween(PANEL_ENTER_DURATION_MS, easing = PanelMotionEasing)
+            } else {
+                tween(PANEL_EXIT_DURATION_MS, easing = PanelExitEasing)
+            }
+        },
+        label = "panel_enter_progress",
+    ) { visible -> if (visible) 1f else 0f }
+
+    val baseContentAlpha = if (isRevealingWithMorph) {
+        revealAlphaForProgress(morphProgress.value, MORPH_CONTENT_REVEAL_START)
+    } else {
+        contentAlpha.value
+    }
+    // 首次展开过程按进场进度渐显内部控件，外壳落位时正好 100% 显示；退场随外壳整体淡出。
+    val enterContentMultiplier = if (shouldShow) {
+        revealAlphaForProgress(panelEnterProgress, ENTER_CONTENT_REVEAL_START)
+    } else {
+        1f
+    }
+    val effectiveContentAlpha = if (shouldShow && !hasEntered) {
+        0f
+    } else {
+        baseContentAlpha * enterContentMultiplier
+    }
 
     // 分段双岛副岛：横屏悬浮在主岛外侧，竖屏居中悬浮在主岛上方；展开子面板时自动融合退场。
     val twinOrbX = if (isPortrait) {
@@ -599,7 +813,7 @@ fun BoxScope.FloatingPlayerPanel(
     val twinOrbWidthDp = with(density) { layout.twinOrbWidthPx.toDp() }
     val twinOrbHeightDp = with(density) { layout.twinOrbHeightPx.toDp() }
 
-    val isTwinOrbVisible = shouldShow && hasTwinOrb
+    val isTwinOrbVisible = shouldShow && hasTwinOrb && (!hasEntered || committedIsMiniIsland)
     var lastMiniIslandActions by remember { mutableStateOf(miniIslandActions) }
     SideEffect {
         if (miniIslandActions != null) {
@@ -613,25 +827,40 @@ fun BoxScope.FloatingPlayerPanel(
     if (twinOrbTransition.currentState || twinOrbTransition.targetState) {
         val twinOrbAlpha by twinOrbTransition.animateFloat(
             transitionSpec = {
-                if (targetState) tween(180) else tween(140)
+                if (targetState) {
+                    tween(PANEL_ENTER_DURATION_MS, easing = PanelMotionEasing)
+                } else {
+                    tween(PANEL_EXIT_DURATION_MS, easing = PanelExitEasing)
+                }
             },
             label = "twin_orb_alpha",
         ) { visible -> if (visible) 1f else 0f }
         val twinOrbScale by twinOrbTransition.animateFloat(
             transitionSpec = {
                 if (targetState) {
-                    spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+                    tween(PANEL_ENTER_DURATION_MS, easing = PanelMotionEasing)
                 } else {
-                    spring(stiffness = Spring.StiffnessMediumLow)
+                    tween(PANEL_EXIT_DURATION_MS, easing = PanelExitEasing)
                 }
             },
             label = "twin_orb_scale",
-        ) { visible -> if (visible) 1f else 0.84f }
+        ) { visible -> if (visible) 1f else 0.92f }
         val twinOrbSlideFraction by twinOrbTransition.animateFloat(
-            transitionSpec = { spring(stiffness = Spring.StiffnessMediumLow) },
+            transitionSpec = {
+                if (targetState) {
+                    tween(PANEL_ENTER_DURATION_MS, easing = PanelMotionEasing)
+                } else {
+                    tween(PANEL_EXIT_DURATION_MS, easing = PanelExitEasing)
+                }
+            },
             label = "twin_orb_slide",
-        ) { visible -> if (visible) 0f else 0.5f }
+        ) { visible -> if (visible) 0f else 0.35f }
         val activeTwinOrbActions = miniIslandActions ?: lastMiniIslandActions
+        val twinOrbContentAlpha = if (isTwinOrbVisible) {
+            if (committedIsMiniIsland) effectiveContentAlpha else 0f
+        } else {
+            1f
+        }
         Box(
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -666,7 +895,10 @@ fun BoxScope.FloatingPlayerPanel(
             MiuixTheme(colors = tokens.rememberPanelMiuixColors()) {
                 MaterialTheme(colorScheme = tokens.rememberPanelMaterialColorScheme()) {
                     Row(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 4.dp)
+                            .graphicsLayer { alpha = twinOrbContentAlpha },
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -677,31 +909,10 @@ fun BoxScope.FloatingPlayerPanel(
         }
     }
 
-    val panelTransition = updateTransition(
-        targetState = shouldShow,
-        label = "floating_player_panel",
-    )
     if (panelTransition.currentState || panelTransition.targetState) {
-        val panelAlpha by panelTransition.animateFloat(
-            transitionSpec = {
-                if (targetState) tween(180) else tween(150)
-            },
-            label = "panel_alpha",
-        ) { visible -> if (visible) 1f else 0f }
-        val panelScale by panelTransition.animateFloat(
-            transitionSpec = {
-                if (targetState) {
-                    spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow)
-                } else {
-                    spring(stiffness = Spring.StiffnessMediumLow)
-                }
-            },
-            label = "panel_scale",
-        ) { visible -> if (visible) 1f else 0.94f }
-        val panelSlideFraction by panelTransition.animateFloat(
-            transitionSpec = { spring(stiffness = Spring.StiffnessMediumLow) },
-            label = "panel_slide",
-        ) { visible -> if (visible) 0f else 1f / 6f }
+        val panelAlpha = panelEnterProgress
+        val panelScale = lerpFloat(0.96f, 1f, panelEnterProgress)
+        val panelSlideProgress = 1f - panelEnterProgress
         Box(
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -722,7 +933,7 @@ fun BoxScope.FloatingPlayerPanel(
                     alpha = panelAlpha
                     scaleX = panelScale
                     scaleY = panelScale
-                    translationY = panelSlideFraction * size.height
+                    translationY = panelSlideProgress * FloatingPlayerPanelDefaults.EnterSlideOffset.toPx()
                     shadowElevation = FloatingPlayerPanelDefaults.Elevation.toPx() * panelAlpha
                     shape = panelShape
                     clip = false
@@ -739,31 +950,41 @@ fun BoxScope.FloatingPlayerPanel(
         ) {
             MiuixTheme(colors = tokens.rememberPanelMiuixColors()) {
                 MaterialTheme(colorScheme = tokens.rememberPanelMaterialColorScheme()) {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        AnimatedVisibility(
-                            visible = !isMiniIsland,
-                            enter = fadeIn(tween(180)) + expandVertically(expandFrom = Alignment.Top),
-                            exit = fadeOut(tween(120)) + shrinkVertically(shrinkTowards = Alignment.Top),
-                        ) {
-                            PanelHeader(
-                                title = title,
-                                titleColor = tokens.contentColor,
-                                navigationIcon = navigationIcon,
-                                trailingActions = trailingActions,
-                                onDismiss = onDismiss,
-                                onDragStateChange = { isMovingByDrag = it },
-                                onMove = { dragAmount ->
-                                    panelState.moveBy(dragAmount.x, dragAmount.y, layout)
-                                },
-                            )
-                        }
+                    // 内层按圆角裁切并显式顶部对齐，形变渐显期标题紧贴顶边且内容零重排。
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(panelShape),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
                         Column(
                             modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .padding(contentPadding),
-                            content = content,
-                        )
+                                .wrapContentSize(align = Alignment.TopCenter, unbounded = true)
+                                .size(renderedWidthDp, renderedHeightDp)
+                                .graphicsLayer { alpha = effectiveContentAlpha },
+                        ) {
+                            if (!renderedIsMiniIsland) {
+                                PanelHeader(
+                                    title = title(renderedKey),
+                                    titleColor = tokens.contentColor,
+                                    navigationIcon = navigationIcon?.let { icon -> { icon(renderedKey) } },
+                                    trailingActions = trailingActions?.let { actions -> { actions(renderedKey) } },
+                                    onDismiss = onDismiss,
+                                    onDragStateChange = { isMovingByDrag = it },
+                                    onMove = { dragAmount ->
+                                        panelState.moveBy(dragAmount.x, dragAmount.y, layout)
+                                    },
+                                )
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .padding(contentPadding),
+                            ) {
+                                content(renderedKey)
+                            }
+                        }
                     }
                 }
             }
@@ -794,13 +1015,7 @@ private fun PanelHeader(
         }
         val latestOnMove = rememberUpdatedState(onMove)
         val latestOnDragStateChange = rememberUpdatedState(onDragStateChange)
-        // 标题随路由渐变切换，与内容渐变保持一致，避免瞬切突兀
-        AnimatedContent(
-            targetState = title,
-            transitionSpec = {
-                fadeIn(tween(140)) togetherWith fadeOut(tween(90))
-            },
-            label = "panel_title",
+        Box(
             modifier = Modifier
                 .weight(1f)
                 .padding(horizontal = 8.dp)
@@ -814,9 +1029,9 @@ private fun PanelHeader(
                         latestOnMove.value(dragAmount)
                     }
                 },
-        ) { titleText ->
+        ) {
             MiuixText(
-                text = titleText,
+                text = title,
                 color = titleColor,
                 style = MiuixTheme.textStyles.title3,
                 fontWeight = FontWeight.SemiBold,
