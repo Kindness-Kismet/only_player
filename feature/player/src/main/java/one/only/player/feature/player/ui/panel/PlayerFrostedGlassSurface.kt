@@ -12,8 +12,10 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import one.only.player.feature.player.service.effects.isDolbyVisionVideoFormat
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurDefaults
@@ -38,9 +40,19 @@ internal fun Player.canUseFrostedBackdrop(): Boolean {
         ?.getTrackFormat(0)
         ?: return true
     if (videoFormat.drmInitData != null) return false
+    return !videoFormat.isHdrOrDolbyVisionFormat()
+}
 
-    val colorTransfer = videoFormat.colorInfo?.colorTransfer
-    return colorTransfer != C.COLOR_TRANSFER_ST2084 && colorTransfer != C.COLOR_TRANSFER_HLG
+// HDR（PQ/HLG/BT.2020）与杜比视界（含 P5/P7/P8）必须走 SurfaceView 原生链路，TextureView 会导致偏色。
+// 杜比视界按 MIME 判断，不依赖封装层是否提供 colorInfo。
+@OptIn(UnstableApi::class)
+internal fun Format.isHdrOrDolbyVisionFormat(): Boolean {
+    if (isDolbyVisionVideoFormat()) return true
+
+    val info = colorInfo ?: return false
+    return info.colorTransfer == C.COLOR_TRANSFER_ST2084 ||
+        info.colorTransfer == C.COLOR_TRANSFER_HLG ||
+        info.colorSpace == C.COLOR_SPACE_BT2020
 }
 
 // 复用底栏/顶栏 surfaceBlur 同款算法（blurRadius=25f、默认抗条带微噪点、着色器内 SrcOver 混色），外加四边等宽 1dp 边框。
