@@ -43,6 +43,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import one.only.player.core.common.Logger
 import one.only.player.core.model.DecoderPriority
+import one.only.player.feature.player.ui.panel.isHdrOrDolbyVisionFormat
 
 private const val TAG = "AmbienceBackground"
 private const val AMBIENCE_FRAME_CAPTURE_MAX_SIZE = 240
@@ -294,9 +295,7 @@ internal fun Player.canUseTextureViewForAmbience(): Boolean {
         ?.getTrackFormat(0)
         ?: return false
     if (videoFormat.drmInitData != null) return false
-
-    val colorTransfer = videoFormat.colorInfo?.colorTransfer
-    return colorTransfer != C.COLOR_TRANSFER_ST2084 && colorTransfer != C.COLOR_TRANSFER_HLG
+    return !videoFormat.isHdrOrDolbyVisionFormat()
 }
 
 internal fun Player.currentAmbienceMediaKey(): String {
