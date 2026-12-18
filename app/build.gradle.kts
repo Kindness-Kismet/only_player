@@ -23,8 +23,8 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         applicationId = "one.only.player"
-        versionCode = 315
-        versionName = "1.1.15"
+        versionCode = 316
+        versionName = "2.0.0"
         if (isBuildingBundle) {
             ndk.abiFilters.addAll(androidAbis)
         }
