@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.net.Uri
+import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.core.net.toUri
 import androidx.navigation.NavGraphBuilder
@@ -131,6 +132,19 @@ fun NavGraphBuilder.mediaDetailNavGraph(
                 uri = video.uriString.toUri(),
                 launchOrientation = resolveLaunchOrientation(playerPreferences),
             )
+        },
+        onPlayRemoteVideo = { uri, headers ->
+            val intent = Intent(context, PlayerActivity::class.java).apply {
+                action = Intent.ACTION_VIEW
+                data = uri
+                if (headers.isNotEmpty()) {
+                    val headerBundle = Bundle().apply {
+                        headers.forEach { (key, value) -> putString(key, value) }
+                    }
+                    putExtra("headers", headerBundle)
+                }
+            }
+            context.startActivity(intent)
         },
     )
 

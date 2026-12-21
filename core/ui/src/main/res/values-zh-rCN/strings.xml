@@ -687,6 +687,10 @@
     <string name="remove_from_history">从历史中移除</string>
     <string name="clear_watch_history">清空观看历史</string>
     <string name="clear_watch_history_description">只会清空历史列表，不会改动媒体库里的文件。</string>
+    <string name="history_played_position">已播至 %1$s</string>
+    <string name="remote_server_removed">服务器已移除</string>
+    <string name="remote_server_unreachable">无法连接服务器“%1$s”，请检查网络或服务器设置</string>
+    <string name="history_connecting_server">正在连接服务器…</string>
     <string name="playlists">播放列表</string>
     <string name="search_playlists">搜索播放列表</string>
     <string name="no_playlists">暂无播放列表</string>

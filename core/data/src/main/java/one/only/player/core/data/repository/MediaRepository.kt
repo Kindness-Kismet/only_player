@@ -13,6 +13,7 @@ interface MediaRepository {
     fun getVideosFlowFromFolderPath(folderPath: String): Flow<List<Video>>
     fun getRecycleBinVideosFlow(): Flow<List<Video>>
     fun getWatchHistoryVideosFlow(): Flow<List<Video>>
+    fun getRemoteWatchHistoryVideosFlow(): Flow<List<Video>>
     fun getFoldersFlow(): Flow<List<Folder>>
 
     suspend fun getVideoByUri(uri: String): Video?

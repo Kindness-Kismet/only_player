@@ -692,6 +692,10 @@
     <string name="remove_from_history">Remove from history</string>
     <string name="clear_watch_history">Clear history</string>
     <string name="clear_watch_history_description">This only clears the history list. Files stay in the library.</string>
+    <string name="history_played_position">Played to %1$s</string>
+    <string name="remote_server_removed">Server removed</string>
+    <string name="remote_server_unreachable">Can\'t reach server "%1$s". Check your network or server settings.</string>
+    <string name="history_connecting_server">Connecting to server…</string>
     <string name="playlists">Playlists</string>
     <string name="search_playlists">Search playlists</string>
     <string name="no_playlists">No playlists yet</string>

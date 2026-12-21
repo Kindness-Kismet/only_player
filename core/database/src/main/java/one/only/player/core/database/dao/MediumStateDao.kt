@@ -36,6 +36,10 @@ interface MediumStateDao {
     @Query("SELECT * FROM media_state")
     fun getAll(): Flow<List<MediumStateEntity>>
 
+    // 观看历史按 URI 前缀过滤；前缀含 LIKE 通配符时由调用方保证转义
+    @Query("SELECT * FROM media_state WHERE uri LIKE :uriPattern AND last_played_time IS NOT NULL ORDER BY last_played_time DESC")
+    fun getWatchHistoryByUriPattern(uriPattern: String): Flow<List<MediumStateEntity>>
+
     @Query("SELECT external_subs FROM media_state WHERE external_subs != ''")
     suspend fun getNonEmptyExternalSubs(): List<String>
 

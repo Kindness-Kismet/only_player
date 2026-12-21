@@ -42,6 +42,10 @@ class FakeMediaRepository : MediaRepository {
         }.sortedByDescending { it.lastPlayedAt?.time ?: 0L },
     )
 
+    override fun getRemoteWatchHistoryVideosFlow(): Flow<List<Video>> = flowOf(
+        videos.filter { video -> video.uriString.isRemotePlaybackStateKey() && (video.lastPlayedAt?.time ?: 0L) > 0L },
+    )
+
     override fun getFoldersFlow(): Flow<List<Folder>> = flowOf(
         directories.map { folder ->
             folder.copy(

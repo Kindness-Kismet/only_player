@@ -23,10 +23,18 @@ data class Video(
     val videoStream: VideoStreamInfo? = null,
     val audioStreams: List<AudioStreamInfo> = emptyList(),
     val subtitleStreams: List<SubtitleStreamInfo> = emptyList(),
+    // 远程播放条目携带来源服务器信息；本地条目为 null
+    val remoteInfo: RemoteVideoInfo? = null,
 ) : Serializable {
 
     val displayName: String = nameWithExtension.substringBeforeLast(".")
-    val playedPercentage: Float = (playbackPosition.toFloat() / duration.toFloat()).takeIf { playbackPosition >= 0 } ?: 1f
+
+    // 负位置按已播完处理；时长未知（远程条目）时不展示进度
+    val playedPercentage: Float = when {
+        playbackPosition < 0 -> 1f
+        duration <= 0 -> 0f
+        else -> (playbackPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+    }
 
     companion object {
         val sample = Video(

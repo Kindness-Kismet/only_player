@@ -412,13 +412,6 @@ class PlayerService : MediaSessionService() {
                     }
                 }
                 artworkLoader.loadForItem(mediaItem)
-                serviceScope.launch {
-                    val playbackStateUri = playbackStateCoordinator.resolvePlaybackStateUri(mediaItem)
-                    mediaRepository.updateMediumLastPlayedTime(
-                        uri = playbackStateUri,
-                        lastPlayedTime = System.currentTimeMillis(),
-                    )
-                }
             }
             mediaItem?.mediaMetadata?.let { metadata ->
                 mediaSession?.player?.run {
@@ -676,6 +669,13 @@ class PlayerService : MediaSessionService() {
                 if (lastReadyRecordedMediaId != currentMediaItem.mediaId) {
                     lastReadyRecordedMediaId = currentMediaItem.mediaId
                     folderPlaybackAnchorUpdater.update(currentMediaItem)
+                    // 加载成功后才记录上次播放时间，连接失败不改变历史排序。
+                    serviceScope.launch {
+                        mediaRepository.updateMediumLastPlayedTime(
+                            uri = playbackStateCoordinator.resolvePlaybackStateUri(currentMediaItem),
+                            lastPlayedTime = System.currentTimeMillis(),
+                        )
+                    }
                 }
             }
         }

@@ -1,6 +1,8 @@
 package one.only.player.feature.videopicker.screens.history
 
+import android.net.Uri
 import android.text.format.DateUtils
+import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,12 +22,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import one.only.player.core.common.Utils
 import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.Video
@@ -43,6 +47,7 @@ import one.only.player.core.ui.extensions.copy
 import one.only.player.core.ui.extensions.subtractBottomPadding
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.feature.videopicker.composables.LibraryEntryItem
+import one.only.player.feature.videopicker.composables.LibraryIconThumb
 import one.only.player.feature.videopicker.composables.MediaItemContentPadding
 import one.only.player.feature.videopicker.composables.MediaMessageState
 import one.only.player.feature.videopicker.composables.MenuAction
@@ -60,12 +65,14 @@ fun HistoryRoute(
     viewModel: HistoryViewModel = hiltViewModel(),
     onNavigateUp: () -> Unit,
     onPlayVideo: (Video, PlayerPreferences) -> Unit,
+    onPlayRemoteVideo: (uri: Uri, headers: Map<String, String>) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     HistoryScreen(
         uiState = uiState,
         onNavigateUp = onNavigateUp,
         onPlayVideo = onPlayVideo,
+        onPlayRemoteVideo = onPlayRemoteVideo,
         onEvent = viewModel::onEvent,
     )
 }
@@ -75,8 +82,10 @@ internal fun HistoryScreen(
     uiState: HistoryUiState,
     onNavigateUp: () -> Unit = {},
     onPlayVideo: (Video, PlayerPreferences) -> Unit = { _, _ -> },
+    onPlayRemoteVideo: (uri: Uri, headers: Map<String, String>) -> Unit = { _, _ -> },
     onEvent: (HistoryUiEvent) -> Unit = {},
 ) {
+    val context = LocalContext.current
     var isSearchActive by rememberSaveable { mutableStateOf(uiState.searchQuery.isNotEmpty()) }
     var shouldShowClearDialog by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = MiuixScrollBehavior()
@@ -85,6 +94,22 @@ internal fun HistoryScreen(
         if (uiState.searchQuery.isNotEmpty()) {
             isSearchActive = true
         }
+    }
+
+    LaunchedEffect(uiState.openTarget) {
+        val target = uiState.openTarget ?: return@LaunchedEffect
+        onPlayRemoteVideo(target.uri, target.headers)
+        onEvent(HistoryUiEvent.ConsumeOpenTarget)
+    }
+
+    LaunchedEffect(uiState.openMessage) {
+        val message = uiState.openMessage ?: return@LaunchedEffect
+        val messageText = when (message) {
+            HistoryOpenMessage.ServerRemoved -> context.getString(R.string.remote_server_removed)
+            is HistoryOpenMessage.ServerUnreachable -> context.getString(R.string.remote_server_unreachable, message.serverName)
+        }
+        Toast.makeText(context, messageText, Toast.LENGTH_SHORT).show()
+        onEvent(HistoryUiEvent.ConsumeOpenMessage)
     }
 
     AppScaffold(
@@ -185,7 +210,14 @@ internal fun HistoryScreen(
                         HistoryVideoItem(
                             video = video,
                             preferences = uiState.preferences,
-                            onClick = { onPlayVideo(video, uiState.playerPreferences) },
+                            isConnecting = video.uriString == uiState.connectingVideoUri,
+                            onClick = {
+                                if (video.remoteInfo != null) {
+                                    onEvent(HistoryUiEvent.OpenRemoteVideo(video))
+                                } else {
+                                    onPlayVideo(video, uiState.playerPreferences)
+                                }
+                            },
                             onRemove = { onEvent(HistoryUiEvent.Remove(video)) },
                         )
                     }
@@ -221,6 +253,7 @@ internal fun HistoryScreen(
 private fun HistoryVideoItem(
     video: Video,
     preferences: ApplicationPreferences,
+    isConnecting: Boolean,
     onClick: () -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -234,13 +267,26 @@ private fun HistoryVideoItem(
             ).toString()
         }
     }
-    val chips = buildList {
-        relativeTime?.let(::add)
-        if (preferences.shouldShowSizeField) {
-            add(video.formattedFileSize)
-        }
-        if (preferences.shouldShowResolutionField && video.height > 0) {
-            add("${video.height}p")
+    val remoteInfo = video.remoteInfo
+    val chips = if (isConnecting) {
+        listOf(stringResource(R.string.history_connecting_server))
+    } else {
+        buildList {
+            relativeTime?.let(::add)
+            if (remoteInfo != null) {
+                add(remoteInfo.serverName ?: stringResource(R.string.remote_server_removed))
+                val playedPosition = video.playbackPosition
+                if (playedPosition > 0) {
+                    add(stringResource(R.string.history_played_position, Utils.formatDurationMillis(playedPosition)))
+                }
+            } else {
+                if (preferences.shouldShowSizeField) {
+                    add(video.formattedFileSize)
+                }
+                if (preferences.shouldShowResolutionField && video.height > 0) {
+                    add("${video.height}p")
+                }
+            }
         }
     }
 
@@ -252,10 +298,14 @@ private fun HistoryVideoItem(
         testTag = "history_item_${video.displayName}",
         onClick = onClick,
         leadingContent = {
-            VideoThumbnail(
-                video = video,
-                preferences = preferences,
-            )
+            if (remoteInfo != null) {
+                LibraryIconThumb(icon = AppIcons.Cloud)
+            } else {
+                VideoThumbnail(
+                    video = video,
+                    preferences = preferences,
+                )
+            }
         },
         overflowActions = listOf(
             MenuAction(
