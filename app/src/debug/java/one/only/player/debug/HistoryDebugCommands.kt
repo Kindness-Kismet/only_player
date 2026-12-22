@@ -99,8 +99,12 @@ private fun Video.matchesHistoryFilter(filter: String): Boolean = uriString == f
     displayName.contains(filter, ignoreCase = true)
 
 private fun Video.debugHistorySummary(): String = buildString {
+    val serverLabel = remoteInfo?.let { info ->
+        info.displayServerName ?: "removed"
+    }
     append("title=$displayName path=$path position=$playbackPosition played=${lastPlayedAt?.time ?: 0L}")
     remoteInfo?.let { info ->
-        append(" server=${info.serverName ?: "removed"} protocol=${info.protocol.name.lowercase()}")
+        append(" server=$serverLabel protocol=${info.protocol.name.lowercase()}")
+        info.serverAddress?.let { address -> append(" address=$address") }
     }
 }

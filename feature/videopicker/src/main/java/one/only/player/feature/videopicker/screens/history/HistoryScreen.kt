@@ -5,11 +5,14 @@ import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -51,11 +55,14 @@ import one.only.player.feature.videopicker.composables.LibraryIconThumb
 import one.only.player.feature.videopicker.composables.MediaItemContentPadding
 import one.only.player.feature.videopicker.composables.MediaMessageState
 import one.only.player.feature.videopicker.composables.MenuAction
+import one.only.player.feature.videopicker.composables.RemoteServerConnectingDialog
+import one.only.player.feature.videopicker.composables.ThumbnailBadge
 import one.only.player.feature.videopicker.composables.VideoName
 import one.only.player.feature.videopicker.composables.VideoThumbnail
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -160,7 +167,7 @@ internal fun HistoryScreen(
                                     tint = MiuixTheme.colorScheme.onSurface,
                                 )
                             }
-                            if (uiState.videos.isNotEmpty()) {
+                            if (uiState.totalCount > 0) {
                                 MiuixIconButton(
                                     onClick = { shouldShowClearDialog = true },
                                     modifier = Modifier.testTag("btn_history_clear"),
@@ -179,6 +186,17 @@ internal fun HistoryScreen(
         },
         contentWindowInsets = WindowInsets.displayCutout,
     ) { innerPadding ->
+        val shouldShowFilterBar = uiState.totalCount > 0 && (uiState.hasMixedSources || uiState.selectedFilter != HistorySourceFilter.ALL)
+        val duplicatedServerNames = remember(uiState.videos) {
+            uiState.videos
+                .mapNotNull { it.remoteInfo }
+                .distinctBy { it.serverId }
+                .mapNotNull { it.displayServerName?.lowercase() }
+                .groupingBy { it }
+                .eachCount()
+                .filterValues { it > 1 }
+                .keys
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -186,19 +204,32 @@ internal fun HistoryScreen(
                 .padding(top = innerPadding.calculateTopPadding())
                 .padding(start = innerPadding.calculateStartPadding(LocalLayoutDirection.current)),
         ) {
+            if (shouldShowFilterBar) {
+                HistorySourceFilterRow(
+                    selectedFilter = uiState.selectedFilter,
+                    onSelectFilter = { filter -> onEvent(HistoryUiEvent.SelectFilter(filter)) },
+                )
+            }
+
             if (uiState.videos.isEmpty()) {
-                MediaMessageState(
-                    icon = AppIcons.History,
-                    title = stringResource(R.string.no_watch_history),
-                    message = stringResource(R.string.empty_watch_history_hint),
-                    contentPadding = innerPadding.copy(top = PageContentTopPadding, start = 0.dp).withBottomFallback(),
+                HistoryEmptyState(
+                    totalCount = uiState.totalCount,
+                    isSearching = uiState.searchQuery.isNotBlank(),
+                    selectedFilter = uiState.selectedFilter,
+                    contentPadding = innerPadding.copy(
+                        top = if (shouldShowFilterBar) 8.dp else PageContentTopPadding,
+                        start = 0.dp,
+                    ).withBottomFallback(),
                 )
             } else {
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 16.dp),
-                    contentPadding = innerPadding.copy(top = PageContentTopPadding, start = 0.dp)
+                    contentPadding = innerPadding.copy(
+                        top = if (shouldShowFilterBar) 8.dp else PageContentTopPadding,
+                        start = 0.dp,
+                    )
                         .withBottomFallback()
                         .subtractBottomPadding(MediaItemContentPadding),
                     verticalArrangement = Arrangement.spacedBy(CardItemGap),
@@ -207,10 +238,12 @@ internal fun HistoryScreen(
                         uiState.videos,
                         key = Video::uriString,
                     ) { video ->
+                        val shouldShowServerAddress = video.remoteInfo?.displayServerName?.lowercase() in duplicatedServerNames
                         HistoryVideoItem(
                             video = video,
                             preferences = uiState.preferences,
-                            isConnecting = video.uriString == uiState.connectingVideoUri,
+                            isConnecting = video.uriString == uiState.connectingState?.videoUri,
+                            shouldShowServerAddress = shouldShowServerAddress,
                             onClick = {
                                 if (video.remoteInfo != null) {
                                     onEvent(HistoryUiEvent.OpenRemoteVideo(video))
@@ -224,6 +257,13 @@ internal fun HistoryScreen(
                 }
             }
         }
+    }
+
+    uiState.connectingState?.let { connecting ->
+        RemoteServerConnectingDialog(
+            serverLabel = connecting.serverLabel,
+            onCancel = { onEvent(HistoryUiEvent.CancelConnecting) },
+        )
     }
 
     if (shouldShowClearDialog) {
@@ -250,10 +290,72 @@ internal fun HistoryScreen(
 }
 
 @Composable
+private fun HistorySourceFilterRow(
+    selectedFilter: HistorySourceFilter,
+    onSelectFilter: (HistorySourceFilter) -> Unit,
+) {
+    val filters = HistorySourceFilter.entries
+    val tabs = listOf(
+        stringResource(R.string.history_filter_all),
+        stringResource(R.string.history_filter_local),
+        stringResource(R.string.history_filter_cloud),
+    )
+    TabRowWithContour(
+        tabs = tabs,
+        selectedTabIndex = filters.indexOf(selectedFilter).coerceAtLeast(0),
+        onTabSelected = { index -> onSelectFilter(filters[index]) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .testTag("tabs_history_source_filter"),
+    )
+}
+
+@Composable
+private fun HistoryEmptyState(
+    totalCount: Int,
+    isSearching: Boolean,
+    selectedFilter: HistorySourceFilter,
+    contentPadding: PaddingValues,
+) {
+    if (isSearching) {
+        MediaMessageState(
+            icon = AppIcons.Search,
+            title = stringResource(R.string.no_results_found),
+            contentPadding = contentPadding,
+        )
+        return
+    }
+    if (totalCount > 0 && selectedFilter == HistorySourceFilter.LOCAL) {
+        MediaMessageState(
+            icon = AppIcons.History,
+            title = stringResource(R.string.history_empty_filter_local),
+            contentPadding = contentPadding,
+        )
+        return
+    }
+    if (totalCount > 0 && selectedFilter == HistorySourceFilter.CLOUD) {
+        MediaMessageState(
+            icon = AppIcons.Cloud,
+            title = stringResource(R.string.history_empty_filter_cloud),
+            contentPadding = contentPadding,
+        )
+        return
+    }
+    MediaMessageState(
+        icon = AppIcons.History,
+        title = stringResource(R.string.no_watch_history),
+        message = stringResource(R.string.empty_watch_history_hint),
+        contentPadding = contentPadding,
+    )
+}
+
+@Composable
 private fun HistoryVideoItem(
     video: Video,
     preferences: ApplicationPreferences,
     isConnecting: Boolean,
+    shouldShowServerAddress: Boolean,
     onClick: () -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -272,14 +374,19 @@ private fun HistoryVideoItem(
         listOf(stringResource(R.string.history_connecting_server))
     } else {
         buildList {
-            relativeTime?.let(::add)
             if (remoteInfo != null) {
-                add(remoteInfo.serverName ?: stringResource(R.string.remote_server_removed))
+                add(
+                    remoteInfo.formatServerSourceLabel(includeAddress = shouldShowServerAddress)
+                        ?: stringResource(R.string.remote_server_removed),
+                )
                 val playedPosition = video.playbackPosition
                 if (playedPosition > 0) {
                     add(stringResource(R.string.history_played_position, Utils.formatDurationMillis(playedPosition)))
                 }
+                relativeTime?.let(::add)
             } else {
+                add(stringResource(R.string.history_source_local))
+                relativeTime?.let(::add)
                 if (preferences.shouldShowSizeField) {
                     add(video.formattedFileSize)
                 }
@@ -299,7 +406,15 @@ private fun HistoryVideoItem(
         onClick = onClick,
         leadingContent = {
             if (remoteInfo != null) {
-                LibraryIconThumb(icon = AppIcons.Cloud)
+                Box {
+                    LibraryIconThumb(icon = AppIcons.Cloud)
+                    ThumbnailBadge(
+                        text = remoteInfo.protocol.displayLabel(),
+                        modifier = Modifier
+                            .padding(6.dp)
+                            .align(Alignment.BottomEnd),
+                    )
+                }
             } else {
                 VideoThumbnail(
                     video = video,

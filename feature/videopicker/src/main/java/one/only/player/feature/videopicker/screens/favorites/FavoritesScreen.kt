@@ -61,6 +61,7 @@ import one.only.player.feature.videopicker.composables.MediaItemContentPadding
 import one.only.player.feature.videopicker.composables.MediaMessageActionButton
 import one.only.player.feature.videopicker.composables.MediaMessageState
 import one.only.player.feature.videopicker.composables.MenuAction
+import one.only.player.feature.videopicker.composables.RemoteServerConnectingDialog
 import one.only.player.feature.videopicker.composables.VideoName
 import one.only.player.feature.videopicker.composables.VideoThumbnail
 import one.only.player.feature.videopicker.composables.metaParts
@@ -106,7 +107,12 @@ fun FavoritesRoute(
 
     LaunchedEffect(uiState.message) {
         val message = uiState.message ?: return@LaunchedEffect
-        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        val messageText = when (message) {
+            is FavoriteMessage.Text -> message.text
+            FavoriteMessage.ServerRemoved -> context.getString(R.string.remote_server_removed)
+            is FavoriteMessage.ServerUnreachable -> context.getString(R.string.remote_server_unreachable, message.serverName)
+        }
+        Toast.makeText(context, messageText, Toast.LENGTH_SHORT).show()
         viewModel.onEvent(FavoritesUiEvent.ConsumeMessage)
     }
 
@@ -284,6 +290,13 @@ internal fun FavoritesScreen(
                 onEvent(FavoritesUiEvent.Delete(item))
                 deletingItem = null
             },
+        )
+    }
+
+    uiState.connectingServerLabel?.let { serverLabel ->
+        RemoteServerConnectingDialog(
+            serverLabel = serverLabel.takeIf { it.isNotBlank() },
+            onCancel = { onEvent(FavoritesUiEvent.CancelConnecting) },
         )
     }
 }

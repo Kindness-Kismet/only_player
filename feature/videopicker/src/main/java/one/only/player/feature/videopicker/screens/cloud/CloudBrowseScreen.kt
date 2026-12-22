@@ -2,6 +2,11 @@ package one.only.player.feature.videopicker.screens.cloud
 
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
@@ -435,64 +440,80 @@ internal fun CloudBrowseScreen(
                     topAppBarScrollBehavior = scrollBehavior.takeIf { !isInSelectionMode },
                     refreshTexts = refreshTexts,
                 ) {
-                    when {
-                        uiState.isLoading && uiState.files.isEmpty() -> {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CircularProgressIndicator()
+                    val contentState = when {
+                        (uiState.isLoading || !uiState.hasLoadedDirectory) && !uiState.isError && uiState.files.isEmpty() ->
+                            CloudBrowseContentState.LOADING
+                        uiState.isError -> CloudBrowseContentState.ERROR
+                        uiState.files.isEmpty() -> CloudBrowseContentState.EMPTY
+                        else -> CloudBrowseContentState.CONTENT
+                    }
+                    AnimatedContent(
+                        targetState = contentState,
+                        transitionSpec = {
+                            fadeIn(animationSpec = tween(durationMillis = 200)) togetherWith
+                                fadeOut(animationSpec = tween(durationMillis = 150))
+                        },
+                        label = "cloud_browse_content",
+                    ) { targetState ->
+                        when (targetState) {
+                            CloudBrowseContentState.LOADING -> {
+                                CloudBrowseLoadingState(
+                                    contentPadding = contentPadding,
+                                    serverName = uiState.server?.let { server ->
+                                        server.name.takeIf { it.isNotBlank() } ?: server.host
+                                    },
+                                )
                             }
-                        }
 
-                        uiState.isError -> {
-                            CloudBrowseMessageState(
-                                contentPadding = contentPadding,
-                                icon = AppIcons.Cloud,
-                                title = stringResource(R.string.connection_failed),
-                                message = uiState.errorMessage,
-                                actionText = stringResource(R.string.retry),
-                                onActionClick = { onEvent(CloudBrowseEvent.Retry) },
-                            )
-                        }
+                            CloudBrowseContentState.ERROR -> {
+                                CloudBrowseMessageState(
+                                    contentPadding = contentPadding,
+                                    icon = AppIcons.Cloud,
+                                    title = stringResource(R.string.connection_failed),
+                                    message = uiState.errorMessage,
+                                    actionText = stringResource(R.string.retry),
+                                    onActionClick = { onEvent(CloudBrowseEvent.Retry) },
+                                )
+                            }
 
-                        uiState.files.isEmpty() -> {
-                            CloudBrowseMessageState(
-                                contentPadding = contentPadding,
-                                icon = AppIcons.Folder,
-                                title = stringResource(R.string.empty_directory),
-                            )
-                        }
+                            CloudBrowseContentState.EMPTY -> {
+                                CloudBrowseMessageState(
+                                    contentPadding = contentPadding,
+                                    icon = AppIcons.Folder,
+                                    title = stringResource(R.string.empty_directory),
+                                )
+                            }
 
-                        else -> {
-                            val mostRecentFilePath = uiState.playbackStates.entries
-                                .maxByOrNull { it.value.lastPlayedTime ?: 0L }
-                                ?.takeIf { (it.value.lastPlayedTime ?: 0L) > 0L }
-                                ?.key
+                            CloudBrowseContentState.CONTENT -> {
+                                val mostRecentFilePath = uiState.playbackStates.entries
+                                    .maxByOrNull { it.value.lastPlayedTime ?: 0L }
+                                    ?.takeIf { (it.value.lastPlayedTime ?: 0L) > 0L }
+                                    ?.key
 
-                            CloudRemoteMediaView(
-                                files = uiState.files,
-                                directoryPath = layoutDirectoryPath,
-                                settings = uiState.preferences.cloudQuickSettings(uiState.server?.id),
-                                shouldMarkLastPlayedMedia = uiState.preferences.shouldMarkLastPlayedMedia,
-                                playbackStates = uiState.playbackStates,
-                                mostRecentFilePath = mostRecentFilePath,
-                                selectedFilePaths = selectedFilePaths,
-                                isInSelectionMode = isInSelectionMode,
-                                lazyGridState = lazyGridState,
-                                contentPadding = contentPadding,
-                                onDirectoryClick = onDirectoryClick,
-                                onFileClick = onFileClick,
-                                buildFileThumbnailUri = buildFileThumbnailUri,
-                                onToggleFileSelection = { file ->
-                                    haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                    toggleFileSelection(file)
-                                },
-                                onLongClickFile = { file ->
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    toggleFileSelection(file)
-                                },
-                            )
+                                CloudRemoteMediaView(
+                                    files = uiState.files,
+                                    directoryPath = layoutDirectoryPath,
+                                    settings = uiState.preferences.cloudQuickSettings(uiState.server?.id),
+                                    shouldMarkLastPlayedMedia = uiState.preferences.shouldMarkLastPlayedMedia,
+                                    playbackStates = uiState.playbackStates,
+                                    mostRecentFilePath = mostRecentFilePath,
+                                    selectedFilePaths = selectedFilePaths,
+                                    isInSelectionMode = isInSelectionMode,
+                                    lazyGridState = lazyGridState,
+                                    contentPadding = contentPadding,
+                                    onDirectoryClick = onDirectoryClick,
+                                    onFileClick = onFileClick,
+                                    buildFileThumbnailUri = buildFileThumbnailUri,
+                                    onToggleFileSelection = { file ->
+                                        haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                        toggleFileSelection(file)
+                                    },
+                                    onLongClickFile = { file ->
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        toggleFileSelection(file)
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -689,7 +710,12 @@ private fun CloudBrowseMessageState(
         contentPadding = contentPadding,
         message = message,
         action = if (!actionText.isNullOrBlank() && onActionClick != null) {
-            { MediaMessageActionButton(text = actionText, onClick = onActionClick) }
+            {
+                MediaMessageActionButton(
+                    text = actionText,
+                    onClick = onActionClick,
+                )
+            }
         } else {
             null
         },
@@ -1182,6 +1208,46 @@ private fun RemoteFileInfoLoadingDialog(
         confirmButton = null,
         modifier = Modifier.testTag("remote_file_info_loading_dialog"),
     )
+}
+
+private enum class CloudBrowseContentState {
+    LOADING,
+    ERROR,
+    EMPTY,
+    CONTENT,
+}
+
+@Composable
+private fun CloudBrowseLoadingState(
+    contentPadding: PaddingValues,
+    serverName: String?,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(contentPadding)
+            // 与 MediaMessageState 保持相同的底部留白重心，加载切到星轨空态/失败态时不跳动。
+            .padding(
+                start = 28.dp,
+                top = 24.dp,
+                end = 28.dp,
+                bottom = 56.dp,
+            )
+            .testTag("cloud_browse_loading"),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CircularProgressIndicator()
+        Text(
+            text = if (serverName.isNullOrBlank()) {
+                stringResource(R.string.history_connecting_server)
+            } else {
+                stringResource(R.string.history_connecting_server_detail, serverName)
+            },
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+    }
 }
 
 private fun RemoteFile.displayName(settings: CloudQuickSettings): String {

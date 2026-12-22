@@ -29,6 +29,7 @@ import one.only.player.core.database.dao.MediumStateDao
 import one.only.player.core.database.dao.RemoteServerDao
 import one.only.player.core.database.dao.SubtitleCalibrationDao
 import one.only.player.core.database.entities.MediumStateEntity
+import one.only.player.core.database.entities.RemoteServerEntity
 import one.only.player.core.database.entities.SubtitleCalibrationEntity
 import one.only.player.core.database.relations.MediumWithInfo
 import one.only.player.core.media.services.MediaMoveResult
@@ -81,16 +82,19 @@ class LocalMediaRepository @Inject constructor(
         mediumStateDao.getWatchHistoryByUriPattern("$REMOTE_PLAYBACK_STATE_PREFIX/%"),
         remoteServerDao.getAll(),
     ) { states, servers ->
-        val serverNameById = servers.associate { it.id to it.name }
-        states.mapNotNull { state -> state.toRemoteWatchHistoryVideo(serverNameById) }
+        val serverById = servers.associateBy { it.id }
+        states.mapNotNull { state -> state.toRemoteWatchHistoryVideo(serverById) }
     }.flowOn(defaultDispatcher)
 
     // 远程状态行没有 media 记录，按状态键还原文件名、父目录与服务器信息
-    private fun MediumStateEntity.toRemoteWatchHistoryVideo(serverNameById: Map<Long, String>): Video? {
+    private fun MediumStateEntity.toRemoteWatchHistoryVideo(
+        serverById: Map<Long, RemoteServerEntity>,
+    ): Video? {
         val playedTime = lastPlayedTime ?: return null
         val stateRef = parseRemotePlaybackStateKey(uriString) ?: return null
         val protocol = ServerProtocol.entries.firstOrNull { it.name.lowercase() == stateRef.protocol } ?: return null
         val filePath = stateRef.filePath
+        val server = serverById[stateRef.serverId]
         return Video(
             id = uriString.hashCode().toLong(),
             path = filePath,
@@ -105,9 +109,11 @@ class LocalMediaRepository @Inject constructor(
             lastPlayedAt = Date(playedTime),
             remoteInfo = RemoteVideoInfo(
                 serverId = stateRef.serverId,
-                serverName = serverNameById[stateRef.serverId],
+                serverName = server?.name?.takeIf { it.isNotBlank() } ?: server?.host,
                 protocol = protocol,
                 filePath = filePath,
+                serverHost = server?.host,
+                serverPort = server?.port,
             ),
         )
     }

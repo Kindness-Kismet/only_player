@@ -688,6 +688,15 @@
     <string name="clear_watch_history">清空观看历史</string>
     <string name="clear_watch_history_description">只会清空历史列表，不会改动媒体库里的文件。</string>
     <string name="history_played_position">已播至 %1$s</string>
+    <string name="history_filter_all">全部</string>
+    <string name="history_filter_local">本地</string>
+    <string name="history_filter_cloud">云端</string>
+    <string name="history_source_local">本地</string>
+    <string name="history_source_cloud">云端</string>
+    <string name="history_empty_filter_local">暂无本地观看记录</string>
+    <string name="history_empty_filter_cloud">暂无云端观看记录</string>
+    <string name="history_connecting_dialog_title">正在连接服务器</string>
+    <string name="history_connecting_server_detail">正在连接 %1$s…</string>
     <string name="remote_server_removed">服务器已移除</string>
     <string name="remote_server_unreachable">无法连接服务器“%1$s”，请检查网络或服务器设置</string>
     <string name="history_connecting_server">正在连接服务器…</string>

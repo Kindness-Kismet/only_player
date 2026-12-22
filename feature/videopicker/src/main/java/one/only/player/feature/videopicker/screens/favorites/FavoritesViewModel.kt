@@ -8,7 +8,9 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -30,6 +32,7 @@ import one.only.player.core.model.RemoteFile
 import one.only.player.core.model.ServerProtocol
 import one.only.player.core.model.Video
 import one.only.player.core.model.sortedForCloud
+import one.only.player.feature.videopicker.screens.history.displayLabel
 
 @HiltViewModel
 class FavoritesViewModel @Inject constructor(
@@ -45,8 +48,10 @@ class FavoritesViewModel @Inject constructor(
     private val searchQuery = MutableStateFlow("")
     private val currentParentId = MutableStateFlow<Long?>(null)
     private val openTarget = MutableStateFlow<FavoriteOpenTarget?>(null)
-    private val message = MutableStateFlow<String?>(null)
+    private val message = MutableStateFlow<FavoriteMessage?>(null)
+    private val connectingServerLabel = MutableStateFlow<String?>(null)
     private val initialPreferences = preferencesRepository.applicationPreferences.value
+    private var openRemoteJob: Job? = null
 
     private val resolvedItemsFlow = combine(
         favoriteRepository.observeAll(),
@@ -57,10 +62,11 @@ class FavoritesViewModel @Inject constructor(
 
     val uiState = combine(
         combine(resolvedItemsFlow, searchQuery, currentParentId, ::Triple),
-        combine(openTarget, message, preferencesRepository.applicationPreferences, ::Triple),
-    ) { itemsState, overlayState ->
+        combine(openTarget, message, connectingServerLabel, ::Triple),
+        preferencesRepository.applicationPreferences,
+    ) { itemsState, overlayState, preferences ->
         val (resolvedItems, query, parentId) = itemsState
-        val (target, message, preferences) = overlayState
+        val (target, message, connectingLabel) = overlayState
         val normalizedQuery = query.trim()
         val visibleItems = if (normalizedQuery.isBlank()) {
             resolvedItems.filter { item -> item.parentId == parentId }
@@ -77,6 +83,7 @@ class FavoritesViewModel @Inject constructor(
             currentTitle = resolvedItems.firstOrNull { it.id == parentId }?.title,
             openTarget = target,
             message = message,
+            connectingServerLabel = connectingLabel,
             preferences = preferences,
         )
     }.flowOn(defaultDispatcher).stateIn(
@@ -94,9 +101,16 @@ class FavoritesViewModel @Inject constructor(
             is FavoritesUiEvent.AddFolder -> addFolder(event.title)
             is FavoritesUiEvent.Delete -> delete(event.item)
             is FavoritesUiEvent.Move -> move(event.item, event.parentId)
+            FavoritesUiEvent.CancelConnecting -> cancelConnecting()
             FavoritesUiEvent.ConsumeOpenTarget -> openTarget.value = null
             FavoritesUiEvent.ConsumeMessage -> message.value = null
         }
+    }
+
+    private fun cancelConnecting() {
+        openRemoteJob?.cancel()
+        openRemoteJob = null
+        connectingServerLabel.value = null
     }
 
     private fun openItem(item: FavoriteItem) {
@@ -110,7 +124,7 @@ class FavoritesViewModel @Inject constructor(
             FavoriteTargetType.LOCAL_FOLDER -> {
                 val path = item.localPath
                 if (path.isNullOrBlank()) {
-                    message.value = "收藏记录缺少本地文件夹路径"
+                    message.value = FavoriteMessage.Text("收藏记录缺少本地文件夹路径")
                     return
                 }
                 openTarget.value = FavoriteOpenTarget.LocalFolder(path)
@@ -129,7 +143,7 @@ class FavoritesViewModel @Inject constructor(
                 ?: item.localUri?.toUri()
                 ?: item.localPath?.let { Uri.fromFile(File(it)) }
             if (uri == null) {
-                message.value = "收藏记录缺少本地视频路径"
+                message.value = FavoriteMessage.Text("收藏记录缺少本地视频路径")
                 return@launch
             }
             openTarget.value = FavoriteOpenTarget.LocalVideo(uri)
@@ -146,59 +160,77 @@ class FavoritesViewModel @Inject constructor(
         }
 
     private fun openRemoteItem(item: FavoriteItem) {
-        viewModelScope.launch(ioDispatcher) {
-            val serverId = item.remoteServerId ?: run {
-                message.value = "收藏记录缺少云端服务器"
-                return@launch
-            }
-            val server = remoteServerRepository.getById(serverId) ?: run {
-                message.value = "云端服务器已删除"
-                return@launch
-            }
-            when (item.targetType) {
-                FavoriteTargetType.REMOTE_SERVER_ROOT -> {
-                    openTarget.value = FavoriteOpenTarget.RemoteDirectory(
-                        serverId = server.id,
-                        path = remoteMediaResolver.normalizeDirectoryPath(server, server.path),
-                    )
+        if (connectingServerLabel.value != null) return
+        val shouldShowConnecting = item.targetType == FavoriteTargetType.REMOTE_FILE
+        if (shouldShowConnecting) {
+            connectingServerLabel.value = item.remoteServerName?.takeIf { it.isNotBlank() }.orEmpty()
+        }
+        openRemoteJob = viewModelScope.launch(ioDispatcher) {
+            try {
+                val serverId = item.remoteServerId ?: run {
+                    message.value = FavoriteMessage.Text("收藏记录缺少云端服务器")
+                    return@launch
                 }
-                FavoriteTargetType.REMOTE_DIRECTORY -> {
-                    val path = item.remotePath ?: "/"
-                    openTarget.value = FavoriteOpenTarget.RemoteDirectory(
-                        serverId = server.id,
-                        path = remoteMediaResolver.normalizeDirectoryPath(server, path),
-                    )
+                val server = remoteServerRepository.getById(serverId) ?: run {
+                    message.value = FavoriteMessage.ServerRemoved
+                    return@launch
                 }
-                FavoriteTargetType.REMOTE_FILE -> {
-                    val path = item.remotePath ?: run {
-                        message.value = "收藏记录缺少云端文件路径"
-                        return@launch
+                when (item.targetType) {
+                    FavoriteTargetType.REMOTE_SERVER_ROOT -> {
+                        openTarget.value = FavoriteOpenTarget.RemoteDirectory(
+                            serverId = server.id,
+                            path = remoteMediaResolver.normalizeDirectoryPath(server, server.path),
+                        )
                     }
-                    val file = RemoteFile(
-                        name = item.title,
-                        path = remoteMediaResolver.normalizeFilePath(server, path),
-                        isDirectory = false,
-                    )
-                    val parentPath = file.path.trimEnd('/').substringBeforeLast("/", missingDelimiterValue = "").ifBlank { "/" }
-                    val files = remoteMediaResolver.listBrowsableFiles(server, parentPath).getOrNull()?.sortedForCloud(
-                        settings = preferencesRepository.applicationPreferences.value.cloudQuickSettings(server.id),
-                        directoryPath = if (server.protocol == ServerProtocol.SMB) parentPath.lowercase() else parentPath,
-                    )
-                    val playlist = files
-                        ?.let { remoteFiles -> remoteMediaResolver.buildVideoPlaylist(server, remoteFiles) }
-                        ?: listOf(Uri.parse(remoteMediaResolver.buildPlayUrl(server, file)))
-                    val playlistRemotePaths = files
-                        ?.let(remoteMediaResolver::buildVideoPlaylistRemotePaths)
-                        ?: listOf(file.path)
-                    openTarget.value = FavoriteOpenTarget.RemoteVideo(
-                        uri = Uri.parse(remoteMediaResolver.buildPlayUrl(server, file)),
-                        headers = remoteMediaResolver.buildAuthHeaders(server, file),
-                        initialSubtitleDocumentId = remoteMediaResolver.buildDocumentId(server, parentPath),
-                        playlist = playlist,
-                        playlistRemotePaths = playlistRemotePaths,
-                    )
+                    FavoriteTargetType.REMOTE_DIRECTORY -> {
+                        val path = item.remotePath ?: "/"
+                        openTarget.value = FavoriteOpenTarget.RemoteDirectory(
+                            serverId = server.id,
+                            path = remoteMediaResolver.normalizeDirectoryPath(server, path),
+                        )
+                    }
+                    FavoriteTargetType.REMOTE_FILE -> {
+                        val path = item.remotePath ?: run {
+                            message.value = FavoriteMessage.Text("收藏记录缺少云端文件路径")
+                            return@launch
+                        }
+                        val serverName = server.name.takeIf { it.isNotBlank() } ?: server.host
+                        connectingServerLabel.value = "${server.protocol.displayLabel()} · $serverName"
+                        if (!remoteMediaResolver.isServerReachable(server)) {
+                            message.value = FavoriteMessage.ServerUnreachable(serverName)
+                            return@launch
+                        }
+                        val file = RemoteFile(
+                            name = item.title,
+                            path = remoteMediaResolver.normalizeFilePath(server, path),
+                            isDirectory = false,
+                        )
+                        val parentPath = file.path.trimEnd('/').substringBeforeLast("/", missingDelimiterValue = "").ifBlank { "/" }
+                        val files = remoteMediaResolver.listBrowsableFiles(server, parentPath).getOrNull()?.sortedForCloud(
+                            settings = preferencesRepository.applicationPreferences.value.cloudQuickSettings(server.id),
+                            directoryPath = if (server.protocol == ServerProtocol.SMB) parentPath.lowercase() else parentPath,
+                        )
+                        val playlist = files
+                            ?.let { remoteFiles -> remoteMediaResolver.buildVideoPlaylist(server, remoteFiles) }
+                            ?: listOf(Uri.parse(remoteMediaResolver.buildPlayUrl(server, file)))
+                        val playlistRemotePaths = files
+                            ?.let(remoteMediaResolver::buildVideoPlaylistRemotePaths)
+                            ?: listOf(file.path)
+                        openTarget.value = FavoriteOpenTarget.RemoteVideo(
+                            uri = Uri.parse(remoteMediaResolver.buildPlayUrl(server, file)),
+                            headers = remoteMediaResolver.buildAuthHeaders(server, file),
+                            initialSubtitleDocumentId = remoteMediaResolver.buildDocumentId(server, parentPath),
+                            playlist = playlist,
+                            playlistRemotePaths = playlistRemotePaths,
+                        )
+                    }
+                    else -> Unit
                 }
-                else -> Unit
+            } catch (exception: CancellationException) {
+                throw exception
+            } finally {
+                connectingServerLabel.value = null
+                openRemoteJob = null
             }
         }
     }
@@ -293,9 +325,16 @@ data class FavoritesUiState(
     val currentParentId: Long? = null,
     val currentTitle: String? = null,
     val openTarget: FavoriteOpenTarget? = null,
-    val message: String? = null,
+    val message: FavoriteMessage? = null,
+    val connectingServerLabel: String? = null,
     val preferences: ApplicationPreferences = ApplicationPreferences(),
 )
+
+sealed interface FavoriteMessage {
+    data class Text(val text: String) : FavoriteMessage
+    data object ServerRemoved : FavoriteMessage
+    data class ServerUnreachable(val serverName: String) : FavoriteMessage
+}
 
 sealed interface FavoritesUiEvent {
     data class UpdateSearchQuery(val value: String) : FavoritesUiEvent
@@ -308,6 +347,7 @@ sealed interface FavoritesUiEvent {
         val item: FavoriteItem,
         val parentId: Long?,
     ) : FavoritesUiEvent
+    data object CancelConnecting : FavoritesUiEvent
     data object ConsumeOpenTarget : FavoritesUiEvent
     data object ConsumeMessage : FavoritesUiEvent
 }

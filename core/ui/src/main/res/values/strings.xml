@@ -693,6 +693,15 @@
     <string name="clear_watch_history">Clear history</string>
     <string name="clear_watch_history_description">This only clears the history list. Files stay in the library.</string>
     <string name="history_played_position">Played to %1$s</string>
+    <string name="history_filter_all">All</string>
+    <string name="history_filter_local">Local</string>
+    <string name="history_filter_cloud">Cloud</string>
+    <string name="history_source_local">Local</string>
+    <string name="history_source_cloud">Cloud</string>
+    <string name="history_empty_filter_local">No local watch history</string>
+    <string name="history_empty_filter_cloud">No cloud watch history</string>
+    <string name="history_connecting_dialog_title">Connecting to server</string>
+    <string name="history_connecting_server_detail">Connecting to %1$s…</string>
     <string name="remote_server_removed">Server removed</string>
     <string name="remote_server_unreachable">Can\'t reach server "%1$s". Check your network or server settings.</string>
     <string name="history_connecting_server">Connecting to server…</string>
