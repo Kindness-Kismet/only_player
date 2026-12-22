@@ -18,6 +18,7 @@ import one.only.player.core.data.repository.MediaRepository
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.feature.player.extensions.addedSubtitleIds
 import one.only.player.feature.player.extensions.audioTrackIndex
+import one.only.player.feature.player.extensions.isExplicitPlaybackQueue
 import one.only.player.feature.player.extensions.localParentPath
 import one.only.player.feature.player.extensions.positionMs
 import one.only.player.feature.player.extensions.remoteDirectoryPath
@@ -113,6 +114,7 @@ internal class PlaybackMetadataLoader(
                         remoteProtocol = metadata.remoteProtocol,
                         localParentPath = metadata.localParentPath ?: video?.parentPath,
                         remoteDirectoryPath = metadata.remoteDirectoryPath,
+                        isExplicitPlaybackQueue = metadata.isExplicitPlaybackQueue,
                     )
                     .build(),
             )

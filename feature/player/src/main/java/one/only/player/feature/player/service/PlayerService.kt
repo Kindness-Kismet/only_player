@@ -116,6 +116,7 @@ import one.only.player.feature.player.extensions.isApproximateSeekEnabled
 import one.only.player.feature.player.extensions.isAtEndOfCurrentMediaItem
 import one.only.player.feature.player.extensions.isCurrentMediaItemLast
 import one.only.player.feature.player.extensions.isDecoderError
+import one.only.player.feature.player.extensions.isExplicitPlaybackQueue
 import one.only.player.feature.player.extensions.isVideoEffectsAvailable
 import one.only.player.feature.player.extensions.manuallySelectedSubtitleKey
 import one.only.player.feature.player.extensions.positionMs
@@ -353,11 +354,11 @@ class PlayerService : MediaSessionService() {
         else -> playerPreferences.defaultPlaybackSpeed
     }
 
-    private fun Player.isEndOfQueuePauseEnabled(preferences: PlayerPreferences = playerPreferences): Boolean = preferences.shouldPauseAtEndOfQueue &&
+    private fun Player.shouldPauseAtEndOfCurrentMediaItem(preferences: PlayerPreferences = playerPreferences): Boolean = preferences.shouldPauseAtEndOfQueue &&
         repeatMode == Player.REPEAT_MODE_OFF &&
-        isCurrentMediaItemLast()
+        (isCurrentMediaItemLast() || (!preferences.shouldAutoPlay && currentMediaItem?.mediaMetadata?.isExplicitPlaybackQueue != true))
 
-    private fun Player.shouldPauseAtEndOfQueue(preferences: PlayerPreferences = playerPreferences): Boolean = isEndOfQueuePauseEnabled(preferences) && !hasPausedAtEndOfQueue
+    private fun Player.shouldPauseAtEndOfCurrentMediaItemOnce(preferences: PlayerPreferences = playerPreferences): Boolean = shouldPauseAtEndOfCurrentMediaItem(preferences) && !hasPausedAtEndOfQueue
 
     private fun completePausedEndOfQueue(player: Player) {
         hasPausedAtEndOfQueue = false
@@ -367,7 +368,10 @@ class PlayerService : MediaSessionService() {
     }
 
     private fun Player.updatePauseAtEndOfMediaItems(preferences: PlayerPreferences = playerPreferences) {
-        (this as? ExoPlayer)?.pauseAtEndOfMediaItems = abLoopState.isActive || !preferences.shouldAutoPlay || shouldPauseAtEndOfQueue(preferences)
+        val isExplicitPlaybackQueue = currentMediaItem?.mediaMetadata?.isExplicitPlaybackQueue == true
+        (this as? ExoPlayer)?.pauseAtEndOfMediaItems = abLoopState.isActive ||
+            (!preferences.shouldAutoPlay && !isExplicitPlaybackQueue) ||
+            shouldPauseAtEndOfCurrentMediaItemOnce(preferences)
     }
 
     private val playbackStateListener = object : Player.Listener {
@@ -658,7 +662,7 @@ class PlayerService : MediaSessionService() {
                 if (abLoopState.isActive) return
                 val player = mediaSession?.player ?: return
                 player.setPlaybackSpeed(playerPreferences.defaultPlaybackSpeed)
-                if (player.isEndOfQueuePauseEnabled()) {
+                if (player.shouldPauseAtEndOfCurrentMediaItem()) {
                     hasPausedAtEndOfQueue = true
                     player.pause()
                     player.updatePauseAtEndOfMediaItems()
@@ -703,7 +707,7 @@ class PlayerService : MediaSessionService() {
             }
 
             val player = mediaSession?.player ?: return
-            if (player.isEndOfQueuePauseEnabled()) {
+            if (player.shouldPauseAtEndOfCurrentMediaItem()) {
                 hasPausedAtEndOfQueue = true
                 player.setPlaybackSpeed(playerPreferences.defaultPlaybackSpeed)
                 player.updatePauseAtEndOfMediaItems()
