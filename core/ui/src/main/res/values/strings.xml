@@ -752,6 +752,8 @@
     <string name="navigation_bar_style_standard">Standard</string>
     <string name="navigation_bar_style_floating">Floating</string>
     <string name="navigation_bar_style_miuix">Miuix native (floating)</string>
+    <string name="popup_menu_style">Popup menu style</string>
+    <string name="popup_menu_style_default">Default</string>
     <string name="top_bar_blur">Top bar blur</string>
     <string name="top_bar_blur_description">Apply blur and translucency to the top bar</string>
     <string name="floating_navigation_bar_blur">Navigation bar blur</string>

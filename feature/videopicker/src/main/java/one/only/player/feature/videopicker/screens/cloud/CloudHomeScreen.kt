@@ -33,8 +33,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -47,6 +45,8 @@ import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AppDialogHost
 import one.only.player.core.ui.components.AppIconButton as IconButton
+import one.only.player.core.ui.components.AppPopupMenu
+import one.only.player.core.ui.components.AppPopupMenuItem
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.CancelButton
@@ -63,18 +63,13 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
-import top.yukonga.miuix.kmp.basic.DropdownImpl
-import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.ListPopupColumn
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowListPopup
 
 @Composable
 fun CloudHomeRoute(
@@ -469,33 +464,22 @@ private fun ServerProtocolPreference(
         },
         endActions = {
             DropdownArrowEndAction(MiuixTheme.colorScheme.onSurfaceVariantActions)
-            WindowListPopup(
-                show = isExpanded,
-                alignment = PopupPositionProvider.Align.End,
-                popupModifier = Modifier.semantics { testTagsAsResourceId = true },
+            AppPopupMenu(
+                expanded = isExpanded,
                 onDismissRequest = { isExpanded = false },
                 onDismissFinished = { isHeld = false },
-            ) {
-                ListPopupColumn {
-                    ServerProtocol.entries.forEachIndexed { index, item ->
-                        Box(
-                            modifier = Modifier.fillMaxWidth().squircleClip(16.dp).testTag("option_cloud_server_protocol_${item.name.lowercase()}"),
-                            propagateMinConstraints = true,
-                        ) {
-                            DropdownImpl(
-                                item = DropdownItem(text = item.name),
-                                optionSize = ServerProtocol.entries.size,
-                                index = index,
-                                isSelected = protocol == item,
-                                onSelectedIndexChange = {
-                                    onSelect(item)
-                                    isExpanded = false
-                                },
-                            )
-                        }
-                    }
-                }
-            }
+                useWindowHost = true,
+                groups = listOf(
+                    ServerProtocol.entries.map { item ->
+                        AppPopupMenuItem(
+                            text = item.name,
+                            testTag = "option_cloud_server_protocol_${item.name.lowercase()}",
+                            isSelected = protocol == item,
+                            onClick = { onSelect(item) },
+                        )
+                    },
+                ),
+            )
         },
     )
 }

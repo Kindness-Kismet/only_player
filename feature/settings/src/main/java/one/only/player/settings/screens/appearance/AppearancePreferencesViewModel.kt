@@ -19,6 +19,7 @@ import one.only.player.core.model.AppScale
 import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.HyperOsBottomBarDefaults
 import one.only.player.core.model.NavigationBarStyle
+import one.only.player.core.model.PopupMenuStyle
 import one.only.player.core.model.ThemeConfig
 import one.only.player.core.model.TopBarStyle
 
@@ -53,6 +54,7 @@ class AppearancePreferencesViewModel @Inject constructor(
             AppearancePreferencesEvent.ToggleNavigateHomeOnTitleLongPress -> toggleNavigateHomeOnTitleLongPress()
             is AppearancePreferencesEvent.UpdateTopBarStyle -> updateTopBarStyle(event.style)
             is AppearancePreferencesEvent.UpdateNavigationBarStyle -> updateNavigationBarStyle(event.style)
+            is AppearancePreferencesEvent.UpdatePopupMenuStyle -> updatePopupMenuStyle(event.style)
             is AppearancePreferencesEvent.UpdateHyperOsBottomBarWidth -> updateHyperOsBottomBarWidth(event.percent)
             is AppearancePreferencesEvent.UpdateHyperOsBottomBarHeight -> updateHyperOsBottomBarHeight(event.heightDp)
             AppearancePreferencesEvent.ToggleBlurNavigationBar -> toggleBlurNavigationBar()
@@ -147,6 +149,14 @@ class AppearancePreferencesViewModel @Inject constructor(
         }
     }
 
+    private fun updatePopupMenuStyle(style: PopupMenuStyle) {
+        viewModelScope.launch {
+            preferencesRepository.updateApplicationPreferences {
+                it.copy(popupMenuStyle = style)
+            }
+        }
+    }
+
     private fun toggleBlurNavigationBar() {
         viewModelScope.launch {
             preferencesRepository.updateApplicationPreferences {
@@ -207,6 +217,7 @@ sealed interface AppearancePreferencesEvent {
     data object ToggleNavigateHomeOnTitleLongPress : AppearancePreferencesEvent
     data class UpdateTopBarStyle(val style: TopBarStyle) : AppearancePreferencesEvent
     data class UpdateNavigationBarStyle(val style: NavigationBarStyle) : AppearancePreferencesEvent
+    data class UpdatePopupMenuStyle(val style: PopupMenuStyle) : AppearancePreferencesEvent
     data class UpdateHyperOsBottomBarWidth(val percent: Int) : AppearancePreferencesEvent
     data class UpdateHyperOsBottomBarHeight(val heightDp: Int) : AppearancePreferencesEvent
     data object ToggleBlurNavigationBar : AppearancePreferencesEvent
@@ -223,4 +234,5 @@ sealed interface AppearancePreferenceDialog {
     data object AppLanguage : AppearancePreferenceDialog
     data object TopBarStyle : AppearancePreferenceDialog
     data object NavigationBarStyle : AppearancePreferenceDialog
+    data object PopupMenuStyle : AppearancePreferenceDialog
 }

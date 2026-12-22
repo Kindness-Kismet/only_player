@@ -55,12 +55,14 @@ import one.only.player.core.media.sync.MediaSynchronizer
 import one.only.player.core.model.AppScale
 import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.NavigationBarStyle
+import one.only.player.core.model.PopupMenuStyle
 import one.only.player.core.model.ThemeConfig
 import one.only.player.core.model.TopBarStyle
 import one.only.player.core.ui.R as UiR
 import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AppDialogHost
 import one.only.player.core.ui.components.AppUpdateDialog
+import one.only.player.core.ui.components.LocalPopupMenuStyle
 import one.only.player.core.ui.components.LocalTopBarBlur
 import one.only.player.core.ui.components.LocalTopBarStyle
 import one.only.player.core.ui.composables.rememberRuntimePermissionState
@@ -231,6 +233,7 @@ class MainActivity : AppCompatActivity() {
                 CompositionLocalProvider(
                     LocalTopBarBlur provides shouldBlurTopBar,
                     LocalTopBarStyle provides shellPreferences.topBarStyle,
+                    LocalPopupMenuStyle provides shellPreferences.popupMenuStyle,
                 ) {
                     Surface(
                         modifier = Modifier.fillMaxSize(),
@@ -562,6 +565,7 @@ private data class MainShellPreferences(
     val shouldBlurTopBar: Boolean,
     val topBarStyle: TopBarStyle,
     val navigationBarStyle: NavigationBarStyle,
+    val popupMenuStyle: PopupMenuStyle,
     val hyperOsBottomBarWidthPercent: Int,
     val hyperOsBottomBarHeightDp: Int,
     val shouldBlurNavigationBar: Boolean,
@@ -577,6 +581,7 @@ private fun ApplicationPreferences.toMainShellPreferences(): MainShellPreference
     shouldBlurTopBar = shouldBlurTopBar,
     topBarStyle = topBarStyle,
     navigationBarStyle = navigationBarStyle,
+    popupMenuStyle = popupMenuStyle,
     hyperOsBottomBarWidthPercent = hyperOsBottomBarWidthPercent,
     hyperOsBottomBarHeightDp = hyperOsBottomBarHeightDp,
     shouldBlurNavigationBar = shouldBlurNavigationBar,

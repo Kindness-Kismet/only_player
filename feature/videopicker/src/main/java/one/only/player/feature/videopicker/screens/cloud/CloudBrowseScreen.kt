@@ -324,38 +324,40 @@ internal fun CloudBrowseScreen(
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
-                        MiuixIconButton(
-                            onClick = { shouldShowSelectionMenu = true },
-                            isHeldDown = shouldShowSelectionMenu,
-                            modifier = Modifier.testTag("btn_cloud_selection_actions"),
-                        ) {
-                            MiuixIcon(
-                                imageVector = AppIcons.MoreVert,
-                                contentDescription = stringResource(id = R.string.more_actions),
-                                tint = MiuixTheme.colorScheme.onBackground,
+                        Box {
+                            MiuixIconButton(
+                                onClick = { shouldShowSelectionMenu = true },
+                                isHeldDown = shouldShowSelectionMenu,
+                                modifier = Modifier.testTag("btn_cloud_selection_actions"),
+                            ) {
+                                MiuixIcon(
+                                    imageVector = AppIcons.MoreVert,
+                                    contentDescription = stringResource(id = R.string.more_actions),
+                                    tint = MiuixTheme.colorScheme.onBackground,
+                                )
+                            }
+                            val selectedFiles = uiState.files.filter { it.path in selectedFilePaths }
+                            val selectedFile = selectedFiles.singleOrNull()
+                            MenuActionsPopup(
+                                expanded = shouldShowSelectionMenu,
+                                onDismissRequest = { shouldShowSelectionMenu = false },
+                                groups = listOf(
+                                    cloudSelectionActions(
+                                        shouldShowInfoAction = selectedFile?.isDirectory == false,
+                                        onFavoriteAction = {
+                                            if (selectedFiles.isEmpty()) return@cloudSelectionActions
+                                            onEvent(CloudBrowseEvent.AddFavorites(selectedFiles))
+                                            clearSelection()
+                                        },
+                                        onInfoAction = {
+                                            val file = selectedFile?.takeUnless { it.isDirectory } ?: return@cloudSelectionActions
+                                            onFileInfoClick(file)
+                                            clearSelection()
+                                        },
+                                    ),
+                                ),
                             )
                         }
-                        val selectedFiles = uiState.files.filter { it.path in selectedFilePaths }
-                        val selectedFile = selectedFiles.singleOrNull()
-                        MenuActionsPopup(
-                            expanded = shouldShowSelectionMenu,
-                            onDismissRequest = { shouldShowSelectionMenu = false },
-                            groups = listOf(
-                                cloudSelectionActions(
-                                    shouldShowInfoAction = selectedFile?.isDirectory == false,
-                                    onFavoriteAction = {
-                                        if (selectedFiles.isEmpty()) return@cloudSelectionActions
-                                        onEvent(CloudBrowseEvent.AddFavorites(selectedFiles))
-                                        clearSelection()
-                                    },
-                                    onInfoAction = {
-                                        val file = selectedFile?.takeUnless { it.isDirectory } ?: return@cloudSelectionActions
-                                        onFileInfoClick(file)
-                                        clearSelection()
-                                    },
-                                ),
-                            ),
-                        )
                     },
                 )
             } else if (shouldUseLargeTopBar) {

@@ -747,6 +747,8 @@
     <string name="navigation_bar_style_standard">标准</string>
     <string name="navigation_bar_style_floating">悬浮</string>
     <string name="navigation_bar_style_miuix">Miuix 原生（悬浮）</string>
+    <string name="popup_menu_style">弹出菜单样式</string>
+    <string name="popup_menu_style_default">默认</string>
     <string name="top_bar_blur">顶栏模糊</string>
     <string name="top_bar_blur_description">为顶部标题栏启用背景模糊和半透明效果</string>
     <string name="floating_navigation_bar_blur">底栏模糊</string>
