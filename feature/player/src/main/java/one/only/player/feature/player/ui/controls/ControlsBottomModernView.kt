@@ -6,6 +6,8 @@ import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -555,6 +558,9 @@ private fun ModernSeekbar(
     val valueRange = 0f..duration.coerceAtLeast(0f)
     val sliderState = remember(valueRange) { SliderState(trackRange = valueRange) }
     val showAbLoop = abLoopState?.isActive == true && duration > 0f
+    // 区间循环展开调节期间锁定进度条圆点，避免误触 seek 干扰 A/B 边界调节。
+    val isSeekbarLocked = showAbLoop && abLoopState != null && (!abLoopState.isCollapsed || abLoopState.isDraggingHandle)
+    val latestOnKeepControlsVisible by rememberUpdatedState(onKeepControlsVisible)
 
     // 播放进度推进时同步外部位置；拖动中 onValueChange 已把最新值写回 position，同值赋值无跳变
     sliderState.value = position.coerceIn(valueRange)
@@ -565,15 +571,40 @@ private fun ModernSeekbar(
         ) {
             Slider(
                 state = sliderState,
+                enabled = !isSeekbarLocked,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("seekbar_modern"),
-                onValueChange = onSeek,
-                onValueChangeFinished = onSeekFinished,
+                    .testTag("seekbar_modern")
+                    .then(
+                        if (isSeekbarLocked) {
+                            // 拦截未命中 A/B 手柄的进度条触摸，防止穿透触发底层全屏手势或收起控制栏。
+                            Modifier.pointerInput(Unit) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    down.consume()
+                                    latestOnKeepControlsVisible()
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        event.changes.forEach { it.consume() }
+                                        if (event.changes.none { it.pressed }) break
+                                    }
+                                }
+                            }
+                        } else {
+                            Modifier
+                        },
+                    ),
+                onValueChange = { target ->
+                    if (!isSeekbarLocked) onSeek(target)
+                },
+                onValueChangeFinished = {
+                    if (!isSeekbarLocked) onSeekFinished()
+                },
                 thumb = {
                     Box(
                         modifier = Modifier
                             .size(14.dp)
+                            .alpha(if (isSeekbarLocked) 0.45f else 1f)
                             .border(2.dp, Color.White, CircleShape)
                             .padding(2.dp)
                             .clip(CircleShape)
@@ -583,6 +614,7 @@ private fun ModernSeekbar(
                 track = { state ->
                     SliderDefaults.Track(
                         sliderState = state,
+                        enabled = true,
                         modifier = Modifier
                             .height(4.dp)
                             .background(Color.White.copy(alpha = 0.3f), CircleShape)

@@ -1,13 +1,11 @@
 package one.only.player.feature.player.ui
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -17,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.SubtitleSettingsPage
 import one.only.player.core.ui.components.title
@@ -148,10 +147,6 @@ internal fun RowScope.MiniIslandTwinActions(
     }
 }
 
-// 路由内容交叉渐变时长：淡入略长于淡出，尺寸形变由面板 spring 承担过渡主体
-private const val MENU_ROUTE_ENTER_FADE_MS = 180
-private const val MENU_ROUTE_EXIT_FADE_MS = 120
-
 sealed interface MenuRoute {
     data object Root : MenuRoute
     data object AllMenu : MenuRoute
@@ -184,50 +179,59 @@ sealed interface MenuRoute {
     data object Cast : MenuRoute
 }
 
+private data class MenuPanelKey(
+    val route: MenuRoute?,
+    val canGoBack: Boolean,
+)
+
 @Composable
 fun BoxScope.MenuOverlayView(
     externalRoute: MenuRoute?,
-    title: String,
+    title: @Composable (MenuRoute?) -> String,
     canGoBack: Boolean,
     sizeTier: PanelSizeTier,
     onBack: () -> Unit,
     onDismiss: () -> Unit = {},
     panelState: FloatingPlayerPanelState = rememberFloatingPlayerPanelState(),
-    trailingActions: (@Composable () -> Unit)? = null,
+    trailingActions: (@Composable (MenuRoute) -> Unit)? = null,
     miniIslandActions: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable (MenuRoute) -> Unit,
 ) {
     val tokens = rememberPlayerPanelTokens()
-    // 面板退出动画期间沿用最后一次可见的路由、标题与尺寸档位，避免退场瞬间尺寸闪跳
+    // 面板退出动画期间沿用最后一次可见的路由、返回态与尺寸档位，避免退场瞬间尺寸闪跳
     var lastVisibleRoute by remember { mutableStateOf(externalRoute) }
-    var lastVisibleTitle by remember { mutableStateOf(title) }
     var lastVisibleCanGoBack by remember { mutableStateOf(canGoBack) }
     var lastVisibleSizeTier by remember { mutableStateOf(sizeTier) }
     SideEffect {
         if (externalRoute != null) {
             lastVisibleRoute = externalRoute
-            lastVisibleTitle = title
             lastVisibleCanGoBack = canGoBack
             lastVisibleSizeTier = sizeTier
         }
     }
     val displayedRoute = externalRoute ?: lastVisibleRoute
-    val displayedTitle = if (externalRoute != null) title else lastVisibleTitle
     val displayedCanGoBack = if (externalRoute != null) canGoBack else lastVisibleCanGoBack
     val displayedSizeTier = if (externalRoute != null) sizeTier else lastVisibleSizeTier
-    val displayedTrailingActions = if (externalRoute != null) trailingActions else null
     val displayedMiniIslandActions = if (externalRoute != null) miniIslandActions else null
     FloatingPlayerPanel(
         shouldShow = externalRoute != null,
-        title = displayedTitle,
+        contentKey = MenuPanelKey(
+            route = displayedRoute,
+            canGoBack = displayedCanGoBack,
+        ),
+        title = { key -> title(key.route) },
         panelState = panelState,
         sizeTier = displayedSizeTier,
         testTag = "panel_player_menu",
         onDismiss = onDismiss,
-        trailingActions = displayedTrailingActions,
+        trailingActions = trailingActions?.let { actions ->
+            { key ->
+                key.route?.let { actions(it) }
+            }
+        },
         miniIslandActions = displayedMiniIslandActions,
-        navigationIcon = if (displayedCanGoBack) {
-            {
+        navigationIcon = { key ->
+            if (key.canGoBack) {
                 MiuixIconButton(
                     modifier = Modifier.testTag("btn_menu_back"),
                     onClick = onBack,
@@ -238,21 +242,15 @@ fun BoxScope.MenuOverlayView(
                         tint = tokens.contentColor,
                     )
                 }
+            } else {
+                Spacer(modifier = Modifier.size(8.dp))
             }
-        } else {
-            null
         },
-    ) {
-        // 内容纯渐变切换，去掉缩放弹入，避免叠影与尺寸形变脱节造成闪烁
-        AnimatedContent(
-            targetState = displayedRoute,
-            transitionSpec = {
-                fadeIn(tween(MENU_ROUTE_ENTER_FADE_MS)) togetherWith fadeOut(tween(MENU_ROUTE_EXIT_FADE_MS))
-            },
-            label = "menu_route",
-            modifier = Modifier.fillMaxSize(),
-        ) { route ->
-            if (route != null) {
+    ) { key ->
+        // 按已提交路由渲染，等外壳布局稳定后再统一渐变显示，避免提前切换或形变期重排。
+        val route = key.route
+        if (route != null) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 content(route)
             }
         }

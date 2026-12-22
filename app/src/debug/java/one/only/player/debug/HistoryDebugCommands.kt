@@ -39,9 +39,7 @@ private suspend fun DebugCommandEntryPoint.runHistoryAction(
     return when (action) {
         "list" -> {
             val filter = extras.optionalFilter()
-            val videos = mediaRepository().getVideosFlow().first()
-                .filter { video -> !video.isInRecycleBin && video.lastPlayedAt != null }
-                .sortedByDescending { video -> video.lastPlayedAt?.time ?: 0L }
+            val videos = watchHistoryVideos()
                 .filter { video -> filter == null || video.matchesHistoryFilter(filter) }
             debugResult(
                 isOk = true,
@@ -75,9 +73,17 @@ private suspend fun DebugCommandEntryPoint.runHistoryAction(
     }
 }
 
+// 本地与远程历史合并，与观看历史页数据源一致
+private suspend fun DebugCommandEntryPoint.watchHistoryVideos(): List<Video> {
+    val localVideos = mediaRepository().getVideosFlow().first()
+        .filter { video -> !video.isInRecycleBin && video.lastPlayedAt != null }
+    val remoteVideos = mediaRepository().getRemoteWatchHistoryVideosFlow().first()
+    return (localVideos + remoteVideos).sortedByDescending { video -> video.lastPlayedAt?.time ?: 0L }
+}
+
 private suspend fun DebugCommandEntryPoint.requireHistoryVideo(target: String): Video {
     mediaRepository().getVideoByUri(target)?.let { return it }
-    val videos = mediaRepository().getVideosFlow().first().distinctBy(Video::uriString)
+    val videos = watchHistoryVideos().distinctBy(Video::uriString)
     val matches = videos.filter { video -> video.matchesHistoryFilter(target) }
     if (matches.size == 1) return matches.single()
     if (matches.size > 1) error("Ambiguous media target: $target")
@@ -92,4 +98,13 @@ private fun Video.matchesHistoryFilter(filter: String): Boolean = uriString == f
     nameWithExtension.contains(filter, ignoreCase = true) ||
     displayName.contains(filter, ignoreCase = true)
 
-private fun Video.debugHistorySummary(): String = "title=$displayName path=$path played=${lastPlayedAt?.time ?: 0L}"
+private fun Video.debugHistorySummary(): String = buildString {
+    val serverLabel = remoteInfo?.let { info ->
+        info.displayServerName ?: "removed"
+    }
+    append("title=$displayName path=$path position=$playbackPosition played=${lastPlayedAt?.time ?: 0L}")
+    remoteInfo?.let { info ->
+        append(" server=$serverLabel protocol=${info.protocol.name.lowercase()}")
+        info.serverAddress?.let { address -> append(" address=$address") }
+    }
+}

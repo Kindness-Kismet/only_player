@@ -14,6 +14,7 @@ data class ApplicationPreferences(
     val shouldNavigateHomeOnTitleLongPress: Boolean = false,
     val topBarStyle: TopBarStyle = TopBarStyle.STANDARD,
     val navigationBarStyle: NavigationBarStyle = NavigationBarStyle.STANDARD,
+    val popupMenuStyle: PopupMenuStyle = PopupMenuStyle.STANDARD,
     val hyperOsBottomBarWidthPercent: Int = HyperOsBottomBarDefaults.DEFAULT_WIDTH_PERCENT,
     val hyperOsBottomBarHeightDp: Int = HyperOsBottomBarDefaults.DEFAULT_HEIGHT_DP,
     @SerialName("shouldBlurFloatingNavigationBar")

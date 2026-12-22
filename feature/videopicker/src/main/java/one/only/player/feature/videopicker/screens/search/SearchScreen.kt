@@ -243,22 +243,24 @@ internal fun SearchScreen(
                         val deleteMenuAction = searchSelectionDeleteAction(
                             onDeleteRequest = { shouldShowDeleteConfirmation = true },
                         )
-                        IconButton(
-                            onClick = { shouldShowSelectionMenu = true },
-                            isHeldDown = shouldShowSelectionMenu,
-                            modifier = Modifier.testTag("btn_search_selection_more"),
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.MoreVert,
-                                contentDescription = stringResource(id = R.string.more_actions),
-                                tint = MiuixTheme.colorScheme.onBackground,
+                        Box {
+                            IconButton(
+                                onClick = { shouldShowSelectionMenu = true },
+                                isHeldDown = shouldShowSelectionMenu,
+                                modifier = Modifier.testTag("btn_search_selection_more"),
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.MoreVert,
+                                    contentDescription = stringResource(id = R.string.more_actions),
+                                    tint = MiuixTheme.colorScheme.onBackground,
+                                )
+                            }
+                            MenuActionsPopup(
+                                expanded = shouldShowSelectionMenu,
+                                onDismissRequest = { shouldShowSelectionMenu = false },
+                                groups = listOf(primaryActions, overflowActions, listOf(deleteMenuAction)),
                             )
                         }
-                        MenuActionsPopup(
-                            expanded = shouldShowSelectionMenu,
-                            onDismissRequest = { shouldShowSelectionMenu = false },
-                            groups = listOf(primaryActions, overflowActions, listOf(deleteMenuAction)),
-                        )
                     },
                 )
             }

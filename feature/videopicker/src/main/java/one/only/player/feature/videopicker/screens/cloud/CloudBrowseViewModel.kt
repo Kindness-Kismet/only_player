@@ -62,6 +62,7 @@ class CloudBrowseViewModel @Inject constructor(
         ),
     )
     val uiState = _uiState.asStateFlow()
+    private var directoryLoadJob: Job? = null
     private var fileInfoJob: Job? = null
     private var fileInfoRequestId = 0L
     private var hasStarted = false
@@ -118,7 +119,7 @@ class CloudBrowseViewModel @Inject constructor(
         viewModelScope.launch {
             val server = repository.getById(serverId)
             if (server == null) {
-                _uiState.update { it.copy(isError = true, errorMessage = "Server not found") }
+                _uiState.update { it.copy(isLoading = false, isError = true, errorMessage = "Server not found") }
                 return@launch
             }
             val serverRootPath = remoteMediaResolver.normalizeDirectoryPath(server, server.path)
@@ -140,7 +141,7 @@ class CloudBrowseViewModel @Inject constructor(
         val server = currentState.server ?: return
         val path = currentState.currentPath
 
-        if (currentState.isLoading) return
+        if (directoryLoadJob?.isActive == true) return
         if (!forceRefresh && currentState.hasLoadedDirectory) return
 
         _uiState.update {
@@ -151,7 +152,7 @@ class CloudBrowseViewModel @Inject constructor(
             )
         }
 
-        viewModelScope.launch(ioDispatcher) {
+        directoryLoadJob = viewModelScope.launch(ioDispatcher) {
             remoteMediaResolver.listBrowsableFiles(server, path, forceRefresh = forceRefresh)
                 .onSuccess { files ->
                     _uiState.update {
@@ -392,7 +393,7 @@ data class CloudBrowseUiState(
     val server: RemoteServer? = null,
     val currentPath: String = "/",
     val files: List<RemoteFile> = emptyList(),
-    val isLoading: Boolean = false,
+    val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val hasLoadedDirectory: Boolean = false,
     val isError: Boolean = false,

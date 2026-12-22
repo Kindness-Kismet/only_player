@@ -28,6 +28,7 @@ import kotlin.math.roundToInt
 import one.only.player.core.common.PredictiveBackSupport
 import one.only.player.core.model.HyperOsBottomBarDefaults
 import one.only.player.core.model.NavigationBarStyle
+import one.only.player.core.model.PopupMenuStyle
 import one.only.player.core.model.ThemeConfig
 import one.only.player.core.model.TopBarStyle
 import one.only.player.core.ui.R
@@ -229,6 +230,15 @@ private fun AppearancePreferencesContent(
                         onValueChange = { onEvent(AppearancePreferencesEvent.UpdateHyperOsBottomBarHeight(it.roundToInt())) },
                     )
                 }
+                ArrowPreference(
+                    modifier = Modifier.testTag("item_settings_appearance_popup_menu_style"),
+                    title = stringResource(id = R.string.popup_menu_style),
+                    summary = preferences.popupMenuStyle.name(),
+                    startAction = { PrefIcon(AppIcons.Menu) },
+                    onClick = {
+                        onEvent(AppearancePreferencesEvent.ShowDialog(AppearancePreferenceDialog.PopupMenuStyle))
+                    },
+                )
                 if (shouldShowTopBarBlur) {
                     SwitchPreference(
                         modifier = Modifier.testTag("switch_settings_appearance_top_bar_blur"),
@@ -305,6 +315,25 @@ private fun AppearancePreferencesContent(
                                 isSelected = style == preferences.navigationBarStyle,
                                 onClick = {
                                     onEvent(AppearancePreferencesEvent.UpdateNavigationBarStyle(style))
+                                    onEvent(AppearancePreferencesEvent.ShowDialog(null))
+                                },
+                            )
+                        }
+                    }
+                }
+
+                AppearancePreferenceDialog.PopupMenuStyle -> {
+                    OptionsDialog(
+                        text = stringResource(id = R.string.popup_menu_style),
+                        onDismissClick = { onEvent(AppearancePreferencesEvent.ShowDialog(null)) },
+                    ) {
+                        items(PopupMenuStyle.entries) { style ->
+                            RadioTextButton(
+                                modifier = Modifier.testTag("option_settings_popup_menu_style_${style.name.lowercase()}"),
+                                text = style.name(),
+                                isSelected = style == preferences.popupMenuStyle,
+                                onClick = {
+                                    onEvent(AppearancePreferencesEvent.UpdatePopupMenuStyle(style))
                                     onEvent(AppearancePreferencesEvent.ShowDialog(null))
                                 },
                             )

@@ -3,6 +3,7 @@ package one.only.player.core.data.repository
 import android.net.Uri
 import androidx.core.net.toUri
 import java.io.File
+import java.util.Date
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -25,14 +26,18 @@ import one.only.player.core.database.converter.UriListConverter
 import one.only.player.core.database.dao.DirectoryDao
 import one.only.player.core.database.dao.MediumDao
 import one.only.player.core.database.dao.MediumStateDao
+import one.only.player.core.database.dao.RemoteServerDao
 import one.only.player.core.database.dao.SubtitleCalibrationDao
 import one.only.player.core.database.entities.MediumStateEntity
+import one.only.player.core.database.entities.RemoteServerEntity
 import one.only.player.core.database.entities.SubtitleCalibrationEntity
 import one.only.player.core.database.relations.MediumWithInfo
 import one.only.player.core.media.services.MediaMoveResult
 import one.only.player.core.media.services.MediaService
 import one.only.player.core.media.sync.MediaSynchronizer
 import one.only.player.core.model.Folder
+import one.only.player.core.model.RemoteVideoInfo
+import one.only.player.core.model.ServerProtocol
 import one.only.player.core.model.StoragePath
 import one.only.player.core.model.SubtitleCalibration
 import one.only.player.core.model.Video
@@ -43,6 +48,7 @@ class LocalMediaRepository @Inject constructor(
     private val preferencesRepository: PreferencesRepository,
     private val mediumDao: MediumDao,
     private val mediumStateDao: MediumStateDao,
+    private val remoteServerDao: RemoteServerDao,
     private val subtitleCalibrationDao: SubtitleCalibrationDao,
     private val directoryDao: DirectoryDao,
     private val mediaService: MediaService,
@@ -71,6 +77,46 @@ class LocalMediaRepository @Inject constructor(
     override fun getWatchHistoryVideosFlow(): Flow<List<Video>> = mediumDao.getWatchHistoryWithInfo().map { media ->
         media.map(MediumWithInfo::toVideo)
     }.flowOn(defaultDispatcher)
+
+    override fun getRemoteWatchHistoryVideosFlow(): Flow<List<Video>> = combine(
+        mediumStateDao.getWatchHistoryByUriPattern("$REMOTE_PLAYBACK_STATE_PREFIX/%"),
+        remoteServerDao.getAll(),
+    ) { states, servers ->
+        val serverById = servers.associateBy { it.id }
+        states.mapNotNull { state -> state.toRemoteWatchHistoryVideo(serverById) }
+    }.flowOn(defaultDispatcher)
+
+    // 远程状态行没有 media 记录，按状态键还原文件名、父目录与服务器信息
+    private fun MediumStateEntity.toRemoteWatchHistoryVideo(
+        serverById: Map<Long, RemoteServerEntity>,
+    ): Video? {
+        val playedTime = lastPlayedTime ?: return null
+        val stateRef = parseRemotePlaybackStateKey(uriString) ?: return null
+        val protocol = ServerProtocol.entries.firstOrNull { it.name.lowercase() == stateRef.protocol } ?: return null
+        val filePath = stateRef.filePath
+        val server = serverById[stateRef.serverId]
+        return Video(
+            id = uriString.hashCode().toLong(),
+            path = filePath,
+            parentPath = filePath.substringBeforeLast('/', missingDelimiterValue = "").ifBlank { "/" },
+            duration = 0,
+            uriString = uriString,
+            nameWithExtension = filePath.substringAfterLast('/', missingDelimiterValue = filePath),
+            width = 0,
+            height = 0,
+            size = 0,
+            playbackPosition = playbackPosition,
+            lastPlayedAt = Date(playedTime),
+            remoteInfo = RemoteVideoInfo(
+                serverId = stateRef.serverId,
+                serverName = server?.name?.takeIf { it.isNotBlank() } ?: server?.host,
+                protocol = protocol,
+                filePath = filePath,
+                serverHost = server?.host,
+                serverPort = server?.port,
+            ),
+        )
+    }
 
     override fun getFoldersFlow(): Flow<List<Folder>> = combine(
         directoryDao.getAll(),

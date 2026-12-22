@@ -1,8 +1,15 @@
 package one.only.player.core.data.remote
 
 import android.net.Uri
+import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.URLDecoder
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
+import one.only.player.core.common.Dispatcher
+import one.only.player.core.common.DispatcherType
 import one.only.player.core.model.RemoteFile
 import one.only.player.core.model.RemoteServer
 import one.only.player.core.model.ServerProtocol
@@ -11,7 +18,53 @@ class RemoteMediaResolver @Inject constructor(
     private val webDavClient: WebDavClient,
     private val smbClient: SmbClient,
     private val ftpClient: FtpClient,
+    @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
 ) {
+
+    // 仅探测 TCP 可达性，用于点击前的快速提示；认证与文件错误仍由播放器处理
+    suspend fun isServerReachable(server: RemoteServer): Boolean = withContext(ioDispatcher) {
+        val target = resolveReachabilityTarget(server) ?: return@withContext false
+        try {
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress(target.first, target.second), REACHABILITY_TIMEOUT_MS)
+            }
+            true
+        } catch (_: IOException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
+    private fun resolveReachabilityTarget(server: RemoteServer): Pair<String, Int>? {
+        if (server.protocol == ServerProtocol.WEBDAV) {
+            if (server.isProxyEnabled && server.proxyHost.isNotBlank()) {
+                return server.proxyHost.trim() to (server.proxyPort ?: 8080)
+            }
+            val rawHost = server.host.trim()
+            if (rawHost.isBlank()) return null
+            val uri = Uri.parse(
+                if (rawHost.startsWith("http://", ignoreCase = true) || rawHost.startsWith("https://", ignoreCase = true)) {
+                    rawHost
+                } else {
+                    "http://$rawHost"
+                },
+            )
+            val host = uri.host?.takeIf { it.isNotBlank() } ?: return null
+            val defaultPort = when (uri.scheme?.lowercase()) {
+                "https" -> 443
+                else -> 80
+            }
+            return host to (uri.port.takeIf { it > 0 } ?: server.port ?: defaultPort)
+        }
+        val host = server.host.trim().takeIf { it.isNotBlank() } ?: return null
+        val defaultPort = when (server.protocol) {
+            ServerProtocol.SMB -> 445
+            ServerProtocol.FTP -> 21
+            ServerProtocol.WEBDAV -> 80
+        }
+        return host to (server.port ?: defaultPort)
+    }
 
     suspend fun listBrowsableFiles(
         server: RemoteServer,
@@ -33,6 +86,25 @@ class RemoteMediaResolver @Inject constructor(
         ServerProtocol.WEBDAV -> webDavClient.buildFileUrl(server, file.path)
         ServerProtocol.SMB -> buildSmbFileUrl(server, file)
         ServerProtocol.FTP -> ftpClient.buildFileUrl(server, file.path)
+    }
+
+    // 由已保存的归一化路径重建播放文件；WebDAV href 需要逐段百分号编码，SMB/FTP 原样
+    fun buildPlaybackFile(
+        server: RemoteServer,
+        filePath: String,
+    ): RemoteFile {
+        val normalizedPath = normalizeFilePath(server, filePath)
+        val urlPath = when (server.protocol) {
+            ServerProtocol.WEBDAV -> normalizedPath.split('/').joinToString(separator = "/") { Uri.encode(it) }
+            ServerProtocol.SMB,
+            ServerProtocol.FTP,
+            -> normalizedPath
+        }
+        return RemoteFile(
+            name = normalizedPath.substringAfterLast('/', missingDelimiterValue = normalizedPath),
+            path = urlPath,
+            isDirectory = false,
+        )
     }
 
     fun buildVideoPlaylist(
@@ -180,6 +252,7 @@ class RemoteMediaResolver @Inject constructor(
     }
 
     companion object {
+        private const val REACHABILITY_TIMEOUT_MS = 3_000
         private const val DEFAULT_SMB_PORT = 445
         val BROWSABLE_VIDEO_EXTENSIONS = setOf(
             "3gp",

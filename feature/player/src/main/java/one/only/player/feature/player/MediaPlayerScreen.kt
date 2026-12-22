@@ -1571,7 +1571,7 @@ internal fun MediaPlayerScreen(
             )
             MenuOverlayView(
                 externalRoute = currentRoute.takeUnless { isSubtitlePreviewing },
-                title = currentRoute.panelTitle(playlistItemCount = playlistState.playlist.size),
+                title = { route -> route.panelTitle(playlistItemCount = playlistState.playlist.size) },
                 canGoBack = canGoBack,
                 sizeTier = activeSizeTier,
                 panelState = floatingPanelState,
@@ -1589,9 +1589,9 @@ internal fun MediaPlayerScreen(
                 } else {
                     null
                 },
-                trailingActions = when (currentRoute) {
-                    is MenuRoute.SubtitlePreferences -> if (currentRoute.page.isStylePage) {
-                        {
+                trailingActions = { route ->
+                    when (route) {
+                        is MenuRoute.SubtitlePreferences -> if (route.page.isStylePage) {
                             MiuixIconButton(
                                 modifier = Modifier.testTag("btn_subtitle_preview_screen"),
                                 onClick = {
@@ -1602,11 +1602,7 @@ internal fun MediaPlayerScreen(
                                 MiuixIcon(AppIcons.Focus, contentDescription = stringResource(coreUiR.string.subtitle_preview_screen), tint = menuPanelTokens.contentColor)
                             }
                         }
-                    } else {
-                        null
-                    }
-                    MenuRoute.SubtitleSearch -> {
-                        {
+                        MenuRoute.SubtitleSearch -> {
                             MiuixIconButton(
                                 modifier = Modifier.testTag("btn_online_subtitle_settings"),
                                 onClick = { navigateToMenuRoute(MenuRoute.SubtitleSearchSettings) },
@@ -1618,9 +1614,7 @@ internal fun MediaPlayerScreen(
                                 )
                             }
                         }
-                    }
-                    MenuRoute.VideoFilters -> {
-                        {
+                        MenuRoute.VideoFilters -> {
                             MiuixIconButton(
                                 modifier = Modifier.testTag("btn_save_video_filter_preset"),
                                 onClick = { isSaveFilterPresetDialogVisible = true },
@@ -1642,9 +1636,8 @@ internal fun MediaPlayerScreen(
                                 )
                             }
                         }
+                        else -> Unit
                     }
-
-                    else -> null
                 },
             ) { route ->
                 menuContentState.SaveableStateProvider(route.toString()) {

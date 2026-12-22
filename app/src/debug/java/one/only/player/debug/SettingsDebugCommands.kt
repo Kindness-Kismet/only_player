@@ -26,6 +26,7 @@ import one.only.player.core.model.PlayerControlSlot
 import one.only.player.core.model.PlayerControlsArrangement
 import one.only.player.core.model.PlayerControlsLayout
 import one.only.player.core.model.PlayerPreferences
+import one.only.player.core.model.PopupMenuStyle
 import one.only.player.core.model.Resume
 import one.only.player.core.model.ScreenOrientation
 import one.only.player.core.model.StoragePath
@@ -128,6 +129,10 @@ internal suspend fun DebugCommandEntryPoint.setSetting(
         "appearance.navigation_bar_style" -> {
             val style = enumValue<NavigationBarStyle>(value.requiredString(EXTRA_VALUE))
             preferencesRepository().updateApplicationPreferences { it.copy(navigationBarStyle = style) }
+        }
+        "appearance.popup_menu_style" -> {
+            val style = enumValue<PopupMenuStyle>(value.requiredString(EXTRA_VALUE))
+            preferencesRepository().updateApplicationPreferences { it.copy(popupMenuStyle = style) }
         }
         "appearance.top_bar_blur" -> updateApplicationBoolean(value) { preferences, isEnabled ->
             preferences.copy(shouldBlurTopBar = isEnabled)
