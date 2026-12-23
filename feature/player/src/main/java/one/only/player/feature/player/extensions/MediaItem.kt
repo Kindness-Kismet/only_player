@@ -27,6 +27,7 @@ private const val MEDIA_METADATA_REMOTE_FILE_PATH_KEY = "media_metadata_remote_f
 private const val MEDIA_METADATA_REMOTE_PROTOCOL_KEY = "media_metadata_remote_protocol"
 private const val MEDIA_METADATA_LOCAL_PARENT_PATH_KEY = "media_metadata_local_parent_path"
 private const val MEDIA_METADATA_REMOTE_DIRECTORY_PATH_KEY = "media_metadata_remote_directory_path"
+private const val MEDIA_METADATA_EXPLICIT_PLAYBACK_QUEUE_KEY = "media_metadata_explicit_playback_queue"
 
 private fun Bundle.setExtras(
     positionMs: Long?,
@@ -46,6 +47,7 @@ private fun Bundle.setExtras(
     remoteProtocol: String? = null,
     localParentPath: String? = null,
     remoteDirectoryPath: String? = null,
+    isExplicitPlaybackQueue: Boolean? = null,
     addedSubtitleIds: List<String>? = null,
 ) = apply {
     positionMs?.let { putLong(MEDIA_METADATA_POSITION_KEY, it) }
@@ -65,6 +67,7 @@ private fun Bundle.setExtras(
     remoteProtocol?.let { putString(MEDIA_METADATA_REMOTE_PROTOCOL_KEY, it) }
     localParentPath?.let { putString(MEDIA_METADATA_LOCAL_PARENT_PATH_KEY, it) }
     remoteDirectoryPath?.let { putString(MEDIA_METADATA_REMOTE_DIRECTORY_PATH_KEY, it) }
+    isExplicitPlaybackQueue?.let { putBoolean(MEDIA_METADATA_EXPLICIT_PLAYBACK_QUEUE_KEY, it) }
     addedSubtitleIds?.let { putStringArrayList(MEDIA_METADATA_ADDED_SUBTITLE_IDS_KEY, ArrayList(it)) }
 }
 
@@ -87,6 +90,7 @@ fun MediaMetadata.Builder.setExtras(
     remoteProtocol: String? = null,
     localParentPath: String? = null,
     remoteDirectoryPath: String? = null,
+    isExplicitPlaybackQueue: Boolean? = null,
     addedSubtitleIds: List<String>? = null,
 ): MediaMetadata.Builder = setExtras(
     Bundle().setExtras(
@@ -107,6 +111,7 @@ fun MediaMetadata.Builder.setExtras(
         remoteProtocol = remoteProtocol,
         localParentPath = localParentPath,
         remoteDirectoryPath = remoteDirectoryPath,
+        isExplicitPlaybackQueue = isExplicitPlaybackQueue,
         addedSubtitleIds = addedSubtitleIds,
     ).apply {
         requestHeaders.forEach { (key, value) ->
@@ -207,6 +212,9 @@ val MediaMetadata.remoteDirectoryPath: String?
     get() = extras?.getString(MEDIA_METADATA_REMOTE_DIRECTORY_PATH_KEY)
         ?.takeIf(String::isNotBlank)
 
+val MediaMetadata.isExplicitPlaybackQueue: Boolean
+    get() = extras?.getBoolean(MEDIA_METADATA_EXPLICIT_PLAYBACK_QUEUE_KEY, false) == true
+
 fun MediaItem.isNetworkSource(cloudDocumentsAuthority: String? = null): Boolean {
     if (mediaMetadata.remoteProtocol != null) return true
     val uri = localConfiguration?.uri ?: requestMetadata.mediaUri
@@ -237,6 +245,7 @@ fun MediaItem.copy(
     remoteProtocol: String? = this.mediaMetadata.remoteProtocol,
     localParentPath: String? = this.mediaMetadata.localParentPath,
     remoteDirectoryPath: String? = this.mediaMetadata.remoteDirectoryPath,
+    isExplicitPlaybackQueue: Boolean? = this.mediaMetadata.isExplicitPlaybackQueue,
     addedSubtitleIds: List<String> = this.mediaMetadata.addedSubtitleIds,
 ): MediaItem = buildUpon().setMediaMetadata(
     mediaMetadata.buildUpon()
@@ -260,6 +269,7 @@ fun MediaItem.copy(
                 remoteProtocol = remoteProtocol,
                 localParentPath = localParentPath,
                 remoteDirectoryPath = remoteDirectoryPath,
+                isExplicitPlaybackQueue = isExplicitPlaybackQueue,
                 addedSubtitleIds = addedSubtitleIds,
             ).apply {
                 requestHeaders.forEach { (key, value) ->

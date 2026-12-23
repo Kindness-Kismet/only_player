@@ -1,5 +1,6 @@
 package one.only.player.core.ui.components
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -19,9 +20,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -71,6 +74,7 @@ fun AppTopAppBar(
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     scrollBehavior: ScrollBehavior? = null,
+    onTitleDoubleClick: (() -> Unit)? = null,
 ) {
     val backdrop = LocalTopBarBackdrop.current
     val isGlass = LocalTopBarStyle.current == TopBarStyle.HYPER_OS_4
@@ -91,24 +95,51 @@ fun AppTopAppBar(
             TopBarControls(spacing, Modifier.onSizeChanged { endWidth = it.width }, actions)
         }
     }
-    if (isGlass) {
-        HyperOsTopAppBar(
-            title = title,
-            modifier = modifier,
-            navigationIcon = startControls,
-            actions = endControls,
-            scrollBehavior = scrollBehavior,
-        )
-        return
+    Box {
+        if (isGlass) {
+            HyperOsTopAppBar(
+                title = title,
+                modifier = modifier,
+                navigationIcon = startControls,
+                actions = endControls,
+                scrollBehavior = scrollBehavior,
+            )
+        } else {
+            TopAppBar(
+                title = title,
+                modifier = modifier.surfaceBlur(backdrop),
+                color = if (backdrop != null) Color.Transparent else color,
+                navigationIcon = startControls,
+                actions = endControls,
+                scrollBehavior = scrollBehavior,
+            )
+        }
+        // Miuix 内部标题不暴露手势入口，用透明覆盖层承接双击；避开两侧控制列，折叠带以下整行覆盖大标题。
+        if (onTitleDoubleClick != null) {
+            val controlPadding = if (isGlass) {
+                GlassTopAppBarDefaults.HorizontalPadding
+            } else {
+                TopAppBarDefaults.NavigationIconPadding
+            }
+            val doubleTapModifier = Modifier.pointerInput(onTitleDoubleClick) {
+                detectTapGestures(onDoubleTap = { onTitleDoubleClick() })
+            }
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .padding(start = controlPadding + sideWidth, end = controlPadding + sideWidth)
+                    .then(doubleTapModifier)
+                    .testTag("top_bar_title_double_tap"),
+            )
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .padding(top = TopAppBarDefaults.CollapsedHeight)
+                    .then(doubleTapModifier)
+                    .testTag("top_bar_expanded_title_double_tap"),
+            )
+        }
     }
-    TopAppBar(
-        title = title,
-        modifier = modifier.surfaceBlur(backdrop),
-        color = if (backdrop != null) Color.Transparent else color,
-        navigationIcon = startControls,
-        actions = endControls,
-        scrollBehavior = scrollBehavior,
-    )
 }
 
 @Composable
@@ -117,6 +148,7 @@ fun AppSmallTopAppBar(
     modifier: Modifier = Modifier,
     navigationIcon: @Composable () -> Unit = {},
     titleModifier: Modifier = Modifier,
+    isTitleStartAligned: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val backdrop = LocalTopBarBackdrop.current
@@ -124,9 +156,10 @@ fun AppSmallTopAppBar(
     val spacing = if (isGlass) GlassControlSpacing else 0.dp
     val controlPadding = if (isGlass) GlassTopAppBarDefaults.HorizontalPadding else TopAppBarDefaults.ActionIconPadding
     val barContent: @Composable RowScope.() -> Unit = {
-        CenteredSmallTopBarContent(
+        SmallTopBarContent(
             title = title,
             titleModifier = titleModifier,
+            isTitleStartAligned = isTitleStartAligned,
             controlPadding = controlPadding,
             spacing = spacing,
             navigationIcon = navigationIcon,
@@ -151,16 +184,17 @@ fun AppSmallTopAppBar(
 }
 
 @Composable
-private fun CenteredSmallTopBarContent(
+private fun SmallTopBarContent(
     title: String,
     titleModifier: Modifier,
+    isTitleStartAligned: Boolean,
     controlPadding: Dp,
     spacing: Dp,
     navigationIcon: @Composable () -> Unit,
     actions: @Composable RowScope.() -> Unit,
 ) {
     Layout(
-        // 原生操作槽已带尾侧内边距，补齐首侧以保持标题位于顶栏中央。
+        // 原生操作槽已带尾侧内边距，补齐首侧使两侧内容对称贴边。
         modifier = Modifier.fillMaxWidth().padding(start = controlPadding),
         content = {
             TopBarControls(spacing) { navigationIcon() }
@@ -180,13 +214,25 @@ private fun CenteredSmallTopBarContent(
         val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
         val startControls = start.measure(looseConstraints)
         val endControls = end.measure(looseConstraints)
-        val sideSpace = maxOf(startControls.width, endControls.width) + TopAppBarDefaults.TitleControlSpacing.roundToPx()
+        val controlSpacing = TopAppBarDefaults.TitleControlSpacing.roundToPx()
         val width = constraints.maxWidth
-        val centeredTitle = titleText.measure(looseConstraints.copy(maxWidth = (width - 2 * sideSpace).coerceAtLeast(0)))
-        val height = maxOf(startControls.height, endControls.height, centeredTitle.height).coerceAtLeast(constraints.minHeight)
+        // 居左时标题紧跟导航控件；居中时两侧按较宽控件预留对称空间。
+        val leadingControlsX = if (startControls.width > 0) {
+            startControls.width + controlSpacing
+        } else {
+            TopAppBarDefaults.TitlePadding.roundToPx()
+        }
+        val titleMaxWidth = if (isTitleStartAligned) {
+            (width - leadingControlsX - endControls.width - controlSpacing).coerceAtLeast(0)
+        } else {
+            (width - 2 * (maxOf(startControls.width, endControls.width) + controlSpacing)).coerceAtLeast(0)
+        }
+        val titleContent = titleText.measure(looseConstraints.copy(maxWidth = titleMaxWidth))
+        val titleX = if (isTitleStartAligned) leadingControlsX else (width - titleContent.width) / 2
+        val height = maxOf(startControls.height, endControls.height, titleContent.height).coerceAtLeast(constraints.minHeight)
         layout(width, height) {
             startControls.placeRelative(x = 0, y = (height - startControls.height) / 2)
-            centeredTitle.placeRelative(x = (width - centeredTitle.width) / 2, y = (height - centeredTitle.height) / 2)
+            titleContent.placeRelative(x = titleX, y = (height - titleContent.height) / 2)
             endControls.placeRelative(x = width - endControls.width, y = (height - endControls.height) / 2)
         }
     }

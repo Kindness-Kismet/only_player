@@ -51,6 +51,8 @@ import one.only.player.core.model.OnlineSubtitleMatchHint
 import one.only.player.core.model.OnlineSubtitleProvider
 import one.only.player.core.model.OnlineSubtitleResult
 import one.only.player.core.model.PlaybackMark
+import one.only.player.core.model.PlayerControl
+import one.only.player.core.model.PlayerControlSlot
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.Video
 import one.only.player.core.model.VideoContentScale
@@ -62,6 +64,7 @@ import one.only.player.core.model.withAudioEqualizerBuiltInPresetApplied
 import one.only.player.core.model.withAudioEqualizerPresetApplied
 import one.only.player.core.model.withAudioEqualizerPresetDeleted
 import one.only.player.core.model.withAudioEqualizerPresetSaved
+import one.only.player.core.model.withControlsReordered
 import one.only.player.core.model.withSubtitleStyleFrom
 import one.only.player.core.model.withVideoFilterPresetApplied
 import one.only.player.core.model.withVideoFilterPresetDeleted
@@ -289,6 +292,20 @@ class PlayerViewModel @Inject constructor(
         viewModelScope.launch {
             preferencesRepository.updatePlayerPreferences {
                 it.copy(decoderPriority = decoderPriority)
+            }
+        }
+    }
+
+    // 菜单大面板编辑模式的拖动重排落盘，与设置页共用同一套槽位排序语义。
+    fun reorderMenuControls(orderedControls: List<PlayerControl>) {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences { preferences ->
+                preferences.copy(
+                    controlsArrangement = preferences.controlsArrangement.withControlsReordered(
+                        slot = PlayerControlSlot.MENU,
+                        orderedControls = orderedControls,
+                    ),
+                )
             }
         }
     }

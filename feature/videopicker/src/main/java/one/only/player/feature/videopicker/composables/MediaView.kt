@@ -39,6 +39,7 @@ import one.only.player.core.model.resolveMediaLayouts
 import one.only.player.core.model.resolveQuickSettings
 import one.only.player.core.model.withQuickSettings
 import one.only.player.core.ui.R
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.CardItemGap
 import one.only.player.core.ui.components.ListSectionTitle
 import one.only.player.core.ui.extensions.subtractBottomPadding
@@ -212,6 +213,10 @@ fun MediaView(
                 )
             }
         }
+        AppVerticalScrollbar(
+            state = lazyGridState,
+            contentPadding = contentPadding,
+        )
     }
 }
 

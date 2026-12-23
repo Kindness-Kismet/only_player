@@ -5,6 +5,7 @@ import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -20,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -32,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.io.File
+import kotlinx.coroutines.launch
 import one.only.player.core.media.extensions.isStorageRoot
 import one.only.player.core.media.extensions.storageRootLabelOf
 import one.only.player.core.model.ApplicationPreferences
@@ -43,6 +46,7 @@ import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.CardItemGap
 import one.only.player.core.ui.components.PageContentTopPadding
@@ -135,6 +139,8 @@ internal fun FavoritesScreen(
     var isSearchActive by rememberSaveable { mutableStateOf(uiState.searchQuery.isNotEmpty()) }
     val title = uiState.currentTitle ?: stringResource(R.string.favorites)
     val scrollBehavior = MiuixScrollBehavior()
+    val listState = rememberLazyListState()
+    val scrollScope = rememberCoroutineScope()
 
     LaunchedEffect(uiState.searchQuery) {
         if (uiState.searchQuery.isNotEmpty()) {
@@ -168,6 +174,7 @@ internal fun FavoritesScreen(
                 } else {
                     AppTopAppBar(
                         title = title,
+                        onTitleDoubleClick = { scrollScope.launch { listState.scrollToItem(0) } },
                         scrollBehavior = scrollBehavior,
                         navigationIcon = {
                             // 根目录作为底栏 Tab，不显示返回键；子目录显示返回键回到父目录
@@ -226,35 +233,39 @@ internal fun FavoritesScreen(
                     onAddFolderClick = { shouldShowAddFolderDialog = true },
                 )
             } else {
-                val listState = rememberLazyListState()
                 val idleVisibleKeys by rememberIdleVisibleItemKeys(listState)
                 val storageRootLabels = rememberStorageRootLabels()
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp),
-                    contentPadding = innerPadding.copy(top = PageContentTopPadding, start = 0.dp)
-                        .withBottomFallback()
-                        .subtractBottomPadding(MediaItemContentPadding),
-                    verticalArrangement = Arrangement.spacedBy(CardItemGap),
-                ) {
-                    itemsIndexed(
-                        uiState.visibleItems,
-                        key = { _, item -> item.id },
-                        contentType = { _, item -> item.targetType },
-                    ) { _, item ->
-                        FavoriteListItem(
-                            item = item,
-                            shouldScrollFolderName = item.id in idleVisibleKeys,
-                            folderCounts = uiState.childCountsByParentId[item.id],
-                            storageRootLabels = storageRootLabels,
-                            preferences = uiState.preferences,
-                            onClick = { onEvent(FavoritesUiEvent.OpenItem(item)) },
-                            onMoveClick = { movingItem = item },
-                            onDeleteClick = { deletingItem = item },
-                        )
+                val listContentPadding = innerPadding.copy(top = PageContentTopPadding, start = 0.dp).withBottomFallback()
+                Box(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        contentPadding = listContentPadding.subtractBottomPadding(MediaItemContentPadding),
+                        verticalArrangement = Arrangement.spacedBy(CardItemGap),
+                    ) {
+                        itemsIndexed(
+                            uiState.visibleItems,
+                            key = { _, item -> item.id },
+                            contentType = { _, item -> item.targetType },
+                        ) { _, item ->
+                            FavoriteListItem(
+                                item = item,
+                                shouldScrollFolderName = item.id in idleVisibleKeys,
+                                folderCounts = uiState.childCountsByParentId[item.id],
+                                storageRootLabels = storageRootLabels,
+                                preferences = uiState.preferences,
+                                onClick = { onEvent(FavoritesUiEvent.OpenItem(item)) },
+                                onMoveClick = { movingItem = item },
+                                onDeleteClick = { deletingItem = item },
+                            )
+                        }
                     }
+                    AppVerticalScrollbar(
+                        state = listState,
+                        contentPadding = listContentPadding,
+                    )
                 }
             }
         }

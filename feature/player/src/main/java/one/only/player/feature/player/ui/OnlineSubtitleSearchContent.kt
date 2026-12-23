@@ -1,8 +1,11 @@
 package one.only.player.feature.player.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,6 +31,7 @@ import one.only.player.core.model.OnlineSubtitleResult
 import one.only.player.core.ui.R
 import one.only.player.core.ui.base.DataState
 import one.only.player.core.ui.components.AppDialog
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.label
 import one.only.player.feature.player.state.OnlineSubtitleResultStatus
@@ -56,69 +60,76 @@ internal fun OnlineSubtitleSearchContent(
 ) {
     val scrollState = rememberScrollState()
     var detailsResult by remember { mutableStateOf<OnlineSubtitleResult?>(null) }
-    PanelOptionList(
-        modifier = Modifier
-            .verticalScroll(scrollState)
-            .padding(bottom = 24.dp)
-            .padding(horizontal = 16.dp),
-    ) {
-        TextField(
-            value = state.query,
-            onValueChange = onQueryChange,
+    Box(modifier = Modifier.fillMaxSize()) {
+        PanelOptionList(
             modifier = Modifier
-                .fillMaxWidth()
-                .testTag("input_online_subtitle_query"),
-            label = stringResource(R.string.online_subtitle_search_hint),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-        )
-        PanelActionButton(
-            modifier = Modifier.testTag("btn_online_subtitle_search"),
-            text = stringResource(R.string.online_subtitle_search_action),
-            isProminent = true,
-            isEnabled = state.query.isNotBlank() && !state.isSearching,
-            onClick = onSearch,
-        )
-        OnlineSubtitleSearchStatus(state = state, onRetry = onSearch)
-        if (state.downloadingKey != null) {
-            PanelActionButton(
-                modifier = Modifier.testTag("btn_online_subtitle_cancel_download"),
-                text = stringResource(R.string.online_subtitle_cancel_download),
-                onClick = onCancelDownload,
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .padding(bottom = 24.dp)
+                .padding(horizontal = 16.dp),
+        ) {
+            TextField(
+                value = state.query,
+                onValueChange = onQueryChange,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("input_online_subtitle_query"),
+                label = stringResource(R.string.online_subtitle_search_hint),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onSearch() }),
             )
-        }
-        if (state.hasAddedResults) {
             PanelActionButton(
-                modifier = Modifier.testTag("btn_online_subtitle_back_to_tracks"),
-                text = stringResource(R.string.online_subtitle_back_to_tracks),
-                onClick = onShowSubtitleTracks,
+                modifier = Modifier.testTag("btn_online_subtitle_search"),
+                text = stringResource(R.string.online_subtitle_search_action),
+                isProminent = true,
+                isEnabled = state.query.isNotBlank() && !state.isSearching,
+                onClick = onSearch,
             )
-        }
-        state.results.forEach { result ->
-            val status = state.statusOf(result)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                PanelOptionRow(
-                    modifier = Modifier.weight(1f),
-                    isSelected = status == OnlineSubtitleResultStatus.IN_USE,
-                    text = result.title,
-                    description = result.describe(status),
-                    testTag = "item_online_subtitle_${result.key}",
-                    // 已添加的条目不再接受点击，避免重复下载同一份字幕
-                    isEnabled = state.downloadingKey == null && status == OnlineSubtitleResultStatus.AVAILABLE,
-                    onClick = { onSelectResult(result) },
+            OnlineSubtitleSearchStatus(state = state, onRetry = onSearch)
+            if (state.downloadingKey != null) {
+                PanelActionButton(
+                    modifier = Modifier.testTag("btn_online_subtitle_cancel_download"),
+                    text = stringResource(R.string.online_subtitle_cancel_download),
+                    onClick = onCancelDownload,
                 )
-                MiuixIconButton(
-                    modifier = Modifier.testTag("btn_online_subtitle_details_${result.key}"),
-                    onClick = { detailsResult = result },
-                ) {
-                    MiuixIcon(
-                        imageVector = AppIcons.Info,
-                        contentDescription = stringResource(R.string.online_subtitle_details),
+            }
+            if (state.hasAddedResults) {
+                PanelActionButton(
+                    modifier = Modifier.testTag("btn_online_subtitle_back_to_tracks"),
+                    text = stringResource(R.string.online_subtitle_back_to_tracks),
+                    onClick = onShowSubtitleTracks,
+                )
+            }
+            state.results.forEach { result ->
+                val status = state.statusOf(result)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    PanelOptionRow(
+                        modifier = Modifier.weight(1f),
+                        isSelected = status == OnlineSubtitleResultStatus.IN_USE,
+                        text = result.title,
+                        description = result.describe(status),
+                        testTag = "item_online_subtitle_${result.key}",
+                        // 已添加的条目不再接受点击，避免重复下载同一份字幕
+                        isEnabled = state.downloadingKey == null && status == OnlineSubtitleResultStatus.AVAILABLE,
+                        onClick = { onSelectResult(result) },
                     )
+                    MiuixIconButton(
+                        modifier = Modifier.testTag("btn_online_subtitle_details_${result.key}"),
+                        onClick = { detailsResult = result },
+                    ) {
+                        MiuixIcon(
+                            imageVector = AppIcons.Info,
+                            contentDescription = stringResource(R.string.online_subtitle_details),
+                        )
+                    }
                 }
             }
         }
+        AppVerticalScrollbar(
+            state = scrollState,
+            contentPadding = PaddingValues(bottom = 24.dp),
+        )
     }
 
     detailsResult?.let { result ->

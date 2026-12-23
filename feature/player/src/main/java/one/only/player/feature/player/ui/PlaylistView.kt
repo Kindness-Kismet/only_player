@@ -48,6 +48,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import one.only.player.core.common.Utils
 import one.only.player.core.ui.R
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.feature.player.extensions.videoHeight
 import one.only.player.feature.player.extensions.videoWidth
@@ -113,33 +114,39 @@ fun PlaylistContent(
     if (playlistEntries.isEmpty()) {
         EmptyPlaylistView()
     } else {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .testTag("playlist_list"),
-            state = lazyListState,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(tokens.itemSpacing),
-        ) {
-            itemsIndexed(
-                items = playlistEntries,
-                key = { _, item -> item.key },
-            ) { index, entry ->
-                ReorderableItem(
-                    state = reorderableLazyListState,
-                    key = entry.key,
-                ) {
-                    val isCurrentItem = index == playlistState.currentMediaItemIndex
-                    PlaylistItemView(
-                        mediaItem = entry.mediaItem,
-                        itemIndex = index,
-                        isCurrentItem = isCurrentItem,
-                        canDelete = playlistEntries.size > 1,
-                        onClick = { playlistState.seekToItem(index) },
-                        onDelete = { playlistState.removeItem(index) },
-                    )
+        Box(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("playlist_list"),
+                state = lazyListState,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(tokens.itemSpacing),
+            ) {
+                itemsIndexed(
+                    items = playlistEntries,
+                    key = { _, item -> item.key },
+                ) { index, entry ->
+                    ReorderableItem(
+                        state = reorderableLazyListState,
+                        key = entry.key,
+                    ) {
+                        val isCurrentItem = index == playlistState.currentMediaItemIndex
+                        PlaylistItemView(
+                            mediaItem = entry.mediaItem,
+                            itemIndex = index,
+                            isCurrentItem = isCurrentItem,
+                            canDelete = playlistEntries.size > 1,
+                            onClick = { playlistState.seekToItem(index) },
+                            onDelete = { playlistState.removeItem(index) },
+                        )
+                    }
                 }
             }
+            AppVerticalScrollbar(
+                state = lazyListState,
+                contentPadding = PaddingValues(vertical = 8.dp),
+            )
         }
     }
 }

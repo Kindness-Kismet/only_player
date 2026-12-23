@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import one.only.player.core.common.Utils
 import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.PlayerPreferences
@@ -42,6 +45,7 @@ import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.CardItemGap
 import one.only.player.core.ui.components.PageContentTopPadding
@@ -96,6 +100,8 @@ internal fun HistoryScreen(
     var isSearchActive by rememberSaveable { mutableStateOf(uiState.searchQuery.isNotEmpty()) }
     var shouldShowClearDialog by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = MiuixScrollBehavior()
+    val listState = rememberLazyListState()
+    val scrollScope = rememberCoroutineScope()
 
     LaunchedEffect(uiState.searchQuery) {
         if (uiState.searchQuery.isNotEmpty()) {
@@ -142,6 +148,7 @@ internal fun HistoryScreen(
                     AppTopAppBar(
                         title = stringResource(R.string.watch_history),
                         scrollBehavior = scrollBehavior,
+                        onTitleDoubleClick = { scrollScope.launch { listState.scrollToItem(0) } },
                         navigationIcon = {
                             MiuixIconButton(
                                 onClick = onNavigateUp,
@@ -222,38 +229,44 @@ internal fun HistoryScreen(
                     ).withBottomFallback(),
                 )
             } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp),
-                    contentPadding = innerPadding.copy(
-                        top = if (shouldShowFilterBar) 8.dp else PageContentTopPadding,
-                        start = 0.dp,
-                    )
-                        .withBottomFallback()
-                        .subtractBottomPadding(MediaItemContentPadding),
-                    verticalArrangement = Arrangement.spacedBy(CardItemGap),
-                ) {
-                    items(
-                        uiState.videos,
-                        key = Video::uriString,
-                    ) { video ->
-                        val shouldShowServerAddress = video.remoteInfo?.displayServerName?.lowercase() in duplicatedServerNames
-                        HistoryVideoItem(
-                            video = video,
-                            preferences = uiState.preferences,
-                            isConnecting = video.uriString == uiState.connectingState?.videoUri,
-                            shouldShowServerAddress = shouldShowServerAddress,
-                            onClick = {
-                                if (video.remoteInfo != null) {
-                                    onEvent(HistoryUiEvent.OpenRemoteVideo(video))
-                                } else {
-                                    onPlayVideo(video, uiState.playerPreferences)
-                                }
-                            },
-                            onRemove = { onEvent(HistoryUiEvent.Remove(video)) },
-                        )
+                val listContentPadding = innerPadding.copy(
+                    top = if (shouldShowFilterBar) 8.dp else PageContentTopPadding,
+                    start = 0.dp,
+                ).withBottomFallback()
+                Box(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        contentPadding = listContentPadding.subtractBottomPadding(MediaItemContentPadding),
+                        verticalArrangement = Arrangement.spacedBy(CardItemGap),
+                    ) {
+                        items(
+                            uiState.videos,
+                            key = Video::uriString,
+                        ) { video ->
+                            val shouldShowServerAddress = video.remoteInfo?.displayServerName?.lowercase() in duplicatedServerNames
+                            HistoryVideoItem(
+                                video = video,
+                                preferences = uiState.preferences,
+                                isConnecting = video.uriString == uiState.connectingState?.videoUri,
+                                shouldShowServerAddress = shouldShowServerAddress,
+                                onClick = {
+                                    if (video.remoteInfo != null) {
+                                        onEvent(HistoryUiEvent.OpenRemoteVideo(video))
+                                    } else {
+                                        onPlayVideo(video, uiState.playerPreferences)
+                                    }
+                                },
+                                onRemove = { onEvent(HistoryUiEvent.Remove(video)) },
+                            )
+                        }
                     }
+                    AppVerticalScrollbar(
+                        state = listState,
+                        contentPadding = listContentPadding,
+                    )
                 }
             }
         }

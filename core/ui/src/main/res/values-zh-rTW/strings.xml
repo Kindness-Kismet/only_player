@@ -779,6 +779,9 @@
     <string name="customize_controls_reset_description">角落按鈕和選單順序回到初始狀態</string>
     <string name="customize_controls_reset_confirmation">確定要把控制項編排恢復成預設嗎？</string>
     <string name="customize_controls_empty">無</string>
+    <string name="menu_reorder_edit">編輯選單版面</string>
+    <string name="menu_reorder_done">完成編輯</string>
+    <string name="menu_reorder_hint">長按拖動控制項調整順序</string>
     <string name="playback_marks">播放標記</string>
     <string name="add_playback_mark">新增標記</string>
     <string name="no_playback_marks">暫無標記</string>

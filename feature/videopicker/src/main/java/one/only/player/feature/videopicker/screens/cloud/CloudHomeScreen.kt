@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -24,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,6 +40,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import one.only.player.core.common.needsLocalNetworkPermission
 import one.only.player.core.model.RemoteServer
 import one.only.player.core.model.ServerProtocol
@@ -49,6 +52,7 @@ import one.only.player.core.ui.components.AppPopupMenu
 import one.only.player.core.ui.components.AppPopupMenuItem
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.PreferenceSwitch
@@ -118,12 +122,15 @@ internal fun CloudHomeScreen(
     var editingServer: RemoteServer? by remember { mutableStateOf(null) }
     var deletingServer: RemoteServer? by remember { mutableStateOf(null) }
     val scrollBehavior = MiuixScrollBehavior()
+    val listState = rememberLazyListState()
+    val scrollScope = rememberCoroutineScope()
 
     AppScaffold(
         topBar = {
             AppTopAppBar(
                 title = stringResource(R.string.cloud_servers),
                 scrollBehavior = scrollBehavior,
+                onTitleDoubleClick = { scrollScope.launch { listState.scrollToItem(0) } },
                 actions = {
                     IconButton(
                         onClick = { shouldShowAddDialog = true },
@@ -154,20 +161,26 @@ internal fun CloudHomeScreen(
                     onAddServerClick = { shouldShowAddDialog = true },
                 )
             } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize(),
-                    contentPadding = contentPadding,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(uiState.servers, key = { it.id }) { server ->
-                        ServerListItem(
-                            server = server,
-                            onClick = { onServerClick(server.id) },
-                            onEditClick = { editingServer = server },
-                            onDeleteClick = { deletingServer = server },
-                        )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = contentPadding,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(uiState.servers, key = { it.id }) { server ->
+                            ServerListItem(
+                                server = server,
+                                onClick = { onServerClick(server.id) },
+                                onEditClick = { editingServer = server },
+                                onDeleteClick = { deletingServer = server },
+                            )
+                        }
                     }
+                    AppVerticalScrollbar(
+                        state = listState,
+                        contentPadding = contentPadding,
+                    )
                 }
             }
         }

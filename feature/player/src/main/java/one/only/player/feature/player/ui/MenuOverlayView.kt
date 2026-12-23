@@ -1,5 +1,6 @@
 package one.only.player.feature.player.ui
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.RowScope
@@ -7,7 +8,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -16,10 +21,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStoreOwner
+import one.only.player.core.model.PlayerControl
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.SubtitleSettingsPage
 import one.only.player.core.ui.components.title
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.feature.player.PlayerViewModel
 import one.only.player.feature.player.ui.panel.FloatingPlayerPanel
 import one.only.player.feature.player.ui.panel.FloatingPlayerPanelState
 import one.only.player.feature.player.ui.panel.PanelSizeTier
@@ -147,6 +156,49 @@ internal fun RowScope.MiniIslandTwinActions(
     }
 }
 
+// 菜单大面板的编辑模式状态，标题栏编辑按钮与网格内容经 CompositionLocal 共享。
+@Stable
+internal class MenuReorderState(
+    private val onCommitOrder: (List<PlayerControl>) -> Unit,
+) {
+    var isReorderModeEnabled by mutableStateOf(false)
+        private set
+
+    fun toggleReorderMode() {
+        isReorderModeEnabled = !isReorderModeEnabled
+    }
+
+    fun exitReorderMode() {
+        isReorderModeEnabled = false
+    }
+
+    fun commitOrder(orderedControls: List<PlayerControl>) {
+        onCommitOrder(orderedControls)
+    }
+}
+
+internal val LocalMenuReorderState = compositionLocalOf<MenuReorderState?> { null }
+
+@Composable
+private fun MenuEditActionButton(
+    reorderState: MenuReorderState,
+) {
+    val tokens = rememberPlayerPanelTokens()
+    val isReorderModeEnabled = reorderState.isReorderModeEnabled
+    MiuixIconButton(
+        modifier = Modifier.testTag("btn_menu_edit"),
+        onClick = reorderState::toggleReorderMode,
+    ) {
+        MiuixIcon(
+            imageVector = if (isReorderModeEnabled) AppIcons.Check else AppIcons.Edit,
+            contentDescription = stringResource(
+                if (isReorderModeEnabled) R.string.menu_reorder_done else R.string.menu_reorder_edit,
+            ),
+            tint = if (isReorderModeEnabled) tokens.accentColor else tokens.contentColor,
+        )
+    }
+}
+
 sealed interface MenuRoute {
     data object Root : MenuRoute
     data object AllMenu : MenuRoute
@@ -213,45 +265,68 @@ fun BoxScope.MenuOverlayView(
     val displayedCanGoBack = if (externalRoute != null) canGoBack else lastVisibleCanGoBack
     val displayedSizeTier = if (externalRoute != null) sizeTier else lastVisibleSizeTier
     val displayedMiniIslandActions = if (externalRoute != null) miniIslandActions else null
-    FloatingPlayerPanel(
-        shouldShow = externalRoute != null,
-        contentKey = MenuPanelKey(
-            route = displayedRoute,
-            canGoBack = displayedCanGoBack,
-        ),
-        title = { key -> title(key.route) },
-        panelState = panelState,
-        sizeTier = displayedSizeTier,
-        testTag = "panel_player_menu",
-        onDismiss = onDismiss,
-        trailingActions = trailingActions?.let { actions ->
-            { key ->
-                key.route?.let { actions(it) }
-            }
-        },
-        miniIslandActions = displayedMiniIslandActions,
-        navigationIcon = { key ->
-            if (key.canGoBack) {
-                MiuixIconButton(
-                    modifier = Modifier.testTag("btn_menu_back"),
-                    onClick = onBack,
-                ) {
-                    MiuixIcon(
-                        imageVector = AppIcons.ArrowBack,
-                        contentDescription = stringResource(R.string.navigate_up),
-                        tint = tokens.contentColor,
-                    )
+    // 调用方不传 ViewModel，菜单重排的持久化从 Activity 作用域取同一个 PlayerViewModel。
+    val activity = LocalActivity.current
+    val playerViewModel = remember(activity) {
+        (activity as? ViewModelStoreOwner)?.let { owner ->
+            ViewModelProvider(owner)[PlayerViewModel::class.java]
+        }
+    }
+    val reorderState = remember(playerViewModel) {
+        playerViewModel?.let { viewModel ->
+            MenuReorderState(onCommitOrder = viewModel::reorderMenuControls)
+        }
+    }
+    LaunchedEffect(externalRoute) {
+        if (externalRoute != MenuRoute.AllMenu) {
+            reorderState?.exitReorderMode()
+        }
+    }
+    CompositionLocalProvider(LocalMenuReorderState provides reorderState) {
+        FloatingPlayerPanel(
+            shouldShow = externalRoute != null,
+            contentKey = MenuPanelKey(
+                route = displayedRoute,
+                canGoBack = displayedCanGoBack,
+            ),
+            title = { key -> title(key.route) },
+            panelState = panelState,
+            sizeTier = displayedSizeTier,
+            testTag = "panel_player_menu",
+            onDismiss = onDismiss,
+            trailingActions = { key ->
+                val route = key.route
+                if (route != null) {
+                    if (route == MenuRoute.AllMenu) {
+                        reorderState?.let { MenuEditActionButton(it) }
+                    }
+                    trailingActions?.invoke(route)
                 }
-            } else {
-                Spacer(modifier = Modifier.size(8.dp))
-            }
-        },
-    ) { key ->
-        // 按已提交路由渲染，等外壳布局稳定后再统一渐变显示，避免提前切换或形变期重排。
-        val route = key.route
-        if (route != null) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                content(route)
+            },
+            miniIslandActions = displayedMiniIslandActions,
+            navigationIcon = { key ->
+                if (key.canGoBack) {
+                    MiuixIconButton(
+                        modifier = Modifier.testTag("btn_menu_back"),
+                        onClick = onBack,
+                    ) {
+                        MiuixIcon(
+                            imageVector = AppIcons.ArrowBack,
+                            contentDescription = stringResource(R.string.navigate_up),
+                            tint = tokens.contentColor,
+                        )
+                    }
+                } else {
+                    Spacer(modifier = Modifier.size(8.dp))
+                }
+            },
+        ) { key ->
+            // 按已提交路由渲染，等外壳布局稳定后再统一渐变显示，避免提前切换或形变期重排。
+            val route = key.route
+            if (route != null) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    content(route)
+                }
             }
         }
     }

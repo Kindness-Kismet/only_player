@@ -11,6 +11,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +36,7 @@ import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.SearchTopAppBar
 import one.only.player.core.ui.designsystem.AppIcons
@@ -59,6 +61,7 @@ fun SettingsScreen(
         }
     }
     val scrollBehavior = MiuixScrollBehavior()
+    val scrollState = rememberScrollState()
     // API 33 以下模糊效果不可用，相关开关不进搜索索引
     val shouldIndexBlurSettings = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     val nonIndexedBlurSettingResIds = setOf(
@@ -122,6 +125,7 @@ fun SettingsScreen(
                     AppTopAppBar(
                         title = stringResource(id = R.string.settings),
                         scrollBehavior = scrollBehavior,
+                        onTitleDoubleClick = { scrollState.dispatchRawDelta(-scrollState.value.toFloat()) },
                         navigationIcon = if (onNavigateUp != null) {
                             {
                                 MiuixIconButton(
@@ -157,36 +161,43 @@ fun SettingsScreen(
             }
         },
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .verticalScroll(state = rememberScrollState())
-                .padding(innerPadding.withBottomFallback())
-                .padding(top = PageContentTopPadding)
-                .padding(horizontal = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            visibleSections.forEach { section ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    section.rows.forEach { resolved ->
-                        ArrowPreference(
-                            modifier = Modifier.testTag("item_settings_${resolved.row.setting.name.lowercase()}"),
-                            title = resolved.title,
-                            summary = resolved.description,
-                            startAction = {
-                                MiuixIcon(
-                                    imageVector = resolved.row.icon,
-                                    contentDescription = null,
-                                    tint = MiuixTheme.colorScheme.onBackground,
-                                    modifier = Modifier.padding(end = 12.dp),
-                                )
-                            },
-                            onClick = { onItemClick(resolved.row.setting) },
-                        )
+        val contentPadding = innerPadding.withBottomFallback()
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .verticalScroll(state = scrollState)
+                    .padding(contentPadding)
+                    .padding(top = PageContentTopPadding)
+                    .padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                visibleSections.forEach { section ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        section.rows.forEach { resolved ->
+                            ArrowPreference(
+                                modifier = Modifier.testTag("item_settings_${resolved.row.setting.name.lowercase()}"),
+                                title = resolved.title,
+                                summary = resolved.description,
+                                startAction = {
+                                    MiuixIcon(
+                                        imageVector = resolved.row.icon,
+                                        contentDescription = null,
+                                        tint = MiuixTheme.colorScheme.onBackground,
+                                        modifier = Modifier.padding(end = 12.dp),
+                                    )
+                                },
+                                onClick = { onItemClick(resolved.row.setting) },
+                            )
+                        }
                     }
                 }
             }
+            AppVerticalScrollbar(
+                state = scrollState,
+                contentPadding = contentPadding,
+            )
         }
     }
 }

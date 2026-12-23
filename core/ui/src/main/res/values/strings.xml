@@ -796,6 +796,9 @@
     <string name="customize_controls_reset_description">Restore the original corner buttons and menu order</string>
     <string name="customize_controls_reset_confirmation">Reset the control arrangement to default?</string>
     <string name="customize_controls_empty">None</string>
+    <string name="menu_reorder_edit">Edit menu layout</string>
+    <string name="menu_reorder_done">Done editing</string>
+    <string name="menu_reorder_hint">Long press and drag a control to reorder</string>
     <string name="playback_marks">Playback marks</string>
     <string name="add_playback_mark">Add mark</string>
     <string name="no_playback_marks">No marks yet</string>

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,6 +27,7 @@ import one.only.player.core.media.services.MediaMoveSpaceCheck
 import one.only.player.core.media.services.MediaMoveTargetDirectory
 import one.only.player.core.media.services.MediaMoveTargetDirectoryContent
 import one.only.player.core.ui.R
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.CardItemGap
 import one.only.player.core.ui.components.CardListItem
 import one.only.player.core.ui.components.ListSectionTitle
@@ -153,42 +155,50 @@ private fun MoveTargetDirectoryList(
     bottomPadding: Dp,
     onDirectoryClick: (MediaMoveTargetDirectory) -> Unit,
 ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 12.dp,
-            top = 4.dp,
-            end = 12.dp,
-            bottom = bottomPadding,
-        ),
-        verticalArrangement = Arrangement.spacedBy(CardItemGap),
-    ) {
-        item {
-            ListSectionTitle(
-                text = stringResource(if (isStorageRoot) R.string.storage_locations else R.string.folders),
-                contentPadding = PaddingValues(
-                    start = 4.dp,
-                    top = 4.dp,
-                    bottom = 0.dp,
-                ),
-            )
-        }
-        items(
-            items = directories,
-            key = { directory -> directory.path },
-        ) { directory ->
-            if (isStorageRoot && directory.storage != null) {
-                StorageTargetItem(
-                    directory = directory,
-                    onClick = { onDirectoryClick(directory) },
-                )
-            } else {
-                FolderTargetItem(
-                    directory = directory,
-                    onClick = { onDirectoryClick(directory) },
+    val listState = rememberLazyListState()
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 12.dp,
+                top = 4.dp,
+                end = 12.dp,
+                bottom = bottomPadding,
+            ),
+            verticalArrangement = Arrangement.spacedBy(CardItemGap),
+        ) {
+            item {
+                ListSectionTitle(
+                    text = stringResource(if (isStorageRoot) R.string.storage_locations else R.string.folders),
+                    contentPadding = PaddingValues(
+                        start = 4.dp,
+                        top = 4.dp,
+                        bottom = 0.dp,
+                    ),
                 )
             }
+            items(
+                items = directories,
+                key = { directory -> directory.path },
+            ) { directory ->
+                if (isStorageRoot && directory.storage != null) {
+                    StorageTargetItem(
+                        directory = directory,
+                        onClick = { onDirectoryClick(directory) },
+                    )
+                } else {
+                    FolderTargetItem(
+                        directory = directory,
+                        onClick = { onDirectoryClick(directory) },
+                    )
+                }
+            }
         }
+        AppVerticalScrollbar(
+            state = listState,
+            contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding),
+        )
     }
 }
 

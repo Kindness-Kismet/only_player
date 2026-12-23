@@ -1,6 +1,7 @@
 package one.only.player.settings.screens.decoder
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -28,6 +29,7 @@ import one.only.player.core.ui.components.AppDialogHost
 import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.ClickablePreferenceItem
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.PreferenceGroup
@@ -77,12 +79,14 @@ private fun DecoderPreferencesContent(
     val preferences = uiState.preferences
 
     val scrollBehavior = MiuixScrollBehavior()
+    val scrollState = rememberScrollState()
 
     AppScaffold(
         topBar = {
             AppTopAppBar(
                 title = stringResource(id = R.string.video_processing),
                 scrollBehavior = scrollBehavior,
+                onTitleDoubleClick = { scrollState.dispatchRawDelta(-scrollState.value.toFloat()) },
                 navigationIcon = {
                     MiuixIconButton(
                         onClick = onNavigateUp,
@@ -100,29 +104,36 @@ private fun DecoderPreferencesContent(
             )
         },
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .verticalScroll(state = rememberScrollState())
-                .padding(innerPadding.withBottomFallback())
-                .padding(top = PageContentTopPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
-        ) {
-            PreferenceGroup {
-                ClickablePreferenceItem(
-                    modifier = Modifier.testTag("item_settings_decoder_priority"),
-                    title = stringResource(R.string.decoder_priority),
-                    description = preferences.decoderPriority.name(),
-                    icon = AppIcons.Priority,
-                    onClick = { onEvent(DecoderPreferencesUiEvent.ShowDialog(DecoderPreferenceDialog.DecoderPriorityDialog)) },
+        val contentPadding = innerPadding.withBottomFallback()
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .verticalScroll(state = scrollState)
+                    .padding(contentPadding)
+                    .padding(top = PageContentTopPadding)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
+            ) {
+                PreferenceGroup {
+                    ClickablePreferenceItem(
+                        modifier = Modifier.testTag("item_settings_decoder_priority"),
+                        title = stringResource(R.string.decoder_priority),
+                        description = preferences.decoderPriority.name(),
+                        icon = AppIcons.Priority,
+                        onClick = { onEvent(DecoderPreferencesUiEvent.ShowDialog(DecoderPreferenceDialog.DecoderPriorityDialog)) },
+                    )
+                }
+
+                VideoFiltersSettings(
+                    preferences = preferences,
+                    onEvent = onEvent,
                 )
             }
-
-            VideoFiltersSettings(
-                preferences = preferences,
-                onEvent = onEvent,
+            AppVerticalScrollbar(
+                state = scrollState,
+                contentPadding = contentPadding,
             )
         }
 

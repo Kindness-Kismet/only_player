@@ -1,6 +1,7 @@
 package one.only.player.settings.screens.player
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +47,7 @@ import one.only.player.core.ui.components.AppDialogHost
 import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.ClickablePreferenceItem
 import one.only.player.core.ui.components.DoneButton
@@ -97,12 +99,14 @@ private fun PlayerPreferencesContent(
     val isPipFeatureSupported = LocalContext.current.isPipFeatureSupported
 
     val scrollBehavior = MiuixScrollBehavior()
+    val scrollState = rememberScrollState()
 
     AppScaffold(
         topBar = {
             AppTopAppBar(
                 title = stringResource(id = R.string.player_name),
                 scrollBehavior = scrollBehavior,
+                onTitleDoubleClick = { scrollState.dispatchRawDelta(-scrollState.value.toFloat()) },
                 navigationIcon = {
                     MiuixIconButton(
                         onClick = onNavigateUp,
@@ -120,207 +124,214 @@ private fun PlayerPreferencesContent(
             )
         },
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .verticalScroll(state = rememberScrollState())
-                .padding(innerPadding.withBottomFallback())
-                .padding(top = PageContentTopPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
-        ) {
-            PreferenceGroup {
-                ClickablePreferenceItem(
-                    modifier = Modifier.testTag("item_settings_player_controller_timeout"),
-                    title = stringResource(R.string.controller_timeout),
-                    description = uiState.preferences.controllerAutoHideDescription(),
-                    icon = AppIcons.Timer,
-                    onClick = {
-                        onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.ControllerAutoHideDialog))
-                    },
-                )
-                PreferenceSwitch(
-                    modifier = Modifier.testTag("switch_settings_player_dim_video_controls"),
-                    title = stringResource(id = R.string.dim_video_when_controls_visible),
-                    description = stringResource(id = R.string.dim_video_when_controls_visible_description),
-                    icon = AppIcons.HideSource,
-                    isChecked = uiState.preferences.shouldDimVideoWhenControlsVisible,
-                    onClick = { onEvent(PlayerPreferencesUiEvent.ToggleDimVideoWhenControlsVisible) },
-                )
-                ClickablePreferenceItem(
-                    modifier = Modifier.testTag("item_settings_player_controls_layout"),
-                    title = stringResource(id = R.string.player_controls_layout),
-                    description = uiState.preferences.controlsLayout.displayName(),
-                    icon = AppIcons.DashBoard,
-                    onClick = {
-                        onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.PlayerControlsLayoutDialog))
-                    },
-                )
-                if (uiState.preferences.controlsLayout.isCentered) {
+        val contentPadding = innerPadding.withBottomFallback()
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .verticalScroll(state = scrollState)
+                    .padding(contentPadding)
+                    .padding(top = PageContentTopPadding)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
+            ) {
+                PreferenceGroup {
                     ClickablePreferenceItem(
-                        modifier = Modifier.testTag("item_settings_player_centered_bottom_time_style"),
-                        title = stringResource(id = R.string.player_centered_bottom_time_style),
-                        description = uiState.preferences.centeredBottomTimeStyle.displayName(),
-                        icon = AppIcons.History,
+                        modifier = Modifier.testTag("item_settings_player_controller_timeout"),
+                        title = stringResource(R.string.controller_timeout),
+                        description = uiState.preferences.controllerAutoHideDescription(),
+                        icon = AppIcons.Timer,
                         onClick = {
-                            onEvent(
-                                PlayerPreferencesUiEvent.ShowDialog(
-                                    PlayerPreferenceDialog.CenteredBottomTimeStyleDialog,
-                                ),
-                            )
-                        },
-                    )
-                    ClickablePreferenceItem(
-                        modifier = Modifier.testTag("item_settings_player_centered_buffering_style"),
-                        title = stringResource(id = R.string.player_centered_buffering_style),
-                        description = uiState.preferences.centeredBufferingStyle.displayName(),
-                        icon = AppIcons.Update,
-                        onClick = {
-                            onEvent(
-                                PlayerPreferencesUiEvent.ShowDialog(
-                                    PlayerPreferenceDialog.CenteredBufferingStyleDialog,
-                                ),
-                            )
+                            onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.ControllerAutoHideDialog))
                         },
                     )
                     PreferenceSwitch(
-                        modifier = Modifier.testTag("switch_settings_player_hide_single_video_skip_controls"),
-                        title = stringResource(id = R.string.player_hide_single_video_skip_controls),
-                        description = stringResource(id = R.string.player_hide_single_video_skip_controls_description),
-                        icon = AppIcons.SkipNext,
-                        isChecked = uiState.preferences.shouldHideSingleVideoSkipControls,
-                        onClick = { onEvent(PlayerPreferencesUiEvent.ToggleHideSingleVideoSkipControls) },
+                        modifier = Modifier.testTag("switch_settings_player_dim_video_controls"),
+                        title = stringResource(id = R.string.dim_video_when_controls_visible),
+                        description = stringResource(id = R.string.dim_video_when_controls_visible_description),
+                        icon = AppIcons.HideSource,
+                        isChecked = uiState.preferences.shouldDimVideoWhenControlsVisible,
+                        onClick = { onEvent(PlayerPreferencesUiEvent.ToggleDimVideoWhenControlsVisible) },
+                    )
+                    ClickablePreferenceItem(
+                        modifier = Modifier.testTag("item_settings_player_controls_layout"),
+                        title = stringResource(id = R.string.player_controls_layout),
+                        description = uiState.preferences.controlsLayout.displayName(),
+                        icon = AppIcons.DashBoard,
+                        onClick = {
+                            onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.PlayerControlsLayoutDialog))
+                        },
+                    )
+                    if (uiState.preferences.controlsLayout.isCentered) {
+                        ClickablePreferenceItem(
+                            modifier = Modifier.testTag("item_settings_player_centered_bottom_time_style"),
+                            title = stringResource(id = R.string.player_centered_bottom_time_style),
+                            description = uiState.preferences.centeredBottomTimeStyle.displayName(),
+                            icon = AppIcons.History,
+                            onClick = {
+                                onEvent(
+                                    PlayerPreferencesUiEvent.ShowDialog(
+                                        PlayerPreferenceDialog.CenteredBottomTimeStyleDialog,
+                                    ),
+                                )
+                            },
+                        )
+                        ClickablePreferenceItem(
+                            modifier = Modifier.testTag("item_settings_player_centered_buffering_style"),
+                            title = stringResource(id = R.string.player_centered_buffering_style),
+                            description = uiState.preferences.centeredBufferingStyle.displayName(),
+                            icon = AppIcons.Update,
+                            onClick = {
+                                onEvent(
+                                    PlayerPreferencesUiEvent.ShowDialog(
+                                        PlayerPreferenceDialog.CenteredBufferingStyleDialog,
+                                    ),
+                                )
+                            },
+                        )
+                        PreferenceSwitch(
+                            modifier = Modifier.testTag("switch_settings_player_hide_single_video_skip_controls"),
+                            title = stringResource(id = R.string.player_hide_single_video_skip_controls),
+                            description = stringResource(id = R.string.player_hide_single_video_skip_controls_description),
+                            icon = AppIcons.SkipNext,
+                            isChecked = uiState.preferences.shouldHideSingleVideoSkipControls,
+                            onClick = { onEvent(PlayerPreferencesUiEvent.ToggleHideSingleVideoSkipControls) },
+                        )
+                    }
+                    ClickablePreferenceItem(
+                        modifier = Modifier.testTag("item_settings_player_customize_controls"),
+                        title = stringResource(id = R.string.customize_player_controls),
+                        description = stringResource(id = R.string.customize_player_controls_description),
+                        icon = AppIcons.Edit,
+                        onClick = onCustomizeControlsClick,
                     )
                 }
-                ClickablePreferenceItem(
-                    modifier = Modifier.testTag("item_settings_player_customize_controls"),
-                    title = stringResource(id = R.string.customize_player_controls),
-                    description = stringResource(id = R.string.customize_player_controls_description),
-                    icon = AppIcons.Edit,
-                    onClick = onCustomizeControlsClick,
-                )
-            }
 
-            PreferenceGroup {
-                ClickablePreferenceItem(
-                    modifier = Modifier.testTag("item_settings_player_screen_orientation"),
-                    title = stringResource(id = R.string.player_screen_orientation),
-                    description = uiState.preferences.playerScreenOrientation.name(),
-                    icon = AppIcons.Rotation,
-                    onClick = {
-                        onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.PlayerScreenOrientationDialog))
-                    },
-                )
-                if (uiState.preferences.playerScreenOrientation == ScreenOrientation.VIDEO_ORIENTATION) {
+                PreferenceGroup {
                     ClickablePreferenceItem(
-                        modifier = Modifier.testTag("item_settings_player_video_landscape_orientation"),
-                        title = stringResource(R.string.video_landscape_orientation),
-                        description = uiState.preferences.videoLandscapeOrientation.displayName(),
+                        modifier = Modifier.testTag("item_settings_player_screen_orientation"),
+                        title = stringResource(id = R.string.player_screen_orientation),
+                        description = uiState.preferences.playerScreenOrientation.name(),
                         icon = AppIcons.Rotation,
                         onClick = {
-                            onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.VideoLandscapeOrientationDialog))
+                            onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.PlayerScreenOrientationDialog))
                         },
                     )
-                }
-                PreferenceSwitch(
-                    modifier = Modifier.testTag("switch_settings_player_remember_orientation"),
-                    title = stringResource(id = R.string.remember_player_screen_orientation),
-                    description = stringResource(id = R.string.remember_player_screen_orientation_description),
-                    icon = AppIcons.History,
-                    isChecked = uiState.preferences.shouldRememberPlayerScreenOrientation,
-                    onClick = { onEvent(PlayerPreferencesUiEvent.ToggleRememberPlayerScreenOrientation) },
-                )
-                PreferenceSwitch(
-                    modifier = Modifier.testTag("switch_settings_player_remember_brightness"),
-                    title = stringResource(id = R.string.remember_brightness_level),
-                    description = stringResource(
-                        id = R.string.remember_brightness_level_description,
-                    ),
-                    icon = AppIcons.Brightness,
-                    isChecked = uiState.preferences.shouldRememberPlayerBrightness,
-                    onClick = { onEvent(PlayerPreferencesUiEvent.ToggleRememberBrightnessLevel) },
-                )
-            }
-
-            PreferenceGroup {
-                PreferenceSwitch(
-                    modifier = Modifier.testTag("switch_settings_player_resume"),
-                    title = stringResource(id = R.string.resume),
-                    description = stringResource(id = R.string.resume_description),
-                    icon = AppIcons.Resume,
-                    isChecked = uiState.preferences.resume.isEnabled,
-                    onClick = { onEvent(PlayerPreferencesUiEvent.TogglePlaybackResume) },
-                )
-                PreferenceSlider(
-                    modifier = Modifier.testTag("item_settings_player_default_speed"),
-                    title = stringResource(id = R.string.default_playback_speed),
-                    description = uiState.preferences.defaultPlaybackSpeed.toString(),
-                    icon = AppIcons.Speed,
-                    value = uiState.preferences.defaultPlaybackSpeed,
-                    valueRange = 0.2f..4.0f,
-                    onValueChange = { onEvent(PlayerPreferencesUiEvent.UpdateDefaultPlaybackSpeed(it.round(2))) },
-                    trailingContent = {
-                        ResetIconButton(
-                            modifier = Modifier.testTag("btn_reset_settings_player_default_speed"),
-                            onClick = { onEvent(PlayerPreferencesUiEvent.UpdateDefaultPlaybackSpeed(1f)) },
-                            contentDescription = stringResource(id = R.string.reset_default_playback_speed),
+                    if (uiState.preferences.playerScreenOrientation == ScreenOrientation.VIDEO_ORIENTATION) {
+                        ClickablePreferenceItem(
+                            modifier = Modifier.testTag("item_settings_player_video_landscape_orientation"),
+                            title = stringResource(R.string.video_landscape_orientation),
+                            description = uiState.preferences.videoLandscapeOrientation.displayName(),
+                            icon = AppIcons.Rotation,
+                            onClick = {
+                                onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.VideoLandscapeOrientationDialog))
+                            },
                         )
-                    },
-                )
-                PreferenceSwitch(
-                    modifier = Modifier.testTag("switch_settings_player_autoplay"),
-                    title = stringResource(id = R.string.autoplay_settings),
-                    description = stringResource(
-                        id = R.string.autoplay_settings_description,
-                    ),
-                    icon = AppIcons.Player,
-                    isChecked = uiState.preferences.shouldAutoPlay,
-                    onClick = { onEvent(PlayerPreferencesUiEvent.ToggleAutoplay) },
-                )
-                PreferenceSwitch(
-                    modifier = Modifier.testTag("switch_settings_player_pause_at_end_of_queue"),
-                    title = stringResource(id = R.string.pause_at_end_of_queue),
-                    description = stringResource(id = R.string.pause_at_end_of_queue_description),
-                    icon = AppIcons.Pause,
-                    isChecked = uiState.preferences.shouldPauseAtEndOfQueue,
-                    onClick = { onEvent(PlayerPreferencesUiEvent.TogglePauseAtEndOfQueue) },
-                )
-            }
+                    }
+                    PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_player_remember_orientation"),
+                        title = stringResource(id = R.string.remember_player_screen_orientation),
+                        description = stringResource(id = R.string.remember_player_screen_orientation_description),
+                        icon = AppIcons.History,
+                        isChecked = uiState.preferences.shouldRememberPlayerScreenOrientation,
+                        onClick = { onEvent(PlayerPreferencesUiEvent.ToggleRememberPlayerScreenOrientation) },
+                    )
+                    PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_player_remember_brightness"),
+                        title = stringResource(id = R.string.remember_brightness_level),
+                        description = stringResource(
+                            id = R.string.remember_brightness_level_description,
+                        ),
+                        icon = AppIcons.Brightness,
+                        isChecked = uiState.preferences.shouldRememberPlayerBrightness,
+                        onClick = { onEvent(PlayerPreferencesUiEvent.ToggleRememberBrightnessLevel) },
+                    )
+                }
 
-            PreferenceGroup {
-                if (isPipFeatureSupported) {
-                    ClickablePreferenceItem(
-                        modifier = Modifier.testTag("item_settings_player_pip_mode"),
-                        title = stringResource(id = R.string.pip_mode),
-                        description = uiState.preferences.pictureInPictureMode.displayName(),
-                        icon = AppIcons.Pip,
-                        onClick = {
-                            onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.PictureInPictureModeDialog))
+                PreferenceGroup {
+                    PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_player_resume"),
+                        title = stringResource(id = R.string.resume),
+                        description = stringResource(id = R.string.resume_description),
+                        icon = AppIcons.Resume,
+                        isChecked = uiState.preferences.resume.isEnabled,
+                        onClick = { onEvent(PlayerPreferencesUiEvent.TogglePlaybackResume) },
+                    )
+                    PreferenceSlider(
+                        modifier = Modifier.testTag("item_settings_player_default_speed"),
+                        title = stringResource(id = R.string.default_playback_speed),
+                        description = uiState.preferences.defaultPlaybackSpeed.toString(),
+                        icon = AppIcons.Speed,
+                        value = uiState.preferences.defaultPlaybackSpeed,
+                        valueRange = 0.2f..4.0f,
+                        onValueChange = { onEvent(PlayerPreferencesUiEvent.UpdateDefaultPlaybackSpeed(it.round(2))) },
+                        trailingContent = {
+                            ResetIconButton(
+                                modifier = Modifier.testTag("btn_reset_settings_player_default_speed"),
+                                onClick = { onEvent(PlayerPreferencesUiEvent.UpdateDefaultPlaybackSpeed(1f)) },
+                                contentDescription = stringResource(id = R.string.reset_default_playback_speed),
+                            )
                         },
                     )
                     PreferenceSwitch(
-                        modifier = Modifier.testTag("switch_settings_player_auto_pip"),
-                        title = stringResource(id = R.string.pip_auto_enter),
+                        modifier = Modifier.testTag("switch_settings_player_autoplay"),
+                        title = stringResource(id = R.string.autoplay_settings),
                         description = stringResource(
-                            id = R.string.pip_auto_enter_description,
+                            id = R.string.autoplay_settings_description,
                         ),
-                        icon = AppIcons.Pip,
-                        isChecked = uiState.preferences.shouldAutoEnterPip,
-                        onClick = { onEvent(PlayerPreferencesUiEvent.ToggleAutoPip) },
+                        icon = AppIcons.Player,
+                        isChecked = uiState.preferences.shouldAutoPlay,
+                        onClick = { onEvent(PlayerPreferencesUiEvent.ToggleAutoplay) },
+                    )
+                    PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_player_pause_at_end_of_queue"),
+                        title = stringResource(id = R.string.pause_at_end_of_queue),
+                        description = stringResource(id = R.string.pause_at_end_of_queue_description),
+                        icon = AppIcons.Pause,
+                        isChecked = uiState.preferences.shouldPauseAtEndOfQueue,
+                        onClick = { onEvent(PlayerPreferencesUiEvent.TogglePauseAtEndOfQueue) },
                     )
                 }
-                PreferenceSwitch(
-                    modifier = Modifier.testTag("switch_settings_player_background_play"),
-                    title = stringResource(id = R.string.background_play),
-                    description = stringResource(
-                        id = R.string.background_play_description,
-                    ),
-                    icon = AppIcons.Headset,
-                    isChecked = uiState.preferences.shouldAutoPlayInBackground,
-                    onClick = { onEvent(PlayerPreferencesUiEvent.ToggleAutoBackgroundPlay) },
-                )
+
+                PreferenceGroup {
+                    if (isPipFeatureSupported) {
+                        ClickablePreferenceItem(
+                            modifier = Modifier.testTag("item_settings_player_pip_mode"),
+                            title = stringResource(id = R.string.pip_mode),
+                            description = uiState.preferences.pictureInPictureMode.displayName(),
+                            icon = AppIcons.Pip,
+                            onClick = {
+                                onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.PictureInPictureModeDialog))
+                            },
+                        )
+                        PreferenceSwitch(
+                            modifier = Modifier.testTag("switch_settings_player_auto_pip"),
+                            title = stringResource(id = R.string.pip_auto_enter),
+                            description = stringResource(
+                                id = R.string.pip_auto_enter_description,
+                            ),
+                            icon = AppIcons.Pip,
+                            isChecked = uiState.preferences.shouldAutoEnterPip,
+                            onClick = { onEvent(PlayerPreferencesUiEvent.ToggleAutoPip) },
+                        )
+                    }
+                    PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_player_background_play"),
+                        title = stringResource(id = R.string.background_play),
+                        description = stringResource(
+                            id = R.string.background_play_description,
+                        ),
+                        icon = AppIcons.Headset,
+                        isChecked = uiState.preferences.shouldAutoPlayInBackground,
+                        onClick = { onEvent(PlayerPreferencesUiEvent.ToggleAutoBackgroundPlay) },
+                    )
+                }
             }
+            AppVerticalScrollbar(
+                state = scrollState,
+                contentPadding = contentPadding,
+            )
         }
 
         AppDialogHost(dialog = uiState.showDialog) { showDialog ->

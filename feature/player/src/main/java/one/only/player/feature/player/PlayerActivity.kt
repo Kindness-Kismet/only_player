@@ -101,6 +101,7 @@ import one.only.player.feature.player.extensions.OpenDocumentWithInitialUri
 import one.only.player.feature.player.extensions.copy
 import one.only.player.feature.player.extensions.isAtEndOfCurrentMediaItem
 import one.only.player.feature.player.extensions.isCurrentMediaItemLast
+import one.only.player.feature.player.extensions.isExplicitPlaybackQueue
 import one.only.player.feature.player.extensions.registerForSuspendActivityResult
 import one.only.player.feature.player.extensions.rememberedActivityOrientation
 import one.only.player.feature.player.extensions.setExtras
@@ -868,7 +869,9 @@ open class PlayerActivity : AppCompatActivity() {
         val remoteServerId = requestHeaders["_remote_server_id"]?.toLongOrNull()
         val remoteProtocol = requestHeaders["_remote_protocol"]
         val hasRemoteMetadata = remoteServerId != null && remoteProtocol != null
-        if (isCurrentItem || hasRemoteMetadata || localParentPath != null) {
+        // 显式队列的本地项可能无远程元数据与父目录，仍需 metadata 携带队列标记，避免关闭自动播放时逐项暂停。
+        val isExplicitPlaybackQueue = playerApi.getPlaylist().isNotEmpty()
+        if (isCurrentItem || hasRemoteMetadata || localParentPath != null || isExplicitPlaybackQueue) {
             val filePath = if (isCurrentItem) {
                 requestHeaders["_remote_file_path"]
             } else {
@@ -889,6 +892,7 @@ open class PlayerActivity : AppCompatActivity() {
                         remoteProtocol = remoteProtocol,
                         localParentPath = localParentPath,
                         remoteDirectoryPath = remoteDirectoryPath,
+                        isExplicitPlaybackQueue = isExplicitPlaybackQueue,
                     )
                 }.build(),
             )
@@ -991,7 +995,7 @@ open class PlayerActivity : AppCompatActivity() {
                 Player.STATE_ENDED -> {
                     if (viewModel.abLoopState.isActive) return
                     val controller = mediaController
-                    if (controller != null && !hasPausedAtEndOfQueue && controller.shouldPauseAtEndOfQueue()) {
+                    if (controller != null && !hasPausedAtEndOfQueue && controller.shouldPauseAtEndOfCurrentMediaItem()) {
                         hasPausedAtEndOfQueue = true
                         isPlaybackFinished = true
                         controller.pause()
@@ -1042,7 +1046,7 @@ open class PlayerActivity : AppCompatActivity() {
 
             if (viewModel.abLoopState.isActive || mediaController?.repeatMode != Player.REPEAT_MODE_OFF) return
             val controller = mediaController ?: return
-            if (controller.shouldPauseAtEndOfQueue()) {
+            if (controller.shouldPauseAtEndOfCurrentMediaItem()) {
                 hasPausedAtEndOfQueue = true
                 isPlaybackFinished = true
                 return
@@ -1053,10 +1057,12 @@ open class PlayerActivity : AppCompatActivity() {
         }
     }
 
-    private fun MediaController.shouldPauseAtEndOfQueue(): Boolean = playerPreferences?.shouldPauseAtEndOfQueue == true &&
-        !hasPausedAtEndOfQueue &&
-        repeatMode == Player.REPEAT_MODE_OFF &&
-        isCurrentMediaItemLast()
+    private fun MediaController.shouldPauseAtEndOfCurrentMediaItem(): Boolean = playerPreferences?.let { preferences ->
+        preferences.shouldPauseAtEndOfQueue &&
+            !hasPausedAtEndOfQueue &&
+            repeatMode == Player.REPEAT_MODE_OFF &&
+            (isCurrentMediaItemLast() || (!preferences.shouldAutoPlay && currentMediaItem?.mediaMetadata?.isExplicitPlaybackQueue != true))
+    } == true
 
     override fun finish() {
         if (playerApi.shouldReturnResult) {
