@@ -2,6 +2,7 @@ package one.only.player.settings.screens.player
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -33,6 +34,7 @@ import one.only.player.core.ui.components.AppDialogHost
 import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.ClickablePreferenceItem
 import one.only.player.core.ui.components.PageContentTopPadding
@@ -99,51 +101,58 @@ fun PlayerControlsCustomizeScreen(
             )
         },
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .verticalScroll(state = scrollState)
-                .padding(innerPadding.withBottomFallback())
-                .padding(top = PageContentTopPadding)
-                .padding(horizontal = 16.dp)
-                .testTag("panel_customize_controls"),
-            verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
-        ) {
-            PreferenceGroup {
-                ClickablePreferenceItem(
-                    modifier = Modifier.testTag("item_settings_customize_preview_layout"),
-                    title = stringResource(R.string.customize_controls_preview_layout),
-                    description = previewLayout.label(),
-                    icon = AppIcons.Player,
-                    onClick = { activeDialog = CustomizeDialog.PreviewPicker },
+        val contentPadding = innerPadding.withBottomFallback()
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .verticalScroll(state = scrollState)
+                    .padding(contentPadding)
+                    .padding(top = PageContentTopPadding)
+                    .padding(horizontal = 16.dp)
+                    .testTag("panel_customize_controls"),
+                verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
+            ) {
+                PreferenceGroup {
+                    ClickablePreferenceItem(
+                        modifier = Modifier.testTag("item_settings_customize_preview_layout"),
+                        title = stringResource(R.string.customize_controls_preview_layout),
+                        description = previewLayout.label(),
+                        icon = AppIcons.Player,
+                        onClick = { activeDialog = CustomizeDialog.PreviewPicker },
+                    )
+                    ClickablePreferenceItem(
+                        modifier = Modifier.testTag("item_settings_customize_reset"),
+                        title = stringResource(R.string.customize_controls_reset),
+                        description = stringResource(R.string.customize_controls_reset_description),
+                        icon = AppIcons.History,
+                        onClick = { activeDialog = CustomizeDialog.ResetConfirm },
+                    )
+                }
+                PlayerControlsPreviewCard(
+                    layout = previewLayout,
+                    topRightControls = arrangement.controlsIn(PlayerControlSlot.TOP_RIGHT),
+                    bottomRightControls = arrangement.controlsIn(PlayerControlSlot.BOTTOM_RIGHT),
+                    menuControls = arrangement.controlsIn(PlayerControlSlot.MENU),
+                    controlsLayout = uiState.preferences.controlsLayout,
+                    centeredBottomTimeStyle = uiState.preferences.centeredBottomTimeStyle,
                 )
-                ClickablePreferenceItem(
-                    modifier = Modifier.testTag("item_settings_customize_reset"),
-                    title = stringResource(R.string.customize_controls_reset),
-                    description = stringResource(R.string.customize_controls_reset_description),
-                    icon = AppIcons.History,
-                    onClick = { activeDialog = CustomizeDialog.ResetConfirm },
-                )
+                PlayerControlSlot.entries.forEach { slot ->
+                    ArrangementSection(
+                        slot = slot,
+                        controls = arrangement.controlsIn(slot),
+                        onSlotClick = { activeDialog = CustomizeDialog.SlotPicker(it) },
+                        onShift = { control, offset ->
+                            viewModel.onEvent(PlayerPreferencesUiEvent.ShiftControl(control, offset))
+                        },
+                    )
+                }
             }
-            PlayerControlsPreviewCard(
-                layout = previewLayout,
-                topRightControls = arrangement.controlsIn(PlayerControlSlot.TOP_RIGHT),
-                bottomRightControls = arrangement.controlsIn(PlayerControlSlot.BOTTOM_RIGHT),
-                menuControls = arrangement.controlsIn(PlayerControlSlot.MENU),
-                controlsLayout = uiState.preferences.controlsLayout,
-                centeredBottomTimeStyle = uiState.preferences.centeredBottomTimeStyle,
+            AppVerticalScrollbar(
+                state = scrollState,
+                contentPadding = contentPadding,
             )
-            PlayerControlSlot.entries.forEach { slot ->
-                ArrangementSection(
-                    slot = slot,
-                    controls = arrangement.controlsIn(slot),
-                    onSlotClick = { activeDialog = CustomizeDialog.SlotPicker(it) },
-                    onShift = { control, offset ->
-                        viewModel.onEvent(PlayerPreferencesUiEvent.ShiftControl(control, offset))
-                    },
-                )
-            }
         }
     }
 

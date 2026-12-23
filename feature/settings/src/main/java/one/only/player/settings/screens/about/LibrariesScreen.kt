@@ -35,6 +35,7 @@ import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.plus
@@ -100,33 +101,40 @@ fun LibrariesScreen(
             return@AppScaffold
         }
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-            contentPadding = innerPadding.withBottomFallback() +
-                PaddingValues(top = PageContentTopPadding) +
-                PaddingValues(horizontal = 16.dp),
-        ) {
-            item(key = "libraries_card") {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    insideMargin = PaddingValues(0.dp),
-                ) {
-                    libs.libraries.forEachIndexed { index, library ->
-                        LibraryItem(
-                            library = library,
-                            modifier = Modifier.testTag("item_library_$index"),
-                            onClick = {
-                                library.website?.takeIf { it.isNotBlank() }?.let {
-                                    uriHandler.openUriOrShowToast(uri = it, context = context)
-                                }
-                            },
-                        )
+        val contentPadding = innerPadding.withBottomFallback()
+        Box(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                contentPadding = contentPadding +
+                    PaddingValues(top = PageContentTopPadding) +
+                    PaddingValues(horizontal = 16.dp),
+            ) {
+                item(key = "libraries_card") {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        insideMargin = PaddingValues(0.dp),
+                    ) {
+                        libs.libraries.forEachIndexed { index, library ->
+                            LibraryItem(
+                                library = library,
+                                modifier = Modifier.testTag("item_library_$index"),
+                                onClick = {
+                                    library.website?.takeIf { it.isNotBlank() }?.let {
+                                        uriHandler.openUriOrShowToast(uri = it, context = context)
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }
+            AppVerticalScrollbar(
+                state = listState,
+                contentPadding = contentPadding,
+            )
         }
     }
 }

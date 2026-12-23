@@ -58,6 +58,7 @@ import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AppIconButton as IconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppSmallTopAppBar
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.CardListItem
 import one.only.player.core.ui.components.DoneButton
@@ -408,70 +409,77 @@ private fun SuggestionsContent(
     }
     val listState = rememberLazyListState()
     val idleVisibleKeys by rememberIdleVisibleItemKeys(listState)
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        state = listState,
-        contentPadding = PaddingValues(top = 8.dp) + listContentPadding,
-    ) {
-        if (searchHistory.isNotEmpty()) {
-            item(key = "header_history", contentType = "section_header") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ListSectionTitle(
-                        text = stringResource(R.string.recent_searches),
-                        contentPadding = PaddingValues(top = 6.dp, bottom = 8.dp),
-                    )
-                    TextButton(
-                        text = stringResource(R.string.clear_history),
-                        onClick = onClearHistory,
+    val scrollbarPadding = PaddingValues(top = 8.dp) + contentPadding
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            state = listState,
+            contentPadding = PaddingValues(top = 8.dp) + listContentPadding,
+        ) {
+            if (searchHistory.isNotEmpty()) {
+                item(key = "header_history", contentType = "section_header") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ListSectionTitle(
+                            text = stringResource(R.string.recent_searches),
+                            contentPadding = PaddingValues(top = 6.dp, bottom = 8.dp),
+                        )
+                        TextButton(
+                            text = stringResource(R.string.clear_history),
+                            onClick = onClearHistory,
+                        )
+                    }
+                }
+                items(
+                    items = searchHistory,
+                    key = { "history_$it" },
+                    contentType = { "search_history" },
+                ) { query ->
+                    SearchHistoryItem(
+                        query = query,
+                        onClick = { onHistoryItemClick(query) },
+                        onRemove = { onRemoveHistoryItem(query) },
                     )
                 }
             }
-            items(
-                items = searchHistory,
-                key = { "history_$it" },
-                contentType = { "search_history" },
-            ) { query ->
-                SearchHistoryItem(
-                    query = query,
-                    onClick = { onHistoryItemClick(query) },
-                    onRemove = { onRemoveHistoryItem(query) },
-                )
-            }
-        }
 
-        if (popularFolders.isNotEmpty()) {
-            item(key = "header_popular_folders", contentType = "section_header") {
-                ListSectionTitle(
-                    text = stringResource(R.string.popular_folders),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        top = if (searchHistory.isNotEmpty()) 12.dp else 6.dp,
-                        bottom = 8.dp,
-                    ),
-                )
-            }
-            items(
-                items = popularFolders,
-                key = { folder -> "popular_${folder.path}" },
-                contentType = { "popular_folder" },
-            ) { folder ->
-                FolderItem(
-                    folder = folder,
-                    layoutMode = MediaLayoutMode.LIST,
-                    shouldScrollName = "popular_${folder.path}" in idleVisibleKeys,
-                    isRecentlyPlayedFolder = false,
-                    preferences = preferences,
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                    onClick = { onFolderClick(folder) },
-                )
+            if (popularFolders.isNotEmpty()) {
+                item(key = "header_popular_folders", contentType = "section_header") {
+                    ListSectionTitle(
+                        text = stringResource(R.string.popular_folders),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            top = if (searchHistory.isNotEmpty()) 12.dp else 6.dp,
+                            bottom = 8.dp,
+                        ),
+                    )
+                }
+                items(
+                    items = popularFolders,
+                    key = { folder -> "popular_${folder.path}" },
+                    contentType = { "popular_folder" },
+                ) { folder ->
+                    FolderItem(
+                        folder = folder,
+                        layoutMode = MediaLayoutMode.LIST,
+                        shouldScrollName = "popular_${folder.path}" in idleVisibleKeys,
+                        isRecentlyPlayedFolder = false,
+                        preferences = preferences,
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                        onClick = { onFolderClick(folder) },
+                    )
+                }
             }
         }
+        AppVerticalScrollbar(
+            state = listState,
+            contentPadding = scrollbarPadding,
+        )
     }
 }
 

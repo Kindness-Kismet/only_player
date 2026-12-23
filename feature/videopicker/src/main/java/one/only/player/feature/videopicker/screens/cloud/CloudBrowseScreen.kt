@@ -87,6 +87,7 @@ import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppSmallTopAppBar
 import one.only.player.core.ui.components.AppTopAppBar
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.CardItemGap
 import one.only.player.core.ui.components.CardListItem
 import one.only.player.core.ui.components.ListSectionTitle
@@ -708,6 +709,10 @@ private fun CloudRemoteMediaView(
                 )
             }
         }
+        AppVerticalScrollbar(
+            state = lazyGridState,
+            contentPadding = contentPadding,
+        )
     }
 }
 

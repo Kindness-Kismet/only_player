@@ -5,9 +5,12 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,6 +44,7 @@ import kotlinx.coroutines.launch
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialog
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.ClickablePreferenceItem
 import one.only.player.core.ui.components.PreferenceGroup
 import one.only.player.core.ui.designsystem.AppIcons
@@ -77,94 +81,102 @@ fun SubtitleSelectorContent(
     onDismiss: () -> Unit,
 ) {
     val subtitleOptionsState = rememberSubtitleOptionsState(player)
+    val scrollState = rememberScrollState()
 
-    Column(
-        modifier = Modifier
-            .verticalScroll(rememberScrollState())
-            .padding(bottom = 24.dp)
-            .padding(horizontal = 16.dp),
-    ) {
-        if (canUndoRemoval) {
-            PanelActionButton(
-                modifier = Modifier.padding(bottom = 8.dp).testTag("btn_undo_subtitle_remove"),
-                text = stringResource(R.string.subtitle_undo_remove),
-                onClick = onUndoRemoval,
-            )
-        }
-        PanelOptionList(modifier = Modifier.selectableGroup()) {
-            subtitleTracksState.tracks.forEachIndexed { index, track ->
-                val subtitleId = track.externalSubtitleId(subtitleTracksState.addedSubtitleIds)
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .padding(bottom = 24.dp)
+                .padding(horizontal = 16.dp),
+        ) {
+            if (canUndoRemoval) {
+                PanelActionButton(
+                    modifier = Modifier.padding(bottom = 8.dp).testTag("btn_undo_subtitle_remove"),
+                    text = stringResource(R.string.subtitle_undo_remove),
+                    onClick = onUndoRemoval,
+                )
+            }
+            PanelOptionList(modifier = Modifier.selectableGroup()) {
+                subtitleTracksState.tracks.forEachIndexed { index, track ->
+                    val subtitleId = track.externalSubtitleId(subtitleTracksState.addedSubtitleIds)
+                    PanelOptionRow(
+                        isSelected = track.isSelected,
+                        text = track.mediaTrackGroup.getName(C.TRACK_TYPE_TEXT, index),
+                        maxTextLines = 3,
+                        testTag = "item_subtitle_$index",
+                        onClick = {
+                            subtitleTracksState.switchTrack(index)
+                            onDismiss()
+                        },
+                        trailingContent = { contentColor ->
+                            val canManage = subtitleId != null && subtitleId in subtitleTracksState.addedSubtitleIds
+                            MiuixIconButton(
+                                modifier = Modifier.testTag("btn_subtitle_details_$index"),
+                                onClick = { onShowSubtitleDetails(track.subtitleKey(player.externalSubtitleIds(), index)) },
+                            ) {
+                                MiuixIcon(
+                                    imageVector = if (canManage) AppIcons.MoreVert else AppIcons.Info,
+                                    contentDescription = stringResource(if (canManage) R.string.more_actions else R.string.subtitle_details),
+                                    tint = contentColor,
+                                )
+                            }
+                        },
+                    )
+                }
                 PanelOptionRow(
-                    isSelected = track.isSelected,
-                    text = track.mediaTrackGroup.getName(C.TRACK_TYPE_TEXT, index),
-                    maxTextLines = 3,
-                    testTag = "item_subtitle_$index",
+                    isSelected = subtitleTracksState.tracks.none { it.isSelected },
+                    text = stringResource(R.string.disable),
+                    testTag = "item_subtitle_disable",
                     onClick = {
-                        subtitleTracksState.switchTrack(index)
+                        subtitleTracksState.switchTrack(-1)
                         onDismiss()
-                    },
-                    trailingContent = { contentColor ->
-                        val canManage = subtitleId != null && subtitleId in subtitleTracksState.addedSubtitleIds
-                        MiuixIconButton(
-                            modifier = Modifier.testTag("btn_subtitle_details_$index"),
-                            onClick = { onShowSubtitleDetails(track.subtitleKey(player.externalSubtitleIds(), index)) },
-                        ) {
-                            MiuixIcon(
-                                imageVector = if (canManage) AppIcons.MoreVert else AppIcons.Info,
-                                contentDescription = stringResource(if (canManage) R.string.more_actions else R.string.subtitle_details),
-                                tint = contentColor,
-                            )
-                        }
                     },
                 )
             }
-            PanelOptionRow(
-                isSelected = subtitleTracksState.tracks.none { it.isSelected },
-                text = stringResource(R.string.disable),
-                testTag = "item_subtitle_disable",
-                onClick = {
-                    subtitleTracksState.switchTrack(-1)
-                    onDismiss()
-                },
+            Spacer(modifier = Modifier.size(16.dp))
+            PanelActionButton(
+                modifier = Modifier.testTag("btn_add_subtitle"),
+                text = stringResource(R.string.subtitle_add),
+                onClick = onShowAddSubtitle,
             )
+            Spacer(modifier = Modifier.size(16.dp))
+            PreferenceGroup {
+                ClickablePreferenceItem(
+                    modifier = Modifier.testTag("btn_subtitle_sync"),
+                    title = stringResource(R.string.subtitle_sync),
+                    description = if (subtitleTracksState.tracks.any { it.isSelected }) {
+                        stringResource(R.string.subtitle_sync_summary, "%.1f".format(subtitleOptionsState.delayMilliseconds / 1000f), "%.2f".format(subtitleOptionsState.speedMultiplier))
+                    } else {
+                        stringResource(R.string.subtitle_select_before_sync)
+                    },
+                    isEnabled = subtitleTracksState.tracks.any { it.isSelected },
+                    icon = AppIcons.Timer,
+                    onClick = onShowSync,
+                )
+            }
+            Spacer(modifier = Modifier.size(16.dp))
+            PreferenceGroup {
+                ClickablePreferenceItem(
+                    modifier = Modifier.testTag("btn_subtitle_directory"),
+                    title = stringResource(R.string.subtitle_directory),
+                    description = preferences.subtitleDirectory.name.ifBlank { stringResource(R.string.subtitle_directory_not_set) },
+                    icon = AppIcons.Folder,
+                    onClick = onShowDirectory,
+                )
+                ClickablePreferenceItem(
+                    modifier = Modifier.testTag("btn_subtitle_loading"),
+                    title = stringResource(R.string.subtitle_loading_settings),
+                    icon = AppIcons.Settings,
+                    onClick = onShowLoadingSettings,
+                )
+            }
         }
-        Spacer(modifier = Modifier.size(16.dp))
-        PanelActionButton(
-            modifier = Modifier.testTag("btn_add_subtitle"),
-            text = stringResource(R.string.subtitle_add),
-            onClick = onShowAddSubtitle,
+        AppVerticalScrollbar(
+            state = scrollState,
+            contentPadding = PaddingValues(bottom = 24.dp),
         )
-        Spacer(modifier = Modifier.size(16.dp))
-        PreferenceGroup {
-            ClickablePreferenceItem(
-                modifier = Modifier.testTag("btn_subtitle_sync"),
-                title = stringResource(R.string.subtitle_sync),
-                description = if (subtitleTracksState.tracks.any { it.isSelected }) {
-                    stringResource(R.string.subtitle_sync_summary, "%.1f".format(subtitleOptionsState.delayMilliseconds / 1000f), "%.2f".format(subtitleOptionsState.speedMultiplier))
-                } else {
-                    stringResource(R.string.subtitle_select_before_sync)
-                },
-                isEnabled = subtitleTracksState.tracks.any { it.isSelected },
-                icon = AppIcons.Timer,
-                onClick = onShowSync,
-            )
-        }
-        Spacer(modifier = Modifier.size(16.dp))
-        PreferenceGroup {
-            ClickablePreferenceItem(
-                modifier = Modifier.testTag("btn_subtitle_directory"),
-                title = stringResource(R.string.subtitle_directory),
-                description = preferences.subtitleDirectory.name.ifBlank { stringResource(R.string.subtitle_directory_not_set) },
-                icon = AppIcons.Folder,
-                onClick = onShowDirectory,
-            )
-            ClickablePreferenceItem(
-                modifier = Modifier.testTag("btn_subtitle_loading"),
-                title = stringResource(R.string.subtitle_loading_settings),
-                icon = AppIcons.Settings,
-                onClick = onShowLoadingSettings,
-            )
-        }
     }
 }
 

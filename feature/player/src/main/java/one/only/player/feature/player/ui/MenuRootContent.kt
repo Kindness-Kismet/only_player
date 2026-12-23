@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -52,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import one.only.player.core.model.PlayerControl
 import one.only.player.core.ui.R
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 import sh.calvin.reorderable.ReorderableItem
@@ -184,42 +186,51 @@ internal fun MenuRootContent(
         ) {
             MenuReorderHint()
         }
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 92.dp),
-            state = lazyGridState,
+        Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentPadding = MenuGridContentPadding,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(
-                items = tiles,
-                key = PlayerControlBinding::menuTestTag,
-            ) { binding ->
-                ReorderableItem(
-                    state = reorderableLazyGridState,
-                    key = binding.menuTestTag,
-                    enabled = isReorderModeEnabled,
-                ) { isDragging ->
-                    MenuTileButton(
-                        binding = binding,
-                        isReorderModeEnabled = isReorderModeEnabled,
-                        isDragging = isDragging,
-                        onClick = { navigateOrExecute(binding, onNavigate, onDismiss) },
-                        onDragStarted = {
-                            isDraggingTile = true
-                            hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                        },
-                        onDragStopped = {
-                            isDraggingTile = false
-                            hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureEnd)
-                            commitWorkingOrderIfNeeded()
-                        },
-                    )
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 92.dp),
+                state = lazyGridState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = MenuGridContentPadding,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(
+                    items = tiles,
+                    key = PlayerControlBinding::menuTestTag,
+                ) { binding ->
+                    ReorderableItem(
+                        state = reorderableLazyGridState,
+                        key = binding.menuTestTag,
+                        enabled = isReorderModeEnabled,
+                    ) { isDragging ->
+                        MenuTileButton(
+                            binding = binding,
+                            isReorderModeEnabled = isReorderModeEnabled,
+                            isDragging = isDragging,
+                            onClick = { navigateOrExecute(binding, onNavigate, onDismiss) },
+                            onDragStarted = {
+                                isDraggingTile = true
+                                hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                            },
+                            onDragStopped = {
+                                isDraggingTile = false
+                                hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureEnd)
+                                commitWorkingOrderIfNeeded()
+                            },
+                        )
+                    }
                 }
             }
+            AppVerticalScrollbar(
+                state = lazyGridState,
+                contentPadding = PaddingValues(top = 10.dp, bottom = 20.dp),
+                isEnabled = !isReorderModeEnabled,
+            )
         }
     }
 }

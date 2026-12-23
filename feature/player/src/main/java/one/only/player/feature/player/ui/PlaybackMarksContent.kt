@@ -5,12 +5,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.time.Duration.Companion.milliseconds
 import one.only.player.core.model.PlaybackMark
 import one.only.player.core.ui.R
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.feature.player.extensions.formatted
 import one.only.player.feature.player.ui.panel.PanelActionButton
@@ -41,13 +44,13 @@ fun PlaybackMarksContent(
 ) {
     val tokens = rememberPlayerPanelTokens()
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
+        modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         PanelActionButton(
-            modifier = Modifier.testTag("btn_add_playback_mark"),
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .testTag("btn_add_playback_mark"),
             text = stringResource(R.string.add_playback_mark),
             isProminent = true,
             onClick = onAddMarkClick,
@@ -55,7 +58,9 @@ fun PlaybackMarksContent(
 
         if (marks.isEmpty()) {
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 MiuixText(
@@ -66,19 +71,33 @@ fun PlaybackMarksContent(
                 )
             }
         } else {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            val listState = rememberLazyListState()
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
             ) {
-                items(
-                    items = marks,
-                    key = PlaybackMark::id,
-                ) { mark ->
-                    PlaybackMarkItem(
-                        mark = mark,
-                        onClick = { onMarkClick(mark) },
-                        onDeleteClick = { onDeleteMarkClick(mark) },
-                    )
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(
+                        items = marks,
+                        key = PlaybackMark::id,
+                    ) { mark ->
+                        PlaybackMarkItem(
+                            mark = mark,
+                            onClick = { onMarkClick(mark) },
+                            onDeleteClick = { onDeleteMarkClick(mark) },
+                        )
+                    }
                 }
+                AppVerticalScrollbar(
+                    state = listState,
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                )
             }
         }
     }

@@ -46,6 +46,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import kotlin.time.Duration.Companion.milliseconds
 import one.only.player.core.ui.R
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.feature.player.extensions.formatted
 import one.only.player.feature.player.model.VideoChapter
@@ -111,26 +112,32 @@ fun ChaptersContent(
         return
     }
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("chapter_list"),
-        state = listState,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        itemsIndexed(
-            items = chapters,
-            key = { _, chapter -> chapter.startTimeMs },
-        ) { index, chapter ->
-            ChapterItem(
-                chapter = chapter,
-                positionMs = positionMs,
-                mediaUri = mediaUri,
-                isCurrentChapter = index == currentChapterIndex,
-                onClick = { onChapterClick(chapter) },
-            )
+    Box(modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("chapter_list"),
+            state = listState,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            itemsIndexed(
+                items = chapters,
+                key = { _, chapter -> chapter.startTimeMs },
+            ) { index, chapter ->
+                ChapterItem(
+                    chapter = chapter,
+                    positionMs = positionMs,
+                    mediaUri = mediaUri,
+                    isCurrentChapter = index == currentChapterIndex,
+                    onClick = { onChapterClick(chapter) },
+                )
+            }
         }
+        AppVerticalScrollbar(
+            state = listState,
+            contentPadding = PaddingValues(vertical = 8.dp),
+        )
     }
 }
 

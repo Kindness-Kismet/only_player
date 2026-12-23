@@ -59,6 +59,7 @@ import one.only.player.core.model.TopBarStyle
 import one.only.player.core.model.UpdateChannel
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialogHost
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.ClickablePreferenceItem
 import one.only.player.core.ui.components.LocalTopBarBlur
 import one.only.player.core.ui.components.LocalTopBarStyle
@@ -103,6 +104,7 @@ fun AboutPreferencesScreen(
     val backdrop = if (isRuntimeShaderSupported()) rememberLayerBackdrop() else null
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val contentPadding = WindowInsets.safeDrawing.asPaddingValues().withBottomFallback()
+    val scrollState = rememberScrollState()
 
     FlowLightBackground(
         modifier = Modifier.fillMaxSize(),
@@ -113,7 +115,7 @@ fun AboutPreferencesScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(contentPadding)
                 .padding(top = AboutLayoutDefaults.ContentTopPadding)
                 .padding(horizontal = AboutLayoutDefaults.ContentHorizontalPadding),
@@ -158,6 +160,10 @@ fun AboutPreferencesScreen(
                 isDarkTheme = isDarkTheme,
             )
         }
+        AppVerticalScrollbar(
+            state = scrollState,
+            contentPadding = contentPadding,
+        )
         AboutBackButton(
             onClick = onNavigateUp,
             backdrop = backdrop,

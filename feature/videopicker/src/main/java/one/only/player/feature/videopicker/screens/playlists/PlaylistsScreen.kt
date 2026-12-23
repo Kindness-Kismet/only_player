@@ -3,6 +3,7 @@ package one.only.player.feature.videopicker.screens.playlists
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -40,6 +41,7 @@ import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.CardItemGap
 import one.only.player.core.ui.components.PageContentTopPadding
@@ -231,45 +233,50 @@ internal fun PlaylistsScreen(
                     },
                 )
             } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp),
-                    contentPadding = innerPadding.copy(top = PageContentTopPadding, start = 0.dp)
-                        .withBottomFallback()
-                        .subtractBottomPadding(MediaItemContentPadding),
-                    verticalArrangement = Arrangement.spacedBy(CardItemGap),
-                ) {
-                    if (isDetail) {
-                        items(
-                            uiState.items,
-                            key = PlaylistItem::id,
-                        ) { item ->
-                            PlaylistMediaItem(
-                                item = item,
-                                preferences = uiState.preferences,
-                                onClick = {
-                                    if (item.video != null) {
-                                        onEvent(PlaylistsUiEvent.PlayPlaylist(item))
-                                    }
-                                },
-                                onRemove = { onEvent(PlaylistsUiEvent.RemoveItem(item)) },
-                            )
-                        }
-                    } else {
-                        items(
-                            uiState.playlists,
-                            key = Playlist::id,
-                        ) { playlist ->
-                            PlaylistCollectionItem(
-                                playlist = playlist,
-                                onClick = { onEvent(PlaylistsUiEvent.OpenPlaylist(playlist.id)) },
-                                onRename = { renamingPlaylist = playlist },
-                                onDelete = { deletingPlaylist = playlist },
-                            )
+                val listContentPadding = innerPadding.copy(top = PageContentTopPadding, start = 0.dp).withBottomFallback()
+                Box(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        contentPadding = listContentPadding.subtractBottomPadding(MediaItemContentPadding),
+                        verticalArrangement = Arrangement.spacedBy(CardItemGap),
+                    ) {
+                        if (isDetail) {
+                            items(
+                                uiState.items,
+                                key = PlaylistItem::id,
+                            ) { item ->
+                                PlaylistMediaItem(
+                                    item = item,
+                                    preferences = uiState.preferences,
+                                    onClick = {
+                                        if (item.video != null) {
+                                            onEvent(PlaylistsUiEvent.PlayPlaylist(item))
+                                        }
+                                    },
+                                    onRemove = { onEvent(PlaylistsUiEvent.RemoveItem(item)) },
+                                )
+                            }
+                        } else {
+                            items(
+                                uiState.playlists,
+                                key = Playlist::id,
+                            ) { playlist ->
+                                PlaylistCollectionItem(
+                                    playlist = playlist,
+                                    onClick = { onEvent(PlaylistsUiEvent.OpenPlaylist(playlist.id)) },
+                                    onRename = { renamingPlaylist = playlist },
+                                    onDelete = { deletingPlaylist = playlist },
+                                )
+                            }
                         }
                     }
+                    AppVerticalScrollbar(
+                        state = listState,
+                        contentPadding = listContentPadding,
+                    )
                 }
             }
         }

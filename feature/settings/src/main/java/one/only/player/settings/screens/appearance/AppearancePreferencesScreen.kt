@@ -3,6 +3,7 @@ package one.only.player.settings.screens.appearance
 import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +38,7 @@ import one.only.player.core.ui.components.AppIconButton as IconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppScalePreference
 import one.only.player.core.ui.components.AppTopAppBar
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.RadioTextButton
 import one.only.player.core.ui.components.SettingsGroupGap
@@ -133,155 +135,162 @@ private fun AppearancePreferencesContent(
             )
         },
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .verticalScroll(state = scrollState)
-                .padding(innerPadding.withBottomFallback())
-                .padding(top = PageContentTopPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
-        ) {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                ArrowPreference(
-                    modifier = Modifier.testTag("item_settings_appearance_language"),
-                    title = stringResource(id = R.string.app_language),
-                    summary = languageLabels[languageIndex],
-                    startAction = { PrefIcon(AppIcons.Language) },
-                    onClick = {
-                        onEvent(AppearancePreferencesEvent.ShowDialog(AppearancePreferenceDialog.AppLanguage))
-                    },
-                )
-                ArrowPreference(
-                    modifier = Modifier.testTag("item_settings_appearance_theme"),
-                    title = stringResource(id = R.string.theme_mode),
-                    summary = preferences.themeConfig.name(),
-                    startAction = { PrefIcon(AppIcons.DarkMode) },
-                    onClick = {
-                        onEvent(AppearancePreferencesEvent.ShowDialog(AppearancePreferenceDialog.Theme))
-                    },
-                )
-                if (supportsDynamicTheming()) {
-                    SwitchPreference(
-                        modifier = Modifier.testTag("switch_settings_appearance_dynamic_colors"),
-                        title = stringResource(id = R.string.dynamic_theme),
-                        startAction = { PrefIcon(AppIcons.Appearance) },
-                        checked = preferences.shouldUseDynamicColors,
-                        onCheckedChange = { onEvent(AppearancePreferencesEvent.ToggleUseDynamicColors) },
+        val contentPadding = innerPadding.withBottomFallback()
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .verticalScroll(state = scrollState)
+                    .padding(contentPadding)
+                    .padding(top = PageContentTopPadding)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
+            ) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    ArrowPreference(
+                        modifier = Modifier.testTag("item_settings_appearance_language"),
+                        title = stringResource(id = R.string.app_language),
+                        summary = languageLabels[languageIndex],
+                        startAction = { PrefIcon(AppIcons.Language) },
+                        onClick = {
+                            onEvent(AppearancePreferencesEvent.ShowDialog(AppearancePreferenceDialog.AppLanguage))
+                        },
                     )
+                    ArrowPreference(
+                        modifier = Modifier.testTag("item_settings_appearance_theme"),
+                        title = stringResource(id = R.string.theme_mode),
+                        summary = preferences.themeConfig.name(),
+                        startAction = { PrefIcon(AppIcons.DarkMode) },
+                        onClick = {
+                            onEvent(AppearancePreferencesEvent.ShowDialog(AppearancePreferenceDialog.Theme))
+                        },
+                    )
+                    if (supportsDynamicTheming()) {
+                        SwitchPreference(
+                            modifier = Modifier.testTag("switch_settings_appearance_dynamic_colors"),
+                            title = stringResource(id = R.string.dynamic_theme),
+                            startAction = { PrefIcon(AppIcons.Appearance) },
+                            checked = preferences.shouldUseDynamicColors,
+                            onCheckedChange = { onEvent(AppearancePreferencesEvent.ToggleUseDynamicColors) },
+                        )
+                    }
                 }
-            }
 
-            Card(modifier = Modifier.fillMaxWidth()) {
-                SwitchPreference(
-                    modifier = Modifier.testTag("switch_settings_appearance_show_cloud_tab"),
-                    title = stringResource(id = R.string.show_cloud_tab),
-                    summary = stringResource(id = R.string.show_cloud_tab_description),
-                    startAction = { PrefIcon(AppIcons.Cloud) },
-                    checked = preferences.shouldShowCloudTab,
-                    onCheckedChange = { onEvent(AppearancePreferencesEvent.ToggleShowCloudTab) },
-                )
-                SwitchPreference(
-                    modifier = Modifier.testTag("switch_settings_appearance_title_long_press_home"),
-                    title = stringResource(id = R.string.home_title_long_press_to_root),
-                    summary = stringResource(id = R.string.home_title_long_press_to_root_description),
-                    startAction = { PrefIcon(AppIcons.Title) },
-                    checked = preferences.shouldNavigateHomeOnTitleLongPress,
-                    onCheckedChange = {
-                        onEvent(AppearancePreferencesEvent.ToggleNavigateHomeOnTitleLongPress)
-                    },
-                )
-                ArrowPreference(
-                    modifier = Modifier.testTag("item_settings_appearance_top_bar_style"),
-                    title = stringResource(R.string.top_bar_style),
-                    summary = preferences.topBarStyle.name(),
-                    startAction = { PrefIcon(AppIcons.Title) },
-                    onClick = {
-                        onEvent(AppearancePreferencesEvent.ShowDialog(AppearancePreferenceDialog.TopBarStyle))
-                    },
-                )
-                ArrowPreference(
-                    modifier = Modifier.testTag("item_settings_appearance_navigation_bar_style"),
-                    title = stringResource(id = R.string.navigation_bar_style),
-                    summary = preferences.navigationBarStyle.name(),
-                    startAction = { PrefIcon(AppIcons.SmartButton) },
-                    onClick = {
-                        onEvent(AppearancePreferencesEvent.ShowDialog(AppearancePreferenceDialog.NavigationBarStyle))
-                    },
-                )
-                if (preferences.navigationBarStyle == NavigationBarStyle.HYPER_OS_4) {
-                    val widthRange = HyperOsBottomBarDefaults.widthPercentRange
-                    val heightRange = HyperOsBottomBarDefaults.heightDpRange
-                    SliderPreference(
-                        modifier = Modifier.testTag("slider_settings_hyperos_bottom_bar_width"),
-                        title = stringResource(R.string.hyperos_bottom_bar_width),
-                        value = preferences.hyperOsBottomBarWidthPercent.coerceIn(widthRange).toFloat(),
-                        valueText = stringResource(R.string.bottom_bar_width_value, preferences.hyperOsBottomBarWidthPercent),
-                        valueRange = widthRange.first.toFloat()..widthRange.last.toFloat(),
-                        steps = widthRange.last - widthRange.first - 1,
-                        onValueChange = { onEvent(AppearancePreferencesEvent.UpdateHyperOsBottomBarWidth(it.roundToInt())) },
-                    )
-                    SliderPreference(
-                        modifier = Modifier.testTag("slider_settings_hyperos_bottom_bar_height"),
-                        title = stringResource(R.string.hyperos_bottom_bar_height),
-                        value = preferences.hyperOsBottomBarHeightDp.coerceIn(heightRange).toFloat(),
-                        valueText = stringResource(R.string.bottom_bar_height_value, preferences.hyperOsBottomBarHeightDp),
-                        valueRange = heightRange.first.toFloat()..heightRange.last.toFloat(),
-                        steps = heightRange.last - heightRange.first - 1,
-                        onValueChange = { onEvent(AppearancePreferencesEvent.UpdateHyperOsBottomBarHeight(it.roundToInt())) },
-                    )
-                }
-                ArrowPreference(
-                    modifier = Modifier.testTag("item_settings_appearance_popup_menu_style"),
-                    title = stringResource(id = R.string.popup_menu_style),
-                    summary = preferences.popupMenuStyle.name(),
-                    startAction = { PrefIcon(AppIcons.Menu) },
-                    onClick = {
-                        onEvent(AppearancePreferencesEvent.ShowDialog(AppearancePreferenceDialog.PopupMenuStyle))
-                    },
-                )
-                if (shouldShowTopBarBlur) {
+                Card(modifier = Modifier.fillMaxWidth()) {
                     SwitchPreference(
-                        modifier = Modifier.testTag("switch_settings_appearance_top_bar_blur"),
-                        title = stringResource(id = R.string.top_bar_blur),
-                        summary = stringResource(id = R.string.top_bar_blur_description),
-                        startAction = { PrefIcon(AppIcons.BlurOn) },
-                        checked = preferences.shouldBlurTopBar,
+                        modifier = Modifier.testTag("switch_settings_appearance_show_cloud_tab"),
+                        title = stringResource(id = R.string.show_cloud_tab),
+                        summary = stringResource(id = R.string.show_cloud_tab_description),
+                        startAction = { PrefIcon(AppIcons.Cloud) },
+                        checked = preferences.shouldShowCloudTab,
+                        onCheckedChange = { onEvent(AppearancePreferencesEvent.ToggleShowCloudTab) },
+                    )
+                    SwitchPreference(
+                        modifier = Modifier.testTag("switch_settings_appearance_title_long_press_home"),
+                        title = stringResource(id = R.string.home_title_long_press_to_root),
+                        summary = stringResource(id = R.string.home_title_long_press_to_root_description),
+                        startAction = { PrefIcon(AppIcons.Title) },
+                        checked = preferences.shouldNavigateHomeOnTitleLongPress,
                         onCheckedChange = {
-                            onEvent(AppearancePreferencesEvent.ToggleBlurTopBar)
+                            onEvent(AppearancePreferencesEvent.ToggleNavigateHomeOnTitleLongPress)
                         },
                     )
-                }
-                if (shouldShowNavigationBarBlur) {
-                    SwitchPreference(
-                        modifier = Modifier.testTag("switch_settings_appearance_navigation_bar_blur"),
-                        title = stringResource(id = R.string.floating_navigation_bar_blur),
-                        summary = stringResource(id = R.string.floating_navigation_bar_blur_description),
-                        startAction = { PrefIcon(AppIcons.BlurOn) },
-                        checked = preferences.shouldBlurNavigationBar,
-                        onCheckedChange = {
-                            onEvent(AppearancePreferencesEvent.ToggleBlurNavigationBar)
+                    ArrowPreference(
+                        modifier = Modifier.testTag("item_settings_appearance_top_bar_style"),
+                        title = stringResource(R.string.top_bar_style),
+                        summary = preferences.topBarStyle.name(),
+                        startAction = { PrefIcon(AppIcons.Title) },
+                        onClick = {
+                            onEvent(AppearancePreferencesEvent.ShowDialog(AppearancePreferenceDialog.TopBarStyle))
                         },
                     )
+                    ArrowPreference(
+                        modifier = Modifier.testTag("item_settings_appearance_navigation_bar_style"),
+                        title = stringResource(id = R.string.navigation_bar_style),
+                        summary = preferences.navigationBarStyle.name(),
+                        startAction = { PrefIcon(AppIcons.SmartButton) },
+                        onClick = {
+                            onEvent(AppearancePreferencesEvent.ShowDialog(AppearancePreferenceDialog.NavigationBarStyle))
+                        },
+                    )
+                    if (preferences.navigationBarStyle == NavigationBarStyle.HYPER_OS_4) {
+                        val widthRange = HyperOsBottomBarDefaults.widthPercentRange
+                        val heightRange = HyperOsBottomBarDefaults.heightDpRange
+                        SliderPreference(
+                            modifier = Modifier.testTag("slider_settings_hyperos_bottom_bar_width"),
+                            title = stringResource(R.string.hyperos_bottom_bar_width),
+                            value = preferences.hyperOsBottomBarWidthPercent.coerceIn(widthRange).toFloat(),
+                            valueText = stringResource(R.string.bottom_bar_width_value, preferences.hyperOsBottomBarWidthPercent),
+                            valueRange = widthRange.first.toFloat()..widthRange.last.toFloat(),
+                            steps = widthRange.last - widthRange.first - 1,
+                            onValueChange = { onEvent(AppearancePreferencesEvent.UpdateHyperOsBottomBarWidth(it.roundToInt())) },
+                        )
+                        SliderPreference(
+                            modifier = Modifier.testTag("slider_settings_hyperos_bottom_bar_height"),
+                            title = stringResource(R.string.hyperos_bottom_bar_height),
+                            value = preferences.hyperOsBottomBarHeightDp.coerceIn(heightRange).toFloat(),
+                            valueText = stringResource(R.string.bottom_bar_height_value, preferences.hyperOsBottomBarHeightDp),
+                            valueRange = heightRange.first.toFloat()..heightRange.last.toFloat(),
+                            steps = heightRange.last - heightRange.first - 1,
+                            onValueChange = { onEvent(AppearancePreferencesEvent.UpdateHyperOsBottomBarHeight(it.roundToInt())) },
+                        )
+                    }
+                    ArrowPreference(
+                        modifier = Modifier.testTag("item_settings_appearance_popup_menu_style"),
+                        title = stringResource(id = R.string.popup_menu_style),
+                        summary = preferences.popupMenuStyle.name(),
+                        startAction = { PrefIcon(AppIcons.Menu) },
+                        onClick = {
+                            onEvent(AppearancePreferencesEvent.ShowDialog(AppearancePreferenceDialog.PopupMenuStyle))
+                        },
+                    )
+                    if (shouldShowTopBarBlur) {
+                        SwitchPreference(
+                            modifier = Modifier.testTag("switch_settings_appearance_top_bar_blur"),
+                            title = stringResource(id = R.string.top_bar_blur),
+                            summary = stringResource(id = R.string.top_bar_blur_description),
+                            startAction = { PrefIcon(AppIcons.BlurOn) },
+                            checked = preferences.shouldBlurTopBar,
+                            onCheckedChange = {
+                                onEvent(AppearancePreferencesEvent.ToggleBlurTopBar)
+                            },
+                        )
+                    }
+                    if (shouldShowNavigationBarBlur) {
+                        SwitchPreference(
+                            modifier = Modifier.testTag("switch_settings_appearance_navigation_bar_blur"),
+                            title = stringResource(id = R.string.floating_navigation_bar_blur),
+                            summary = stringResource(id = R.string.floating_navigation_bar_blur_description),
+                            startAction = { PrefIcon(AppIcons.BlurOn) },
+                            checked = preferences.shouldBlurNavigationBar,
+                            onCheckedChange = {
+                                onEvent(AppearancePreferencesEvent.ToggleBlurNavigationBar)
+                            },
+                        )
+                    }
+                    if (shouldShowPredictiveBack) {
+                        SwitchPreference(
+                            modifier = Modifier.testTag("switch_settings_appearance_predictive_back"),
+                            title = stringResource(id = R.string.predictive_back_gesture),
+                            summary = stringResource(id = R.string.predictive_back_gesture_description),
+                            startAction = { PrefIcon(AppIcons.SwipeHorizontal) },
+                            checked = preferences.shouldEnablePredictiveBack,
+                            onCheckedChange = onPredictiveBackToggle,
+                        )
+                    }
                 }
-                if (shouldShowPredictiveBack) {
-                    SwitchPreference(
-                        modifier = Modifier.testTag("switch_settings_appearance_predictive_back"),
-                        title = stringResource(id = R.string.predictive_back_gesture),
-                        summary = stringResource(id = R.string.predictive_back_gesture_description),
-                        startAction = { PrefIcon(AppIcons.SwipeHorizontal) },
-                        checked = preferences.shouldEnablePredictiveBack,
-                        onCheckedChange = onPredictiveBackToggle,
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    AppScalePreference(
+                        scale = preferences.appScale,
+                        onScaleChange = { onEvent(AppearancePreferencesEvent.UpdateAppScale(it)) },
                     )
                 }
             }
-            Card(modifier = Modifier.fillMaxWidth()) {
-                AppScalePreference(
-                    scale = preferences.appScale,
-                    onScaleChange = { onEvent(AppearancePreferencesEvent.UpdateAppScale(it)) },
-                )
-            }
+            AppVerticalScrollbar(
+                state = scrollState,
+                contentPadding = contentPadding,
+            )
         }
 
         AppDialogHost(dialog = uiState.showDialog) { showDialog ->

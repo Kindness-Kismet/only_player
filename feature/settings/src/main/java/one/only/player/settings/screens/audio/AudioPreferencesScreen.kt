@@ -1,6 +1,7 @@
 package one.only.player.settings.screens.audio
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -24,6 +25,7 @@ import one.only.player.core.ui.components.AppDialogHost
 import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.AudioEqualizerControls
 import one.only.player.core.ui.components.AudioEqualizerPresetPickerDialog
 import one.only.player.core.ui.components.ClickablePreferenceItem
@@ -95,125 +97,132 @@ private fun AudioPreferencesContent(
             )
         },
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .verticalScroll(state = scrollState)
-                .padding(innerPadding.withBottomFallback())
-                .padding(top = PageContentTopPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
-        ) {
-            PreferenceGroup {
-                ClickablePreferenceItem(
-                    modifier = Modifier.testTag("item_settings_audio_language"),
-                    title = stringResource(id = R.string.preferred_audio_lang),
-                    description = LocalesHelper.getLocaleDisplayLanguage(uiState.preferences.preferredAudioLanguage)
-                        .takeIf { it.isNotBlank() } ?: stringResource(R.string.preferred_audio_lang_description),
-                    icon = AppIcons.Language,
-                    onClick = { onEvent(AudioPreferencesUiEvent.ShowDialog(AudioPreferenceDialog.AudioLanguageDialog)) },
-                )
-                PreferenceSwitch(
-                    modifier = Modifier.testTag("switch_settings_audio_remember_track"),
-                    title = stringResource(id = R.string.remember_audio_track),
-                    icon = AppIcons.Audio,
-                    isChecked = uiState.preferences.shouldRememberAudioTrack,
-                    onClick = { onEvent(AudioPreferencesUiEvent.ToggleRememberAudioTrack) },
+        val contentPadding = innerPadding.withBottomFallback()
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .verticalScroll(state = scrollState)
+                    .padding(contentPadding)
+                    .padding(top = PageContentTopPadding)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
+            ) {
+                PreferenceGroup {
+                    ClickablePreferenceItem(
+                        modifier = Modifier.testTag("item_settings_audio_language"),
+                        title = stringResource(id = R.string.preferred_audio_lang),
+                        description = LocalesHelper.getLocaleDisplayLanguage(uiState.preferences.preferredAudioLanguage)
+                            .takeIf { it.isNotBlank() } ?: stringResource(R.string.preferred_audio_lang_description),
+                        icon = AppIcons.Language,
+                        onClick = { onEvent(AudioPreferencesUiEvent.ShowDialog(AudioPreferenceDialog.AudioLanguageDialog)) },
+                    )
+                    PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_audio_remember_track"),
+                        title = stringResource(id = R.string.remember_audio_track),
+                        icon = AppIcons.Audio,
+                        isChecked = uiState.preferences.shouldRememberAudioTrack,
+                        onClick = { onEvent(AudioPreferencesUiEvent.ToggleRememberAudioTrack) },
+                    )
+                }
+
+                PreferenceGroup {
+                    PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_audio_require_focus"),
+                        title = stringResource(R.string.require_audio_focus),
+                        description = stringResource(R.string.require_audio_focus_desc),
+                        icon = AppIcons.Focus,
+                        isChecked = uiState.preferences.shouldRequireAudioFocus,
+                        onClick = { onEvent(AudioPreferencesUiEvent.ToggleRequireAudioFocus) },
+                    )
+                    PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_audio_pause_on_headset_disconnect"),
+                        title = stringResource(id = R.string.pause_on_headset_disconnect),
+                        description = stringResource(id = R.string.pause_on_headset_disconnect_desc),
+                        icon = AppIcons.HeadsetOff,
+                        isChecked = uiState.preferences.shouldPauseOnHeadsetDisconnect,
+                        onClick = { onEvent(AudioPreferencesUiEvent.TogglePauseOnHeadsetDisconnect) },
+                    )
+                }
+
+                PreferenceGroup {
+                    PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_audio_system_volume_panel"),
+                        title = stringResource(id = R.string.system_volume_panel),
+                        description = stringResource(id = R.string.system_volume_panel_desc),
+                        icon = AppIcons.Headset,
+                        isChecked = uiState.preferences.shouldShowSystemVolumePanel,
+                        onClick = { onEvent(AudioPreferencesUiEvent.ToggleShowSystemVolumePanel) },
+                    )
+                    PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_audio_remember_volume"),
+                        title = stringResource(id = R.string.remember_volume_level),
+                        description = stringResource(id = R.string.remember_volume_level_description),
+                        icon = AppIcons.VolumeUp,
+                        isChecked = uiState.preferences.shouldRememberPlayerVolume,
+                        onClick = { onEvent(AudioPreferencesUiEvent.ToggleRememberPlayerVolume) },
+                    )
+                    PreferenceSlider(
+                        modifier = Modifier.testTag("item_settings_audio_initial_volume_limit"),
+                        title = stringResource(id = R.string.initial_volume_limit),
+                        description = stringResource(id = R.string.percent, uiState.preferences.maxInitialPlayerVolumePercentage),
+                        icon = AppIcons.VolumeUp,
+                        isEnabled = uiState.preferences.shouldRememberPlayerVolume,
+                        value = uiState.preferences.maxInitialPlayerVolumePercentage.toFloat(),
+                        valueRange = initialVolumeLimitRange,
+                        onValueChange = { onEvent(AudioPreferencesUiEvent.UpdateMaxInitialPlayerVolume(it.toInt())) },
+                        trailingContent = {
+                            ResetIconButton(
+                                modifier = Modifier.testTag("btn_reset_settings_audio_initial_volume_limit"),
+                                enabled = uiState.preferences.shouldRememberPlayerVolume,
+                                contentDescription = stringResource(id = R.string.reset_initial_volume_limit),
+                                onClick = {
+                                    onEvent(
+                                        AudioPreferencesUiEvent.UpdateMaxInitialPlayerVolume(
+                                            PlayerPreferences.DEFAULT_MAX_INITIAL_PLAYER_VOLUME_PERCENTAGE,
+                                        ),
+                                    )
+                                },
+                            )
+                        },
+                    )
+                }
+
+                PreferenceGroup {
+                    PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_audio_spatial"),
+                        title = stringResource(id = R.string.spatial_audio),
+                        icon = AppIcons.SurroundSound,
+                        isChecked = uiState.preferences.isSpatialAudioEnabled,
+                        onClick = { onEvent(AudioPreferencesUiEvent.ToggleSpatialAudio) },
+                    )
+                    PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_audio_normalization"),
+                        title = stringResource(id = R.string.volume_normalization),
+                        description = stringResource(id = R.string.volume_normalization_desc),
+                        icon = AppIcons.VolumeUp,
+                        isChecked = uiState.preferences.isVolumeNormalizationEnabled,
+                        onClick = { onEvent(AudioPreferencesUiEvent.ToggleVolumeNormalization) },
+                    )
+                    PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_audio_boost"),
+                        title = stringResource(id = R.string.volume_boost),
+                        description = stringResource(id = R.string.volume_boost_desc),
+                        icon = AppIcons.VolumeUp,
+                        isChecked = uiState.preferences.isVolumeBoostEnabled,
+                        onClick = { onEvent(AudioPreferencesUiEvent.ToggleVolumeBoost) },
+                    )
+                }
+
+                AudioEqualizerSettings(
+                    preferences = uiState.preferences,
+                    onEvent = onEvent,
                 )
             }
-
-            PreferenceGroup {
-                PreferenceSwitch(
-                    modifier = Modifier.testTag("switch_settings_audio_require_focus"),
-                    title = stringResource(R.string.require_audio_focus),
-                    description = stringResource(R.string.require_audio_focus_desc),
-                    icon = AppIcons.Focus,
-                    isChecked = uiState.preferences.shouldRequireAudioFocus,
-                    onClick = { onEvent(AudioPreferencesUiEvent.ToggleRequireAudioFocus) },
-                )
-                PreferenceSwitch(
-                    modifier = Modifier.testTag("switch_settings_audio_pause_on_headset_disconnect"),
-                    title = stringResource(id = R.string.pause_on_headset_disconnect),
-                    description = stringResource(id = R.string.pause_on_headset_disconnect_desc),
-                    icon = AppIcons.HeadsetOff,
-                    isChecked = uiState.preferences.shouldPauseOnHeadsetDisconnect,
-                    onClick = { onEvent(AudioPreferencesUiEvent.TogglePauseOnHeadsetDisconnect) },
-                )
-            }
-
-            PreferenceGroup {
-                PreferenceSwitch(
-                    modifier = Modifier.testTag("switch_settings_audio_system_volume_panel"),
-                    title = stringResource(id = R.string.system_volume_panel),
-                    description = stringResource(id = R.string.system_volume_panel_desc),
-                    icon = AppIcons.Headset,
-                    isChecked = uiState.preferences.shouldShowSystemVolumePanel,
-                    onClick = { onEvent(AudioPreferencesUiEvent.ToggleShowSystemVolumePanel) },
-                )
-                PreferenceSwitch(
-                    modifier = Modifier.testTag("switch_settings_audio_remember_volume"),
-                    title = stringResource(id = R.string.remember_volume_level),
-                    description = stringResource(id = R.string.remember_volume_level_description),
-                    icon = AppIcons.VolumeUp,
-                    isChecked = uiState.preferences.shouldRememberPlayerVolume,
-                    onClick = { onEvent(AudioPreferencesUiEvent.ToggleRememberPlayerVolume) },
-                )
-                PreferenceSlider(
-                    modifier = Modifier.testTag("item_settings_audio_initial_volume_limit"),
-                    title = stringResource(id = R.string.initial_volume_limit),
-                    description = stringResource(id = R.string.percent, uiState.preferences.maxInitialPlayerVolumePercentage),
-                    icon = AppIcons.VolumeUp,
-                    isEnabled = uiState.preferences.shouldRememberPlayerVolume,
-                    value = uiState.preferences.maxInitialPlayerVolumePercentage.toFloat(),
-                    valueRange = initialVolumeLimitRange,
-                    onValueChange = { onEvent(AudioPreferencesUiEvent.UpdateMaxInitialPlayerVolume(it.toInt())) },
-                    trailingContent = {
-                        ResetIconButton(
-                            modifier = Modifier.testTag("btn_reset_settings_audio_initial_volume_limit"),
-                            enabled = uiState.preferences.shouldRememberPlayerVolume,
-                            contentDescription = stringResource(id = R.string.reset_initial_volume_limit),
-                            onClick = {
-                                onEvent(
-                                    AudioPreferencesUiEvent.UpdateMaxInitialPlayerVolume(
-                                        PlayerPreferences.DEFAULT_MAX_INITIAL_PLAYER_VOLUME_PERCENTAGE,
-                                    ),
-                                )
-                            },
-                        )
-                    },
-                )
-            }
-
-            PreferenceGroup {
-                PreferenceSwitch(
-                    modifier = Modifier.testTag("switch_settings_audio_spatial"),
-                    title = stringResource(id = R.string.spatial_audio),
-                    icon = AppIcons.SurroundSound,
-                    isChecked = uiState.preferences.isSpatialAudioEnabled,
-                    onClick = { onEvent(AudioPreferencesUiEvent.ToggleSpatialAudio) },
-                )
-                PreferenceSwitch(
-                    modifier = Modifier.testTag("switch_settings_audio_normalization"),
-                    title = stringResource(id = R.string.volume_normalization),
-                    description = stringResource(id = R.string.volume_normalization_desc),
-                    icon = AppIcons.VolumeUp,
-                    isChecked = uiState.preferences.isVolumeNormalizationEnabled,
-                    onClick = { onEvent(AudioPreferencesUiEvent.ToggleVolumeNormalization) },
-                )
-                PreferenceSwitch(
-                    modifier = Modifier.testTag("switch_settings_audio_boost"),
-                    title = stringResource(id = R.string.volume_boost),
-                    description = stringResource(id = R.string.volume_boost_desc),
-                    icon = AppIcons.VolumeUp,
-                    isChecked = uiState.preferences.isVolumeBoostEnabled,
-                    onClick = { onEvent(AudioPreferencesUiEvent.ToggleVolumeBoost) },
-                )
-            }
-
-            AudioEqualizerSettings(
-                preferences = uiState.preferences,
-                onEvent = onEvent,
+            AppVerticalScrollbar(
+                state = scrollState,
+                contentPadding = contentPadding,
             )
         }
 

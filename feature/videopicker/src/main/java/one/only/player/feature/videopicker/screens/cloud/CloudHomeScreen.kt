@@ -52,6 +52,7 @@ import one.only.player.core.ui.components.AppPopupMenu
 import one.only.player.core.ui.components.AppPopupMenuItem
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.PreferenceSwitch
@@ -160,21 +161,26 @@ internal fun CloudHomeScreen(
                     onAddServerClick = { shouldShowAddDialog = true },
                 )
             } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize(),
-                    contentPadding = contentPadding,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(uiState.servers, key = { it.id }) { server ->
-                        ServerListItem(
-                            server = server,
-                            onClick = { onServerClick(server.id) },
-                            onEditClick = { editingServer = server },
-                            onDeleteClick = { deletingServer = server },
-                        )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = contentPadding,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(uiState.servers, key = { it.id }) { server ->
+                            ServerListItem(
+                                server = server,
+                                onClick = { onServerClick(server.id) },
+                                onEditClick = { editingServer = server },
+                                onDeleteClick = { deletingServer = server },
+                            )
+                        }
                     }
+                    AppVerticalScrollbar(
+                        state = listState,
+                        contentPadding = contentPadding,
+                    )
                 }
             }
         }

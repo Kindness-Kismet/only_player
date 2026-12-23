@@ -1,6 +1,7 @@
 package one.only.player.settings.screens.medialibrary
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -29,6 +30,7 @@ import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.ClickablePreferenceItem
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.PreferenceGroup
@@ -126,97 +128,104 @@ private fun MediaLibraryPreferencesContent(
             )
         },
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .verticalScroll(state = scrollState)
-                .padding(innerPadding.withBottomFallback())
-                .padding(top = PageContentTopPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
-        ) {
-            PreferenceGroup {
-                ClickablePreferenceItem(
-                    modifier = Modifier.testTag("item_settings_media_all_files_access"),
-                    title = stringResource(id = R.string.all_files_access_title),
-                    description = stringResource(id = R.string.media_library_all_files_access_desc),
-                    icon = AppIcons.Settings,
-                    onClick = onOpenAllFilesAccessSettings,
-                )
-                PreferenceSwitch(
-                    modifier = Modifier.testTag("switch_settings_media_ignore_nomedia"),
-                    title = stringResource(id = R.string.ignore_nomedia_files),
-                    description = stringResource(id = R.string.ignore_nomedia_files_desc),
-                    icon = AppIcons.HideSource,
-                    isEnabled = hasAllFilesAccess,
-                    isChecked = preferences.shouldIgnoreNoMediaFiles,
-                    onClick = {
-                        onToggleIgnoreNoMediaFiles(!preferences.shouldIgnoreNoMediaFiles)
-                    },
-                )
-                PreferenceSwitch(
-                    modifier = Modifier.testTag("switch_settings_media_recycle_bin"),
-                    title = stringResource(id = R.string.recycle_bin),
-                    description = stringResource(id = R.string.recycle_bin_desc),
-                    icon = AppIcons.DeleteSweep,
-                    isEnabled = hasAllFilesAccess,
-                    isChecked = preferences.isRecycleBinEnabled,
-                    onClick = { onEvent(MediaLibraryPreferencesUiEvent.ToggleRecycleBinEnabled) },
-                )
-            }
+        val contentPadding = innerPadding.withBottomFallback()
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .verticalScroll(state = scrollState)
+                    .padding(contentPadding)
+                    .padding(top = PageContentTopPadding)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
+            ) {
+                PreferenceGroup {
+                    ClickablePreferenceItem(
+                        modifier = Modifier.testTag("item_settings_media_all_files_access"),
+                        title = stringResource(id = R.string.all_files_access_title),
+                        description = stringResource(id = R.string.media_library_all_files_access_desc),
+                        icon = AppIcons.Settings,
+                        onClick = onOpenAllFilesAccessSettings,
+                    )
+                    PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_media_ignore_nomedia"),
+                        title = stringResource(id = R.string.ignore_nomedia_files),
+                        description = stringResource(id = R.string.ignore_nomedia_files_desc),
+                        icon = AppIcons.HideSource,
+                        isEnabled = hasAllFilesAccess,
+                        isChecked = preferences.shouldIgnoreNoMediaFiles,
+                        onClick = {
+                            onToggleIgnoreNoMediaFiles(!preferences.shouldIgnoreNoMediaFiles)
+                        },
+                    )
+                    PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_media_recycle_bin"),
+                        title = stringResource(id = R.string.recycle_bin),
+                        description = stringResource(id = R.string.recycle_bin_desc),
+                        icon = AppIcons.DeleteSweep,
+                        isEnabled = hasAllFilesAccess,
+                        isChecked = preferences.isRecycleBinEnabled,
+                        onClick = { onEvent(MediaLibraryPreferencesUiEvent.ToggleRecycleBinEnabled) },
+                    )
+                }
 
-            PreferenceGroup {
-                ClickablePreferenceItem(
-                    modifier = Modifier.testTag("item_settings_media_scan_folders"),
-                    title = stringResource(id = R.string.scan_folders),
-                    description = stringResource(id = R.string.scan_folders_desc),
-                    icon = AppIcons.Folder,
-                    onClick = onScanFolderSettingClick,
-                )
-                ClickablePreferenceItem(
-                    modifier = Modifier.testTag("item_settings_media_folders"),
-                    title = stringResource(id = R.string.manage_folders),
-                    description = stringResource(id = R.string.manage_folders_desc),
-                    icon = AppIcons.FolderOff,
-                    onClick = onFolderSettingClick,
-                )
-            }
+                PreferenceGroup {
+                    ClickablePreferenceItem(
+                        modifier = Modifier.testTag("item_settings_media_scan_folders"),
+                        title = stringResource(id = R.string.scan_folders),
+                        description = stringResource(id = R.string.scan_folders_desc),
+                        icon = AppIcons.Folder,
+                        onClick = onScanFolderSettingClick,
+                    )
+                    ClickablePreferenceItem(
+                        modifier = Modifier.testTag("item_settings_media_folders"),
+                        title = stringResource(id = R.string.manage_folders),
+                        description = stringResource(id = R.string.manage_folders_desc),
+                        icon = AppIcons.FolderOff,
+                        onClick = onFolderSettingClick,
+                    )
+                }
 
-            PreferenceGroup {
-                PreferenceSwitch(
-                    modifier = Modifier.testTag("switch_settings_media_mark_last_played"),
-                    title = stringResource(id = R.string.mark_last_played_media),
-                    description = stringResource(
-                        id = R.string.mark_last_played_media_desc,
-                    ),
-                    icon = AppIcons.Check,
-                    isChecked = preferences.shouldMarkLastPlayedMedia,
-                    onClick = { onEvent(MediaLibraryPreferencesUiEvent.ToggleMarkLastPlayedMedia) },
-                )
-                PreferenceSwitch(
-                    modifier = Modifier.testTag("switch_settings_media_restore_last_played_in_folders"),
-                    title = stringResource(id = R.string.restore_last_played_media_in_folders),
-                    description = stringResource(id = R.string.restore_last_played_media_in_folders_desc),
-                    icon = AppIcons.History,
-                    isChecked = preferences.shouldRestoreLastPlayedMediaInFolders,
-                    onClick = { onEvent(MediaLibraryPreferencesUiEvent.ToggleRestoreLastPlayedMediaInFolders) },
-                )
-            }
+                PreferenceGroup {
+                    PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_media_mark_last_played"),
+                        title = stringResource(id = R.string.mark_last_played_media),
+                        description = stringResource(
+                            id = R.string.mark_last_played_media_desc,
+                        ),
+                        icon = AppIcons.Check,
+                        isChecked = preferences.shouldMarkLastPlayedMedia,
+                        onClick = { onEvent(MediaLibraryPreferencesUiEvent.ToggleMarkLastPlayedMedia) },
+                    )
+                    PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_media_restore_last_played_in_folders"),
+                        title = stringResource(id = R.string.restore_last_played_media_in_folders),
+                        description = stringResource(id = R.string.restore_last_played_media_in_folders_desc),
+                        icon = AppIcons.History,
+                        isChecked = preferences.shouldRestoreLastPlayedMediaInFolders,
+                        onClick = { onEvent(MediaLibraryPreferencesUiEvent.ToggleRestoreLastPlayedMediaInFolders) },
+                    )
+                }
 
-            PreferenceGroup {
-                ClickablePreferenceItem(
-                    modifier = Modifier.testTag("item_settings_media_thumbnails"),
-                    title = stringResource(id = R.string.thumbnail_generation),
-                    description = when (preferences.thumbnailGenerationStrategy) {
-                        ThumbnailGenerationStrategy.FIRST_FRAME -> stringResource(id = R.string.first_frame)
-                        ThumbnailGenerationStrategy.FRAME_AT_PERCENTAGE -> stringResource(R.string.frame_at_position)
-                        ThumbnailGenerationStrategy.HYBRID -> stringResource(id = R.string.hybrid)
-                    },
-                    icon = AppIcons.Image,
-                    onClick = onThumbnailSettingClick,
-                )
+                PreferenceGroup {
+                    ClickablePreferenceItem(
+                        modifier = Modifier.testTag("item_settings_media_thumbnails"),
+                        title = stringResource(id = R.string.thumbnail_generation),
+                        description = when (preferences.thumbnailGenerationStrategy) {
+                            ThumbnailGenerationStrategy.FIRST_FRAME -> stringResource(id = R.string.first_frame)
+                            ThumbnailGenerationStrategy.FRAME_AT_PERCENTAGE -> stringResource(R.string.frame_at_position)
+                            ThumbnailGenerationStrategy.HYBRID -> stringResource(id = R.string.hybrid)
+                        },
+                        icon = AppIcons.Image,
+                        onClick = onThumbnailSettingClick,
+                    )
+                }
             }
+            AppVerticalScrollbar(
+                state = scrollState,
+                contentPadding = contentPadding,
+            )
         }
     }
 }

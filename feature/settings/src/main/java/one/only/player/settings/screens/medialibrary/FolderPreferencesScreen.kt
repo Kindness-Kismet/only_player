@@ -32,6 +32,7 @@ import one.only.player.core.ui.base.DataState
 import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
+import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.CardItemGap
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.SelectablePreference
@@ -105,28 +106,35 @@ private fun FolderPreferencesContent(
             }
 
             is DataState.Success -> {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .nestedScroll(scrollBehavior.nestedScrollConnection),
-                    contentPadding = innerPadding.withBottomFallback() +
-                        PaddingValues(top = PageContentTopPadding) +
-                        PaddingValues(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(CardItemGap),
-                ) {
-                    itemsIndexed(uiState.foldersDataState.value) { index, folder ->
-                        val title = remember(folder.path, storageRootLabels) {
-                            storageRootLabels.storageRootLabelOf(folder.path) ?: folder.name
+                val contentPadding = innerPadding.withBottomFallback()
+                Box(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .nestedScroll(scrollBehavior.nestedScrollConnection),
+                        contentPadding = contentPadding +
+                            PaddingValues(top = PageContentTopPadding) +
+                            PaddingValues(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(CardItemGap),
+                    ) {
+                        itemsIndexed(uiState.foldersDataState.value) { index, folder ->
+                            val title = remember(folder.path, storageRootLabels) {
+                                storageRootLabels.storageRootLabelOf(folder.path) ?: folder.name
+                            }
+                            SelectablePreference(
+                                modifier = Modifier.testTag("item_settings_folder_$index"),
+                                title = title,
+                                description = folder.path,
+                                isSelected = StoragePath.of(folder.path) in uiState.preferences.excludeFolders,
+                                onClick = { onEvent(FolderPreferencesUiEvent.UpdateExcludeList(folder.path)) },
+                            )
                         }
-                        SelectablePreference(
-                            modifier = Modifier.testTag("item_settings_folder_$index"),
-                            title = title,
-                            description = folder.path,
-                            isSelected = StoragePath.of(folder.path) in uiState.preferences.excludeFolders,
-                            onClick = { onEvent(FolderPreferencesUiEvent.UpdateExcludeList(folder.path)) },
-                        )
                     }
+                    AppVerticalScrollbar(
+                        state = listState,
+                        contentPadding = contentPadding,
+                    )
                 }
             }
 
