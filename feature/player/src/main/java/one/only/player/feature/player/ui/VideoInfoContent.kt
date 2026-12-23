@@ -41,6 +41,7 @@ import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.feature.player.service.VideoFormatInfo
+import one.only.player.feature.player.service.effects.isDolbyVisionVideoFormat
 import one.only.player.feature.player.service.getVideoFormatInfo
 import one.only.player.feature.player.state.rememberTracksState
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
@@ -69,9 +70,9 @@ fun VideoInfoContent(
     durationMs: Long,
     modifier: Modifier = Modifier,
 ) {
-    val videoTracks = rememberTracksState(player, C.TRACK_TYPE_VIDEO).tracks
-    val audioTracks = rememberTracksState(player, C.TRACK_TYPE_AUDIO).tracks
-    val subtitleTracks = rememberTracksState(player, C.TRACK_TYPE_TEXT).tracks
+    val videoTracks = rememberTracksState(player, C.TRACK_TYPE_VIDEO).allTracks
+    val audioTracks = rememberTracksState(player, C.TRACK_TYPE_AUDIO).allTracks
+    val subtitleTracks = rememberTracksState(player, C.TRACK_TYPE_TEXT).allTracks
     val videoFormat = videoTracks.selectedFormat()
     val audioFormat = audioTracks.selectedFormat()
     val subtitleFormat = subtitleTracks.selectedFormat()
@@ -326,6 +327,7 @@ private fun resolution(
 ): String? = if (width != null && height != null) "$width x $height" else null
 
 private fun Format.isHdr(): Boolean? {
+    if (isDolbyVisionVideoFormat()) return true
     val colorTransfer = colorInfo?.colorTransfer ?: return null
     return colorTransfer == C.COLOR_TRANSFER_ST2084 || colorTransfer == C.COLOR_TRANSFER_HLG
 }

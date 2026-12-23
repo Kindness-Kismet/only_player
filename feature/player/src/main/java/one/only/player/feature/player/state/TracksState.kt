@@ -32,6 +32,9 @@ class TracksState(
     var mediaId: String? by mutableStateOf(null)
         private set
 
+    var allTracks: List<Tracks.Group> by mutableStateOf(emptyList())
+        private set
+
     var tracks: List<Tracks.Group> by mutableStateOf(emptyList())
         private set
 
@@ -64,7 +67,10 @@ class TracksState(
 
     private fun updateTracks() {
         mediaId = player.currentMediaItem?.mediaId
-        tracks = player.currentTracks.groups.filter { it.type == trackType && it.isSupported }
+        // 兼容回退播放的杜比视界等轨道可能出现 isSelected=true 但 isSupported=false，需保留完整列表供展示与检测。
+        val matchingGroups = player.currentTracks.groups.filter { it.type == trackType }
+        allTracks = matchingGroups
+        tracks = matchingGroups.filter { it.isSupported }
         addedSubtitleIds = player.currentMediaItem?.mediaMetadata?.addedSubtitleIds.orEmpty()
     }
 }
