@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -658,7 +657,7 @@ private fun ModernSeekbar(
                 val density = LocalDensity.current
                 val totalWidthPx = with(density) { maxWidth.toPx() }
                 val thumbRadiusPx = with(density) { 7.dp.toPx() }
-                val handleWidthPx = with(density) { 18.dp.toPx() }
+                val handleWidthPx = with(density) { 18.dp.toPx().roundToInt().toFloat() }
                 val usableWidthPx = (totalWidthPx - thumbRadiusPx * 2f).coerceAtLeast(1f)
                 val durationLong = duration.toLong()
 
@@ -728,7 +727,6 @@ private fun AbLoopClampHandle(
     onDragTargetMs: (Long) -> Unit,
     onDragEnd: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(7.dp)
     val latestDurationMs by rememberUpdatedState(durationMs)
     val latestUsableWidthPx by rememberUpdatedState(usableWidthPx)
     val latestCurrentMsProvider by rememberUpdatedState(currentMsProvider)
@@ -742,15 +740,42 @@ private fun AbLoopClampHandle(
     val textColor = if (isSelected) Color.White else accentColor
     val borderColor = if (isSelected) Color.White else accentColor
 
+    // 尺寸、圆角与描边取整到物理像素，用 Canvas 整数坐标绘制，消除半像素抗锯齿毛边
+    val density = LocalDensity.current
+    val handleWidth = with(density) { 18.dp.toPx().roundToInt().toDp() }
+    val handleHeight = with(density) { 22.dp.toPx().roundToInt().toDp() }
+    val cornerRadiusPx = with(density) { 7.dp.toPx().roundToInt() }
+    val borderWidthPx = with(density) { 1.5.dp.toPx().roundToInt() }
+
     Box(
         modifier = Modifier
             .offset { IntOffset(x = offsetXPx, y = 0) }
-            .size(width = 18.dp, height = 22.dp)
+            .size(width = handleWidth, height = handleHeight)
             .testTag(testTag)
             .semantics { contentDescription = contentDesc }
-            .clip(shape)
-            .background(bgColor)
-            .border(1.5.dp, borderColor, shape)
+            .drawBehind {
+                // 先以边框色实心绘制外轮廓，再内缩描边宽度绘制同心内填充，避免底色穿透外缘抗锯齿与描边曲线偏差。
+                val widthPx = size.width.roundToInt().toFloat()
+                val heightPx = size.height.roundToInt().toFloat()
+                val outerRadiusPx = minOf(cornerRadiusPx.toFloat(), widthPx / 2f, heightPx / 2f)
+                val strokeWidthPx = borderWidthPx.toFloat()
+                drawRoundRect(
+                    color = borderColor,
+                    size = size.copy(width = widthPx, height = heightPx),
+                    cornerRadius = CornerRadius(outerRadiusPx, outerRadiusPx),
+                )
+                val innerWidthPx = (widthPx - strokeWidthPx * 2f).coerceAtLeast(0f)
+                val innerHeightPx = (heightPx - strokeWidthPx * 2f).coerceAtLeast(0f)
+                if (innerWidthPx > 0f && innerHeightPx > 0f) {
+                    val innerRadiusPx = (outerRadiusPx - strokeWidthPx).coerceAtLeast(0f)
+                    drawRoundRect(
+                        color = bgColor,
+                        topLeft = Offset(strokeWidthPx, strokeWidthPx),
+                        size = size.copy(width = innerWidthPx, height = innerHeightPx),
+                        cornerRadius = CornerRadius(innerRadiusPx, innerRadiusPx),
+                    )
+                }
+            }
             .pointerInput(testTag) {
                 detectHorizontalDragGestures(
                     onDragStart = {
