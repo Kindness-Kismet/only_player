@@ -93,7 +93,10 @@ internal fun Modifier.playerFrostedControlSurface(
     borderWidth: Dp = 1.dp,
     blurRadius: Float = CONTROL_PRIMARY_BLUR_RADIUS,
 ): Modifier {
-    if (containerColor == Color.Transparent && borderColor == Color.Transparent) return this
+    if (containerColor == Color.Transparent && borderColor == Color.Transparent) {
+        // 透明控件仍需按目标形状裁切，避免点击水波纹呈现直角矩形。
+        return this.clip(shape)
+    }
     val backdrop = LocalPlayerBackdrop.current
     val baseModifier = if (backdrop != null && containerColor != Color.Transparent) {
         this.textureBlur(

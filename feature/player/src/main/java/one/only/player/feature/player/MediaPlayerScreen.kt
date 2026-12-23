@@ -194,6 +194,8 @@ private const val CHAPTER_SWITCH_FEEDBACK_DURATION_MS = 1_400L
 private const val AB_LOOP_FEEDBACK_DURATION_MS = 1_300L
 private const val CAST_VOLUME_STEP = 5
 private const val FROSTED_BACKDROP_REFRESH_INTERVAL_NS = 33_000_000L
+private const val CONTROLS_SCRIM_ALPHA = 0.45f
+private const val NON_BLUR_MENU_SCRIM_ALPHA = 0.35f
 
 val LocalControlsVisibilityState = compositionLocalOf<ControlsVisibilityState?> { null }
 
@@ -1314,7 +1316,7 @@ internal fun MediaPlayerScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(
-                                    Color.Black.copy(alpha = 0.3f),
+                                    Color.Black.copy(alpha = CONTROLS_SCRIM_ALPHA),
                                 ),
                         )
                     }
@@ -1557,6 +1559,24 @@ internal fun MediaPlayerScreen(
 
             val currentRoute = menuRouteStack.lastOrNull()
             val canGoBack = menuRouteStack.size > 1
+            // HDR 与杜比视界无实时模糊时，在非画面预览类菜单后叠一层柔和压暗，减轻高亮 HDR 视频反光干扰。
+            val shouldShowNonBlurMenuScrim = !shouldUseFrostedBackdrop &&
+                currentRoute != null &&
+                !isSubtitlePreviewing &&
+                currentRoute != MenuRoute.Root &&
+                currentRoute != MenuRoute.VideoFilters &&
+                currentRoute !is MenuRoute.SubtitlePreferences
+            AnimatedVisibility(
+                visible = shouldShowNonBlurMenuScrim,
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = NON_BLUR_MENU_SCRIM_ALPHA)),
+                )
+            }
             if (currentRoute != null && !isSubtitlePreviewing) {
                 Box(
                     modifier = Modifier

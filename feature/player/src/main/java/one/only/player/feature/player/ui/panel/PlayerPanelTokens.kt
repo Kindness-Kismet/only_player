@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -44,49 +45,61 @@ val PlayerPanelTokens.optionShape: RoundedCornerShape
 fun rememberPlayerPanelTokens(): PlayerPanelTokens {
     val colorScheme = MiuixTheme.colorScheme
     val isDarkTheme = colorScheme.background.luminance() < 0.5f
+    val hasFrostedBackdrop = LocalPlayerBackdrop.current != null
     val surface = colorScheme.surface
     val primary = colorScheme.primary
     val onPrimary = colorScheme.onPrimary
-    return remember(isDarkTheme, surface, primary, onPrimary) {
+    return remember(isDarkTheme, hasFrostedBackdrop, surface, primary, onPrimary) {
         if (isDarkTheme) {
+            // HDR 与杜比视界走 SurfaceView 无法实时模糊，退回不透明高对比底面以阻隔高亮视频透光。
+            val opaqueFallbackSurface = lerp(surface, Color.White, 0.04f).copy(alpha = 1f)
             PlayerPanelTokens(
                 isDarkTheme = true,
-                containerColor = surface.copy(alpha = 0.8f),
-                containerFallbackColor = surface.copy(alpha = 0.92f),
+                containerColor = if (hasFrostedBackdrop) surface.copy(alpha = 0.8f) else opaqueFallbackSurface,
+                containerFallbackColor = opaqueFallbackSurface,
                 containerCornerRadius = 28.dp,
-                containerBorderColor = Color.White.copy(alpha = 0.16f),
-                contentColor = Color(0xFFF4F6FF),
-                secondaryContentColor = Color(0xA6F4F6FF),
+                containerBorderColor = Color.White.copy(alpha = if (hasFrostedBackdrop) 0.16f else 0.24f),
+                contentColor = if (hasFrostedBackdrop) Color(0xFFF4F6FF) else Color.White,
+                secondaryContentColor = if (hasFrostedBackdrop) Color(0xA6F4F6FF) else Color.White.copy(alpha = 0.78f),
                 accentColor = primary,
                 onAccentColor = onPrimary,
                 itemCornerRadius = 20.dp,
                 itemSpacing = 8.dp,
                 itemVerticalPadding = 14.dp,
-                itemColor = Color.White.copy(alpha = 0.10f),
-                itemBorderColor = Color.White.copy(alpha = 0.08f),
+                itemColor = Color.White.copy(alpha = if (hasFrostedBackdrop) 0.10f else 0.14f),
+                itemBorderColor = Color.White.copy(alpha = if (hasFrostedBackdrop) 0.08f else 0.12f),
                 itemSelectedColor = primary,
-                itemContentColor = Color(0xFFF4F6FF),
+                itemContentColor = if (hasFrostedBackdrop) Color(0xFFF4F6FF) else Color.White,
                 itemSelectedContentColor = onPrimary,
                 tileCornerRadius = 18.dp,
             )
         } else {
+            val opaqueFallbackSurface = surface.copy(alpha = 1f)
             PlayerPanelTokens(
                 isDarkTheme = false,
-                containerColor = surface.copy(alpha = 0.8f),
-                containerFallbackColor = surface.copy(alpha = 0.92f),
+                containerColor = if (hasFrostedBackdrop) surface.copy(alpha = 0.8f) else opaqueFallbackSurface,
+                containerFallbackColor = opaqueFallbackSurface,
                 containerCornerRadius = 28.dp,
-                containerBorderColor = Color.White.copy(alpha = 0.72f),
-                contentColor = Color(0xFF14171F),
-                secondaryContentColor = Color(0x9E14171F),
+                containerBorderColor = if (hasFrostedBackdrop) {
+                    Color.White.copy(alpha = 0.72f)
+                } else {
+                    Color(0xFF14171F).copy(alpha = 0.14f)
+                },
+                contentColor = if (hasFrostedBackdrop) Color(0xFF14171F) else Color(0xFF111318),
+                secondaryContentColor = if (hasFrostedBackdrop) Color(0x9E14171F) else Color(0xC214171F),
                 accentColor = primary,
                 onAccentColor = onPrimary,
                 itemCornerRadius = 20.dp,
                 itemSpacing = 8.dp,
                 itemVerticalPadding = 14.dp,
-                itemColor = Color.White.copy(alpha = 0.62f),
-                itemBorderColor = Color.White.copy(alpha = 0.65f),
+                itemColor = if (hasFrostedBackdrop) Color.White.copy(alpha = 0.62f) else Color.White,
+                itemBorderColor = if (hasFrostedBackdrop) {
+                    Color.White.copy(alpha = 0.65f)
+                } else {
+                    Color(0xFF14171F).copy(alpha = 0.08f)
+                },
                 itemSelectedColor = primary,
-                itemContentColor = Color(0xFF14171F),
+                itemContentColor = if (hasFrostedBackdrop) Color(0xFF14171F) else Color(0xFF111318),
                 itemSelectedContentColor = onPrimary,
                 tileCornerRadius = 18.dp,
             )
