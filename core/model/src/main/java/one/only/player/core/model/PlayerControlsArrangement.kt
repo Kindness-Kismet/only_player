@@ -123,3 +123,28 @@ fun PlayerControlsArrangement.withControlShifted(
         PlayerControlSlot.HIDDEN -> this
     }
 }
+
+// 按目标顺序重排指定槽位；未显示区不排序，非当前槽位项忽略，缺失的现存项按原顺序补回末尾
+fun PlayerControlsArrangement.withControlsReordered(
+    slot: PlayerControlSlot,
+    orderedControls: List<PlayerControl>,
+): PlayerControlsArrangement {
+    if (slot == PlayerControlSlot.HIDDEN) return this
+
+    val currentControls = controlsIn(slot)
+    val currentSet = currentControls.toSet()
+    val reorderedPrefix = orderedControls.asSequence()
+        .filter { it in currentSet }
+        .distinct()
+        .toList()
+    val reorderedSet = reorderedPrefix.toSet()
+    val reorderedControls = reorderedPrefix + currentControls.filterNot { it in reorderedSet }
+    if (reorderedControls == currentControls) return this
+
+    return when (slot) {
+        PlayerControlSlot.TOP_RIGHT -> copy(topRight = reorderedControls)
+        PlayerControlSlot.BOTTOM_RIGHT -> copy(bottomRight = reorderedControls)
+        PlayerControlSlot.MENU -> copy(menu = reorderedControls)
+        PlayerControlSlot.HIDDEN -> this
+    }
+}
