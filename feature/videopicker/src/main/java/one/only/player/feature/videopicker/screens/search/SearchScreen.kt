@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -25,10 +28,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -39,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import one.only.player.core.common.Utils
 import one.only.player.core.domain.SearchResults
 import one.only.player.core.domain.asRootFolder
@@ -133,6 +139,8 @@ internal fun SearchScreen(
     val selectedVideoUris = selectionManager.allSelectedVideos.map { it.uriString }.distinct()
     val selectedItemsSize = selectionManager.selectedFolders.size + selectionManager.selectedVideos.size
     val totalItemsSize = rootFolder.folderList.size + rootFolder.mediaList.size
+    val searchGridState = rememberLazyGridState()
+    val scrollScope = rememberCoroutineScope()
     val deleteResultMessage = when (uiState.deleteResult) {
         SearchDeleteResult.Deleted -> stringResource(R.string.delete_success)
         SearchDeleteResult.MovedToRecycleBin -> stringResource(R.string.move_to_recycle_bin_success)
@@ -167,6 +175,11 @@ internal fun SearchScreen(
             } else {
                 AppSmallTopAppBar(
                     title = stringResource(R.string.m_n_selected, selectedItemsSize, totalItemsSize),
+                    titleModifier = Modifier
+                        .pointerInput(searchGridState) {
+                            detectTapGestures(onDoubleTap = { scrollScope.launch { searchGridState.scrollToItem(0) } })
+                        }
+                        .testTag("title_search"),
                     navigationIcon = {
                         IconButton(
                             onClick = { selectionManager.exitSelectionMode() },
@@ -294,6 +307,7 @@ internal fun SearchScreen(
                         rootFolder = rootFolder,
                         preferences = uiState.preferences,
                         isSearching = uiState.isSearching,
+                        lazyGridState = searchGridState,
                         contentPadding = updatedScaffoldPadding,
                         onFolderClick = cacheAndOpenFolder,
                         onVideoClick = onVideoClick,
@@ -508,6 +522,7 @@ private fun SearchResultsContent(
     rootFolder: Folder,
     preferences: ApplicationPreferences,
     isSearching: Boolean,
+    lazyGridState: LazyGridState,
     contentPadding: PaddingValues = PaddingValues(),
     onFolderClick: (Folder) -> Unit,
     onVideoClick: (Video, List<Video>) -> Unit,
@@ -548,6 +563,7 @@ private fun SearchResultsContent(
                 shouldShowHeaders = true,
                 selectionManager = selectionManager,
                 contentPadding = contentPadding,
+                lazyGridState = lazyGridState,
             )
         }
     }

@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -27,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.Playlist
@@ -98,6 +101,8 @@ internal fun PlaylistsScreen(
     val isDetail = uiState.currentPlaylistId != null
     val title = uiState.currentTitle ?: stringResource(R.string.playlists)
     val scrollBehavior = MiuixScrollBehavior()
+    val listState = rememberLazyListState()
+    val scrollScope = rememberCoroutineScope()
 
     LaunchedEffect(uiState.searchQuery) {
         if (uiState.searchQuery.isNotEmpty()) {
@@ -134,6 +139,7 @@ internal fun PlaylistsScreen(
                     AppTopAppBar(
                         title = title,
                         scrollBehavior = scrollBehavior,
+                        onTitleDoubleClick = { scrollScope.launch { listState.scrollToItem(0) } },
                         navigationIcon = {
                             MiuixIconButton(
                                 onClick = {
@@ -226,6 +232,7 @@ internal fun PlaylistsScreen(
                 )
             } else {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 16.dp),

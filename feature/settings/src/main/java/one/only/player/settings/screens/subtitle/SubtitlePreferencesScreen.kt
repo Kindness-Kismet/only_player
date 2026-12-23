@@ -80,10 +80,12 @@ fun SubtitlePreferencesScreen(
     LaunchedEffect(page) {
         if (page == SubtitleSettingsPage.DIRECTORY) viewModel.refreshDirectory()
     }
+    val scrollState = rememberScrollState()
     AppScaffold(
         topBar = {
             AppTopAppBar(
                 title = page.title(),
+                onTitleDoubleClick = { scrollState.dispatchRawDelta(-scrollState.value.toFloat()) },
                 navigationIcon = {
                     AppIconButton(onClick = ::back, modifier = Modifier.padding(start = 12.dp).testTag("button_subtitle_back")) {
                         MiuixIcon(AppIcons.ArrowBack, contentDescription = stringResource(R.string.navigate_up))
@@ -97,7 +99,7 @@ fun SubtitlePreferencesScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding.withBottomFallback())
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(state = scrollState)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
             ) {

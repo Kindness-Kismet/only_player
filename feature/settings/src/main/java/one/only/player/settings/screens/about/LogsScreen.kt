@@ -77,10 +77,13 @@ fun LogsScreen(
         isLoading = false
     }
 
+    val scrollState = rememberScrollState()
+
     AppScaffold(
         topBar = {
             AppTopAppBar(
                 title = stringResource(R.string.app_logs),
+                onTitleDoubleClick = { scrollState.dispatchRawDelta(-scrollState.value.toFloat()) },
                 navigationIcon = {
                     IconButton(
                         onClick = onNavigateUp,
@@ -148,7 +151,7 @@ fun LogsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(state = scrollState)
                 .padding(innerPadding.withBottomFallback())
                 .padding(top = PageContentTopPadding)
                 .padding(horizontal = 16.dp),

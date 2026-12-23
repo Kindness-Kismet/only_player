@@ -13,6 +13,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +42,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,6 +53,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -68,6 +71,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import java.security.MessageDigest
+import kotlinx.coroutines.launch
 import one.only.player.core.common.needsLocalNetworkPermission
 import one.only.player.core.data.models.RemotePlaybackInfo
 import one.only.player.core.model.CloudQuickSettings
@@ -222,6 +226,12 @@ internal fun CloudBrowseScreen(
         ?: stringResource(R.string.browsing)
     val haptic = LocalHapticFeedback.current
     val lazyGridState = rememberLazyGridState()
+    val scrollScope = rememberCoroutineScope()
+    val titleScrollModifier = Modifier
+        .pointerInput(lazyGridState) {
+            detectTapGestures(onDoubleTap = { scrollScope.launch { lazyGridState.scrollToItem(0) } })
+        }
+        .testTag("title_cloud_browse")
     val layoutDirectoryPath = uiState.settingsDirectoryPath
     var selectedFilePaths by remember { mutableStateOf<Set<String>>(emptySet()) }
     var shouldShowSelectionMenu by remember { mutableStateOf(false) }
@@ -283,6 +293,7 @@ internal fun CloudBrowseScreen(
             if (isInSelectionMode) {
                 AppSmallTopAppBar(
                     title = stringResource(R.string.m_n_selected, selectedItemsSize, totalItemsSize),
+                    titleModifier = titleScrollModifier,
                     navigationIcon = {
                         MiuixIconButton(
                             onClick = { clearSelection() },
@@ -364,6 +375,7 @@ internal fun CloudBrowseScreen(
                 AppTopAppBar(
                     title = serverName,
                     scrollBehavior = scrollBehavior,
+                    onTitleDoubleClick = { scrollScope.launch { lazyGridState.scrollToItem(0) } },
                     navigationIcon = {
                         MiuixIconButton(
                             onClick = onNavigateUp,
@@ -392,6 +404,8 @@ internal fun CloudBrowseScreen(
             } else {
                 AppSmallTopAppBar(
                     title = serverName,
+                    isTitleStartAligned = true,
+                    titleModifier = titleScrollModifier,
                     navigationIcon = {
                         MiuixIconButton(
                             onClick = onNavigateUp,

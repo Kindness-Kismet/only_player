@@ -72,12 +72,14 @@ private fun GesturePreferencesContent(
     onNavigateUp: () -> Unit = {},
 ) {
     val scrollBehavior = MiuixScrollBehavior()
+    val scrollState = rememberScrollState()
 
     AppScaffold(
         topBar = {
             AppTopAppBar(
                 title = stringResource(id = R.string.gestures),
                 scrollBehavior = scrollBehavior,
+                onTitleDoubleClick = { scrollState.dispatchRawDelta(-scrollState.value.toFloat()) },
                 navigationIcon = {
                     MiuixIconButton(
                         onClick = onNavigateUp,
@@ -99,7 +101,7 @@ private fun GesturePreferencesContent(
             modifier = Modifier
                 .fillMaxSize()
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .verticalScroll(state = rememberScrollState())
+                .verticalScroll(state = scrollState)
                 .padding(innerPadding.withBottomFallback())
                 .padding(top = PageContentTopPadding)
                 .padding(horizontal = 16.dp),

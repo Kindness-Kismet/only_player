@@ -59,6 +59,7 @@ fun SettingsScreen(
         }
     }
     val scrollBehavior = MiuixScrollBehavior()
+    val scrollState = rememberScrollState()
     // API 33 以下模糊效果不可用，相关开关不进搜索索引
     val shouldIndexBlurSettings = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     val nonIndexedBlurSettingResIds = setOf(
@@ -122,6 +123,7 @@ fun SettingsScreen(
                     AppTopAppBar(
                         title = stringResource(id = R.string.settings),
                         scrollBehavior = scrollBehavior,
+                        onTitleDoubleClick = { scrollState.dispatchRawDelta(-scrollState.value.toFloat()) },
                         navigationIcon = if (onNavigateUp != null) {
                             {
                                 MiuixIconButton(
@@ -161,7 +163,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .verticalScroll(state = rememberScrollState())
+                .verticalScroll(state = scrollState)
                 .padding(innerPadding.withBottomFallback())
                 .padding(top = PageContentTopPadding)
                 .padding(horizontal = 12.dp),

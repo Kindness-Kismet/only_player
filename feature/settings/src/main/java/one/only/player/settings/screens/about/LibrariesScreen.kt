@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -27,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.entity.Library
+import kotlinx.coroutines.launch
 import one.only.player.core.common.Logger
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
@@ -54,12 +57,15 @@ fun LibrariesScreen(
     val libs = remember(context) { loadLibraries(context) }
 
     val scrollBehavior = MiuixScrollBehavior()
+    val listState = rememberLazyListState()
+    val scrollScope = rememberCoroutineScope()
 
     AppScaffold(
         topBar = {
             AppTopAppBar(
                 title = stringResource(id = R.string.libraries),
                 scrollBehavior = scrollBehavior,
+                onTitleDoubleClick = { scrollScope.launch { listState.scrollToItem(0) } },
                 navigationIcon = {
                     MiuixIconButton(
                         onClick = onNavigateUp,
@@ -95,6 +101,7 @@ fun LibrariesScreen(
         }
 
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),

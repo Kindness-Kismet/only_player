@@ -92,6 +92,7 @@ private fun AppearancePreferencesContent(
     onNavigateUp: () -> Unit = {},
 ) {
     val scrollBehavior = MiuixScrollBehavior()
+    val scrollState = rememberScrollState()
     val preferences = uiState.preferences
     val appLanguages = remember { LocalesHelper.appSupportedLocales }
     val shouldShowPredictiveBack = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
@@ -114,6 +115,7 @@ private fun AppearancePreferencesContent(
             AppTopAppBar(
                 title = stringResource(id = R.string.appearance_name),
                 scrollBehavior = scrollBehavior,
+                onTitleDoubleClick = { scrollState.dispatchRawDelta(-scrollState.value.toFloat()) },
                 navigationIcon = {
                     IconButton(
                         onClick = onNavigateUp,
@@ -135,7 +137,7 @@ private fun AppearancePreferencesContent(
             modifier = Modifier
                 .fillMaxSize()
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .verticalScroll(state = rememberScrollState())
+                .verticalScroll(state = scrollState)
                 .padding(innerPadding.withBottomFallback())
                 .padding(top = PageContentTopPadding)
                 .padding(horizontal = 16.dp),

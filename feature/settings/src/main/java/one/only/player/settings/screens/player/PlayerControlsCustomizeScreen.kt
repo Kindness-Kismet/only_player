@@ -74,12 +74,14 @@ fun PlayerControlsCustomizeScreen(
     val arrangement = uiState.preferences.controlsArrangement
 
     val scrollBehavior = MiuixScrollBehavior()
+    val scrollState = rememberScrollState()
 
     AppScaffold(
         topBar = {
             AppTopAppBar(
                 title = stringResource(id = R.string.customize_player_controls),
                 scrollBehavior = scrollBehavior,
+                onTitleDoubleClick = { scrollState.dispatchRawDelta(-scrollState.value.toFloat()) },
                 navigationIcon = {
                     MiuixIconButton(
                         onClick = onNavigateUp,
@@ -101,7 +103,7 @@ fun PlayerControlsCustomizeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .verticalScroll(state = rememberScrollState())
+                .verticalScroll(state = scrollState)
                 .padding(innerPadding.withBottomFallback())
                 .padding(top = PageContentTopPadding)
                 .padding(horizontal = 16.dp)

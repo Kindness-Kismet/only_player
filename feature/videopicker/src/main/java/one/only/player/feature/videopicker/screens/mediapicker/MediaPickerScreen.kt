@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,6 +45,7 @@ import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import one.only.player.core.common.Logger
 import one.only.player.core.common.Utils
 import one.only.player.core.common.extensions.canonicalPathOrSelf
@@ -184,6 +186,7 @@ internal fun MediaPickerScreen(
 ) {
     val selectionManager = rememberSelectionManager()
     val lazyGridState = rememberLazyGridState()
+    val scrollScope = rememberCoroutineScope()
     val context = LocalContext.current
     var restoredPlaybackAnchor by rememberSaveable { mutableStateOf<String?>(null) }
     val selectVideoFileLauncher = rememberLauncherForActivityResult(
@@ -313,6 +316,7 @@ internal fun MediaPickerScreen(
                 onTitleLongPress = onNavigateHome,
                 canOpenPathPanel = canOpenPathPanel,
                 onTitleClick = { shouldShowPathPanel = !shouldShowPathPanel },
+                onTitleDoubleClick = { scrollScope.launch { lazyGridState.scrollToItem(0) } },
                 navigationIcon = {
                     if (selectionManager.isInSelectionMode) {
                         IconButton(
@@ -846,6 +850,7 @@ private fun MediaPickerTopAppBar(
     onTitleLongPress: () -> Unit,
     canOpenPathPanel: Boolean,
     onTitleClick: () -> Unit,
+    onTitleDoubleClick: () -> Unit,
     navigationIcon: @Composable () -> Unit,
     actions: @Composable RowScope.() -> Unit,
 ) {
@@ -856,29 +861,30 @@ private fun MediaPickerTopAppBar(
             navigationIcon = navigationIcon,
             actions = actions,
             scrollBehavior = homeScrollBehavior,
+            onTitleDoubleClick = onTitleDoubleClick,
         )
         return
     }
 
-    val titleGestureModifier = if (isTitleLongPressHomeNavigationEnabled || canOpenPathPanel) {
-        Modifier.pointerInput(
-            isTitleLongPressHomeNavigationEnabled,
-            canOpenPathPanel,
-            onTitleLongPress,
-            onTitleClick,
-        ) {
-            detectGestures(
-                onTap = { if (canOpenPathPanel) onTitleClick() },
-                onLongPress = { if (isTitleLongPressHomeNavigationEnabled) onTitleLongPress() },
-            )
-        }
-    } else {
-        Modifier
+    // 单击/长按/双击合并同一检测器；单击需等待双击窗口排除双击后才触发。
+    val titleGestureModifier = Modifier.pointerInput(
+        isTitleLongPressHomeNavigationEnabled,
+        canOpenPathPanel,
+        onTitleLongPress,
+        onTitleClick,
+        onTitleDoubleClick,
+    ) {
+        detectGestures(
+            onTap = { if (canOpenPathPanel) onTitleClick() },
+            onLongPress = { if (isTitleLongPressHomeNavigationEnabled) onTitleLongPress() },
+            onDoubleTap = { onTitleDoubleClick() },
+        )
     }
 
     AppSmallTopAppBar(
         title = title,
         titleModifier = titleGestureModifier.testTag("title_media_picker"),
+        isTitleStartAligned = true,
         navigationIcon = navigationIcon,
         actions = actions,
     )
