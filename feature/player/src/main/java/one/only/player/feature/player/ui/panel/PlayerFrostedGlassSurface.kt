@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import one.only.player.feature.player.service.effects.isDolbyVisionVideoFormat
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -29,16 +30,26 @@ private const val CONTROL_PRIMARY_BLUR_RADIUS = 20f
 private const val CONTROL_SECONDARY_BLUR_RADIUS = 16f
 private const val CONTROL_PILL_BLUR_RADIUS = 25f
 
+// 优先取当前选中视频轨，避免多轨容器误读封面轨或漏判兼容回退的杜比视界轨。
+@OptIn(UnstableApi::class)
+internal fun Player.activeVideoTrackFormat(): Format? {
+    val videoGroups = currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO && it.length > 0 }
+    val selectedGroup = videoGroups.firstOrNull(Tracks.Group::isSelected)
+    if (selectedGroup != null) {
+        val selectedIndex = (0 until selectedGroup.length)
+            .firstOrNull(selectedGroup::isTrackSelected)
+            ?: 0
+        return selectedGroup.getTrackFormat(selectedIndex)
+    }
+    return videoGroups.firstOrNull()?.getTrackFormat(0)
+}
+
 // 仅在检测到 DRM 或 HDR（PQ/HLG）轨时避开 TextureView；普通 SDR 视频直接启用实时模糊采样，避免起播重建画面。
 @OptIn(UnstableApi::class)
 internal fun Player.canUseFrostedBackdrop(): Boolean {
     if (currentMediaItem?.localConfiguration?.drmConfiguration != null) return false
 
-    val videoFormat = currentTracks.groups
-        .firstOrNull { it.type == C.TRACK_TYPE_VIDEO }
-        ?.takeIf { it.length > 0 }
-        ?.getTrackFormat(0)
-        ?: return true
+    val videoFormat = activeVideoTrackFormat() ?: return true
     if (videoFormat.drmInitData != null) return false
     return !videoFormat.isHdrOrDolbyVisionFormat()
 }

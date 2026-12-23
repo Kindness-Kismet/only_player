@@ -1177,7 +1177,8 @@ internal fun MediaPlayerScreen(
         !isCenterGestureActive
 
     val shouldUseFrostedBackdrop = remember(
-        videoTracksState.tracks,
+        videoTracksState.allTracks,
+        videoTracksState.mediaId,
         metadataState.title,
         mediaPresentationState.hasRenderedFirstFrame,
     ) {

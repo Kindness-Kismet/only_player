@@ -43,6 +43,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import one.only.player.core.common.Logger
 import one.only.player.core.model.DecoderPriority
+import one.only.player.feature.player.ui.panel.activeVideoTrackFormat
 import one.only.player.feature.player.ui.panel.isHdrOrDolbyVisionFormat
 
 private const val TAG = "AmbienceBackground"
@@ -290,10 +291,7 @@ internal fun AmbienceBackground(
 internal fun Player.canUseTextureViewForAmbience(): Boolean {
     if (currentMediaItem?.localConfiguration?.drmConfiguration != null) return false
 
-    val videoFormat = currentTracks.groups
-        .firstOrNull { it.type == C.TRACK_TYPE_VIDEO }
-        ?.getTrackFormat(0)
-        ?: return false
+    val videoFormat = activeVideoTrackFormat() ?: return false
     if (videoFormat.drmInitData != null) return false
     return !videoFormat.isHdrOrDolbyVisionFormat()
 }
