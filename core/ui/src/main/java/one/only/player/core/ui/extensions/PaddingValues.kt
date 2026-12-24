@@ -17,8 +17,9 @@ import androidx.compose.ui.unit.dp
 // Root Tab 底栏留白（悬浮或贴底）由 RootScaffold 注入；非 root 页保持 0
 val LocalRootBottomBarPadding = staticCompositionLocalOf { PaddingValues(0.dp) }
 
-private val PageBottomPadding = 12.dp
-private val PageBottomPaddingWithoutBars = 20.dp
+private val RootBottomBarPageBottomPadding = 12.dp
+private val PageBottomPadding = 20.dp
+private val PageBottomPaddingWithoutBars = 40.dp
 
 @Composable
 operator fun PaddingValues.plus(other: PaddingValues): PaddingValues = PaddingValues(
@@ -58,10 +59,11 @@ fun PaddingValues.withBottomFallback(): PaddingValues {
             navigationBarPadding.calculateStartPadding(LocalLayoutDirection.current),
             navigationBarPadding.calculateEndPadding(LocalLayoutDirection.current),
         ) > 0.dp
-    val pageBottomPadding = if (hasNavigationBarSpace || rootBottomBarPadding > 0.dp) {
-        PageBottomPadding
-    } else {
-        PageBottomPaddingWithoutBars
+    // 应用底栏显示时维持 12dp；隐藏后系统导航栏存在取 20dp，否则取 40dp。
+    val pageBottomPadding = when {
+        rootBottomBarPadding > 0.dp -> RootBottomBarPageBottomPadding
+        hasNavigationBarSpace -> PageBottomPadding
+        else -> PageBottomPaddingWithoutBars
     }
     return copy(
         bottom = maxOf(bottomPadding, navigationBarBottomPadding, rootBottomBarPadding) + pageBottomPadding,
