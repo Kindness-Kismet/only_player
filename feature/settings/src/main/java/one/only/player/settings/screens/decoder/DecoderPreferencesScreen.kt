@@ -86,7 +86,6 @@ private fun DecoderPreferencesContent(
             AppTopAppBar(
                 title = stringResource(id = R.string.video_processing),
                 scrollBehavior = scrollBehavior,
-                onTitleDoubleClick = { scrollState.dispatchRawDelta(-scrollState.value.toFloat()) },
                 navigationIcon = {
                     MiuixIconButton(
                         onClick = onNavigateUp,

@@ -1,6 +1,5 @@
 package one.only.player.core.ui.components
 
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -20,11 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -74,7 +71,6 @@ fun AppTopAppBar(
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     scrollBehavior: ScrollBehavior? = null,
-    onTitleDoubleClick: (() -> Unit)? = null,
 ) {
     val backdrop = LocalTopBarBackdrop.current
     val isGlass = LocalTopBarStyle.current == TopBarStyle.HYPER_OS_4
@@ -95,51 +91,24 @@ fun AppTopAppBar(
             TopBarControls(spacing, Modifier.onSizeChanged { endWidth = it.width }, actions)
         }
     }
-    Box {
-        if (isGlass) {
-            HyperOsTopAppBar(
-                title = title,
-                modifier = modifier,
-                navigationIcon = startControls,
-                actions = endControls,
-                scrollBehavior = scrollBehavior,
-            )
-        } else {
-            TopAppBar(
-                title = title,
-                modifier = modifier.surfaceBlur(backdrop),
-                color = if (backdrop != null) Color.Transparent else color,
-                navigationIcon = startControls,
-                actions = endControls,
-                scrollBehavior = scrollBehavior,
-            )
-        }
-        // Miuix 内部标题不暴露手势入口，用透明覆盖层承接双击；避开两侧控制列，折叠带以下整行覆盖大标题。
-        if (onTitleDoubleClick != null) {
-            val controlPadding = if (isGlass) {
-                GlassTopAppBarDefaults.HorizontalPadding
-            } else {
-                TopAppBarDefaults.NavigationIconPadding
-            }
-            val doubleTapModifier = Modifier.pointerInput(onTitleDoubleClick) {
-                detectTapGestures(onDoubleTap = { onTitleDoubleClick() })
-            }
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .padding(start = controlPadding + sideWidth, end = controlPadding + sideWidth)
-                    .then(doubleTapModifier)
-                    .testTag("top_bar_title_double_tap"),
-            )
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .padding(top = TopAppBarDefaults.CollapsedHeight)
-                    .then(doubleTapModifier)
-                    .testTag("top_bar_expanded_title_double_tap"),
-            )
-        }
+    if (isGlass) {
+        HyperOsTopAppBar(
+            title = title,
+            modifier = modifier,
+            navigationIcon = startControls,
+            actions = endControls,
+            scrollBehavior = scrollBehavior,
+        )
+        return
     }
+    TopAppBar(
+        title = title,
+        modifier = modifier.surfaceBlur(backdrop),
+        color = if (backdrop != null) Color.Transparent else color,
+        navigationIcon = startControls,
+        actions = endControls,
+        scrollBehavior = scrollBehavior,
+    )
 }
 
 @Composable

@@ -88,7 +88,6 @@ private fun ThumbnailPreferencesContent(
             AppTopAppBar(
                 title = stringResource(id = R.string.thumbnail_generation),
                 scrollBehavior = scrollBehavior,
-                onTitleDoubleClick = { scrollState.dispatchRawDelta(-scrollState.value.toFloat()) },
                 navigationIcon = {
                     MiuixIconButton(
                         onClick = onNavigateUp,

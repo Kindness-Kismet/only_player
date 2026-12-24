@@ -21,7 +21,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -34,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.io.File
-import kotlinx.coroutines.launch
 import one.only.player.core.media.extensions.isStorageRoot
 import one.only.player.core.media.extensions.storageRootLabelOf
 import one.only.player.core.model.ApplicationPreferences
@@ -140,7 +138,6 @@ internal fun FavoritesScreen(
     val title = uiState.currentTitle ?: stringResource(R.string.favorites)
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
-    val scrollScope = rememberCoroutineScope()
 
     LaunchedEffect(uiState.searchQuery) {
         if (uiState.searchQuery.isNotEmpty()) {
@@ -174,7 +171,6 @@ internal fun FavoritesScreen(
                 } else {
                     AppTopAppBar(
                         title = title,
-                        onTitleDoubleClick = { scrollScope.launch { listState.scrollToItem(0) } },
                         scrollBehavior = scrollBehavior,
                         navigationIcon = {
                             // 根目录作为底栏 Tab，不显示返回键；子目录显示返回键回到父目录

@@ -110,7 +110,6 @@ private fun MediaLibraryPreferencesContent(
             AppTopAppBar(
                 title = stringResource(id = R.string.media_library),
                 scrollBehavior = scrollBehavior,
-                onTitleDoubleClick = { scrollState.dispatchRawDelta(-scrollState.value.toFloat()) },
                 navigationIcon = {
                     MiuixIconButton(
                         onClick = onNavigateUp,

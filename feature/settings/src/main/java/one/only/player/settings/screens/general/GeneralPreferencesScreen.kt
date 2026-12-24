@@ -115,7 +115,6 @@ private fun GeneralPreferencesContent(
             AppTopAppBar(
                 title = stringResource(id = R.string.general_name),
                 scrollBehavior = scrollBehavior,
-                onTitleDoubleClick = { scrollState.dispatchRawDelta(-scrollState.value.toFloat()) },
                 navigationIcon = {
                     MiuixIconButton(
                         onClick = onNavigateUp,

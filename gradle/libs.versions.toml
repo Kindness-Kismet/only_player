@@ -40,7 +40,7 @@ room = "2.8.5"
 smbj = "0.15.0"
 smbjRpc = "0.12.13"
 universalChardet = "2.5.2"
-versionCatalogUpdate = "1.1.2"
+versionCatalogUpdate = "1.1.3"
 
 [libraries]
 aboutlibraries-core = { module = "com.mikepenz:aboutlibraries-core", version.ref = "aboutlibraries" }

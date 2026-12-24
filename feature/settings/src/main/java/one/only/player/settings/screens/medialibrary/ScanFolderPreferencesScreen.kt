@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
@@ -21,7 +20,6 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
 import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.StoragePath
 import one.only.player.core.ui.R
@@ -71,14 +69,12 @@ private fun ScanFolderPreferencesContent(
 
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
-    val scrollScope = rememberCoroutineScope()
 
     AppScaffold(
         topBar = {
             AppTopAppBar(
                 title = stringResource(id = R.string.scan_folders),
                 scrollBehavior = scrollBehavior,
-                onTitleDoubleClick = { scrollScope.launch { listState.scrollToItem(0) } },
                 navigationIcon = {
                     MiuixIconButton(
                         onClick = onNavigateUp,

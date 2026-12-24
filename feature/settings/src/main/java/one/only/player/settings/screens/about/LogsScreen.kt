@@ -85,7 +85,6 @@ fun LogsScreen(
         topBar = {
             AppTopAppBar(
                 title = stringResource(R.string.app_logs),
-                onTitleDoubleClick = { scrollState.dispatchRawDelta(-scrollState.value.toFloat()) },
                 navigationIcon = {
                     IconButton(
                         onClick = onNavigateUp,

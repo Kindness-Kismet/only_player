@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridItemInfo
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -39,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -61,7 +59,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.toSize
+import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -76,6 +74,8 @@ private const val HIDE_FADE_DURATION_MS = 280
 private const val THUMB_MORPH_DURATION_MS = 180
 private const val THUMB_MAX_HEIGHT_FRACTION = 0.40f
 private const val END_SNAP_THRESHOLD = 0.999f
+private const val HOLD_TO_GRAB_TIMEOUT_MS = 150L
+private const val DRAG_SLOP_SCALE = 0.75f
 
 private val ScrollbarHitWidth = 34.dp
 private val ScrollbarEndMargin = 4.dp
@@ -338,7 +338,7 @@ private fun BoxScope.AppVerticalScrollbarOverlay(
             )
         }
 
-        // 仅在可见滑块区域挂载手势命中与系统手势豁免，保证轨道空白区与隐藏态不拦截底层点击。
+        // 仅在可见滑块区域挂载手势命中；不声明系统手势豁免，由系统与本地方向阈值自然区分侧边返回与垂直拖拽。
         Box(
             modifier = Modifier
                 .scrollbarThumbHitLayout(
@@ -350,13 +350,6 @@ private fun BoxScope.AppVerticalScrollbarOverlay(
                     grabVerticalPaddingPx = grabVerticalPaddingPx,
                 )
                 .testTag("app_vertical_scrollbar_thumb")
-                .systemGestureExclusion { coordinates ->
-                    if (!latestCanInteract || coordinates.size.width <= 0 || coordinates.size.height <= 0) {
-                        Rect.Zero
-                    } else {
-                        Rect(Offset.Zero, coordinates.size.toSize())
-                    }
-                }
                 .pointerInput(adapter) {
                     detectScrollbarThumbDrag(
                         canInteractProvider = { latestCanInteract },
@@ -439,8 +432,22 @@ private suspend fun PointerInputScope.detectScrollbarThumbDrag(
     onDragProgress: (Float) -> Unit,
     onDragEnd: () -> Unit,
 ) {
+    val dragSlopPx = viewConfiguration.touchSlop * DRAG_SLOP_SCALE
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
+        if (!canInteractProvider()) return@awaitEachGesture
+        if (hitLayoutState.trackHeightPx <= 0f) return@awaitEachGesture
+        if (!adapterProvider().metrics.isScrollable) return@awaitEachGesture
+
+        val downYInTrack = hitLayoutState.placedTopPx + down.position.y
+        val confirmedYInTrack = awaitScrollbarDragStartY(
+            pointerId = down.id,
+            downPositionX = down.position.x,
+            downYInTrack = downYInTrack,
+            hitLayoutState = hitLayoutState,
+            dragSlopPx = dragSlopPx,
+        ) ?: return@awaitEachGesture
+
         if (!canInteractProvider()) return@awaitEachGesture
         val trackHeight = hitLayoutState.trackHeightPx
         if (trackHeight <= 0f) return@awaitEachGesture
@@ -454,14 +461,14 @@ private suspend fun PointerInputScope.detectScrollbarThumbDrag(
         )
         val maxThumbTop = (trackHeight - thumbHeight).coerceAtLeast(1f)
         val currentThumbTop = currentMetrics.progress * maxThumbTop
-        val downYInTrack = hitLayoutState.placedTopPx + down.position.y
-
-        down.consume()
         val grabOffsetY = (downYInTrack - currentThumbTop).coerceIn(0f, thumbHeight)
-        onDragStart(currentMetrics.progress)
+        val initialTop = (confirmedYInTrack - grabOffsetY).coerceIn(0f, maxThumbTop)
+        onDragStart((initialTop / maxThumbTop).coerceIn(0f, 1f))
         hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+
+        var isNormalRelease = false
         try {
-            trackThumbDragPointer(
+            isNormalRelease = trackThumbDragPointer(
                 pointerId = down.id,
                 hitLayoutState = hitLayoutState,
                 grabOffsetY = grabOffsetY,
@@ -470,9 +477,45 @@ private suspend fun PointerInputScope.detectScrollbarThumbDrag(
             )
         } finally {
             onDragEnd()
-            hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureEnd)
+            if (isNormalRelease) {
+                hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureEnd)
+            }
         }
     }
+}
+
+private suspend fun AwaitPointerEventScope.awaitScrollbarDragStartY(
+    pointerId: PointerId,
+    downPositionX: Float,
+    downYInTrack: Float,
+    hitLayoutState: ScrollbarHitLayoutState,
+    dragSlopPx: Float,
+): Float? {
+    // 仅在确认垂直拖动或按住停顿后进入拖拽，避免拦截系统侧边返回手势或触发误震动。
+    var latestYInTrack = downYInTrack
+    var isRejected = false
+    withTimeoutOrNull(HOLD_TO_GRAB_TIMEOUT_MS) {
+        while (true) {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull { it.id == pointerId }
+            if (change == null || !change.pressed || change.isConsumed) {
+                isRejected = true
+                return@withTimeoutOrNull
+            }
+            latestYInTrack = hitLayoutState.placedTopPx + change.position.y
+            val absDx = abs(change.position.x - downPositionX)
+            val absDy = abs(latestYInTrack - downYInTrack)
+            if (absDx >= dragSlopPx && absDx > absDy) {
+                isRejected = true
+                return@withTimeoutOrNull
+            }
+            if (absDy >= dragSlopPx && absDy >= absDx) {
+                change.consume()
+                return@withTimeoutOrNull
+            }
+        }
+    }
+    return if (isRejected) null else latestYInTrack
 }
 
 private suspend fun AwaitPointerEventScope.trackThumbDragPointer(
@@ -481,15 +524,16 @@ private suspend fun AwaitPointerEventScope.trackThumbDragPointer(
     grabOffsetY: Float,
     maxThumbTop: Float,
     onDragProgress: (Float) -> Unit,
-) {
+): Boolean {
     while (true) {
         val event = awaitPointerEvent()
         val change = event.changes.firstOrNull { it.id == pointerId }
             ?: event.changes.firstOrNull()
-            ?: return
+            ?: return false
         if (!change.pressed) {
+            val isNormalRelease = !change.isConsumed
             change.consume()
-            return
+            return isNormalRelease
         }
         change.consume()
         val pointerYInTrack = hitLayoutState.placedTopPx + change.position.y

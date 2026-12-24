@@ -83,7 +83,6 @@ fun PlayerControlsCustomizeScreen(
             AppTopAppBar(
                 title = stringResource(id = R.string.customize_player_controls),
                 scrollBehavior = scrollBehavior,
-                onTitleDoubleClick = { scrollState.dispatchRawDelta(-scrollState.value.toFloat()) },
                 navigationIcon = {
                     MiuixIconButton(
                         onClick = onNavigateUp,
