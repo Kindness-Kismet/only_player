@@ -125,7 +125,6 @@ fun SettingsScreen(
                     AppTopAppBar(
                         title = stringResource(id = R.string.settings),
                         scrollBehavior = scrollBehavior,
-                        onTitleDoubleClick = { scrollState.dispatchRawDelta(-scrollState.value.toFloat()) },
                         navigationIcon = if (onNavigateUp != null) {
                             {
                                 MiuixIconButton(

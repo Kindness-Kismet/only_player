@@ -79,7 +79,6 @@ private fun AudioPreferencesContent(
             AppTopAppBar(
                 title = stringResource(id = R.string.audio),
                 scrollBehavior = scrollBehavior,
-                onTitleDoubleClick = { scrollState.dispatchRawDelta(-scrollState.value.toFloat()) },
                 navigationIcon = {
                     MiuixIconButton(
                         onClick = onNavigateUp,

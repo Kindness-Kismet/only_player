@@ -22,7 +22,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,7 +34,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
 import one.only.player.core.common.Utils
 import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.PlayerPreferences
@@ -101,7 +99,6 @@ internal fun HistoryScreen(
     var shouldShowClearDialog by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
-    val scrollScope = rememberCoroutineScope()
 
     LaunchedEffect(uiState.searchQuery) {
         if (uiState.searchQuery.isNotEmpty()) {
@@ -148,7 +145,6 @@ internal fun HistoryScreen(
                     AppTopAppBar(
                         title = stringResource(R.string.watch_history),
                         scrollBehavior = scrollBehavior,
-                        onTitleDoubleClick = { scrollScope.launch { listState.scrollToItem(0) } },
                         navigationIcon = {
                             MiuixIconButton(
                                 onClick = onNavigateUp,

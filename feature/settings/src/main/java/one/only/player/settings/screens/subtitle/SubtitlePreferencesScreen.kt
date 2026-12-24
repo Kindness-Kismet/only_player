@@ -87,7 +87,6 @@ fun SubtitlePreferencesScreen(
         topBar = {
             AppTopAppBar(
                 title = page.title(),
-                onTitleDoubleClick = { scrollState.dispatchRawDelta(-scrollState.value.toFloat()) },
                 navigationIcon = {
                     AppIconButton(onClick = ::back, modifier = Modifier.padding(start = 12.dp).testTag("button_subtitle_back")) {
                         MiuixIcon(AppIcons.ArrowBack, contentDescription = stringResource(R.string.navigate_up))

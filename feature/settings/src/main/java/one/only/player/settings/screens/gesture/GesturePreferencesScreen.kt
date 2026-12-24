@@ -81,7 +81,6 @@ private fun GesturePreferencesContent(
             AppTopAppBar(
                 title = stringResource(id = R.string.gestures),
                 scrollBehavior = scrollBehavior,
-                onTitleDoubleClick = { scrollState.dispatchRawDelta(-scrollState.value.toFloat()) },
                 navigationIcon = {
                     MiuixIconButton(
                         onClick = onNavigateUp,

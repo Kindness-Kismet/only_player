@@ -106,7 +106,6 @@ private fun PlayerPreferencesContent(
             AppTopAppBar(
                 title = stringResource(id = R.string.player_name),
                 scrollBehavior = scrollBehavior,
-                onTitleDoubleClick = { scrollState.dispatchRawDelta(-scrollState.value.toFloat()) },
                 navigationIcon = {
                     MiuixIconButton(
                         onClick = onNavigateUp,

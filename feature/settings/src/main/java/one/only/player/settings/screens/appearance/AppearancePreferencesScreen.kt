@@ -117,7 +117,6 @@ private fun AppearancePreferencesContent(
             AppTopAppBar(
                 title = stringResource(id = R.string.appearance_name),
                 scrollBehavior = scrollBehavior,
-                onTitleDoubleClick = { scrollState.dispatchRawDelta(-scrollState.value.toFloat()) },
                 navigationIcon = {
                     IconButton(
                         onClick = onNavigateUp,
