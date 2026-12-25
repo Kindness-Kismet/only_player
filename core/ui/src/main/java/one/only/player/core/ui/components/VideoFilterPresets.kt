@@ -32,7 +32,7 @@ fun VideoFilterPresetListContent(
     onDeletePreset: (VideoFilterPreset) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // 布局与音效均衡器预设保持一致：标题置于圆角卡片外侧，内置常显、自定义有数据时展示。
+    // 分组标题置于圆角卡片外侧，与音效均衡器预设保持一致的双卡片与空状态提示。
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -58,14 +58,24 @@ fun VideoFilterPresetListContent(
             }
         }
 
-        if (preferences.videoFilterPresets.isNotEmpty()) {
-            val deleteDescription = stringResource(R.string.delete_video_filter_preset)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterPresetSectionTitle(
-                    text = stringResource(R.string.audio_equalizer_custom_presets),
-                    testTag = "text_video_filter_presets",
-                )
-                Card(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterPresetSectionTitle(
+                text = stringResource(R.string.audio_equalizer_custom_presets),
+                testTag = "text_video_filter_presets",
+            )
+            Card(modifier = Modifier.fillMaxWidth()) {
+                if (preferences.videoFilterPresets.isEmpty()) {
+                    Text(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                            .testTag("text_video_filter_presets_empty"),
+                        text = stringResource(R.string.video_filter_presets_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                } else {
+                    val deleteDescription = stringResource(R.string.delete_video_filter_preset)
                     preferences.videoFilterPresets.forEach { preset ->
                         PresetDeleteOptionRow(
                             modifier = Modifier.testTag("option_filter_preset_${preset.id}"),

@@ -306,6 +306,7 @@
     <string name="audio_equalizer_custom">自定义</string>
     <string name="audio_equalizer_custom_presets">自定义预设</string>
     <string name="audio_equalizer_presets_empty">暂无自定义预设，可在高级调节中调整声音并保存</string>
+    <string name="video_filter_presets_empty">暂无自定义预设，可在画面滤镜中调整参数并保存</string>
     <string name="save_current_as_audio_equalizer_preset">保存当前为预设</string>
     <string name="audio_equalizer_preset_name">预设名称</string>
     <string name="delete_audio_equalizer_preset">删除预设</string>
