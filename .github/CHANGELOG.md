@@ -10,6 +10,9 @@
 - Expand built-in 10-band sound equalizer presets from 3 to 12 options including Cinema, Night, Pop, Rock, Jazz, Classical, Electronic, Acoustic, and Treble boost
 - Add 8 built-in video filter presets (Original, Cinema, Vivid, Soft, Night boost, Crisp, Black & white, and Vintage) with matching layout and active preset labels
 - Redesign preset dialogs with split rounded cards, outside section titles, full-width row press feedback, and a dedicated circular delete button
+- Shift the landscape edge mechanical dial clear of display cutouts and close its back edge border when detached from the screen edge
+- Support adding and removing local external audio tracks in the player audio selector without changing playback position or video duration
+- Move the volume and brightness bar style setting from Gestures to Player settings
 
 ---
 
@@ -25,3 +28,6 @@
 - 将内置 10 段音效均衡器预设扩充至 12 套，新增高音增强、影院、夜间、流行、摇滚、爵士、古典、电子与民谣
 - 新增 8 套内置画面滤镜预设（原画、影院、鲜艳、柔和、暗场提亮、锐利清晰、黑白、复古），与均衡器预设保持一致的布局并显示当前预设名称
 - 优化预设弹窗为分组标题在卡片外的双卡片布局，自定义预设行支持整行满宽按压反馈与独立圆形删除按钮
+- 优化横屏边缘机械拨轮的显示位置，自动避让挖孔屏等异形屏区域并在脱离屏边时闭合背侧描边
+- 支持在播放器音轨面板中添加和移除本地外挂音轨，切换时保持播放进度与视频总时长不变
+- 将音量与亮度调节条样式设置从「手势」页迁移至「播放器」页
