@@ -96,7 +96,12 @@ fun PlaylistContent(
     val tokens = rememberPlayerPanelTokens()
     val playlistState = rememberPlaylistState(player)
     val playlistEntries = playlistState.playlist.toPlaylistEntries()
-    val lazyListState = rememberLazyListState()
+    val initialScrollIndex = playlistState.currentMediaItemIndex
+        .takeIf { it in playlistEntries.indices }
+        ?: 0
+    val lazyListState = rememberLazyListState(
+        initialFirstVisibleItemIndex = initialScrollIndex,
+    )
     val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
         playlistState.moveItem(from.index, to.index)
         hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
@@ -105,7 +110,9 @@ fun PlaylistContent(
     LaunchedEffect(isVisible) {
         if (isVisible && playlistState.playlist.isNotEmpty()) {
             val currentIndex = playlistState.currentMediaItemIndex
-            if (currentIndex in playlistState.playlist.indices) {
+            if (currentIndex in playlistState.playlist.indices &&
+                lazyListState.firstVisibleItemIndex != currentIndex
+            ) {
                 lazyListState.scrollToItem(currentIndex)
             }
         }

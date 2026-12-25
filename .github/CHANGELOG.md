@@ -3,6 +3,13 @@
 - Add four floating window styles for Picture-in-Picture with live light and dark theme synchronization
 - Refine the centered playback controls with a darker, higher-contrast translucent look for better readability over video
 - Fix an issue where closing a video opened from another app could leave the player task behind or carry over the previous playlist queue
+- Support tapping and dragging directly on the volume and brightness bars, and round restored volume levels accurately
+- Keep system bars fully transparent in the player even when hiding the app in Recents, and deepen the controls dim scrim to 50%
+- Eliminate flicker when opening the player playlist panel
+- Refine the Pause icon to matching split bars and switch Video processing to a dedicated magic wand icon
+- Expand built-in 10-band sound equalizer presets from 3 to 12 options including Cinema, Night, Pop, Rock, Jazz, Classical, Electronic, Acoustic, and Treble boost
+- Add 8 built-in video filter presets (Original, Cinema, Vivid, Soft, Night boost, Crisp, Black & white, and Vintage) with matching layout and active preset labels
+- Redesign preset dialogs with split rounded cards, outside section titles, full-width row press feedback, and a dedicated circular delete button
 
 ---
 
@@ -11,3 +18,10 @@
 - 新增四种画中画悬浮窗外观样式，并实时同步浅色与深色主题
 - 优化播放器居中控制栏的深色半透质感与对比度，在视频画面上更清晰易读
 - 修复从外部应用打开视频并退出后播放器任务残留或沿用旧播放队列的问题
+- 支持直接点击和拖动播放器音量条与亮度条，并修正恢复已保存音量时的取整精度
+- 开启「最近任务隐藏」时保持播放器系统栏全透明，并将控制栏显示时的画面压暗强度调整为 50%
+- 修复在播放器中打开播放列表面板时的闪烁问题
+- 优化暂停图标为与播放同源的上下分层双柱，并将「画面处理」换用魔法棒画质增强图标
+- 将内置 10 段音效均衡器预设扩充至 12 套，新增高音增强、影院、夜间、流行、摇滚、爵士、古典、电子与民谣
+- 新增 8 套内置画面滤镜预设（原画、影院、鲜艳、柔和、暗场提亮、锐利清晰、黑白、复古），与均衡器预设保持一致的布局并显示当前预设名称
+- 优化预设弹窗为分组标题在卡片外的双卡片布局，自定义预设行支持整行满宽按压反馈与独立圆形删除按钮

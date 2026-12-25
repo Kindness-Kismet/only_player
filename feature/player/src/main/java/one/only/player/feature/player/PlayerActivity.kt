@@ -78,13 +78,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import one.only.player.core.common.Logger
-import one.only.player.core.common.extensions.applyNavigationBarStyle
 import one.only.player.core.common.extensions.applyPrivacyProtection
 import one.only.player.core.common.extensions.canonicalPathOrSelf
 import one.only.player.core.common.extensions.getFilenameFromUri
 import one.only.player.core.common.extensions.getMediaContentUri
 import one.only.player.core.common.extensions.isSubtitleExtension
-import one.only.player.core.common.extensions.resolvePrivacyPreviewScrim
 import one.only.player.core.common.extensions.scanFileForContentUri
 import one.only.player.core.common.extensions.toDocumentTreeRootUri
 import one.only.player.core.common.extensions.toPrivateLogSummary
@@ -335,14 +333,11 @@ open class PlayerActivity : AppCompatActivity() {
         if (savedInstanceState == null && launchOrientation == null) {
             applyConfiguredOrientation()
         }
-        val systemBarScrim = resolvePrivacyPreviewScrim(
-            shouldHideInRecents = viewModel.uiState.value.shouldHideInRecents,
-        )
+        // 播放页系统栏保持全透明；最近任务隐藏由 TaskDescription 承载，避免 API 35+ 叠出黑条。
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(systemBarScrim),
-            navigationBarStyle = SystemBarStyle.dark(systemBarScrim),
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
-        applyNavigationBarStyle(color = Color.BLACK, shouldUseDarkIcons = false)
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()

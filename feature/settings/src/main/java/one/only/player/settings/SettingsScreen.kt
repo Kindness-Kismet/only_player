@@ -360,7 +360,7 @@ internal enum class SettingRow(
     DECODER(
         titleResId = R.string.video_processing,
         descriptionResId = R.string.decoder_desc,
-        icon = { AppIcons.Decoder },
+        icon = { AppIcons.VideoProcessing },
         setting = Setting.DECODER,
         subSettingResIds = listOf(
             R.string.decoder_priority,

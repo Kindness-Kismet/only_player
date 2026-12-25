@@ -88,7 +88,7 @@
 | `settings.set` | `audio.spatial` | 设置空间音频 |
 | `settings.set` | `audio.equalizer` | 设置均衡器总开关 |
 | `settings.set` | `audio.equalizer_band` | 设置单个频段增益，`name` 为 `AudioEqualizerBand` 枚举名或 `0..9` 频段下标，`value:i:` 为 `-12..12` 的 dB 值 |
-| `settings.set` | `audio.equalizer_preset` | 应用内置均衡器预设，`value` 为 `FLAT`（原声）/`VOCAL`（人声清晰）/`BASS_BOOST`（低音增强） |
+| `settings.set` | `audio.equalizer_preset` | 应用内置均衡器预设，`value` 为 `FLAT`/`VOCAL`/`BASS_BOOST`/`TREBLE_BOOST`/`CINEMA`/`NIGHT`/`POP`/`ROCK`/`JAZZ`/`CLASSICAL`/`ELECTRONIC`/`ACOUSTIC` |
 | `settings.set` | `subtitle.auto_load` | 设置字幕自动加载 |
 | `settings.set` | `subtitle.remember_track` | 设置是否记住字幕 |
 | `settings.set` | `subtitle.language` | 设置首选字幕语言 |

@@ -9,6 +9,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -24,10 +26,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
@@ -42,6 +46,10 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import one.only.player.core.model.VolumeBrightnessBarStyle
 import one.only.player.core.ui.R
@@ -223,6 +232,9 @@ fun VolumeBrightnessIndicator(
     maxValue: Int = NORMAL_MAX_PERCENTAGE,
     isDragging: Boolean = false,
     isLightTheme: Boolean = MiuixTheme.colorScheme.background.luminance() >= 0.5f,
+    onDragStart: (() -> Unit)? = null,
+    onValueChange: ((Int) -> Unit)? = null,
+    onDragEnd: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val safeMax = maxValue.coerceAtLeast(1)
@@ -242,28 +254,40 @@ fun VolumeBrightnessIndicator(
         VolumeBrightnessBarStyle.TOP_PILL -> TopPillIndicator(
             kind = kind,
             value = clampedValue,
+            maxValue = safeMax,
             fraction = fraction,
             hasBoostZone = hasBoostZone,
             palette = palette,
+            onDragStart = onDragStart,
+            onValueChange = onValueChange,
+            onDragEnd = onDragEnd,
             modifier = modifier,
         )
 
         VolumeBrightnessBarStyle.MD3_EXPRESSIVE -> Md3ExpressiveIndicator(
             kind = kind,
             value = clampedValue,
+            maxValue = safeMax,
             fraction = fraction,
             hasBoostZone = hasBoostZone,
             isDragging = isDragging,
             palette = palette,
+            onDragStart = onDragStart,
+            onValueChange = onValueChange,
+            onDragEnd = onDragEnd,
             modifier = modifier,
         )
 
         VolumeBrightnessBarStyle.MECHANICAL_DIAL -> MechanicalDialIndicator(
             kind = kind,
             value = clampedValue,
+            maxValue = safeMax,
             fraction = fraction,
             hasBoostZone = hasBoostZone,
             palette = palette,
+            onDragStart = onDragStart,
+            onValueChange = onValueChange,
+            onDragEnd = onDragEnd,
             modifier = modifier,
         )
     }
@@ -273,9 +297,13 @@ fun VolumeBrightnessIndicator(
 private fun TopPillIndicator(
     kind: VolumeBrightnessIndicatorKind,
     value: Int,
+    maxValue: Int,
     fraction: Float,
     hasBoostZone: Boolean,
     palette: IndicatorPalette,
+    onDragStart: (() -> Unit)?,
+    onValueChange: ((Int) -> Unit)?,
+    onDragEnd: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val iconTint = when {
@@ -283,6 +311,8 @@ private fun TopPillIndicator(
         palette.isMute -> palette.muted
         else -> palette.text
     }
+    var trackStartPx by remember { mutableFloatStateOf(0f) }
+    var trackEndPx by remember { mutableFloatStateOf(0f) }
     Row(
         modifier = modifier
             .size(width = TOP_PILL_WIDTH_DP.dp, height = TOP_PILL_HEIGHT_DP.dp)
@@ -290,6 +320,15 @@ private fun TopPillIndicator(
             .clip(CircleShape)
             .background(palette.pillBg)
             .border(1.dp, palette.pillBorder, CircleShape)
+            .horizontalBarScrub(
+                isEnabled = onValueChange != null,
+                maxValue = maxValue,
+                trackStartPxProvider = { trackStartPx },
+                trackEndPxProvider = { trackEndPx },
+                onDragStart = onDragStart,
+                onValueChange = onValueChange,
+                onDragEnd = onDragEnd,
+            )
             .padding(horizontal = 14.dp)
             .testTag("indicator_volume_brightness_top_pill"),
         verticalAlignment = Alignment.CenterVertically,
@@ -306,6 +345,11 @@ private fun TopPillIndicator(
             modifier = Modifier
                 .weight(1f)
                 .height(5.dp)
+                .onGloballyPositioned { coordinates ->
+                    val startX = coordinates.positionInParent().x
+                    trackStartPx = startX
+                    trackEndPx = startX + coordinates.size.width
+                }
                 .clip(CircleShape),
         ) {
             val radius = size.height / 2f
@@ -366,10 +410,14 @@ private fun TopPillIndicator(
 private fun Md3ExpressiveIndicator(
     kind: VolumeBrightnessIndicatorKind,
     value: Int,
+    maxValue: Int,
     fraction: Float,
     hasBoostZone: Boolean,
     isDragging: Boolean,
     palette: IndicatorPalette,
+    onDragStart: (() -> Unit)?,
+    onValueChange: ((Int) -> Unit)?,
+    onDragEnd: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val badgeCorner by animateDpAsState(
@@ -413,6 +461,8 @@ private fun Md3ExpressiveIndicator(
     }
 
     val containerShape = RoundedCornerShape(28.dp)
+    var trackStartPx by remember { mutableFloatStateOf(0f) }
+    var trackEndPx by remember { mutableFloatStateOf(0f) }
     Row(
         modifier = modifier
             .size(width = MD3_WIDTH_DP.dp, height = MD3_HEIGHT_DP.dp)
@@ -420,6 +470,15 @@ private fun Md3ExpressiveIndicator(
             .clip(containerShape)
             .background(palette.md3Surface)
             .border(1.5.dp, palette.md3Border, containerShape)
+            .horizontalBarScrub(
+                isEnabled = onValueChange != null,
+                maxValue = maxValue,
+                trackStartPxProvider = { trackStartPx },
+                trackEndPxProvider = { trackEndPx },
+                onDragStart = onDragStart,
+                onValueChange = onValueChange,
+                onDragEnd = onDragEnd,
+            )
             .padding(start = 7.dp, top = 7.dp, bottom = 7.dp, end = 14.dp)
             .testTag("indicator_volume_brightness_md3_expressive"),
         verticalAlignment = Alignment.CenterVertically,
@@ -447,7 +506,12 @@ private fun Md3ExpressiveIndicator(
         Canvas(
             modifier = Modifier
                 .weight(1f)
-                .height(28.dp),
+                .height(28.dp)
+                .onGloballyPositioned { coordinates ->
+                    val startX = coordinates.positionInParent().x
+                    trackStartPx = startX
+                    trackEndPx = startX + coordinates.size.width
+                },
         ) {
             val midY = size.height / 2f
             val minHandleX = 4.dp.toPx()
@@ -545,12 +609,17 @@ private fun Md3ExpressiveIndicator(
 private fun MechanicalDialIndicator(
     kind: VolumeBrightnessIndicatorKind,
     value: Int,
+    maxValue: Int,
     fraction: Float,
     hasBoostZone: Boolean,
     palette: IndicatorPalette,
+    onDragStart: (() -> Unit)?,
+    onValueChange: ((Int) -> Unit)?,
+    onDragEnd: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val isLeftEdge = kind == VolumeBrightnessIndicatorKind.VOLUME
+    val isInteractive = onValueChange != null
     Row(
         modifier = modifier.testTag("indicator_volume_brightness_mechanical_dial"),
         verticalAlignment = Alignment.CenterVertically,
@@ -561,6 +630,11 @@ private fun MechanicalDialIndicator(
                 fraction = fraction,
                 hasBoostZone = hasBoostZone,
                 palette = palette,
+                isInteractive = isInteractive,
+                maxValue = maxValue,
+                onDragStart = onDragStart,
+                onValueChange = onValueChange,
+                onDragEnd = onDragEnd,
             )
             Spacer(modifier = Modifier.width(5.dp))
             DialPointerTriangle(
@@ -571,13 +645,23 @@ private fun MechanicalDialIndicator(
             DialFixedReadoutPill(
                 kind = kind,
                 value = value,
+                maxValue = maxValue,
                 palette = palette,
+                isInteractive = isInteractive,
+                onDragStart = onDragStart,
+                onValueChange = onValueChange,
+                onDragEnd = onDragEnd,
             )
         } else {
             DialFixedReadoutPill(
                 kind = kind,
                 value = value,
+                maxValue = maxValue,
                 palette = palette,
+                isInteractive = isInteractive,
+                onDragStart = onDragStart,
+                onValueChange = onValueChange,
+                onDragEnd = onDragEnd,
             )
             Spacer(modifier = Modifier.width(3.dp))
             DialPointerTriangle(
@@ -590,6 +674,11 @@ private fun MechanicalDialIndicator(
                 fraction = fraction,
                 hasBoostZone = hasBoostZone,
                 palette = palette,
+                isInteractive = isInteractive,
+                maxValue = maxValue,
+                onDragStart = onDragStart,
+                onValueChange = onValueChange,
+                onDragEnd = onDragEnd,
             )
         }
     }
@@ -601,11 +690,26 @@ private fun DialCrownArc(
     fraction: Float,
     hasBoostZone: Boolean,
     palette: IndicatorPalette,
+    isInteractive: Boolean,
+    maxValue: Int,
+    onDragStart: (() -> Unit)?,
+    onValueChange: ((Int) -> Unit)?,
+    onDragEnd: (() -> Unit)?,
 ) {
+    val edgeMarginPx = with(LocalDensity.current) { 14.dp.toPx() }
     Canvas(
         modifier = Modifier
             .size(width = DIAL_CROWN_WIDTH_DP.dp, height = DIAL_CROWN_HEIGHT_DP.dp)
-            .clipToBounds(),
+            .clipToBounds()
+            .verticalAbsoluteScrub(
+                isEnabled = isInteractive,
+                maxValue = maxValue,
+                edgeMarginPx = edgeMarginPx,
+                onDragStart = onDragStart,
+                onValueChange = onValueChange,
+                onDragEnd = onDragEnd,
+            )
+            .testTag("dial_crown_interactive"),
     ) {
         val cx = if (isLeftEdge) -26.dp.toPx() else size.width + 26.dp.toPx()
         val cy = size.height / 2f
@@ -707,8 +811,14 @@ private fun DialPointerTriangle(
 private fun DialFixedReadoutPill(
     kind: VolumeBrightnessIndicatorKind,
     value: Int,
+    maxValue: Int,
     palette: IndicatorPalette,
+    isInteractive: Boolean,
+    onDragStart: (() -> Unit)?,
+    onValueChange: ((Int) -> Unit)?,
+    onDragEnd: (() -> Unit)?,
 ) {
+    val dragRangePx = with(LocalDensity.current) { (DIAL_CROWN_HEIGHT_DP - 28).dp.toPx() }
     Row(
         modifier = Modifier
             .size(width = DIAL_PILL_WIDTH_DP.dp, height = DIAL_PILL_HEIGHT_DP.dp)
@@ -716,6 +826,15 @@ private fun DialFixedReadoutPill(
             .clip(CircleShape)
             .background(palette.dialPillBg)
             .border(1.dp, palette.dialPillBorder, CircleShape)
+            .verticalRelativeScrub(
+                isEnabled = isInteractive,
+                currentValue = value,
+                maxValue = maxValue,
+                dragRangePx = dragRangePx,
+                onDragStart = onDragStart,
+                onValueChange = onValueChange,
+                onDragEnd = onDragEnd,
+            )
             .padding(horizontal = 11.dp)
             .testTag("pill_mechanical_dial_readout"),
         verticalAlignment = Alignment.CenterVertically,
@@ -766,4 +885,142 @@ private fun IndicatorGlyph(
             .size(size)
             .graphicsLayer { rotationZ = rotationDeg },
     )
+}
+
+// 横向条与波浪条支持按下即响应与持续拖动，避免落到轨道外侧导致事件穿透至底层手势。
+private fun Modifier.horizontalBarScrub(
+    isEnabled: Boolean,
+    maxValue: Int,
+    trackStartPxProvider: () -> Float,
+    trackEndPxProvider: () -> Float,
+    onDragStart: (() -> Unit)?,
+    onValueChange: ((Int) -> Unit)?,
+    onDragEnd: (() -> Unit)?,
+): Modifier = composed {
+    if (!isEnabled) return@composed this
+    val currentMax = rememberUpdatedState(maxValue)
+    val currentTrackStart = rememberUpdatedState(trackStartPxProvider)
+    val currentTrackEnd = rememberUpdatedState(trackEndPxProvider)
+    val currentOnDragStart = rememberUpdatedState(onDragStart)
+    val currentOnValueChange = rememberUpdatedState(onValueChange)
+    val currentOnDragEnd = rememberUpdatedState(onDragEnd)
+
+    pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            down.consume()
+            currentOnDragStart.value?.invoke()
+
+            fun emitForX(xPx: Float) {
+                val measuredStart = currentTrackStart.value()
+                val measuredEnd = currentTrackEnd.value()
+                val startX = if (measuredEnd > measuredStart) measuredStart else size.width * 0.2f
+                val endX = if (measuredEnd > measuredStart) measuredEnd else size.width * 0.72f
+                val fraction = ((xPx - startX) / (endX - startX).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                val target = (fraction * currentMax.value).roundToInt().coerceIn(0, currentMax.value)
+                currentOnValueChange.value?.invoke(target)
+            }
+
+            try {
+                emitForX(down.position.x)
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    change.consume()
+                    if (!change.pressed) break
+                    emitForX(change.position.x)
+                }
+            } finally {
+                currentOnDragEnd.value?.invoke()
+            }
+        }
+    }
+}
+
+// 边缘拨轮表冠支持按压与纵向直拖，顶部对应最大值、底部对应 0%。
+private fun Modifier.verticalAbsoluteScrub(
+    isEnabled: Boolean,
+    maxValue: Int,
+    edgeMarginPx: Float,
+    onDragStart: (() -> Unit)?,
+    onValueChange: ((Int) -> Unit)?,
+    onDragEnd: (() -> Unit)?,
+): Modifier = composed {
+    if (!isEnabled) return@composed this
+    val currentMax = rememberUpdatedState(maxValue)
+    val currentOnDragStart = rememberUpdatedState(onDragStart)
+    val currentOnValueChange = rememberUpdatedState(onValueChange)
+    val currentOnDragEnd = rememberUpdatedState(onDragEnd)
+
+    pointerInput(edgeMarginPx) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            down.consume()
+            currentOnDragStart.value?.invoke()
+
+            fun emitForY(yPx: Float) {
+                val usableHeight = (size.height - edgeMarginPx * 2f).coerceAtLeast(1f)
+                val fraction = (1f - (yPx - edgeMarginPx) / usableHeight).coerceIn(0f, 1f)
+                val target = (fraction * currentMax.value).roundToInt().coerceIn(0, currentMax.value)
+                currentOnValueChange.value?.invoke(target)
+            }
+
+            try {
+                emitForY(down.position.y)
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    change.consume()
+                    if (!change.pressed) break
+                    emitForY(change.position.y)
+                }
+            } finally {
+                currentOnDragEnd.value?.invoke()
+            }
+        }
+    }
+}
+
+// 拨轮读数胶囊采用相对纵向拖动，按下不跳变数值，向上滑增大、向下滑减小。
+private fun Modifier.verticalRelativeScrub(
+    isEnabled: Boolean,
+    currentValue: Int,
+    maxValue: Int,
+    dragRangePx: Float,
+    onDragStart: (() -> Unit)?,
+    onValueChange: ((Int) -> Unit)?,
+    onDragEnd: (() -> Unit)?,
+): Modifier = composed {
+    if (!isEnabled) return@composed this
+    val latestValue = rememberUpdatedState(currentValue)
+    val currentMax = rememberUpdatedState(maxValue)
+    val currentOnDragStart = rememberUpdatedState(onDragStart)
+    val currentOnValueChange = rememberUpdatedState(onValueChange)
+    val currentOnDragEnd = rememberUpdatedState(onDragEnd)
+
+    pointerInput(dragRangePx) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            down.consume()
+            val startY = down.position.y
+            val startValue = latestValue.value
+            currentOnDragStart.value?.invoke()
+
+            try {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    change.consume()
+                    if (!change.pressed) break
+                    val deltaFraction = (startY - change.position.y) / dragRangePx.coerceAtLeast(1f)
+                    val target = (startValue + deltaFraction * currentMax.value)
+                        .roundToInt()
+                        .coerceIn(0, currentMax.value)
+                    currentOnValueChange.value?.invoke(target)
+                }
+            } finally {
+                currentOnDragEnd.value?.invoke()
+            }
+        }
+    }
 }

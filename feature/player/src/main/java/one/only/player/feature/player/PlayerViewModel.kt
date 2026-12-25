@@ -56,6 +56,7 @@ import one.only.player.core.model.PlayerControlSlot
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.Video
 import one.only.player.core.model.VideoContentScale
+import one.only.player.core.model.VideoFilterBuiltInPreset
 import one.only.player.core.model.VideoFilterPreset
 import one.only.player.core.model.toAudioEqualizerPreset
 import one.only.player.core.model.toVideoFilterPreset
@@ -66,6 +67,7 @@ import one.only.player.core.model.withAudioEqualizerPresetDeleted
 import one.only.player.core.model.withAudioEqualizerPresetSaved
 import one.only.player.core.model.withControlsReordered
 import one.only.player.core.model.withSubtitleStyleFrom
+import one.only.player.core.model.withVideoFilterBuiltInPresetApplied
 import one.only.player.core.model.withVideoFilterPresetApplied
 import one.only.player.core.model.withVideoFilterPresetDeleted
 import one.only.player.core.model.withVideoFilterPresetSaved
@@ -316,6 +318,15 @@ class PlayerViewModel @Inject constructor(
         viewModelScope.launch {
             preferencesRepository.updatePlayerPreferences {
                 it.withVideoFiltersFrom(normalizedPreferences)
+            }
+        }
+    }
+
+    fun applyVideoFilterBuiltInPreset(preset: VideoFilterBuiltInPreset) {
+        Logger.debug(TAG, "Apply built-in video filter preset from player: preset=$preset")
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.withVideoFilterBuiltInPresetApplied(preset)
             }
         }
     }

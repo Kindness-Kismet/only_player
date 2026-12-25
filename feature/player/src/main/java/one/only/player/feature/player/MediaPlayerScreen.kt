@@ -191,7 +191,7 @@ private const val CHAPTER_SWITCH_FEEDBACK_DURATION_MS = 1_400L
 private const val AB_LOOP_FEEDBACK_DURATION_MS = 1_300L
 private const val CAST_VOLUME_STEP = 5
 private const val FROSTED_BACKDROP_REFRESH_INTERVAL_NS = 33_000_000L
-private const val CONTROLS_SCRIM_ALPHA = 0.45f
+private const val CONTROLS_SCRIM_ALPHA = 0.50f
 private const val NON_BLUR_MENU_SCRIM_ALPHA = 0.35f
 
 val LocalControlsVisibilityState = compositionLocalOf<ControlsVisibilityState?> { null }
@@ -1527,6 +1527,9 @@ internal fun MediaPlayerScreen(
                     volumePercentage = volumeState.volumePercentage,
                     maxVolumePercentage = volumeState.maxVolumePercentage,
                     brightnessPercentage = brightnessState.brightnessPercentage,
+                    onDirectDragStart = volumeAndBrightnessGestureState::onDirectDragStart,
+                    onDirectValueChange = volumeAndBrightnessGestureState::onDirectValueChange,
+                    onDirectDragEnd = volumeAndBrightnessGestureState::onDirectDragEnd,
                 )
             }
 
@@ -1780,12 +1783,19 @@ internal fun MediaPlayerScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 24.dp)
-                                .padding(bottom = 24.dp),
+                                .padding(horizontal = 16.dp)
+                                .padding(top = 8.dp, bottom = 16.dp),
                         ) {
                             VideoFilterPresetListContent(
                                 preferences = playerPreferences,
-                                onApplyPreset = viewModel::applyVideoFilterPreset,
+                                onApplyBuiltInPreset = { preset ->
+                                    viewModel.applyVideoFilterBuiltInPreset(preset)
+                                    popMenuRoute()
+                                },
+                                onApplyPreset = { preset ->
+                                    viewModel.applyVideoFilterPreset(preset)
+                                    popMenuRoute()
+                                },
                                 onDeletePreset = viewModel::deleteVideoFilterPreset,
                             )
                         }
@@ -1803,8 +1813,8 @@ internal fun MediaPlayerScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 24.dp)
-                                .padding(bottom = 24.dp),
+                                .padding(horizontal = 16.dp)
+                                .padding(top = 8.dp, bottom = 16.dp),
                         ) {
                             AudioEqualizerPresetListContent(
                                 preferences = playerPreferences,

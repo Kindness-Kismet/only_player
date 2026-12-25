@@ -64,6 +64,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
@@ -686,26 +688,32 @@ fun <T> BoxScope.FloatingPlayerPanel(
         val isPositionChanging = abs(currentGeometry.x - targetGeometry.x) > LAYOUT_SETTLE_EPSILON_PX ||
             abs(currentGeometry.y - targetGeometry.y) > LAYOUT_SETTLE_EPSILON_PX
 
-        // 纯平移且内容未切换时保持内部控件可见，直接平滑移动外壳。
-        if (!isContentChanging && !isSizeChanging) {
+        // 同内容仅尺寸或位置变化时保持内部控件持续可见，避免系统栏收起或面板伸缩触发闪烁。
+        if (!isContentChanging) {
             committedWidthPx = layout.width
             committedHeightPx = layout.height
             isRevealingWithMorph = false
             contentAlpha.snapTo(currentVisibleAlpha)
-            if (isPositionChanging) {
-                fromGeometry = currentGeometry
-                toGeometry = targetGeometry
-                morphProgress.snapTo(0f)
-                morphProgress.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(PANEL_MORPH_DURATION_MS, easing = PanelMotionEasing),
-                )
-            }
-            if (contentAlpha.value < 1f) {
-                contentAlpha.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(PANEL_SAME_SIZE_FADE_IN_MS, easing = PanelMotionEasing),
-                )
+            coroutineScope {
+                if (isSizeChanging || isPositionChanging) {
+                    fromGeometry = currentGeometry
+                    toGeometry = targetGeometry
+                    morphProgress.snapTo(0f)
+                    launch {
+                        morphProgress.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(PANEL_MORPH_DURATION_MS, easing = PanelMotionEasing),
+                        )
+                    }
+                }
+                if (contentAlpha.value < 1f) {
+                    launch {
+                        contentAlpha.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(PANEL_SAME_SIZE_FADE_IN_MS, easing = PanelMotionEasing),
+                        )
+                    }
+                }
             }
             return@LaunchedEffect
         }

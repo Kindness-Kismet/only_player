@@ -14,7 +14,7 @@ import androidx.media3.common.util.UnstableApi
 @UnstableApi
 @Composable
 fun rememberPlaylistState(player: Player): PlaylistState {
-    val playlistState = remember { PlaylistState(player) }
+    val playlistState = remember(player) { PlaylistState(player) }
     LaunchedEffect(player) { playlistState.observe() }
     return playlistState
 }
@@ -22,10 +22,11 @@ fun rememberPlaylistState(player: Player): PlaylistState {
 class PlaylistState(
     private val player: Player,
 ) {
-    var playlist: List<MediaItem> by mutableStateOf(emptyList())
+    // 构造时同步读取当前队列与索引，避免播放列表首帧闪现空态。
+    var playlist: List<MediaItem> by mutableStateOf(readPlaylist())
         private set
 
-    var currentMediaItemIndex: Int by mutableStateOf(0)
+    var currentMediaItemIndex: Int by mutableStateOf(player.currentMediaItemIndex)
         private set
 
     suspend fun observe() {
@@ -68,9 +69,10 @@ class PlaylistState(
         updateCurrentIndex()
     }
 
+    private fun readPlaylist(): List<MediaItem> = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
+
     private fun updatePlaylist() {
-        val items = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
-        playlist = items
+        playlist = readPlaylist()
     }
 
     private fun updateCurrentIndex() {

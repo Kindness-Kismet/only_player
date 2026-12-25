@@ -1,67 +1,82 @@
 package one.only.player.core.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import one.only.player.core.model.PlayerPreferences
+import one.only.player.core.model.VideoFilterBuiltInPreset
 import one.only.player.core.model.VideoFilterPreset
+import one.only.player.core.model.isVideoFilterPresetSelected
 import one.only.player.core.ui.R
-import one.only.player.core.ui.designsystem.AppIcons
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun VideoFilterPresetListContent(
     preferences: PlayerPreferences,
+    onApplyBuiltInPreset: (VideoFilterBuiltInPreset) -> Unit,
     onApplyPreset: (VideoFilterPreset) -> Unit,
     onDeletePreset: (VideoFilterPreset) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // 列表本身不滚动，由外层容器或 LazyColumn 提供
+    // 布局与音效均衡器预设保持一致：标题置于圆角卡片外侧，内置常显、自定义有数据时展示。
     Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (preferences.videoFilterPresets.isEmpty()) {
-            Text(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("text_video_filter_presets_empty"),
-                text = stringResource(R.string.video_filter_presets_empty),
-                style = MaterialTheme.typography.bodySmall,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterPresetSectionTitle(
+                text = stringResource(R.string.audio_equalizer_built_in_presets),
+                testTag = "text_video_filter_built_in_presets",
             )
-        }
-        preferences.videoFilterPresets.forEach { preset ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioTextButton(
-                    text = preset.name,
-                    isSelected = preferences.matchesVideoFilterPreset(preset),
-                    onClick = { onApplyPreset(preset) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("option_filter_preset_${preset.id}"),
-                )
-                IconButton(
-                    modifier = Modifier.testTag("btn_delete_filter_preset_${preset.id}"),
-                    onClick = { onDeletePreset(preset) },
-                ) {
-                    Icon(
-                        imageVector = AppIcons.Delete,
-                        contentDescription = stringResource(R.string.delete_video_filter_preset),
+            Card(modifier = Modifier.fillMaxWidth()) {
+                VideoFilterBuiltInPreset.entries.forEach { preset ->
+                    RadioTextButton(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("option_filter_built_in_${preset.name.lowercase()}"),
+                        text = stringResource(preset.labelRes()),
+                        isSelected = preferences.isVideoFilterPresetSelected(preset),
+                        onClick = { onApplyBuiltInPreset(preset) },
                     )
+                }
+            }
+        }
+
+        if (preferences.videoFilterPresets.isNotEmpty()) {
+            val deleteDescription = stringResource(R.string.delete_video_filter_preset)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterPresetSectionTitle(
+                    text = stringResource(R.string.audio_equalizer_custom_presets),
+                    testTag = "text_video_filter_presets",
+                )
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    preferences.videoFilterPresets.forEach { preset ->
+                        PresetDeleteOptionRow(
+                            modifier = Modifier.testTag("option_filter_preset_${preset.id}"),
+                            text = preset.name,
+                            isSelected = preferences.isVideoFilterPresetSelected(preset),
+                            deleteContentDescription = deleteDescription,
+                            deleteButtonTestTag = "btn_delete_filter_preset_${preset.id}",
+                            onClick = { onApplyPreset(preset) },
+                            onDelete = { onDeletePreset(preset) },
+                        )
+                    }
                 }
             }
         }
@@ -71,29 +86,70 @@ fun VideoFilterPresetListContent(
 @Composable
 fun VideoFilterPresetPickerDialog(
     preferences: PlayerPreferences,
+    onApplyBuiltInPreset: (VideoFilterBuiltInPreset) -> Unit,
     onApplyPreset: (VideoFilterPreset) -> Unit,
     onDeletePreset: (VideoFilterPreset) -> Unit,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    OptionsDialog(
+    AppDialog(
         modifier = modifier.testTag("dialog_video_filter_presets"),
         title = stringResource(R.string.video_filter_presets),
-        onDismissClick = onDismissRequest,
-    ) {
-        item {
-            VideoFilterPresetListContent(
-                preferences = preferences,
-                onApplyPreset = onApplyPreset,
-                onDeletePreset = onDeletePreset,
-            )
-        }
-    }
+        onDismissRequest = onDismissRequest,
+        content = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = AppDialogDefaults.contentMaxHeight)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                VideoFilterPresetListContent(
+                    preferences = preferences,
+                    onApplyBuiltInPreset = onApplyBuiltInPreset,
+                    onApplyPreset = onApplyPreset,
+                    onDeletePreset = onDeletePreset,
+                )
+            }
+        },
+        confirmButton = { DoneButton(onClick = onDismissRequest) },
+    )
 }
 
-private fun PlayerPreferences.matchesVideoFilterPreset(preset: VideoFilterPreset): Boolean = videoBrightness == preset.brightness &&
-    videoContrast == preset.contrast &&
-    videoSaturation == preset.saturation &&
-    videoHue == preset.hue &&
-    videoGamma == preset.gamma &&
-    videoSharpening == preset.sharpening
+@Composable
+private fun FilterPresetSectionTitle(
+    text: String,
+    testTag: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .testTag(testTag),
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+    )
+}
+
+@Composable
+fun PlayerPreferences.videoFilterPresetLabel(): String? {
+    if (!shouldApplyVideoFilters) return null
+    val builtInPreset = VideoFilterBuiltInPreset.entries.firstOrNull { isVideoFilterPresetSelected(it) }
+    if (builtInPreset != null) return stringResource(builtInPreset.labelRes())
+
+    return videoFilterPresets.firstOrNull { isVideoFilterPresetSelected(it) }?.name
+        ?: stringResource(R.string.audio_equalizer_custom)
+}
+
+@StringRes
+private fun VideoFilterBuiltInPreset.labelRes(): Int = when (this) {
+    VideoFilterBuiltInPreset.ORIGINAL -> R.string.video_filter_preset_original
+    VideoFilterBuiltInPreset.CINEMA -> R.string.video_filter_preset_cinema
+    VideoFilterBuiltInPreset.VIVID -> R.string.video_filter_preset_vivid
+    VideoFilterBuiltInPreset.SOFT -> R.string.video_filter_preset_soft
+    VideoFilterBuiltInPreset.NIGHT_VIEW -> R.string.video_filter_preset_night_view
+    VideoFilterBuiltInPreset.CLEAR_SHARP -> R.string.video_filter_preset_clear_sharp
+    VideoFilterBuiltInPreset.BLACK_AND_WHITE -> R.string.video_filter_preset_black_and_white
+    VideoFilterBuiltInPreset.VINTAGE -> R.string.video_filter_preset_vintage
+}

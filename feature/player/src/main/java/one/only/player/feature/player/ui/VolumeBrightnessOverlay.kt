@@ -41,6 +41,9 @@ internal fun VolumeBrightnessOverlay(
     volumePercentage: Int,
     maxVolumePercentage: Int,
     brightnessPercentage: Int,
+    onDirectDragStart: (VerticalGesture) -> Unit,
+    onDirectValueChange: (VerticalGesture, Int) -> Unit,
+    onDirectDragEnd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (style) {
@@ -53,6 +56,9 @@ internal fun VolumeBrightnessOverlay(
             volumePercentage = volumePercentage,
             maxVolumePercentage = maxVolumePercentage,
             brightnessPercentage = brightnessPercentage,
+            onDirectDragStart = onDirectDragStart,
+            onDirectValueChange = onDirectValueChange,
+            onDirectDragEnd = onDirectDragEnd,
             modifier = modifier,
         )
 
@@ -62,6 +68,9 @@ internal fun VolumeBrightnessOverlay(
             volumePercentage = volumePercentage,
             maxVolumePercentage = maxVolumePercentage,
             brightnessPercentage = brightnessPercentage,
+            onDirectDragStart = onDirectDragStart,
+            onDirectValueChange = onDirectValueChange,
+            onDirectDragEnd = onDirectDragEnd,
             modifier = modifier,
         )
     }
@@ -75,6 +84,9 @@ private fun TopCenteredVolumeBrightnessOverlay(
     volumePercentage: Int,
     maxVolumePercentage: Int,
     brightnessPercentage: Int,
+    onDirectDragStart: (VerticalGesture) -> Unit,
+    onDirectValueChange: (VerticalGesture, Int) -> Unit,
+    onDirectDragEnd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // 退出动画期间保留最后一次手势类型，避免淡出瞬间图标与数值跳变。
@@ -112,6 +124,9 @@ private fun TopCenteredVolumeBrightnessOverlay(
                 value = value,
                 maxValue = maxValue,
                 isDragging = isDragging,
+                onDragStart = { onDirectDragStart(lastGesture) },
+                onValueChange = { target -> onDirectValueChange(lastGesture, target) },
+                onDragEnd = onDirectDragEnd,
             )
         }
     }
@@ -124,6 +139,9 @@ private fun EdgeDialVolumeBrightnessOverlay(
     volumePercentage: Int,
     maxVolumePercentage: Int,
     brightnessPercentage: Int,
+    onDirectDragStart: (VerticalGesture) -> Unit,
+    onDirectValueChange: (VerticalGesture, Int) -> Unit,
+    onDirectDragEnd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -143,6 +161,9 @@ private fun EdgeDialVolumeBrightnessOverlay(
                 value = volumePercentage,
                 maxValue = maxVolumePercentage,
                 isDragging = isDragging,
+                onDragStart = { onDirectDragStart(VerticalGesture.VOLUME) },
+                onValueChange = { target -> onDirectValueChange(VerticalGesture.VOLUME, target) },
+                onDragEnd = onDirectDragEnd,
             )
         }
 
@@ -158,6 +179,9 @@ private fun EdgeDialVolumeBrightnessOverlay(
                 value = brightnessPercentage,
                 maxValue = 100,
                 isDragging = isDragging,
+                onDragStart = { onDirectDragStart(VerticalGesture.BRIGHTNESS) },
+                onValueChange = { target -> onDirectValueChange(VerticalGesture.BRIGHTNESS, target) },
+                onDragEnd = onDirectDragEnd,
             )
         }
     }

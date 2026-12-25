@@ -170,6 +170,23 @@ SOLAR_ICON_MAP: dict[str, str] = {
     "BackupExport": "cloud-upload",
     "BackupRestore": "cloud-download",
     "AndroidDevice": "smartphone",
+    "VideoProcessing": "magic-wand-3",
+}
+
+# 同源 Solar 双色语言的局部几何优化（例如将原版偏粗的 pause 改为与 play 同源的上下分层双柱）
+CUSTOM_SOLAR_BODIES: dict[str, tuple[str, str]] = {
+    "Pause": (
+        '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.6">'
+        '<path d="M7.5 4V20" opacity=".5"/>'
+        '<path d="M16.5 4V20" opacity=".5"/>'
+        '<path d="M7.5 4V12"/>'
+        '<path d="M16.5 4V12"/>'
+        "</g>",
+        '<path fill="currentColor" opacity=".5" d="M4.8 11.9H9.6V18.6A2.4 2.4 0 0 1 4.8 18.6Z"/>'
+        '<path fill="currentColor" opacity=".5" d="M14.4 11.9H19.2V18.6A2.4 2.4 0 0 1 14.4 18.6Z"/>'
+        '<path fill="currentColor" d="M4.8 5.4A2.4 2.4 0 0 1 9.6 5.4V12H4.8Z"/>'
+        '<path fill="currentColor" d="M14.4 5.4A2.4 2.4 0 0 1 19.2 5.4V12H14.4Z"/>',
+    ),
 }
 
 
@@ -692,7 +709,10 @@ def main() -> int:
     solar_bold_icons = {
         slot: calibrate_icon(
             slot,
-            parse_svg_body(solar_raw[f"{base}-bold-duotone"]["body"], icon_name=f"{base}-bold-duotone"),
+            parse_svg_body(
+                CUSTOM_SOLAR_BODIES[slot][1] if slot in CUSTOM_SOLAR_BODIES else solar_raw[f"{base}-bold-duotone"]["body"],
+                icon_name=f"{base}-bold-duotone",
+            ),
             should_compensate_stroke=False,
         )
         for slot, base in SOLAR_ICON_MAP.items()
@@ -700,6 +720,16 @@ def main() -> int:
     solar_line_icons = {
         slot: (
             calibrate_icon(
+                slot,
+                parse_svg_body(
+                    CUSTOM_SOLAR_BODIES[slot][0],
+                    stroke_scale=1.0,
+                    icon_name=f"{base}-line-duotone",
+                ),
+                should_compensate_stroke=False,
+            )
+            if slot in CUSTOM_SOLAR_BODIES
+            else calibrate_icon(
                 slot,
                 parse_svg_body(solar_raw[f"{base}-bold-duotone"]["body"], icon_name=f"{base}-bold-duotone"),
                 should_compensate_stroke=False,
