@@ -150,6 +150,7 @@ internal interface AppIconPack {
     val BackupExport: ImageVector
     val BackupRestore: ImageVector
     val AndroidDevice: ImageVector
+    val VideoProcessing: ImageVector
 }
 
 /** 应用语义图标入口，随 LocalAppIconStyle 实时切换 Solar 双层线框与双色实心图标包。 */
@@ -302,4 +303,5 @@ object AppIcons {
     val BackupExport: ImageVector @Composable get() = currentPack.BackupExport
     val BackupRestore: ImageVector @Composable get() = currentPack.BackupRestore
     val AndroidDevice: ImageVector @Composable get() = currentPack.AndroidDevice
+    val VideoProcessing: ImageVector @Composable get() = currentPack.VideoProcessing
 }
