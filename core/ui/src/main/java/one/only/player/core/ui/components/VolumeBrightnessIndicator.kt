@@ -70,8 +70,8 @@ import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val NORMAL_MAX_PERCENTAGE = 100
-private const val TOP_PILL_WIDTH_DP = 228
-private const val TOP_PILL_HEIGHT_DP = 44
+private const val DEFAULT_BAR_WIDTH_DP = 228
+private const val DEFAULT_BAR_HEIGHT_DP = 44
 private const val MD3_WIDTH_DP = 272
 private const val MD3_HEIGHT_DP = 54
 private const val DIAL_CROWN_WIDTH_DP = 37
@@ -253,7 +253,7 @@ fun VolumeBrightnessIndicator(
     }
 
     when (style) {
-        VolumeBrightnessBarStyle.TOP_PILL -> TopPillIndicator(
+        VolumeBrightnessBarStyle.DEFAULT -> DefaultBarIndicator(
             kind = kind,
             value = clampedValue,
             maxValue = safeMax,
@@ -297,7 +297,7 @@ fun VolumeBrightnessIndicator(
 }
 
 @Composable
-private fun TopPillIndicator(
+private fun DefaultBarIndicator(
     kind: VolumeBrightnessIndicatorKind,
     value: Int,
     maxValue: Int,
@@ -318,7 +318,7 @@ private fun TopPillIndicator(
     var trackEndPx by remember { mutableFloatStateOf(0f) }
     Row(
         modifier = modifier
-            .size(width = TOP_PILL_WIDTH_DP.dp, height = TOP_PILL_HEIGHT_DP.dp)
+            .size(width = DEFAULT_BAR_WIDTH_DP.dp, height = DEFAULT_BAR_HEIGHT_DP.dp)
             .shadow(elevation = 10.dp, shape = CircleShape, clip = false)
             .clip(CircleShape)
             .background(palette.pillBg)
@@ -333,7 +333,7 @@ private fun TopPillIndicator(
                 onDragEnd = onDragEnd,
             )
             .padding(horizontal = 14.dp)
-            .testTag("indicator_volume_brightness_top_pill"),
+            .testTag("indicator_volume_brightness_default"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {

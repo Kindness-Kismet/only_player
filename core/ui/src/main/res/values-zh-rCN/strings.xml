@@ -568,7 +568,7 @@
     <string name="brightness_gesture">亮度手势</string>
     <string name="brightness_gesture_description">通过纵向滑动调整亮度</string>
     <string name="volume_brightness_bar_style">音量与亮度调节条样式</string>
-    <string name="volume_brightness_bar_style_top_pill">顶部悬浮胶囊</string>
+    <string name="volume_brightness_bar_style_default">默认</string>
     <string name="volume_brightness_bar_style_md3_expressive">MD3 Expressive 波浪</string>
     <string name="volume_brightness_bar_style_mechanical_dial">边缘机械拨轮</string>
     <string name="m_n_selected">已选择 %1$d / %2$d</string>

@@ -577,7 +577,7 @@
     <string name="brightness_gesture">Brightness gesture</string>
     <string name="brightness_gesture_description">Adjust brightness by swiping vertically</string>
     <string name="volume_brightness_bar_style">Volume &amp; brightness bar style</string>
-    <string name="volume_brightness_bar_style_top_pill">Top floating pill</string>
+    <string name="volume_brightness_bar_style_default">Default</string>
     <string name="volume_brightness_bar_style_md3_expressive">MD3 Expressive</string>
     <string name="volume_brightness_bar_style_mechanical_dial">Edge mechanical dial</string>
     <string name="pan_gesture">Pan gesture</string>

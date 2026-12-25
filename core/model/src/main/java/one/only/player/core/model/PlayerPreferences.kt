@@ -37,7 +37,7 @@ data class PlayerPreferences(
     val shouldUseSwipeControls: Boolean = true,
     val isVolumeSwipeGestureEnabled: Boolean = true,
     val isBrightnessSwipeGestureEnabled: Boolean = true,
-    val volumeBrightnessBarStyle: VolumeBrightnessBarStyle = VolumeBrightnessBarStyle.TOP_PILL,
+    val volumeBrightnessBarStyle: VolumeBrightnessBarStyle = VolumeBrightnessBarStyle.DEFAULT,
     val shouldUseSeekControls: Boolean = true,
     val isSeekPreviewFrameEnabled: Boolean = false,
     val shouldUseZoomControls: Boolean = true,
@@ -326,7 +326,7 @@ enum class CustomPictureInPictureStyle {
 
 @Serializable
 enum class VolumeBrightnessBarStyle {
-    TOP_PILL,
+    DEFAULT,
     MD3_EXPRESSIVE,
     MECHANICAL_DIAL,
 }

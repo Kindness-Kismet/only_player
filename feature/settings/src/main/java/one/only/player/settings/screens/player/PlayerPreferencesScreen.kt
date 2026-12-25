@@ -537,7 +537,7 @@ private fun PlayerPreferencesContent(
 
 @Composable
 private fun VolumeBrightnessBarStyle.displayName(): String = when (this) {
-    VolumeBrightnessBarStyle.TOP_PILL -> stringResource(R.string.volume_brightness_bar_style_top_pill)
+    VolumeBrightnessBarStyle.DEFAULT -> stringResource(R.string.volume_brightness_bar_style_default)
     VolumeBrightnessBarStyle.MD3_EXPRESSIVE -> stringResource(R.string.volume_brightness_bar_style_md3_expressive)
     VolumeBrightnessBarStyle.MECHANICAL_DIAL -> stringResource(R.string.volume_brightness_bar_style_mechanical_dial)
 }

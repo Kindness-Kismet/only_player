@@ -51,7 +51,7 @@ internal fun VolumeBrightnessOverlay(
     modifier: Modifier = Modifier,
 ) {
     when (style) {
-        VolumeBrightnessBarStyle.TOP_PILL,
+        VolumeBrightnessBarStyle.DEFAULT,
         VolumeBrightnessBarStyle.MD3_EXPRESSIVE,
         -> TopCenteredVolumeBrightnessOverlay(
             style = style,
