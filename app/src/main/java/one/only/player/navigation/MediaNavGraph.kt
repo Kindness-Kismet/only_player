@@ -96,6 +96,16 @@ fun NavGraphBuilder.mediaDetailNavGraph(
                 screenMode = screenMode,
             )
         },
+        onNavigateMoveRoot = {
+            navController.popBackStack(MediaPickerRoute(), inclusive = false)
+        },
+        onMoveAncestorFolderClick = { folderPath ->
+            navController.popBackStack(MediaPickerRoute(), inclusive = false)
+            navController.navigateToMediaPickerScreen(
+                folderId = folderPath,
+                screenMode = MediaPickerScreenMode.LIBRARY,
+            )
+        },
         onRecycleBinClick = navController::navigateToRecycleBinScreen,
         onSearchClick = navController::navigateToSearch,
         onHistoryClick = navController::navigateToHistory,

@@ -114,6 +114,8 @@ fun MediaPickerRoute(
     onPlayUri: (uri: Uri) -> Unit,
     onFolderClick: (folderPath: String, screenMode: MediaPickerScreenMode) -> Unit,
     onAncestorFolderClick: (folderPath: String, screenMode: MediaPickerScreenMode) -> Unit,
+    onNavigateMoveRoot: () -> Unit = {},
+    onMoveAncestorFolderClick: (folderPath: String) -> Unit = {},
     onRecycleBinClick: () -> Unit,
     onSearchClick: () -> Unit,
     onHistoryClick: () -> Unit,
@@ -137,6 +139,8 @@ fun MediaPickerRoute(
         onNavigateHome = onNavigateHome,
         onFolderClick = onFolderClick,
         onAncestorFolderClick = onAncestorFolderClick,
+        onNavigateMoveRoot = onNavigateMoveRoot,
+        onMoveAncestorFolderClick = onMoveAncestorFolderClick,
         onRecycleBinClick = onRecycleBinClick,
         onSearchClick = onSearchClick,
         onHistoryClick = onHistoryClick,
@@ -170,6 +174,8 @@ internal fun MediaPickerScreen(
     onPlayUri: (Uri) -> Unit = {},
     onFolderClick: (String, MediaPickerScreenMode) -> Unit = { _, _ -> },
     onAncestorFolderClick: (String, MediaPickerScreenMode) -> Unit = { _, _ -> },
+    onNavigateMoveRoot: () -> Unit = onNavigateHome,
+    onMoveAncestorFolderClick: (String) -> Unit = { onAncestorFolderClick(it, MediaPickerScreenMode.LIBRARY) },
     onRecycleBinClick: () -> Unit = {},
     onSearchClick: () -> Unit = {},
     onHistoryClick: () -> Unit = {},
@@ -210,10 +216,11 @@ internal fun MediaPickerScreen(
         null
     }
     val isMoveMode = uiState.moveSelection != null && isLibraryMode
-    val pathRootLabel = stringResource(R.string.tab_home)
+    val pathRootLabel = stringResource(if (isMoveMode) R.string.storage_locations else R.string.tab_home)
     val storageRootLabels = rememberStorageRootLabels()
     val pathEntries = remember(
         uiState.folderPath,
+        isMoveMode,
         pathRootLabel,
         storageRootLabels,
         uiState.homeLandingPath,
@@ -224,16 +231,20 @@ internal fun MediaPickerScreen(
             folderPath = uiState.folderPath,
             rootLabel = pathRootLabel,
             storageRootLabels = storageRootLabels,
-            scope = MediaPickerPathScope.of(
-                mediaViewMode = uiState.preferences.mediaViewMode,
-                homeLandingPath = uiState.homeLandingPath,
-                mediaBearingFolderPaths = uiState.mediaBearingFolderPaths,
-            ),
+            scope = if (isMoveMode) {
+                MediaPickerPathScope.FolderTree(homeLandingPath = null)
+            } else {
+                MediaPickerPathScope.of(
+                    mediaViewMode = uiState.preferences.mediaViewMode,
+                    homeLandingPath = uiState.homeLandingPath,
+                    mediaBearingFolderPaths = uiState.mediaBearingFolderPaths,
+                )
+            },
         )
     }
     val canOpenPathPanel = isLibraryMode &&
         !selectionManager.isInSelectionMode &&
-        !isMoveMode &&
+        !uiState.isMovingSelection &&
         pathEntries.size > 1
     val isPathPanelExpanded = shouldShowPathPanel && canOpenPathPanel
     // 仅在路径面板展开时挂载离屏 backdrop，避免常规列表滚动每帧多捕获一层全屏 GraphicsLayer。
@@ -636,7 +647,13 @@ internal fun MediaPickerScreen(
                 onDismissRequest = { shouldShowPathPanel = false },
                 onPathSelected = { path ->
                     shouldShowPathPanel = false
-                    if (path == null) {
+                    if (isMoveMode) {
+                        if (path == null) {
+                            onNavigateMoveRoot()
+                        } else if (path != uiState.folderPath?.canonicalPathOrSelf()) {
+                            onMoveAncestorFolderClick(path)
+                        }
+                    } else if (path == null) {
                         onNavigateHome()
                     } else if (path != uiState.folderPath?.canonicalPathOrSelf()) {
                         onAncestorFolderClick(path, uiState.screenMode)
