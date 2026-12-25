@@ -117,10 +117,41 @@ class VolumeAndBrightnessGestureState(
         startingY = 0f
         startVolumePercentage = 0
         startBrightnessPercentage = 0
+        scheduleAutoHide()
+    }
 
+    fun onDirectDragStart(gesture: VerticalGesture) {
+        job?.cancel()
+        activeGesture = gesture
+        isDragging = true
+        volumeChangePercentage = 0
+        brightnessChangePercentage = 0
+    }
+
+    fun onDirectValueChange(gesture: VerticalGesture, targetPercentage: Int) {
+        job?.cancel()
+        activeGesture = gesture
+        isDragging = true
+        when (gesture) {
+            VerticalGesture.VOLUME -> {
+                volumeState.updateVolumePercentage(targetPercentage)
+            }
+
+            VerticalGesture.BRIGHTNESS -> {
+                brightnessState.updateBrightnessPercentage(targetPercentage)
+            }
+        }
+    }
+
+    fun onDirectDragEnd() {
+        isDragging = false
+        scheduleAutoHide()
+    }
+
+    private fun scheduleAutoHide() {
         job?.cancel()
         job = coroutineScope.launch {
-            delay(1.seconds)
+            delay(AUTO_HIDE_DELAY)
             activeGesture = null
             volumeChangePercentage = 0
             brightnessChangePercentage = 0
@@ -129,6 +160,7 @@ class VolumeAndBrightnessGestureState(
 
     companion object {
         private const val MAX_BRIGHTNESS_PERCENTAGE = 100
+        private val AUTO_HIDE_DELAY = 1.8.seconds
     }
 }
 

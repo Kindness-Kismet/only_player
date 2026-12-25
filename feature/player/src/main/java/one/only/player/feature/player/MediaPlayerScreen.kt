@@ -1527,6 +1527,9 @@ internal fun MediaPlayerScreen(
                     volumePercentage = volumeState.volumePercentage,
                     maxVolumePercentage = volumeState.maxVolumePercentage,
                     brightnessPercentage = brightnessState.brightnessPercentage,
+                    onDirectDragStart = volumeAndBrightnessGestureState::onDirectDragStart,
+                    onDirectValueChange = volumeAndBrightnessGestureState::onDirectValueChange,
+                    onDirectDragEnd = volumeAndBrightnessGestureState::onDirectDragEnd,
                 )
             }
 
