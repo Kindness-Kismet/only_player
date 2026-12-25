@@ -27,6 +27,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.roundToInt
 import one.only.player.core.common.PredictiveBackSupport
+import one.only.player.core.model.AppIconStyle
 import one.only.player.core.model.HyperOsBottomBarDefaults
 import one.only.player.core.model.NavigationBarStyle
 import one.only.player.core.model.PopupMenuStyle
@@ -169,11 +170,20 @@ private fun AppearancePreferencesContent(
                         SwitchPreference(
                             modifier = Modifier.testTag("switch_settings_appearance_dynamic_colors"),
                             title = stringResource(id = R.string.dynamic_theme),
-                            startAction = { PrefIcon(AppIcons.Appearance) },
+                            startAction = { PrefIcon(AppIcons.Rainbow) },
                             checked = preferences.shouldUseDynamicColors,
                             onCheckedChange = { onEvent(AppearancePreferencesEvent.ToggleUseDynamicColors) },
                         )
                     }
+                    ArrowPreference(
+                        modifier = Modifier.testTag("item_settings_appearance_icon_style"),
+                        title = stringResource(id = R.string.app_icon_style),
+                        summary = preferences.appIconStyle.name(),
+                        startAction = { PrefIcon(AppIcons.IconStyle) },
+                        onClick = {
+                            onEvent(AppearancePreferencesEvent.ShowDialog(AppearancePreferenceDialog.AppIconStyle))
+                        },
+                    )
                 }
 
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -189,7 +199,7 @@ private fun AppearancePreferencesContent(
                         modifier = Modifier.testTag("switch_settings_appearance_title_long_press_home"),
                         title = stringResource(id = R.string.home_title_long_press_to_root),
                         summary = stringResource(id = R.string.home_title_long_press_to_root_description),
-                        startAction = { PrefIcon(AppIcons.Title) },
+                        startAction = { PrefIcon(AppIcons.HomeReturn) },
                         checked = preferences.shouldNavigateHomeOnTitleLongPress,
                         onCheckedChange = {
                             onEvent(AppearancePreferencesEvent.ToggleNavigateHomeOnTitleLongPress)
@@ -199,7 +209,7 @@ private fun AppearancePreferencesContent(
                         modifier = Modifier.testTag("item_settings_appearance_top_bar_style"),
                         title = stringResource(R.string.top_bar_style),
                         summary = preferences.topBarStyle.name(),
-                        startAction = { PrefIcon(AppIcons.Title) },
+                        startAction = { PrefIcon(AppIcons.TopBarStyle) },
                         onClick = {
                             onEvent(AppearancePreferencesEvent.ShowDialog(AppearancePreferenceDialog.TopBarStyle))
                         },
@@ -208,7 +218,7 @@ private fun AppearancePreferencesContent(
                         modifier = Modifier.testTag("item_settings_appearance_navigation_bar_style"),
                         title = stringResource(id = R.string.navigation_bar_style),
                         summary = preferences.navigationBarStyle.name(),
-                        startAction = { PrefIcon(AppIcons.SmartButton) },
+                        startAction = { PrefIcon(AppIcons.BottomBarStyle) },
                         onClick = {
                             onEvent(AppearancePreferencesEvent.ShowDialog(AppearancePreferenceDialog.NavigationBarStyle))
                         },
@@ -261,7 +271,7 @@ private fun AppearancePreferencesContent(
                             modifier = Modifier.testTag("switch_settings_appearance_navigation_bar_blur"),
                             title = stringResource(id = R.string.floating_navigation_bar_blur),
                             summary = stringResource(id = R.string.floating_navigation_bar_blur_description),
-                            startAction = { PrefIcon(AppIcons.BlurOn) },
+                            startAction = { PrefIcon(AppIcons.BlurSparkles) },
                             checked = preferences.shouldBlurNavigationBar,
                             onCheckedChange = {
                                 onEvent(AppearancePreferencesEvent.ToggleBlurNavigationBar)
@@ -363,6 +373,25 @@ private fun AppearancePreferencesContent(
                                 isSelected = index == languageIndex,
                                 onClick = {
                                     onEvent(AppearancePreferencesEvent.UpdateAppLanguage(languageTags[index]))
+                                    onEvent(AppearancePreferencesEvent.ShowDialog(null))
+                                },
+                            )
+                        }
+                    }
+                }
+
+                AppearancePreferenceDialog.AppIconStyle -> {
+                    OptionsDialog(
+                        text = stringResource(id = R.string.app_icon_style),
+                        onDismissClick = { onEvent(AppearancePreferencesEvent.ShowDialog(null)) },
+                    ) {
+                        items(AppIconStyle.entries) { style ->
+                            RadioTextButton(
+                                modifier = Modifier.testTag("option_settings_appearance_icon_style_${style.name.lowercase()}"),
+                                text = style.name(),
+                                isSelected = style == preferences.appIconStyle,
+                                onClick = {
+                                    onEvent(AppearancePreferencesEvent.UpdateAppIconStyle(style))
                                     onEvent(AppearancePreferencesEvent.ShowDialog(null))
                                 },
                             )

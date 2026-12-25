@@ -142,7 +142,7 @@ fun AboutPreferencesScreen(
                 PreferenceItem(
                     title = stringResource(R.string.android_version),
                     description = rememberAndroidVersion(),
-                    icon = AppIcons.Update,
+                    icon = AppIcons.AndroidDevice,
                     isEnabled = true,
                 )
                 ClickablePreferenceItem(

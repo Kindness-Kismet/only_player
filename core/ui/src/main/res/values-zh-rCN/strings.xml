@@ -747,6 +747,9 @@
     <string name="home_title_long_press_to_root">长按标题回到首页</string>
     <string name="home_title_long_press_to_root_description">长按标题栏可直接返回根目录</string>
     <string name="top_bar_style">顶栏样式</string>
+    <string name="app_icon_style">图标风格</string>
+    <string name="app_icon_style_solar_line_duotone">Solar（双层线框）</string>
+    <string name="app_icon_style_solar_bold_duotone">Solar（双色实心）</string>
     <string name="bar_style_hyperos4">HyperOS 4</string>
     <string name="hyperos_bottom_bar_width">底栏宽度</string>
     <string name="hyperos_bottom_bar_height">底栏最小高度</string>

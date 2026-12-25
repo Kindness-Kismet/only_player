@@ -15,6 +15,7 @@
 | `settings.set` | `appearance.theme` | 设置主题：`SYSTEM`/`OFF`/`ON` |
 | `settings.set` | `appearance.language` | 设置应用语言，空字符串为系统默认 |
 | `settings.set` | `appearance.dynamic_colors` | 设置动态取色开关 |
+| `settings.set` | `appearance.icon_style` | 设置全局图标风格：`SOLAR_LINE_DUOTONE`（Solar 双层线框）/`SOLAR_BOLD_DUOTONE`（Solar 双色实心） |
 | `settings.set` | `appearance.title_long_press_home` | 设置首页标题长按回根目录 |
 | `settings.set` | `appearance.top_bar_style` | 设置顶栏样式：`STANDARD`（标准）/`HYPER_OS_4`（HyperOS 4 玻璃） |
 | `settings.set` | `appearance.navigation_bar_style` | 设置底栏样式：`STANDARD`（标准）/`FLOATING`（自定义悬浮）/`MIUIX`（Miuix 原生悬浮，仅图标）/`HYPER_OS_4`（HyperOS 4 玻璃） |

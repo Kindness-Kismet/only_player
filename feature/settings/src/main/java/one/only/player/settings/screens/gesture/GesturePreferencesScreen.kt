@@ -125,7 +125,7 @@ private fun GesturePreferencesContent(
                         modifier = Modifier.testTag("switch_settings_gesture_seek_preview_frame"),
                         title = stringResource(id = R.string.seek_preview_frame),
                         description = stringResource(id = R.string.seek_preview_frame_description),
-                        icon = AppIcons.Replay,
+                        icon = AppIcons.Movie,
                         isChecked = uiState.preferences.isSeekPreviewFrameEnabled,
                         onClick = { onEvent(GesturePreferencesUiEvent.ToggleSeekPreviewFrame) },
                     )

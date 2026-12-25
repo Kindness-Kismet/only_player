@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import one.only.player.core.common.AppLanguageManager
 import one.only.player.core.common.AppThemeMode
 import one.only.player.core.common.AppThemeModeManager
+import one.only.player.core.model.AppIconStyle
 import one.only.player.core.model.AppScale
 import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.AudioEqualizerBand
@@ -110,6 +111,10 @@ internal suspend fun DebugCommandEntryPoint.setSetting(
         }
         "appearance.dynamic_colors" -> updateApplicationBoolean(value) { preferences, isEnabled ->
             preferences.copy(shouldUseDynamicColors = isEnabled)
+        }
+        "appearance.icon_style" -> {
+            val style = enumValue<AppIconStyle>(value.requiredString(EXTRA_VALUE))
+            preferencesRepository().updateApplicationPreferences { it.copy(appIconStyle = style) }
         }
         "appearance.title_long_press_home" -> updateApplicationBoolean(value) { preferences, isEnabled ->
             preferences.copy(shouldNavigateHomeOnTitleLongPress = isEnabled)

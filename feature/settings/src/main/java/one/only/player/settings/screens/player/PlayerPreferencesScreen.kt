@@ -150,7 +150,7 @@ private fun PlayerPreferencesContent(
                         modifier = Modifier.testTag("switch_settings_player_dim_video_controls"),
                         title = stringResource(id = R.string.dim_video_when_controls_visible),
                         description = stringResource(id = R.string.dim_video_when_controls_visible_description),
-                        icon = AppIcons.HideSource,
+                        icon = AppIcons.DimScreen,
                         isChecked = uiState.preferences.shouldDimVideoWhenControlsVisible,
                         onClick = { onEvent(PlayerPreferencesUiEvent.ToggleDimVideoWhenControlsVisible) },
                     )
@@ -168,7 +168,7 @@ private fun PlayerPreferencesContent(
                             modifier = Modifier.testTag("item_settings_player_centered_bottom_time_style"),
                             title = stringResource(id = R.string.player_centered_bottom_time_style),
                             description = uiState.preferences.centeredBottomTimeStyle.displayName(),
-                            icon = AppIcons.History,
+                            icon = AppIcons.ClockStyle,
                             onClick = {
                                 onEvent(
                                     PlayerPreferencesUiEvent.ShowDialog(
@@ -181,7 +181,7 @@ private fun PlayerPreferencesContent(
                             modifier = Modifier.testTag("item_settings_player_centered_buffering_style"),
                             title = stringResource(id = R.string.player_centered_buffering_style),
                             description = uiState.preferences.centeredBufferingStyle.displayName(),
-                            icon = AppIcons.Update,
+                            icon = AppIcons.BufferingStyle,
                             onClick = {
                                 onEvent(
                                     PlayerPreferencesUiEvent.ShowDialog(
@@ -223,7 +223,7 @@ private fun PlayerPreferencesContent(
                             modifier = Modifier.testTag("item_settings_player_video_landscape_orientation"),
                             title = stringResource(R.string.video_landscape_orientation),
                             description = uiState.preferences.videoLandscapeOrientation.displayName(),
-                            icon = AppIcons.Rotation,
+                            icon = AppIcons.LandscapeOrientation,
                             onClick = {
                                 onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.VideoLandscapeOrientationDialog))
                             },
@@ -233,7 +233,7 @@ private fun PlayerPreferencesContent(
                         modifier = Modifier.testTag("switch_settings_player_remember_orientation"),
                         title = stringResource(id = R.string.remember_player_screen_orientation),
                         description = stringResource(id = R.string.remember_player_screen_orientation_description),
-                        icon = AppIcons.History,
+                        icon = AppIcons.PinRemember,
                         isChecked = uiState.preferences.shouldRememberPlayerScreenOrientation,
                         onClick = { onEvent(PlayerPreferencesUiEvent.ToggleRememberPlayerScreenOrientation) },
                     )
@@ -310,7 +310,7 @@ private fun PlayerPreferencesContent(
                                 modifier = Modifier.testTag("item_settings_player_custom_pip_style"),
                                 title = stringResource(id = R.string.custom_pip_style),
                                 description = uiState.preferences.customPictureInPictureStyle.displayName(),
-                                icon = AppIcons.Style,
+                                icon = AppIcons.FloatingWindowStyle,
                                 onClick = {
                                     onEvent(
                                         PlayerPreferencesUiEvent.ShowDialog(
@@ -326,7 +326,7 @@ private fun PlayerPreferencesContent(
                             description = stringResource(
                                 id = R.string.pip_auto_enter_description,
                             ),
-                            icon = AppIcons.Pip,
+                            icon = AppIcons.AutoPip,
                             isChecked = uiState.preferences.shouldAutoEnterPip,
                             onClick = { onEvent(PlayerPreferencesUiEvent.ToggleAutoPip) },
                         )

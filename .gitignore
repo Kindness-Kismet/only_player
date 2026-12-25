@@ -29,6 +29,7 @@
 !/scripts/prebuild.py
 !/scripts/build.py
 !/scripts/generate_launcher_icons.py
+!/scripts/sync_icons.py
 !/scripts/build_support/
 !/scripts/build_support/**/
 !/scripts/build_support/**/*.py
@@ -41,8 +42,10 @@
 !/app/about-libraries/
 !/app/about-libraries/libraries/
 !/app/about-libraries/libraries/ffmpeg.json
+!/app/about-libraries/libraries/solar-icons.json
 !/app/about-libraries/licenses/
 !/app/about-libraries/licenses/lgpl-2.1-or-later.json
+!/app/about-libraries/licenses/cc-by-4.0.json
 !/app/src/
 !/app/src/**/
 !/app/src/**/*.kt

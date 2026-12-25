@@ -150,7 +150,7 @@ private fun AudioPreferencesContent(
                         modifier = Modifier.testTag("switch_settings_audio_system_volume_panel"),
                         title = stringResource(id = R.string.system_volume_panel),
                         description = stringResource(id = R.string.system_volume_panel_desc),
-                        icon = AppIcons.Headset,
+                        icon = AppIcons.VolumePanel,
                         isChecked = uiState.preferences.shouldShowSystemVolumePanel,
                         onClick = { onEvent(AudioPreferencesUiEvent.ToggleShowSystemVolumePanel) },
                     )
@@ -158,7 +158,7 @@ private fun AudioPreferencesContent(
                         modifier = Modifier.testTag("switch_settings_audio_remember_volume"),
                         title = stringResource(id = R.string.remember_volume_level),
                         description = stringResource(id = R.string.remember_volume_level_description),
-                        icon = AppIcons.VolumeUp,
+                        icon = AppIcons.Bookmark,
                         isChecked = uiState.preferences.shouldRememberPlayerVolume,
                         onClick = { onEvent(AudioPreferencesUiEvent.ToggleRememberPlayerVolume) },
                     )
@@ -166,7 +166,7 @@ private fun AudioPreferencesContent(
                         modifier = Modifier.testTag("item_settings_audio_initial_volume_limit"),
                         title = stringResource(id = R.string.initial_volume_limit),
                         description = stringResource(id = R.string.percent, uiState.preferences.maxInitialPlayerVolumePercentage),
-                        icon = AppIcons.VolumeUp,
+                        icon = AppIcons.VolumeLimit,
                         isEnabled = uiState.preferences.shouldRememberPlayerVolume,
                         value = uiState.preferences.maxInitialPlayerVolumePercentage.toFloat(),
                         valueRange = initialVolumeLimitRange,
@@ -200,7 +200,7 @@ private fun AudioPreferencesContent(
                         modifier = Modifier.testTag("switch_settings_audio_normalization"),
                         title = stringResource(id = R.string.volume_normalization),
                         description = stringResource(id = R.string.volume_normalization_desc),
-                        icon = AppIcons.VolumeUp,
+                        icon = AppIcons.Equalizer,
                         isChecked = uiState.preferences.isVolumeNormalizationEnabled,
                         onClick = { onEvent(AudioPreferencesUiEvent.ToggleVolumeNormalization) },
                     )

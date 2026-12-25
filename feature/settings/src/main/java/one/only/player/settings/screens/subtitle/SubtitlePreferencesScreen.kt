@@ -126,7 +126,11 @@ fun SubtitlePreferencesScreen(
                                 ClickablePreferenceItem(
                                     modifier = Modifier.testTag("item_subtitle_settings_${target.name.lowercase()}"),
                                     title = target.title(),
-                                    icon = if (target == SubtitleSettingsPage.DIRECTORY) AppIcons.Folder else AppIcons.Settings,
+                                    icon = when (target) {
+                                        SubtitleSettingsPage.DIRECTORY -> AppIcons.Folder
+                                        SubtitleSettingsPage.LOADING -> AppIcons.SubtitleLoad
+                                        else -> AppIcons.GlobalSearch
+                                    },
                                     onClick = { navigate(target) },
                                 )
                             }

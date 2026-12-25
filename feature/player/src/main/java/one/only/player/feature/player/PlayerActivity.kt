@@ -32,6 +32,7 @@ import androidx.activity.result.contract.ActivityResultContracts.RequestPermissi
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -96,6 +97,7 @@ import one.only.player.core.model.PictureInPictureMode
 import one.only.player.core.model.StoragePath
 import one.only.player.core.model.ThemeConfig
 import one.only.player.core.ui.components.AppDialogHost
+import one.only.player.core.ui.designsystem.LocalAppIconStyle
 import one.only.player.core.ui.extensions.scaledAppContext
 import one.only.player.core.ui.theme.OnlyPlayerTheme
 import one.only.player.feature.player.extensions.OpenDocumentWithInitialUri
@@ -406,70 +408,74 @@ open class PlayerActivity : AppCompatActivity() {
                 },
                 shouldUseDynamicColor = uiState.applicationPreferences.shouldUseDynamicColors,
             ) {
-                MediaPlayerScreen(
-                    modifier = Modifier.semantics {
-                        testTagsAsResourceId = true
-                    },
-                    player = player,
-                    videoOutputGeneration = videoOutputGeneration,
-                    viewModel = viewModel,
-                    subtitlePanelViewModel = subtitlePanelViewModel,
-                    playerPreferences = uiState.playerPreferences ?: return@OnlyPlayerTheme,
-                    externalSubtitleFontSource = uiState.externalSubtitleFontSource,
-                    onSelectSubtitleClick = ::chooseLocalSubtitle,
-                    onAddOnlineSubtitleClick = ::addOnlineSubtitle,
-                    onSaveSubtitleClick = ::saveSubtitle,
-                    onRemoveSubtitleClick = ::removeAddedSubtitle,
-                    onUndoSubtitleRemoval = ::undoSubtitleRemoval,
-                    onSaveSubtitleToLibrary = { subtitlePanelViewModel.saveToDirectory(it, onChooseDirectory = ::chooseSubtitleDirectory) },
-                    onImportSubtitleFonts = {
-                        subtitlePanelViewModel.setPickerOpen(true)
-                        subtitleFontsLauncher.launch(arrayOf("*/*"))
-                    },
-                    onImportSubtitleFontDirectory = {
-                        subtitlePanelViewModel.setPickerOpen(true)
-                        subtitleFontDirectoryLauncher.launch(null)
-                    },
-                    onSelectSubtitleDirectory = ::chooseSubtitleDirectory,
-                    onBackClick = { finishAndStopPlayerSession() },
-                    onPlayInBackgroundClick = {
-                        notificationPermission.playInBackground {
-                            shouldPlayInBackground = true
-                            finish()
-                        }
-                    },
-                    isTakingScreenshot = isTakingScreenshot,
-                    onScreenshotClick = screenshotClick@{
-                        if (isTakingScreenshot) return@screenshotClick
-                        lifecycleScope.launch {
-                            isTakingScreenshot = true
-                            try {
-                                val messageResId = runCatching {
-                                    if (saveCurrentFrameScreenshot()) {
-                                        one.only.player.core.ui.R.string.screenshot_saved
-                                    } else {
+                CompositionLocalProvider(
+                    LocalAppIconStyle provides uiState.applicationPreferences.appIconStyle,
+                ) {
+                    MediaPlayerScreen(
+                        modifier = Modifier.semantics {
+                            testTagsAsResourceId = true
+                        },
+                        player = player,
+                        videoOutputGeneration = videoOutputGeneration,
+                        viewModel = viewModel,
+                        subtitlePanelViewModel = subtitlePanelViewModel,
+                        playerPreferences = uiState.playerPreferences ?: return@CompositionLocalProvider,
+                        externalSubtitleFontSource = uiState.externalSubtitleFontSource,
+                        onSelectSubtitleClick = ::chooseLocalSubtitle,
+                        onAddOnlineSubtitleClick = ::addOnlineSubtitle,
+                        onSaveSubtitleClick = ::saveSubtitle,
+                        onRemoveSubtitleClick = ::removeAddedSubtitle,
+                        onUndoSubtitleRemoval = ::undoSubtitleRemoval,
+                        onSaveSubtitleToLibrary = { subtitlePanelViewModel.saveToDirectory(it, onChooseDirectory = ::chooseSubtitleDirectory) },
+                        onImportSubtitleFonts = {
+                            subtitlePanelViewModel.setPickerOpen(true)
+                            subtitleFontsLauncher.launch(arrayOf("*/*"))
+                        },
+                        onImportSubtitleFontDirectory = {
+                            subtitlePanelViewModel.setPickerOpen(true)
+                            subtitleFontDirectoryLauncher.launch(null)
+                        },
+                        onSelectSubtitleDirectory = ::chooseSubtitleDirectory,
+                        onBackClick = { finishAndStopPlayerSession() },
+                        onPlayInBackgroundClick = {
+                            notificationPermission.playInBackground {
+                                shouldPlayInBackground = true
+                                finish()
+                            }
+                        },
+                        isTakingScreenshot = isTakingScreenshot,
+                        onScreenshotClick = screenshotClick@{
+                            if (isTakingScreenshot) return@screenshotClick
+                            lifecycleScope.launch {
+                                isTakingScreenshot = true
+                                try {
+                                    val messageResId = runCatching {
+                                        if (saveCurrentFrameScreenshot()) {
+                                            one.only.player.core.ui.R.string.screenshot_saved
+                                        } else {
+                                            one.only.player.core.ui.R.string.screenshot_failed
+                                        }
+                                    }.getOrElse {
+                                        Logger.error(TAG, "Failed to take screenshot", it)
                                         one.only.player.core.ui.R.string.screenshot_failed
                                     }
-                                }.getOrElse {
-                                    Logger.error(TAG, "Failed to take screenshot", it)
-                                    one.only.player.core.ui.R.string.screenshot_failed
+                                    Toast.makeText(this@PlayerActivity, messageResId, Toast.LENGTH_SHORT).show()
+                                } finally {
+                                    isTakingScreenshot = false
                                 }
-                                Toast.makeText(this@PlayerActivity, messageResId, Toast.LENGTH_SHORT).show()
-                            } finally {
-                                isTakingScreenshot = false
                             }
-                        }
-                    },
-                    onKeyboardEventHandlerChanged = { handler ->
-                        keyboardEventHandler = handler
-                    },
-                )
-                SubtitleSaveConflictDialog(subtitlePanelViewModel, ::chooseSubtitleDirectory)
-                AppDialogHost(dialog = Unit.takeIf { notificationPermission.isSettingsDialogVisible }) {
-                    NotificationPermissionDialog(
-                        onOpenSettings = notificationPermission::openSettings,
-                        onDismissRequest = notificationPermission::dismissDialog,
+                        },
+                        onKeyboardEventHandlerChanged = { handler ->
+                            keyboardEventHandler = handler
+                        },
                     )
+                    SubtitleSaveConflictDialog(subtitlePanelViewModel, ::chooseSubtitleDirectory)
+                    AppDialogHost(dialog = Unit.takeIf { notificationPermission.isSettingsDialogVisible }) {
+                        NotificationPermissionDialog(
+                            onOpenSettings = notificationPermission::openSettings,
+                            onDismissRequest = notificationPermission::dismissDialog,
+                        )
+                    }
                 }
             }
         }
