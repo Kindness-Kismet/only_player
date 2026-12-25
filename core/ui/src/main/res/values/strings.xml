@@ -52,6 +52,11 @@
     <string name="pip_mode">Picture-in-picture style</string>
     <string name="pip_mode_native">Native picture in picture</string>
     <string name="pip_mode_custom">Custom floating player</string>
+    <string name="custom_pip_style">Floating window style</string>
+    <string name="custom_pip_style_dock_morph">Dock morph</string>
+    <string name="custom_pip_style_micro_expand_hud">Micro-expand HUD</string>
+    <string name="custom_pip_style_detached_island">Detached island</string>
+    <string name="custom_pip_style_split_shutter">Split shutter</string>
     <string name="enable_custom_pip_from_settings">Allow display over other apps to use the custom floating player.</string>
     <string name="custom_pip_open_player">Open player</string>
     <string name="custom_pip_drag">Move floating player</string>

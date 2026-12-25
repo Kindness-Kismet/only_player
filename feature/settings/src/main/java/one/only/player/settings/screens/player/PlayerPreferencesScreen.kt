@@ -34,6 +34,7 @@ import one.only.player.core.common.extensions.round
 import one.only.player.core.model.CenteredBottomTimeStyle
 import one.only.player.core.model.CenteredBufferingStyle
 import one.only.player.core.model.ControllerAutoHidePreset
+import one.only.player.core.model.CustomPictureInPictureStyle
 import one.only.player.core.model.PictureInPictureMode
 import one.only.player.core.model.PlayerControlsLayout
 import one.only.player.core.model.PlayerPreferences
@@ -304,6 +305,21 @@ private fun PlayerPreferencesContent(
                                 onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.PictureInPictureModeDialog))
                             },
                         )
+                        if (uiState.preferences.pictureInPictureMode == PictureInPictureMode.CUSTOM) {
+                            ClickablePreferenceItem(
+                                modifier = Modifier.testTag("item_settings_player_custom_pip_style"),
+                                title = stringResource(id = R.string.custom_pip_style),
+                                description = uiState.preferences.customPictureInPictureStyle.displayName(),
+                                icon = AppIcons.Style,
+                                onClick = {
+                                    onEvent(
+                                        PlayerPreferencesUiEvent.ShowDialog(
+                                            PlayerPreferenceDialog.CustomPictureInPictureStyleDialog,
+                                        ),
+                                    )
+                                },
+                            )
+                        }
                         PreferenceSwitch(
                             modifier = Modifier.testTag("switch_settings_player_auto_pip"),
                             title = stringResource(id = R.string.pip_auto_enter),
@@ -463,6 +479,25 @@ private fun PlayerPreferencesContent(
                         }
                     }
                 }
+
+                PlayerPreferenceDialog.CustomPictureInPictureStyleDialog -> {
+                    OptionsDialog(
+                        text = stringResource(id = R.string.custom_pip_style),
+                        onDismissClick = { onEvent(PlayerPreferencesUiEvent.ShowDialog(null)) },
+                    ) {
+                        items(CustomPictureInPictureStyle.entries) { style ->
+                            RadioTextButton(
+                                modifier = Modifier.testTag("option_settings_player_custom_pip_style_${style.name.lowercase()}"),
+                                text = style.displayName(),
+                                isSelected = style == uiState.preferences.customPictureInPictureStyle,
+                                onClick = {
+                                    onEvent(PlayerPreferencesUiEvent.UpdateCustomPictureInPictureStyle(style))
+                                    onEvent(PlayerPreferencesUiEvent.ShowDialog(null))
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -479,6 +514,14 @@ private fun VideoLandscapeOrientation.displayName(): String = when (this) {
 private fun PictureInPictureMode.displayName(): String = when (this) {
     PictureInPictureMode.NATIVE -> stringResource(R.string.pip_mode_native)
     PictureInPictureMode.CUSTOM -> stringResource(R.string.pip_mode_custom)
+}
+
+@Composable
+private fun CustomPictureInPictureStyle.displayName(): String = when (this) {
+    CustomPictureInPictureStyle.DOCK_MORPH -> stringResource(R.string.custom_pip_style_dock_morph)
+    CustomPictureInPictureStyle.MICRO_EXPAND_HUD -> stringResource(R.string.custom_pip_style_micro_expand_hud)
+    CustomPictureInPictureStyle.DETACHED_ISLAND -> stringResource(R.string.custom_pip_style_detached_island)
+    CustomPictureInPictureStyle.SPLIT_SHUTTER -> stringResource(R.string.custom_pip_style_split_shutter)
 }
 
 @Composable

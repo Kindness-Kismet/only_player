@@ -28,6 +28,7 @@ data class PlayerPreferences(
     val shouldPauseAtEndOfQueue: Boolean = false,
     val shouldAutoEnterPip: Boolean = true,
     val pictureInPictureMode: PictureInPictureMode = PictureInPictureMode.NATIVE,
+    val customPictureInPictureStyle: CustomPictureInPictureStyle = CustomPictureInPictureStyle.DOCK_MORPH,
     val shouldAutoPlayInBackground: Boolean = false,
     val loopMode: LoopMode = LoopMode.OFF,
 
@@ -312,4 +313,12 @@ enum class ControllerAutoHidePreset {
 enum class PictureInPictureMode {
     NATIVE,
     CUSTOM,
+}
+
+@Serializable
+enum class CustomPictureInPictureStyle {
+    DOCK_MORPH,
+    MICRO_EXPAND_HUD,
+    DETACHED_ISLAND,
+    SPLIT_SHUTTER,
 }

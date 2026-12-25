@@ -48,6 +48,7 @@
 | `settings.set` | `player.pause_at_end_of_queue` | 设置播完最后一个视频时是否暂停 |
 | `settings.set` | `player.auto_pip` | 设置自动进入画中画 |
 | `settings.set` | `player.pip_mode` | 设置画中画样式：`NATIVE`/`CUSTOM` |
+| `settings.set` | `player.custom_pip_style` | 设置自绘悬浮播放器样式：`DOCK_MORPH`（灵动伸缩托盘）/`MICRO_EXPAND_HUD`（双态微扩浮层）/`DETACHED_ISLAND`（分离悬浮胶囊）/`SPLIT_SHUTTER`（影院双翼开合） |
 | `settings.set` | `player.background_play` | 设置后台播放 |
 | `settings.set` | `player.remember_brightness` | 设置记住亮度 |
 | `settings.set` | `player.control_slot` | 把播放器控件移到指定位置，`name` 为 `PlayerControl` 枚举名，`value` 为 `TOP_RIGHT`/`BOTTOM_RIGHT`/`MENU`/`HIDDEN`；角落控件超出当前方向的可见容量后可以横向滚动 |

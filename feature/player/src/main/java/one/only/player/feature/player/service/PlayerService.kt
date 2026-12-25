@@ -1669,6 +1669,7 @@ class PlayerService : MediaSessionService() {
                         context = applicationContext,
                         onStopPlayback = ::stopPlayerSession,
                         isDarkTheme = ::isCustomPipDarkTheme,
+                        resolveStyle = { playerPreferences.customPictureInPictureStyle },
                     ).also { customPictureInPictureOverlay = it }
                     val isShown = overlay.show(player)
                     return@future SessionResult(
@@ -1832,6 +1833,22 @@ class PlayerService : MediaSessionService() {
                 }
                 .collect { preferences ->
                     mediaSession?.player?.updatePauseAtEndOfMediaItems(preferences)
+                }
+        }
+        serviceScope.launch {
+            preferencesRepository.playerPreferences
+                .distinctUntilChanged { old, new ->
+                    old.customPictureInPictureStyle == new.customPictureInPictureStyle
+                }
+                .collect { preferences ->
+                    customPictureInPictureOverlay?.updateStyle(preferences.customPictureInPictureStyle)
+                }
+        }
+        serviceScope.launch {
+            preferencesRepository.applicationPreferences
+                .distinctUntilChanged { old, new -> old.themeConfig == new.themeConfig }
+                .collect {
+                    customPictureInPictureOverlay?.refreshTheme()
                 }
         }
         serviceScope.launch {

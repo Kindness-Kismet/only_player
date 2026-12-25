@@ -352,6 +352,11 @@
     <string name="pip_mode">子母畫面樣式</string>
     <string name="pip_mode_native">原生子母畫面</string>
     <string name="pip_mode_custom">自繪懸浮播放器</string>
+    <string name="custom_pip_style">自繪懸浮樣式</string>
+    <string name="custom_pip_style_dock_morph">靈動伸縮托盤</string>
+    <string name="custom_pip_style_micro_expand_hud">雙態微擴浮層</string>
+    <string name="custom_pip_style_detached_island">分離懸浮膠囊</string>
+    <string name="custom_pip_style_split_shutter">劇院雙翼開合</string>
     <string name="enable_custom_pip_from_settings">使用自繪懸浮播放器前，請允許顯示在其他應用程式上層。</string>
     <string name="custom_pip_open_player">開啟播放器</string>
     <string name="custom_pip_drag">移動懸浮播放器</string>

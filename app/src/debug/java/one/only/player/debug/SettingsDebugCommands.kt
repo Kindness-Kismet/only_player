@@ -15,6 +15,7 @@ import one.only.player.core.model.AudioEqualizerPreset
 import one.only.player.core.model.CenteredBottomTimeStyle
 import one.only.player.core.model.CenteredBufferingStyle
 import one.only.player.core.model.ControllerAutoHidePreset
+import one.only.player.core.model.CustomPictureInPictureStyle
 import one.only.player.core.model.DecoderPriority
 import one.only.player.core.model.DoubleTapGesture
 import one.only.player.core.model.Font
@@ -242,6 +243,10 @@ internal suspend fun DebugCommandEntryPoint.setSetting(
         "player.pip_mode" -> {
             val mode = enumValue<PictureInPictureMode>(value.requiredString(EXTRA_VALUE))
             preferencesRepository().updatePlayerPreferences { it.copy(pictureInPictureMode = mode) }
+        }
+        "player.custom_pip_style" -> {
+            val style = enumValue<CustomPictureInPictureStyle>(value.requiredString(EXTRA_VALUE))
+            preferencesRepository().updatePlayerPreferences { it.copy(customPictureInPictureStyle = style) }
         }
         "player.control_slot" -> {
             val control = enumValue<PlayerControl>(value.requiredString(EXTRA_NAME))

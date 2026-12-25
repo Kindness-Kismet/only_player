@@ -322,6 +322,7 @@ internal enum class SettingRow(
             R.string.autoplay_settings,
             R.string.pause_at_end_of_queue,
             R.string.pip_mode,
+            R.string.custom_pip_style,
             R.string.pip_auto_enter,
             R.string.background_play,
             R.string.player_screen_orientation,

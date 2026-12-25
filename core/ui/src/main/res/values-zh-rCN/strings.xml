@@ -355,6 +355,11 @@
     <string name="pip_mode">画中画样式</string>
     <string name="pip_mode_native">原生画中画</string>
     <string name="pip_mode_custom">自绘悬浮播放器</string>
+    <string name="custom_pip_style">自绘悬浮样式</string>
+    <string name="custom_pip_style_dock_morph">灵动伸缩托盘</string>
+    <string name="custom_pip_style_micro_expand_hud">双态微扩浮层</string>
+    <string name="custom_pip_style_detached_island">分离悬浮胶囊</string>
+    <string name="custom_pip_style_split_shutter">影院双翼开合</string>
     <string name="enable_custom_pip_from_settings">使用自绘悬浮播放器前，请允许显示在其他应用上层。</string>
     <string name="custom_pip_open_player">打开播放器</string>
     <string name="custom_pip_drag">移动悬浮播放器</string>
