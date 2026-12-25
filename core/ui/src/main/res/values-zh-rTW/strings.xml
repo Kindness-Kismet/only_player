@@ -213,6 +213,14 @@
     <string name="equalizer_preset_classical">古典</string>
     <string name="equalizer_preset_electronic">電子</string>
     <string name="equalizer_preset_acoustic">民謠</string>
+    <string name="video_filter_preset_original">原畫</string>
+    <string name="video_filter_preset_cinema">劇院</string>
+    <string name="video_filter_preset_vivid">鮮豔</string>
+    <string name="video_filter_preset_soft">柔和</string>
+    <string name="video_filter_preset_night_view">暗場提亮</string>
+    <string name="video_filter_preset_clear_sharp">銳利清晰</string>
+    <string name="video_filter_preset_black_and_white">黑白</string>
+    <string name="video_filter_preset_vintage">復古</string>
     <string name="error_playing_video">錯誤：無法播放影片</string>
     <string name="controls_lock">鎖定控制元件</string>
     <string name="system_volume_panel">系統音量面板</string>

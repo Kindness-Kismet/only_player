@@ -276,6 +276,14 @@
     <string name="reset_video_gamma">重置视频 Gamma</string>
     <string name="reset_video_sharpening">重置视频锐化</string>
     <string name="video_filter_presets">滤镜预设</string>
+    <string name="video_filter_preset_original">原画</string>
+    <string name="video_filter_preset_cinema">影院</string>
+    <string name="video_filter_preset_vivid">鲜艳</string>
+    <string name="video_filter_preset_soft">柔和</string>
+    <string name="video_filter_preset_night_view">暗场提亮</string>
+    <string name="video_filter_preset_clear_sharp">锐利清晰</string>
+    <string name="video_filter_preset_black_and_white">黑白</string>
+    <string name="video_filter_preset_vintage">复古</string>
     <string name="save_current_as_video_filter_preset">保存当前为预设</string>
     <string name="save_video_filter_preset">保存滤镜预设</string>
     <string name="video_filter_preset_name">预设名称</string>

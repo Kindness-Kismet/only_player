@@ -47,6 +47,7 @@ import one.only.player.core.ui.components.VIDEO_SATURATION_INT_RANGE
 import one.only.player.core.ui.components.VIDEO_SHARPENING_INT_RANGE
 import one.only.player.core.ui.components.VideoFilterPresetPickerDialog
 import one.only.player.core.ui.components.sliderStepCount
+import one.only.player.core.ui.components.videoFilterPresetLabel
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.theme.OnlyPlayerTheme
@@ -159,6 +160,10 @@ private fun DecoderPreferencesContent(
                 DecoderPreferenceDialog.VideoFilterPresets -> {
                     VideoFilterPresetPickerDialog(
                         preferences = preferences,
+                        onApplyBuiltInPreset = {
+                            onEvent(DecoderPreferencesUiEvent.ApplyVideoFilterBuiltInPreset(it))
+                            onEvent(DecoderPreferencesUiEvent.ShowDialog(null))
+                        },
                         onApplyPreset = {
                             onEvent(DecoderPreferencesUiEvent.ApplyVideoFilterPreset(it))
                             onEvent(DecoderPreferencesUiEvent.ShowDialog(null))
@@ -206,8 +211,8 @@ private fun VideoFiltersSettings(
         ClickablePreferenceItem(
             modifier = Modifier.testTag("item_settings_video_filter_presets"),
             title = stringResource(R.string.video_filter_presets),
+            description = preferences.videoFilterPresetLabel(),
             icon = AppIcons.ColorFilter,
-            isEnabled = preferences.videoFilterPresets.isNotEmpty(),
             onClick = { onEvent(DecoderPreferencesUiEvent.ShowDialog(DecoderPreferenceDialog.VideoFilterPresets)) },
         )
         ClickablePreferenceItem(

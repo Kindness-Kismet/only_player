@@ -303,6 +303,14 @@
     <string name="reset_video_gamma">Reset video gamma</string>
     <string name="reset_video_sharpening">Reset video sharpening</string>
     <string name="video_filter_presets">Filter presets</string>
+    <string name="video_filter_preset_original">Original</string>
+    <string name="video_filter_preset_cinema">Cinema</string>
+    <string name="video_filter_preset_vivid">Vivid</string>
+    <string name="video_filter_preset_soft">Soft</string>
+    <string name="video_filter_preset_night_view">Night boost</string>
+    <string name="video_filter_preset_clear_sharp">Crisp</string>
+    <string name="video_filter_preset_black_and_white">Black &amp; white</string>
+    <string name="video_filter_preset_vintage">Vintage</string>
     <string name="save_current_as_video_filter_preset">Save current as preset</string>
     <string name="save_video_filter_preset">Save filter preset</string>
     <string name="video_filter_preset_name">Preset name</string>

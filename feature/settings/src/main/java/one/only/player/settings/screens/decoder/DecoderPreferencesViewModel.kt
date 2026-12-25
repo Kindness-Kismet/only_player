@@ -14,9 +14,11 @@ import one.only.player.core.common.extensions.round
 import one.only.player.core.data.repository.PreferencesRepository
 import one.only.player.core.model.DecoderPriority
 import one.only.player.core.model.PlayerPreferences
+import one.only.player.core.model.VideoFilterBuiltInPreset
 import one.only.player.core.model.VideoFilterPreset
 import one.only.player.core.model.toVideoFilterPreset
 import one.only.player.core.model.withVideoFilterAdjustment
+import one.only.player.core.model.withVideoFilterBuiltInPresetApplied
 import one.only.player.core.model.withVideoFilterPresetApplied
 import one.only.player.core.model.withVideoFilterPresetDeleted
 import one.only.player.core.model.withVideoFilterPresetSaved
@@ -59,6 +61,7 @@ class DecoderPreferencesViewModel @Inject constructor(
             is DecoderPreferencesUiEvent.UpdateVideoHue -> updateVideoHue(event.value)
             is DecoderPreferencesUiEvent.UpdateVideoGamma -> updateVideoGamma(event.value)
             is DecoderPreferencesUiEvent.UpdateVideoSharpening -> updateVideoSharpening(event.value)
+            is DecoderPreferencesUiEvent.ApplyVideoFilterBuiltInPreset -> applyVideoFilterBuiltInPreset(event.preset)
             is DecoderPreferencesUiEvent.ApplyVideoFilterPreset -> applyVideoFilterPreset(event.preset)
             is DecoderPreferencesUiEvent.SaveVideoFilterPreset -> saveVideoFilterPreset(event.name)
             is DecoderPreferencesUiEvent.DeleteVideoFilterPreset -> deleteVideoFilterPreset(event.preset)
@@ -83,6 +86,15 @@ class DecoderPreferencesViewModel @Inject constructor(
         viewModelScope.launch {
             preferencesRepository.updatePlayerPreferences {
                 it.copy(shouldApplyVideoFilters = !it.shouldApplyVideoFilters)
+            }
+        }
+    }
+
+    private fun applyVideoFilterBuiltInPreset(preset: VideoFilterBuiltInPreset) {
+        Logger.debug(TAG, "Apply built-in video filter preset from settings: preset=$preset")
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.withVideoFilterBuiltInPresetApplied(preset)
             }
         }
     }
@@ -179,6 +191,7 @@ sealed interface DecoderPreferencesUiEvent {
     data class UpdateVideoHue(val value: Float) : DecoderPreferencesUiEvent
     data class UpdateVideoGamma(val value: Float) : DecoderPreferencesUiEvent
     data class UpdateVideoSharpening(val value: Float) : DecoderPreferencesUiEvent
+    data class ApplyVideoFilterBuiltInPreset(val preset: VideoFilterBuiltInPreset) : DecoderPreferencesUiEvent
     data class ApplyVideoFilterPreset(val preset: VideoFilterPreset) : DecoderPreferencesUiEvent
     data class SaveVideoFilterPreset(val name: String) : DecoderPreferencesUiEvent
     data class DeleteVideoFilterPreset(val preset: VideoFilterPreset) : DecoderPreferencesUiEvent
