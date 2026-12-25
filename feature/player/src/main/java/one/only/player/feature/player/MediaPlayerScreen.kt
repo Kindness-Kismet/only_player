@@ -1621,14 +1621,16 @@ internal fun MediaPlayerScreen(
                                     tint = menuPanelTokens.contentColor,
                                 )
                             }
+                            val hasVideoFilterPresets = playerPreferences.videoFilterPresets.isNotEmpty()
                             MiuixIconButton(
                                 modifier = Modifier.testTag("btn_video_filter_presets"),
+                                enabled = hasVideoFilterPresets,
                                 onClick = { navigateToMenuRoute(MenuRoute.VideoFilterPresets) },
                             ) {
                                 MiuixIcon(
                                     imageVector = AppIcons.ColorFilter,
                                     contentDescription = stringResource(coreUiR.string.video_filter_presets),
-                                    tint = menuPanelTokens.contentColor,
+                                    tint = menuPanelTokens.contentColor.copy(alpha = if (hasVideoFilterPresets) 1f else 0.38f),
                                 )
                             }
                         }
@@ -1779,18 +1781,25 @@ internal fun MediaPlayerScreen(
                             preferences = playerPreferences,
                             onPreferencesChange = ::updateVideoFilters,
                         )
-                        MenuRoute.VideoFilterPresets -> Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 24.dp)
-                                .padding(bottom = 24.dp),
-                        ) {
-                            VideoFilterPresetListContent(
-                                preferences = playerPreferences,
-                                onApplyPreset = viewModel::applyVideoFilterPreset,
-                                onDeletePreset = viewModel::deleteVideoFilterPreset,
-                            )
+                        MenuRoute.VideoFilterPresets -> {
+                            LaunchedEffect(playerPreferences.videoFilterPresets.isEmpty()) {
+                                if (playerPreferences.videoFilterPresets.isEmpty() && menuRouteStack.lastOrNull() == MenuRoute.VideoFilterPresets) {
+                                    popMenuRoute()
+                                }
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 16.dp)
+                                    .padding(top = 8.dp, bottom = 16.dp),
+                            ) {
+                                VideoFilterPresetListContent(
+                                    preferences = playerPreferences,
+                                    onApplyPreset = viewModel::applyVideoFilterPreset,
+                                    onDeletePreset = viewModel::deleteVideoFilterPreset,
+                                )
+                            }
                         }
 
                         MenuRoute.AudioEqualizer -> AudioEqualizerPanel(
@@ -1806,8 +1815,8 @@ internal fun MediaPlayerScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 24.dp)
-                                .padding(bottom = 24.dp),
+                                .padding(horizontal = 16.dp)
+                                .padding(top = 8.dp, bottom = 16.dp),
                         ) {
                             AudioEqualizerPresetListContent(
                                 preferences = playerPreferences,

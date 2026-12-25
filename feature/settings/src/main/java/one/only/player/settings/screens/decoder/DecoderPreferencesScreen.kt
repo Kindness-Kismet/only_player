@@ -207,6 +207,7 @@ private fun VideoFiltersSettings(
             modifier = Modifier.testTag("item_settings_video_filter_presets"),
             title = stringResource(R.string.video_filter_presets),
             icon = AppIcons.ColorFilter,
+            isEnabled = preferences.videoFilterPresets.isNotEmpty(),
             onClick = { onEvent(DecoderPreferencesUiEvent.ShowDialog(DecoderPreferenceDialog.VideoFilterPresets)) },
         )
         ClickablePreferenceItem(
