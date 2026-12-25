@@ -26,6 +26,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.listen
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import one.only.player.core.common.Logger
@@ -100,7 +101,7 @@ class VolumeState(
             maxVolumePercentage
         }
         val clampedPercentage = percentage.coerceIn(0, maxPercentage)
-        val targetVolume = (clampedPercentage * systemMaxVolume) / MAX_VOLUME_PERCENTAGE_NORMAL
+        val targetVolume = ((clampedPercentage * systemMaxVolume).toFloat() / MAX_VOLUME_PERCENTAGE_NORMAL).roundToInt()
         Logger.debug(TAG, "Restore player volume: percentage=$clampedPercentage, targetVolume=$targetVolume")
 
         setVolume(targetVolume)
