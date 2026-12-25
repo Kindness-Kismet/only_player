@@ -32,6 +32,8 @@
 | `player.show_playlist` | 空 | 打开播放列表面板 |
 | `player.show_speed` | 空 | 打开播放速度面板 |
 | `player.show_audio` | 空 | 打开音频轨道面板 |
+| `player.audio.add` | 路径/URI | 为当前视频挂载外挂音频轨并等待选中；`arg` 或 `value` 为本地文件路径或 URI，可选 `--extra label:s:<显示名>` |
+| `player.audio.remove` | 路径/URI/ID | 移除当前视频已挂载的外挂音频轨并等待轨道刷新 |
 | `player.show_subtitle` | 空 | 打开字幕管理面板 |
 | `player.show_subtitle_style` | 空 | 打开独立字幕样式面板 |
 | `player.subtitle.save` | 轨道索引 | 按从 0 开始的字幕轨道索引打开“字幕另存为”系统文件选择器；也可用 `value`，仅支持已添加的外部字幕。返回成功表示请求已受理，文件选择、保存结果和文件内容须另行核对 |
@@ -70,7 +72,7 @@
 | `player.ab_loop.state` | 空 | 读取区间循环状态快照，`value` 形如 `active=true,startMs=...,endMs=...,activeEnd=...,iteration=...,collapsed=...,positionMs=...,isPlaying=...,dragging=...` |
 | `player.ab_loop.collapse` | 布尔值 | 切换或指定区间循环折叠态（`true`/`false`，省略则翻转；`true` 同步确认并收起） |
 | `player.back` | 空 | 退出播放器并结束当前播放 |
-| `player.state` | 空 | 读取播放器完整状态，返回播放进度、来源、缓冲、错误及卡顿统计；同时返回 `queue_size`、`current_media_index`、`current_media_title`、`subtitle_track_count`、`selected_subtitle_index`、`selected_subtitle_id`、`selected_subtitle_label`。轨道索引从 0 开始，未选中为 -1；选中标识用于核对重开或轨道重排后的字幕身份 |
+| `player.state` | 空 | 读取播放器完整状态，返回播放进度、来源、缓冲、错误及卡顿统计；同时返回 `queue_size`、`current_media_index`、`current_media_title`、`subtitle_track_count`、`selected_subtitle_index`、`selected_subtitle_id`、`selected_subtitle_label`、`audio_track_count`、`selected_audio_index`、`selected_audio_id`、`selected_audio_label`。轨道索引从 0 开始，未选中为 -1；选中标识用于核对重开或轨道重排后的字幕与音轨身份 |
 | `player.position` | 空 | 读取当前位置，返回 `current_position_ms` |
 | `player.duration` | 空 | 读取总时长，返回 `media_duration_ms` |
 | `player.cues` | 空 | 读取当前字幕 cue 数量和文本 |

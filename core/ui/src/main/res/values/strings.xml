@@ -377,6 +377,14 @@
     <string name="dynamic_range">Dynamic range</string>
     <string name="video_track">Video Track</string>
     <string name="audio_track">Audio Track</string>
+    <string name="add_audio_track">Add audio track</string>
+    <string name="external_audio_track">External audio track</string>
+    <string name="remove_audio_track">Remove audio track</string>
+    <string name="audio_track_added">Audio track added</string>
+    <string name="audio_track_removed">Audio track removed</string>
+    <string name="audio_track_load_failed">Failed to load audio track</string>
+    <string name="audio_track_remove_failed">Failed to remove audio track</string>
+    <string name="local_audio_unsupported">Unsupported audio file</string>
     <string name="subtitle_track">Subtitle Track</string>
     <string name="codec">Codec</string>
     <string name="sample_rate">Sample rate</string>

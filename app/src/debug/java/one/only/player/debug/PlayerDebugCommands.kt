@@ -2,6 +2,7 @@ package one.only.player.debug
 
 import android.content.ComponentName
 import android.content.Context
+import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.annotation.OptIn
@@ -20,6 +21,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.feature.player.PlayerDebugCommandBridge
+import one.only.player.feature.player.extensions.ExternalAudioTrack
 import one.only.player.feature.player.extensions.diagnostics
 import one.only.player.feature.player.extensions.isApproximateSeekEnabled
 import one.only.player.feature.player.extensions.toLogString
@@ -27,9 +29,11 @@ import one.only.player.feature.player.model.VideoChapter
 import one.only.player.feature.player.model.currentChapterIndex
 import one.only.player.feature.player.service.CustomCommands
 import one.only.player.feature.player.service.PlayerService
+import one.only.player.feature.player.service.addAudioTrack
 import one.only.player.feature.player.service.getPlaybackStallMetrics
 import one.only.player.feature.player.service.getVideoChapters
 import one.only.player.feature.player.service.getVideoFormatDebugInfo
+import one.only.player.feature.player.service.removeAudioTrack
 import one.only.player.feature.player.service.setTransientPlaybackSpeed
 
 internal fun Context.runPlayerAction(
@@ -66,6 +70,8 @@ internal fun Context.runPlayerAction(
                     "stop" -> controller.stop()
                     "shuffle" -> controller.shuffleModeEnabled = value.getBoolean(EXTRA_ENABLED, !controller.shuffleModeEnabled)
                     "loop" -> controller.repeatMode = value.optionalRepeatMode() ?: controller.repeatMode.nextRepeatMode()
+                    "audio.add" -> controller.debugAddExternalAudio(value)
+                    "audio.remove" -> controller.debugRemoveExternalAudio(value)
                     else -> error("Unknown player action: $action")
                 }
                 controller.debugStateBundle(
@@ -390,6 +396,60 @@ private suspend fun MediaController.debugStateBundle(
         putInt("selected_subtitle_index", selectedIndex)
         putString("selected_subtitle_id", selectedTrack?.getTrackFormat(0)?.id)
         putString("selected_subtitle_label", selectedTrack?.getTrackFormat(0)?.label)
+        val audioTracks = currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }
+        val selectedAudioIndex = audioTracks.indexOfFirst { it.isSelected }
+        val selectedAudioTrack = audioTracks.getOrNull(selectedAudioIndex)
+        putInt("audio_track_count", audioTracks.size)
+        putInt("selected_audio_index", selectedAudioIndex)
+        putString("selected_audio_id", selectedAudioTrack?.getTrackFormat(0)?.id)
+        putString("selected_audio_label", selectedAudioTrack?.getTrackFormat(0)?.label)
+    }
+}
+
+private suspend fun MediaController.debugAddExternalAudio(value: Bundle) {
+    val rawUri = value.requiredString(EXTRA_VALUE)
+    val uri = if (rawUri.startsWith("/")) Uri.fromFile(java.io.File(rawUri)) else Uri.parse(rawUri)
+    val label = value.getString("label")?.takeIf(String::isNotBlank)
+        ?: uri.lastPathSegment.orEmpty()
+    val mediaId = currentMediaItem?.mediaId ?: error("No active media item")
+    val result = addAudioTrack(uri, label, mediaId).await()
+    check(result.resultCode == SessionResult.RESULT_SUCCESS) { "Add external audio failed: ${result.resultCode}" }
+    val trackId = ExternalAudioTrack.idForUri(uri.toString())
+    val expected = ExternalAudioTrack(trackId, uri.toString(), label)
+    val deadline = SystemClock.elapsedRealtime() + MEDIA_READY_TIMEOUT_MS
+    while (SystemClock.elapsedRealtime() < deadline) {
+        val hasSelected = currentTracks.groups.any { group ->
+            group.type == C.TRACK_TYPE_AUDIO &&
+                group.isSupported &&
+                group.isSelected &&
+                expected.matchesTrackId(group.getTrackFormat(0).id)
+        }
+        if (hasSelected) return
+        delay(SEEK_SETTLE_POLL_INTERVAL_MS)
+    }
+}
+
+private suspend fun MediaController.debugRemoveExternalAudio(value: Bundle) {
+    val rawIdOrUri = value.requiredString(EXTRA_VALUE)
+    val trackId = if (rawIdOrUri.startsWith("/")) {
+        ExternalAudioTrack.idForUri(Uri.fromFile(java.io.File(rawIdOrUri)).toString())
+    } else if (rawIdOrUri.startsWith("ext_audio:")) {
+        rawIdOrUri
+    } else {
+        ExternalAudioTrack.idForUri(rawIdOrUri)
+    }
+    val mediaId = currentMediaItem?.mediaId ?: error("No active media item")
+    val result = removeAudioTrack(trackId, mediaId).await()
+    check(result.resultCode == SessionResult.RESULT_SUCCESS) { "Remove external audio failed: ${result.resultCode}" }
+    val expected = ExternalAudioTrack(trackId, "", "")
+    val deadline = SystemClock.elapsedRealtime() + MEDIA_READY_TIMEOUT_MS
+    while (SystemClock.elapsedRealtime() < deadline) {
+        val stillPresent = currentTracks.groups.any { group ->
+            group.type == C.TRACK_TYPE_AUDIO &&
+                expected.matchesTrackId(group.getTrackFormat(0).id)
+        }
+        if (!stillPresent) return
+        delay(SEEK_SETTLE_POLL_INTERVAL_MS)
     }
 }
 

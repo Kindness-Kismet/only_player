@@ -399,6 +399,14 @@
     <string name="online_subtitle_default_language">預設搜尋語言</string>
     <string name="online_subtitle_default_sources">字幕來源</string>
     <string name="remove_subtitle">移除字幕</string>
+    <string name="add_audio_track">新增音訊軌</string>
+    <string name="external_audio_track">外掛音訊軌</string>
+    <string name="remove_audio_track">移除音訊軌</string>
+    <string name="audio_track_added">已新增音訊軌</string>
+    <string name="audio_track_removed">已移除音訊軌</string>
+    <string name="audio_track_load_failed">載入音訊軌失敗</string>
+    <string name="audio_track_remove_failed">移除音訊軌失敗</string>
+    <string name="local_audio_unsupported">不支援的音訊檔案</string>
     <string name="subtitle_save_as">字幕另存為…</string>
     <string name="subtitle_details">字幕詳情</string>
     <string name="subtitle_remove_description">從本影片移除，保留原字幕檔案。</string>

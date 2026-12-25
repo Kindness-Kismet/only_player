@@ -82,6 +82,7 @@ import one.only.player.core.common.extensions.applyPrivacyProtection
 import one.only.player.core.common.extensions.canonicalPathOrSelf
 import one.only.player.core.common.extensions.getFilenameFromUri
 import one.only.player.core.common.extensions.getMediaContentUri
+import one.only.player.core.common.extensions.isAudioExtension
 import one.only.player.core.common.extensions.isSubtitleExtension
 import one.only.player.core.common.extensions.scanFileForContentUri
 import one.only.player.core.common.extensions.toDocumentTreeRootUri
@@ -111,8 +112,10 @@ import one.only.player.feature.player.extensions.toOnlineSubtitleMessageResId
 import one.only.player.feature.player.extensions.uriToSubtitleConfiguration
 import one.only.player.feature.player.service.CustomCommands
 import one.only.player.feature.player.service.PlayerService
+import one.only.player.feature.player.service.addAudioTrack
 import one.only.player.feature.player.service.addSubtitleTrack
 import one.only.player.feature.player.service.hideCustomPictureInPicture
+import one.only.player.feature.player.service.removeAudioTrack
 import one.only.player.feature.player.service.removeSubtitleTrack
 import one.only.player.feature.player.service.showCustomPictureInPicture
 import one.only.player.feature.player.service.stopPlayerSession
@@ -252,6 +255,13 @@ open class PlayerActivity : AppCompatActivity() {
             "text/x-ass",
             "text/x-ssa",
         )
+
+        private val AUDIO_DOCUMENT_MIME_TYPES = arrayOf(
+            "audio/*",
+            "application/ogg",
+            "application/x-flac",
+            "application/octet-stream",
+        )
     }
 
     @Inject
@@ -284,6 +294,7 @@ open class PlayerActivity : AppCompatActivity() {
     private val playbackStateListener: Player.Listener = playbackStateListener()
 
     private val subtitleFileSuspendLauncher = registerForSuspendActivityResult(OpenDocumentWithInitialUri())
+    private val audioFileSuspendLauncher = registerForSuspendActivityResult(OpenDocumentWithInitialUri())
     private val subtitleFontsLauncher = registerForActivityResult(OpenMultipleDocuments()) { subtitlePanelViewModel.importFonts(it) }
     private val subtitleFontDirectoryLauncher = registerForActivityResult(OpenDocumentTree()) { subtitlePanelViewModel.importFontDirectory(it) }
     private val subtitleDirectoryLauncher = registerForActivityResult(OpenDocumentTree()) { subtitlePanelViewModel.selectDirectory(it) }
@@ -417,6 +428,8 @@ open class PlayerActivity : AppCompatActivity() {
                         playerPreferences = uiState.playerPreferences ?: return@CompositionLocalProvider,
                         externalSubtitleFontSource = uiState.externalSubtitleFontSource,
                         onSelectSubtitleClick = ::chooseLocalSubtitle,
+                        onSelectAudioTrackClick = ::chooseLocalAudioTrack,
+                        onRemoveAudioTrackClick = ::removeAddedAudioTrack,
                         onAddOnlineSubtitleClick = ::addOnlineSubtitle,
                         onSaveSubtitleClick = ::saveSubtitle,
                         onRemoveSubtitleClick = ::removeAddedSubtitle,
@@ -512,7 +525,7 @@ open class PlayerActivity : AppCompatActivity() {
         }
         if (!isReplacedByNewInstance) {
             val shouldPlayInBackground = shouldPlayInBackground || playerPreferences?.shouldAutoPlayInBackground == true
-            if (subtitleFileSuspendLauncher.isAwaitingResult || subtitlePanelViewModel.isPickerOpen || viewModel.isChoosingSubtitleDestination || !shouldPlayInBackground) {
+            if (isChoosingExternalFile || !shouldPlayInBackground) {
                 mediaController?.pause()
             }
 
@@ -524,7 +537,7 @@ open class PlayerActivity : AppCompatActivity() {
             }
         }
 
-        if (!isChoosingSubtitleFile) releaseController()
+        if (!isChoosingExternalFile) releaseController()
         super.onStop()
     }
 
@@ -536,8 +549,11 @@ open class PlayerActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private val isChoosingSubtitleFile: Boolean
-        get() = subtitleFileSuspendLauncher.isAwaitingResult || subtitlePanelViewModel.isPickerOpen || viewModel.isChoosingSubtitleDestination
+    private val isChoosingExternalFile: Boolean
+        get() = subtitleFileSuspendLauncher.isAwaitingResult ||
+            audioFileSuspendLauncher.isAwaitingResult ||
+            subtitlePanelViewModel.isPickerOpen ||
+            viewModel.isChoosingSubtitleDestination
 
     private fun releaseController() {
         controllerFuture?.let(MediaController::releaseFuture)
@@ -646,6 +662,58 @@ open class PlayerActivity : AppCompatActivity() {
         }
     }
 
+    private fun chooseLocalAudioTrack() {
+        lifecycleScope.launch {
+            val mediaId = mediaController?.currentMediaItem?.mediaId ?: return@launch
+            try {
+                val uri = audioFileSuspendLauncher.launch(
+                    OpenDocumentWithInitialUri.Input(
+                        mimeTypes = AUDIO_DOCUMENT_MIME_TYPES,
+                        initialUri = null,
+                    ),
+                ) ?: return@launch
+                if (!isSupportedAudioDocument(uri)) {
+                    showToast(one.only.player.core.ui.R.string.local_audio_unsupported)
+                    return@launch
+                }
+                runCatching {
+                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }.onFailure { exception ->
+                    Logger.debug(TAG, "Persistable read permission unavailable for external audio: ${exception.message}")
+                }
+                val label = getFilenameFromUri(uri).ifBlank { uri.lastPathSegment.orEmpty() }
+                maybeInitControllerFuture()
+                val controller = controllerFuture?.await() ?: return@launch
+                val result = controller.addAudioTrack(uri, label, mediaId).await()
+                check(result.resultCode == SessionResult.RESULT_SUCCESS) { "Unable to attach selected audio track" }
+                showToast(one.only.player.core.ui.R.string.audio_track_added)
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Logger.error(TAG, "Failed to add local audio track", exception)
+                showToast(one.only.player.core.ui.R.string.audio_track_load_failed)
+            }
+        }
+    }
+
+    private fun removeAddedAudioTrack(audioTrackId: String) {
+        lifecycleScope.launch {
+            try {
+                maybeInitControllerFuture()
+                val controller = controllerFuture?.await() ?: return@launch
+                val mediaId = controller.currentMediaItem?.mediaId ?: return@launch
+                val result = controller.removeAudioTrack(audioTrackId, mediaId).await()
+                check(result.resultCode == SessionResult.RESULT_SUCCESS) { "Unable to remove selected audio track" }
+                showToast(one.only.player.core.ui.R.string.audio_track_removed)
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Logger.error(TAG, "Failed to remove external audio track", exception)
+                showToast(one.only.player.core.ui.R.string.audio_track_remove_failed)
+            }
+        }
+    }
+
     private fun chooseSubtitleDirectory() {
         subtitlePanelViewModel.setPickerOpen(true)
         subtitleDirectoryLauncher.launch(playerPreferences?.subtitleDirectory?.uri?.let(Uri::parse)?.toDocumentTreeRootUri())
@@ -710,6 +778,14 @@ open class PlayerActivity : AppCompatActivity() {
         val fileName = getFilenameFromUri(uri)
         val extension = fileName.substringAfterLast('.', missingDelimiterValue = "")
         return extension.isSubtitleExtension()
+    }
+
+    private fun isSupportedAudioDocument(uri: Uri): Boolean {
+        val mimeType = contentResolver.getType(uri)
+        if (mimeType?.startsWith("audio/") == true) return true
+        val fileName = getFilenameFromUri(uri)
+        val extension = fileName.substringAfterLast('.', missingDelimiterValue = "")
+        return extension.isAudioExtension()
     }
 
     private fun String.toLogSummary(): String {
@@ -1259,7 +1335,7 @@ open class PlayerActivity : AppCompatActivity() {
     }
 
     private fun maybeEnterCustomPictureInPicture() {
-        if (isChoosingSubtitleFile) return
+        if (isChoosingExternalFile) return
         val preferences = playerPreferences ?: return
         if (preferences.pictureInPictureMode != PictureInPictureMode.CUSTOM) return
         if (!preferences.shouldAutoEnterPip) return

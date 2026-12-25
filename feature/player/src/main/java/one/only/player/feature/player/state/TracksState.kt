@@ -11,6 +11,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.listen
 import androidx.media3.common.util.UnstableApi
+import one.only.player.feature.player.extensions.ExternalAudioTrack
+import one.only.player.feature.player.extensions.addedAudioTracks
 import one.only.player.feature.player.extensions.addedSubtitleIds
 import one.only.player.feature.player.extensions.switchTrack
 
@@ -39,6 +41,9 @@ class TracksState(
         private set
 
     var addedSubtitleIds: List<String> by mutableStateOf(emptyList())
+        private set
+
+    var addedAudioTracks: List<ExternalAudioTrack> by mutableStateOf(emptyList())
         private set
 
     init {
@@ -72,5 +77,6 @@ class TracksState(
         allTracks = matchingGroups
         tracks = matchingGroups.filter { it.isSupported }
         addedSubtitleIds = player.currentMediaItem?.mediaMetadata?.addedSubtitleIds.orEmpty()
+        addedAudioTracks = player.currentMediaItem?.mediaMetadata?.addedAudioTracks.orEmpty()
     }
 }
