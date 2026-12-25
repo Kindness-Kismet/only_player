@@ -13,6 +13,7 @@ import one.only.player.core.common.extensions.round
 import one.only.player.core.data.repository.PreferencesRepository
 import one.only.player.core.model.DoubleTapGesture
 import one.only.player.core.model.PlayerPreferences
+import one.only.player.core.model.VolumeBrightnessBarStyle
 
 @HiltViewModel
 class GesturePreferencesViewModel @Inject constructor(
@@ -52,6 +53,7 @@ class GesturePreferencesViewModel @Inject constructor(
             is GesturePreferencesUiEvent.UpdateSeekSensitivity -> updateSeekSensitivity(event.value)
             is GesturePreferencesUiEvent.UpdateVolumeGestureSensitivity -> updateVolumeGestureSensitivity(event.value)
             is GesturePreferencesUiEvent.UpdateBrightnessGestureSensitivity -> updateBrightnessGestureSensitivity(event.value)
+            is GesturePreferencesUiEvent.UpdateVolumeBrightnessBarStyle -> updateVolumeBrightnessBarStyle(event.value)
         }
     }
 
@@ -191,6 +193,14 @@ class GesturePreferencesViewModel @Inject constructor(
             }
         }
     }
+
+    private fun updateVolumeBrightnessBarStyle(value: VolumeBrightnessBarStyle) {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(volumeBrightnessBarStyle = value)
+            }
+        }
+    }
 }
 
 @Stable
@@ -202,6 +212,7 @@ data class GesturePreferencesUiState(
 sealed interface GesturePreferenceDialog {
     data object DoubleTapDialog : GesturePreferenceDialog
     data object LongPressControlsSpeedDialog : GesturePreferenceDialog
+    data object VolumeBrightnessBarStyleDialog : GesturePreferenceDialog
 }
 
 sealed interface GesturePreferencesUiEvent {
@@ -221,4 +232,5 @@ sealed interface GesturePreferencesUiEvent {
     data class UpdateSeekSensitivity(val value: Float) : GesturePreferencesUiEvent
     data class UpdateVolumeGestureSensitivity(val value: Float) : GesturePreferencesUiEvent
     data class UpdateBrightnessGestureSensitivity(val value: Float) : GesturePreferencesUiEvent
+    data class UpdateVolumeBrightnessBarStyle(val value: VolumeBrightnessBarStyle) : GesturePreferencesUiEvent
 }

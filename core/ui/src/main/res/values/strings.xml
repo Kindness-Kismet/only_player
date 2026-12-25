@@ -552,6 +552,10 @@
     <string name="volume_gesture_description">Adjust volume by swiping vertically</string>
     <string name="brightness_gesture">Brightness gesture</string>
     <string name="brightness_gesture_description">Adjust brightness by swiping vertically</string>
+    <string name="volume_brightness_bar_style">Volume &amp; brightness bar style</string>
+    <string name="volume_brightness_bar_style_top_pill">Top floating pill</string>
+    <string name="volume_brightness_bar_style_md3_expressive">MD3 Expressive</string>
+    <string name="volume_brightness_bar_style_mechanical_dial">Edge mechanical dial</string>
     <string name="pan_gesture">Pan gesture</string>
     <string name="pan_gesture_description">Zoom and pan the video</string>
     <string name="m_n_selected">%1$d / %2$d Selected</string>

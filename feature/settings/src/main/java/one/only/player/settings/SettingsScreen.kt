@@ -352,6 +352,7 @@ internal enum class SettingRow(
             R.string.volume_gesture_sensitivity,
             R.string.brightness_gesture,
             R.string.brightness_gesture_sensitivity,
+            R.string.volume_brightness_bar_style,
             R.string.pan_gesture,
         ),
     ),

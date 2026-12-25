@@ -540,6 +540,10 @@
     <string name="volume_gesture_description">透過上下滑動調整音量</string>
     <string name="brightness_gesture">亮度手勢</string>
     <string name="brightness_gesture_description">透過上下滑動調整亮度</string>
+    <string name="volume_brightness_bar_style">音量與亮度調整條樣式</string>
+    <string name="volume_brightness_bar_style_top_pill">頂部懸浮膠囊</string>
+    <string name="volume_brightness_bar_style_md3_expressive">MD3 Expressive 波浪</string>
+    <string name="volume_brightness_bar_style_mechanical_dial">邊緣機械撥輪</string>
     <string name="pan_gesture">拖曳手勢</string>
     <string name="pan_gesture_description">縮放與移動影片</string>
     <string name="m_n_selected">已選取 %1$d / %2$d</string>

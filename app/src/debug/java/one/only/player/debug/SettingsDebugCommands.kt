@@ -39,6 +39,7 @@ import one.only.player.core.model.TopBarStyle
 import one.only.player.core.model.UpdateChannel
 import one.only.player.core.model.VideoFilterPreset
 import one.only.player.core.model.VideoLandscapeOrientation
+import one.only.player.core.model.VolumeBrightnessBarStyle
 import one.only.player.core.model.toAudioEqualizerPreset
 import one.only.player.core.model.toVideoFilterPreset
 import one.only.player.core.model.withAudioEqualizerBandLevel
@@ -273,6 +274,10 @@ internal suspend fun DebugCommandEntryPoint.setSetting(
         "gesture.volume" -> updatePlayerBoolean(value) { preferences, isEnabled -> preferences.copy(isVolumeSwipeGestureEnabled = isEnabled) }
         "gesture.volume_sensitivity" -> updatePlayerFloat(value) { preferences, floatValue ->
             preferences.copy(volumeGestureSensitivity = floatValue.coerceIn(0.1f, 2.0f))
+        }
+        "gesture.volume_brightness_bar_style" -> {
+            val style = enumValue<VolumeBrightnessBarStyle>(value.requiredString(EXTRA_VALUE))
+            preferencesRepository().updatePlayerPreferences { it.copy(volumeBrightnessBarStyle = style) }
         }
         "gesture.double_tap" -> {
             val gesture = enumValue<DoubleTapGesture>(value.requiredString(EXTRA_VALUE))

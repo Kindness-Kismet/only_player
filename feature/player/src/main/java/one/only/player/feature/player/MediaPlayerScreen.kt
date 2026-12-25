@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -58,7 +57,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -115,7 +113,6 @@ import one.only.player.feature.player.model.VideoChapter
 import one.only.player.feature.player.service.previewVideoFilters
 import one.only.player.feature.player.service.showCustomPictureInPicture
 import one.only.player.feature.player.state.ControlsVisibilityState
-import one.only.player.feature.player.state.VerticalGesture
 import one.only.player.feature.player.state.rememberBrightnessState
 import one.only.player.feature.player.state.rememberChaptersState
 import one.only.player.feature.player.state.rememberControlsVisibilityState
@@ -164,9 +161,9 @@ import one.only.player.feature.player.ui.SubtitlePreferencesPanel
 import one.only.player.feature.player.ui.SubtitleSelectorContent
 import one.only.player.feature.player.ui.SubtitleSyncContent
 import one.only.player.feature.player.ui.ToggleOptionSelectorContent
-import one.only.player.feature.player.ui.VerticalProgressView
 import one.only.player.feature.player.ui.VideoContentScaleSelectorContent
 import one.only.player.feature.player.ui.VideoInfoContent
+import one.only.player.feature.player.ui.VolumeBrightnessOverlay
 import one.only.player.feature.player.ui.controls.AbLoopFeedbackIndicator
 import one.only.player.feature.player.ui.controls.ControlsBottomModernView
 import one.only.player.feature.player.ui.controls.ControlsCenterModernView
@@ -1523,39 +1520,14 @@ internal fun MediaPlayerScreen(
                     )
                 }
 
-                val systemBarsPadding = WindowInsets.systemBars.asPaddingValues()
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .displayCutoutPadding()
-                        .padding(systemBarsPadding.copy(top = 0.dp, bottom = 0.dp))
-                        .padding(24.dp),
-                ) {
-                    AnimatedVisibility(
-                        modifier = Modifier.align(Alignment.CenterStart),
-                        visible = volumeAndBrightnessGestureState.activeGesture == VerticalGesture.VOLUME,
-                        enter = fadeIn(),
-                        exit = fadeOut(),
-                    ) {
-                        VerticalProgressView(
-                            value = volumeState.volumePercentage,
-                            maxValue = volumeState.maxVolumePercentage,
-                            icon = painterResource(coreUiR.drawable.ic_volume),
-                        )
-                    }
-
-                    AnimatedVisibility(
-                        modifier = Modifier.align(Alignment.CenterEnd),
-                        visible = volumeAndBrightnessGestureState.activeGesture == VerticalGesture.BRIGHTNESS,
-                        enter = fadeIn(),
-                        exit = fadeOut(),
-                    ) {
-                        VerticalProgressView(
-                            value = brightnessState.brightnessPercentage,
-                            icon = painterResource(coreUiR.drawable.ic_brightness),
-                        )
-                    }
-                }
+                VolumeBrightnessOverlay(
+                    style = playerPreferences.volumeBrightnessBarStyle,
+                    activeGesture = volumeAndBrightnessGestureState.activeGesture,
+                    isDragging = volumeAndBrightnessGestureState.isDragging,
+                    volumePercentage = volumeState.volumePercentage,
+                    maxVolumePercentage = volumeState.maxVolumePercentage,
+                    brightnessPercentage = brightnessState.brightnessPercentage,
+                )
             }
 
             val currentRoute = menuRouteStack.lastOrNull()

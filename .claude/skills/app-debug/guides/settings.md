@@ -59,6 +59,7 @@
 | `settings.set` | `gesture.brightness_sensitivity` | 设置亮度手势灵敏度 |
 | `settings.set` | `gesture.volume` | 设置音量手势 |
 | `settings.set` | `gesture.volume_sensitivity` | 设置音量手势灵敏度 |
+| `settings.set` | `gesture.volume_brightness_bar_style` | 设置音量与亮度调节条样式：`TOP_PILL`（顶部悬浮胶囊）/`MD3_EXPRESSIVE`（MD3 Expressive 波浪）/`MECHANICAL_DIAL`（边缘机械拨轮） |
 | `settings.set` | `gesture.double_tap` | 设置双击手势模式 |
 | `settings.set` | `gesture.long_press` | 设置长按倍速手势 |
 | `settings.set` | `gesture.long_press_variable_speed` | 设置长按变速 |

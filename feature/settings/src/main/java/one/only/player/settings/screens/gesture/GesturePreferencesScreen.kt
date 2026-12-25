@@ -26,12 +26,14 @@ import one.only.player.core.common.extensions.round
 import one.only.player.core.common.extensions.toString
 import one.only.player.core.model.DoubleTapGesture
 import one.only.player.core.model.PlayerPreferences
+import one.only.player.core.model.VolumeBrightnessBarStyle
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialogHost
 import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.AppVerticalScrollbar
+import one.only.player.core.ui.components.ClickablePreferenceItem
 import one.only.player.core.ui.components.DoneCancelDialog
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.PreferenceGroup
@@ -219,6 +221,19 @@ private fun GesturePreferencesContent(
                             )
                         },
                     )
+                    ClickablePreferenceItem(
+                        modifier = Modifier.testTag("item_settings_gesture_volume_brightness_bar_style"),
+                        title = stringResource(id = R.string.volume_brightness_bar_style),
+                        description = uiState.preferences.volumeBrightnessBarStyle.displayName(),
+                        icon = AppIcons.Style,
+                        onClick = {
+                            onEvent(
+                                GesturePreferencesUiEvent.ShowDialog(
+                                    GesturePreferenceDialog.VolumeBrightnessBarStyleDialog,
+                                ),
+                            )
+                        },
+                    )
                 }
 
                 PreferenceGroup {
@@ -330,9 +345,35 @@ private fun GesturePreferencesContent(
                         },
                     )
                 }
+
+                GesturePreferenceDialog.VolumeBrightnessBarStyleDialog -> {
+                    OptionsDialog(
+                        text = stringResource(id = R.string.volume_brightness_bar_style),
+                        onDismissClick = { onEvent(GesturePreferencesUiEvent.ShowDialog(null)) },
+                    ) {
+                        items(VolumeBrightnessBarStyle.entries) { style ->
+                            RadioTextButton(
+                                modifier = Modifier.testTag("option_settings_gesture_bar_style_dialog_${style.name.lowercase()}"),
+                                text = style.displayName(),
+                                isSelected = style == uiState.preferences.volumeBrightnessBarStyle,
+                                onClick = {
+                                    onEvent(GesturePreferencesUiEvent.UpdateVolumeBrightnessBarStyle(style))
+                                    onEvent(GesturePreferencesUiEvent.ShowDialog(null))
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun VolumeBrightnessBarStyle.displayName(): String = when (this) {
+    VolumeBrightnessBarStyle.TOP_PILL -> stringResource(R.string.volume_brightness_bar_style_top_pill)
+    VolumeBrightnessBarStyle.MD3_EXPRESSIVE -> stringResource(R.string.volume_brightness_bar_style_md3_expressive)
+    VolumeBrightnessBarStyle.MECHANICAL_DIAL -> stringResource(R.string.volume_brightness_bar_style_mechanical_dial)
 }
 
 @DayNightPreview
