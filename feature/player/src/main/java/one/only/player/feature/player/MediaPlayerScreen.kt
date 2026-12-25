@@ -191,7 +191,7 @@ private const val CHAPTER_SWITCH_FEEDBACK_DURATION_MS = 1_400L
 private const val AB_LOOP_FEEDBACK_DURATION_MS = 1_300L
 private const val CAST_VOLUME_STEP = 5
 private const val FROSTED_BACKDROP_REFRESH_INTERVAL_NS = 33_000_000L
-private const val CONTROLS_SCRIM_ALPHA = 0.45f
+private const val CONTROLS_SCRIM_ALPHA = 0.50f
 private const val NON_BLUR_MENU_SCRIM_ALPHA = 0.35f
 
 val LocalControlsVisibilityState = compositionLocalOf<ControlsVisibilityState?> { null }
