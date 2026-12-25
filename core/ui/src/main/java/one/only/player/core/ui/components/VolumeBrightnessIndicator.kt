@@ -62,6 +62,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 import one.only.player.core.model.VolumeBrightnessBarStyle
 import one.only.player.core.ui.R
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
@@ -231,6 +232,7 @@ fun VolumeBrightnessIndicator(
     @IntRange(from = 0, to = 200) value: Int,
     maxValue: Int = NORMAL_MAX_PERCENTAGE,
     isDragging: Boolean = false,
+    isDetachedFromEdge: Boolean = false,
     isLightTheme: Boolean = MiuixTheme.colorScheme.background.luminance() >= 0.5f,
     onDragStart: (() -> Unit)? = null,
     onValueChange: ((Int) -> Unit)? = null,
@@ -284,6 +286,7 @@ fun VolumeBrightnessIndicator(
             maxValue = safeMax,
             fraction = fraction,
             hasBoostZone = hasBoostZone,
+            isDetachedFromEdge = isDetachedFromEdge,
             palette = palette,
             onDragStart = onDragStart,
             onValueChange = onValueChange,
@@ -612,6 +615,7 @@ private fun MechanicalDialIndicator(
     maxValue: Int,
     fraction: Float,
     hasBoostZone: Boolean,
+    isDetachedFromEdge: Boolean,
     palette: IndicatorPalette,
     onDragStart: (() -> Unit)?,
     onValueChange: ((Int) -> Unit)?,
@@ -629,6 +633,7 @@ private fun MechanicalDialIndicator(
                 isLeftEdge = true,
                 fraction = fraction,
                 hasBoostZone = hasBoostZone,
+                isDetachedFromEdge = isDetachedFromEdge,
                 palette = palette,
                 isInteractive = isInteractive,
                 maxValue = maxValue,
@@ -673,6 +678,7 @@ private fun MechanicalDialIndicator(
                 isLeftEdge = false,
                 fraction = fraction,
                 hasBoostZone = hasBoostZone,
+                isDetachedFromEdge = isDetachedFromEdge,
                 palette = palette,
                 isInteractive = isInteractive,
                 maxValue = maxValue,
@@ -689,6 +695,7 @@ private fun DialCrownArc(
     isLeftEdge: Boolean,
     fraction: Float,
     hasBoostZone: Boolean,
+    isDetachedFromEdge: Boolean,
     palette: IndicatorPalette,
     isInteractive: Boolean,
     maxValue: Int,
@@ -726,6 +733,23 @@ private fun DialCrownArc(
             center = Offset(cx, cy),
             style = Stroke(width = 1.2.dp.toPx()),
         )
+        // 避让挖孔或导航栏脱离物理屏边时，闭合背侧直边描边。
+        if (isDetachedFromEdge) {
+            val edgeInset = 0.6.dp.toPx()
+            val edgeX = if (isLeftEdge) edgeInset else size.width - edgeInset
+            val offsetX = abs(cx - edgeX)
+            val borderRadius = radius - edgeInset
+            if (borderRadius > offsetX) {
+                val halfHeight = sqrt(borderRadius * borderRadius - offsetX * offsetX)
+                drawLine(
+                    color = palette.dialBorder,
+                    start = Offset(edgeX, cy - halfHeight),
+                    end = Offset(edgeX, cy + halfHeight),
+                    strokeWidth = 1.2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
 
         val arcRadius = radius - 16.dp.toPx()
         val arcTopLeft = Offset(cx - arcRadius, cy - arcRadius)
