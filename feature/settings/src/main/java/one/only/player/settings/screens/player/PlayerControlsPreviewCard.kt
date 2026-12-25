@@ -180,8 +180,8 @@ private fun CustomizePreviewCenterArea(
     val rowModifier = if (isPill) {
         Modifier
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.1f))
-            .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+            .background(Color(0xFF1B1C20).copy(alpha = 0.90f))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
             .padding(horizontal = 8.dp, vertical = 4.dp)
     } else {
         Modifier
@@ -211,6 +211,7 @@ private fun CustomizePreviewCenterArea(
                 iconSize = if (hasPlayCircle) 18.dp else 24.dp,
                 hasCircle = hasPlayCircle,
                 isPrimary = true,
+                isPill = isPill,
             )
             PreviewCenterButton(
                 imageVector = AppIcons.SkipNext,
@@ -230,12 +231,23 @@ private fun PreviewCenterButton(
     iconSize: Dp,
     hasCircle: Boolean,
     isPrimary: Boolean,
+    isPill: Boolean = false,
 ) {
     val circleModifier = if (hasCircle) {
+        val fillColor = when {
+            isPrimary && isPill -> Color(0xFFB0BDE3).copy(alpha = 0.18f)
+            isPrimary -> Color(0xFF181A20).copy(alpha = 0.80f)
+            else -> Color(0xFF181A20).copy(alpha = 0.68f)
+        }
+        val borderColor = if (isPrimary && isPill) {
+            Color(0xFFB0BDE3).copy(alpha = 0.22f)
+        } else {
+            Color.White.copy(alpha = 0.15f)
+        }
         Modifier
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = if (isPrimary) 0.16f else 0.1f))
-            .border(1.dp, Color.White.copy(alpha = if (isPrimary) 0.22f else 0.12f), CircleShape)
+            .background(fillColor)
+            .border(1.dp, borderColor, CircleShape)
     } else {
         Modifier
     }
