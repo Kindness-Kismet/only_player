@@ -334,6 +334,7 @@ internal enum class SettingRow(
             R.string.dim_video_when_controls_visible,
             R.string.customize_player_controls,
             R.string.customize_player_controls_description,
+            R.string.volume_brightness_bar_style,
         ),
     ),
     GESTURES(
@@ -353,7 +354,6 @@ internal enum class SettingRow(
             R.string.volume_gesture_sensitivity,
             R.string.brightness_gesture,
             R.string.brightness_gesture_sensitivity,
-            R.string.volume_brightness_bar_style,
             R.string.pan_gesture,
         ),
     ),

@@ -280,7 +280,7 @@ internal suspend fun DebugCommandEntryPoint.setSetting(
         "gesture.volume_sensitivity" -> updatePlayerFloat(value) { preferences, floatValue ->
             preferences.copy(volumeGestureSensitivity = floatValue.coerceIn(0.1f, 2.0f))
         }
-        "gesture.volume_brightness_bar_style" -> {
+        "player.volume_brightness_bar_style" -> {
             val style = enumValue<VolumeBrightnessBarStyle>(value.requiredString(EXTRA_VALUE))
             preferencesRepository().updatePlayerPreferences { it.copy(volumeBrightnessBarStyle = style) }
         }

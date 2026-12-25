@@ -40,6 +40,7 @@ import one.only.player.core.model.PlayerControlsLayout
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.ScreenOrientation
 import one.only.player.core.model.VideoLandscapeOrientation
+import one.only.player.core.model.VolumeBrightnessBarStyle
 import one.only.player.core.model.isCentered
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialog
@@ -205,6 +206,19 @@ private fun PlayerPreferencesContent(
                         description = stringResource(id = R.string.customize_player_controls_description),
                         icon = AppIcons.Edit,
                         onClick = onCustomizeControlsClick,
+                    )
+                    ClickablePreferenceItem(
+                        modifier = Modifier.testTag("item_settings_player_volume_brightness_bar_style"),
+                        title = stringResource(id = R.string.volume_brightness_bar_style),
+                        description = uiState.preferences.volumeBrightnessBarStyle.displayName(),
+                        icon = AppIcons.Style,
+                        onClick = {
+                            onEvent(
+                                PlayerPreferencesUiEvent.ShowDialog(
+                                    PlayerPreferenceDialog.VolumeBrightnessBarStyleDialog,
+                                ),
+                            )
+                        },
                     )
                 }
 
@@ -498,9 +512,34 @@ private fun PlayerPreferencesContent(
                         }
                     }
                 }
+                PlayerPreferenceDialog.VolumeBrightnessBarStyleDialog -> {
+                    OptionsDialog(
+                        text = stringResource(id = R.string.volume_brightness_bar_style),
+                        onDismissClick = { onEvent(PlayerPreferencesUiEvent.ShowDialog(null)) },
+                    ) {
+                        items(VolumeBrightnessBarStyle.entries) { style ->
+                            RadioTextButton(
+                                modifier = Modifier.testTag("option_settings_player_bar_style_dialog_${style.name.lowercase()}"),
+                                text = style.displayName(),
+                                isSelected = style == uiState.preferences.volumeBrightnessBarStyle,
+                                onClick = {
+                                    onEvent(PlayerPreferencesUiEvent.UpdateVolumeBrightnessBarStyle(style))
+                                    onEvent(PlayerPreferencesUiEvent.ShowDialog(null))
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun VolumeBrightnessBarStyle.displayName(): String = when (this) {
+    VolumeBrightnessBarStyle.TOP_PILL -> stringResource(R.string.volume_brightness_bar_style_top_pill)
+    VolumeBrightnessBarStyle.MD3_EXPRESSIVE -> stringResource(R.string.volume_brightness_bar_style_md3_expressive)
+    VolumeBrightnessBarStyle.MECHANICAL_DIAL -> stringResource(R.string.volume_brightness_bar_style_mechanical_dial)
 }
 
 @Composable
