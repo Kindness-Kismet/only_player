@@ -352,6 +352,11 @@
     <string name="pip_mode">子母畫面樣式</string>
     <string name="pip_mode_native">原生子母畫面</string>
     <string name="pip_mode_custom">自繪懸浮播放器</string>
+    <string name="custom_pip_style">自繪懸浮樣式</string>
+    <string name="custom_pip_style_dock_morph">靈動伸縮托盤</string>
+    <string name="custom_pip_style_micro_expand_hud">雙態微擴浮層</string>
+    <string name="custom_pip_style_detached_island">分離懸浮膠囊</string>
+    <string name="custom_pip_style_split_shutter">劇院雙翼開合</string>
     <string name="enable_custom_pip_from_settings">使用自繪懸浮播放器前，請允許顯示在其他應用程式上層。</string>
     <string name="custom_pip_open_player">開啟播放器</string>
     <string name="custom_pip_drag">移動懸浮播放器</string>
@@ -535,6 +540,10 @@
     <string name="volume_gesture_description">透過上下滑動調整音量</string>
     <string name="brightness_gesture">亮度手勢</string>
     <string name="brightness_gesture_description">透過上下滑動調整亮度</string>
+    <string name="volume_brightness_bar_style">音量與亮度調整條樣式</string>
+    <string name="volume_brightness_bar_style_top_pill">頂部懸浮膠囊</string>
+    <string name="volume_brightness_bar_style_md3_expressive">MD3 Expressive 波浪</string>
+    <string name="volume_brightness_bar_style_mechanical_dial">邊緣機械撥輪</string>
     <string name="pan_gesture">拖曳手勢</string>
     <string name="pan_gesture_description">縮放與移動影片</string>
     <string name="m_n_selected">已選取 %1$d / %2$d</string>
@@ -832,4 +841,7 @@
     <string name="cast_error_media_unavailable">目前影片暫不支援區域網路投屏分享</string>
     <string name="cast_retry">重試</string>
     <string name="cast_resume_local">切回本機續播</string>
+    <string name="app_icon_style">圖示風格</string>
+    <string name="app_icon_style_solar_line_duotone">Solar（雙層線框）</string>
+    <string name="app_icon_style_solar_bold_duotone">Solar（雙色實心）</string>
 </resources>

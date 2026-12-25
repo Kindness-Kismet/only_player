@@ -98,7 +98,7 @@ private fun SubtitleStyleOverview(
                 ClickablePreferenceItem(
                     modifier = Modifier.testTag("btn_subtitle_edges"),
                     title = stringResource(R.string.subtitle_edge_style),
-                    icon = AppIcons.Style,
+                    icon = AppIcons.BorderOuter,
                     onClick = { onNavigate(SubtitleSettingsPage.EDGE) },
                 )
                 ClickablePreferenceItem(

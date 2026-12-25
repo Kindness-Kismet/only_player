@@ -181,7 +181,7 @@ fun SettingsScreen(
                                 summary = resolved.description,
                                 startAction = {
                                     MiuixIcon(
-                                        imageVector = resolved.row.icon,
+                                        imageVector = resolved.row.icon(),
                                         contentDescription = null,
                                         tint = MiuixTheme.colorScheme.onBackground,
                                         modifier = Modifier.padding(end = 12.dp),
@@ -259,19 +259,20 @@ private enum class SettingSection(
 internal enum class SettingRow(
     val titleResId: Int,
     val descriptionResId: Int,
-    val icon: ImageVector,
+    val icon: @Composable () -> ImageVector,
     val setting: Setting,
     val subSettingResIds: List<Int> = emptyList(),
 ) {
     APPEARANCE(
         titleResId = R.string.appearance_name,
         descriptionResId = R.string.appearance_description,
-        icon = AppIcons.Appearance,
+        icon = { AppIcons.Appearance },
         setting = Setting.APPEARANCE,
         subSettingResIds = listOf(
             R.string.theme_mode,
             R.string.dark_theme,
             R.string.dynamic_theme,
+            R.string.app_icon_style,
             R.string.app_language,
             R.string.app_language_description,
             R.string.home_title_long_press_to_root,
@@ -297,7 +298,7 @@ internal enum class SettingRow(
     MEDIA_LIBRARY(
         titleResId = R.string.media_library,
         descriptionResId = R.string.media_library_description,
-        icon = AppIcons.Movie,
+        icon = { AppIcons.Movie },
         setting = Setting.MEDIA_LIBRARY,
         subSettingResIds = listOf(
             R.string.manage_folders,
@@ -314,7 +315,7 @@ internal enum class SettingRow(
     PLAYER(
         titleResId = R.string.player_name,
         descriptionResId = R.string.player_description,
-        icon = AppIcons.Player,
+        icon = { AppIcons.Player },
         setting = Setting.PLAYER,
         subSettingResIds = listOf(
             R.string.resume,
@@ -322,6 +323,7 @@ internal enum class SettingRow(
             R.string.autoplay_settings,
             R.string.pause_at_end_of_queue,
             R.string.pip_mode,
+            R.string.custom_pip_style,
             R.string.pip_auto_enter,
             R.string.background_play,
             R.string.player_screen_orientation,
@@ -337,7 +339,7 @@ internal enum class SettingRow(
     GESTURES(
         titleResId = R.string.gestures_name,
         descriptionResId = R.string.gestures_description,
-        icon = AppIcons.SwipeHorizontal,
+        icon = { AppIcons.SwipeHorizontal },
         setting = Setting.GESTURES,
         subSettingResIds = listOf(
             R.string.double_tap,
@@ -351,13 +353,14 @@ internal enum class SettingRow(
             R.string.volume_gesture_sensitivity,
             R.string.brightness_gesture,
             R.string.brightness_gesture_sensitivity,
+            R.string.volume_brightness_bar_style,
             R.string.pan_gesture,
         ),
     ),
     DECODER(
         titleResId = R.string.video_processing,
         descriptionResId = R.string.decoder_desc,
-        icon = AppIcons.Decoder,
+        icon = { AppIcons.Decoder },
         setting = Setting.DECODER,
         subSettingResIds = listOf(
             R.string.decoder_priority,
@@ -373,7 +376,7 @@ internal enum class SettingRow(
     AUDIO(
         titleResId = R.string.audio,
         descriptionResId = R.string.audio_desc,
-        icon = AppIcons.Audio,
+        icon = { AppIcons.Audio },
         setting = Setting.AUDIO,
         subSettingResIds = listOf(
             R.string.preferred_audio_lang,
@@ -391,7 +394,7 @@ internal enum class SettingRow(
     SUBTITLE(
         titleResId = R.string.subtitle,
         descriptionResId = R.string.subtitle_desc,
-        icon = AppIcons.Subtitle,
+        icon = { AppIcons.Subtitle },
         setting = Setting.SUBTITLE,
         subSettingResIds = listOf(
             R.string.subtitle_auto_load,
@@ -411,7 +414,7 @@ internal enum class SettingRow(
     GENERAL(
         titleResId = R.string.general_name,
         descriptionResId = R.string.general_description,
-        icon = AppIcons.ExtraSettings,
+        icon = { AppIcons.ExtraSettings },
         setting = Setting.GENERAL,
         subSettingResIds = listOf(
             R.string.prevent_screenshots,
@@ -425,7 +428,7 @@ internal enum class SettingRow(
     ABOUT(
         titleResId = R.string.about_name,
         descriptionResId = R.string.about_description,
-        icon = AppIcons.Info,
+        icon = { AppIcons.Info },
         setting = Setting.ABOUT,
         subSettingResIds = listOf(
             R.string.architecture,

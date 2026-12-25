@@ -73,14 +73,21 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 // 根 Tab 定义，每项对应一个顶级导航目的地
 enum class RootDestination(
     val labelRes: Int,
-    val unselectedIcon: ImageVector,
-    val selectedIcon: ImageVector,
     val tag: String,
 ) {
-    HOME(UiR.string.tab_home, AppIcons.HomeLine, AppIcons.HomeFilled, "root_tab_home"),
-    CLOUD(UiR.string.tab_cloud, AppIcons.CloudLine, AppIcons.CloudFilled, "root_tab_cloud"),
-    FAVORITES(UiR.string.tab_favorites, AppIcons.FavoritesLine, AppIcons.FavoritesFilled, "root_tab_favorites"),
-    SETTINGS(UiR.string.tab_settings, AppIcons.SettingsLine, AppIcons.SettingsFilled, "root_tab_settings"),
+    HOME(UiR.string.tab_home, "root_tab_home"),
+    CLOUD(UiR.string.tab_cloud, "root_tab_cloud"),
+    FAVORITES(UiR.string.tab_favorites, "root_tab_favorites"),
+    SETTINGS(UiR.string.tab_settings, "root_tab_settings"),
+    ;
+
+    @Composable
+    fun icon(isSelected: Boolean): ImageVector = when (this) {
+        HOME -> if (isSelected) AppIcons.HomeFilled else AppIcons.HomeLine
+        CLOUD -> if (isSelected) AppIcons.CloudFilled else AppIcons.CloudLine
+        FAVORITES -> if (isSelected) AppIcons.FavoritesFilled else AppIcons.FavoritesLine
+        SETTINGS -> if (isSelected) AppIcons.SettingsFilled else AppIcons.SettingsLine
+    }
 }
 
 @Serializable
@@ -295,7 +302,7 @@ private fun MiuixFloatingRootBottomBar(
                     modifier = Modifier.testTag(target.tag),
                     selected = currentRoot == target,
                     onClick = { onTabSelected(target) },
-                    icon = if (currentRoot == target) target.selectedIcon else target.unselectedIcon,
+                    icon = target.icon(isSelected = currentRoot == target),
                     label = stringResource(target.labelRes),
                 )
             }
@@ -334,7 +341,7 @@ private fun FloatingRootBottomBar(
             ) {
                 // 图标恒用 onSurface，选中态由上层 tint 采样药丸表现
                 Icon(
-                    imageVector = if (currentRoot == target) target.selectedIcon else target.unselectedIcon,
+                    imageVector = target.icon(isSelected = currentRoot == target),
                     contentDescription = label,
                     tint = MiuixTheme.colorScheme.onSurface,
                     modifier = Modifier.size(26.dp),
@@ -381,7 +388,7 @@ private fun RowScope.RootNavigationBarItem(
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
-            imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
+            imageVector = destination.icon(isSelected = isSelected),
             contentDescription = label,
             tint = tint,
             modifier = Modifier.size(26.dp),

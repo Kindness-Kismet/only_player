@@ -15,6 +15,7 @@
 | `settings.set` | `appearance.theme` | 设置主题：`SYSTEM`/`OFF`/`ON` |
 | `settings.set` | `appearance.language` | 设置应用语言，空字符串为系统默认 |
 | `settings.set` | `appearance.dynamic_colors` | 设置动态取色开关 |
+| `settings.set` | `appearance.icon_style` | 设置全局图标风格：`SOLAR_LINE_DUOTONE`（Solar 双层线框）/`SOLAR_BOLD_DUOTONE`（Solar 双色实心） |
 | `settings.set` | `appearance.title_long_press_home` | 设置首页标题长按回根目录 |
 | `settings.set` | `appearance.top_bar_style` | 设置顶栏样式：`STANDARD`（标准）/`HYPER_OS_4`（HyperOS 4 玻璃） |
 | `settings.set` | `appearance.navigation_bar_style` | 设置底栏样式：`STANDARD`（标准）/`FLOATING`（自定义悬浮）/`MIUIX`（Miuix 原生悬浮，仅图标）/`HYPER_OS_4`（HyperOS 4 玻璃） |
@@ -48,6 +49,7 @@
 | `settings.set` | `player.pause_at_end_of_queue` | 设置播完最后一个视频时是否暂停 |
 | `settings.set` | `player.auto_pip` | 设置自动进入画中画 |
 | `settings.set` | `player.pip_mode` | 设置画中画样式：`NATIVE`/`CUSTOM` |
+| `settings.set` | `player.custom_pip_style` | 设置自绘悬浮播放器样式：`DOCK_MORPH`（灵动伸缩托盘）/`MICRO_EXPAND_HUD`（双态微扩浮层）/`DETACHED_ISLAND`（分离悬浮胶囊）/`SPLIT_SHUTTER`（影院双翼开合） |
 | `settings.set` | `player.background_play` | 设置后台播放 |
 | `settings.set` | `player.remember_brightness` | 设置记住亮度 |
 | `settings.set` | `player.control_slot` | 把播放器控件移到指定位置，`name` 为 `PlayerControl` 枚举名，`value` 为 `TOP_RIGHT`/`BOTTOM_RIGHT`/`MENU`/`HIDDEN`；角落控件超出当前方向的可见容量后可以横向滚动 |
@@ -58,6 +60,7 @@
 | `settings.set` | `gesture.brightness_sensitivity` | 设置亮度手势灵敏度 |
 | `settings.set` | `gesture.volume` | 设置音量手势 |
 | `settings.set` | `gesture.volume_sensitivity` | 设置音量手势灵敏度 |
+| `settings.set` | `gesture.volume_brightness_bar_style` | 设置音量与亮度调节条样式：`TOP_PILL`（顶部悬浮胶囊）/`MD3_EXPRESSIVE`（MD3 Expressive 波浪）/`MECHANICAL_DIAL`（边缘机械拨轮） |
 | `settings.set` | `gesture.double_tap` | 设置双击手势模式 |
 | `settings.set` | `gesture.long_press` | 设置长按倍速手势 |
 | `settings.set` | `gesture.long_press_variable_speed` | 设置长按变速 |

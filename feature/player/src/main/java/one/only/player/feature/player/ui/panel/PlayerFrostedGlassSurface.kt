@@ -28,7 +28,8 @@ internal val LocalPlayerBackdrop = compositionLocalOf<Backdrop?> { null }
 private const val PANEL_SURFACE_BLUR_RADIUS = 25f
 private const val CONTROL_PRIMARY_BLUR_RADIUS = 20f
 private const val CONTROL_SECONDARY_BLUR_RADIUS = 16f
-private const val CONTROL_PILL_BLUR_RADIUS = 25f
+private const val CONTROL_GLASS_BLUR_RADIUS = 12f
+private const val CONTROL_PILL_BLUR_RADIUS = 14f
 
 // 优先取当前选中视频轨，避免多轨容器误读封面轨或漏判兼容回退的杜比视界轨。
 @OptIn(UnstableApi::class)
@@ -141,5 +142,7 @@ internal fun Modifier.playerFrostedControlSurface(
 internal fun controlBlurRadiusPrimary(): Float = CONTROL_PRIMARY_BLUR_RADIUS
 
 internal fun controlBlurRadiusSecondary(): Float = CONTROL_SECONDARY_BLUR_RADIUS
+
+internal fun controlBlurRadiusGlass(): Float = CONTROL_GLASS_BLUR_RADIUS
 
 internal fun controlBlurRadiusPill(): Float = CONTROL_PILL_BLUR_RADIUS

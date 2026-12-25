@@ -54,6 +54,9 @@ class VolumeAndBrightnessGestureState(
     var activeGesture: VerticalGesture? by mutableStateOf(null)
         private set
 
+    var isDragging: Boolean by mutableStateOf(false)
+        private set
+
     var volumeChangePercentage: Int by mutableIntStateOf(0)
         private set
 
@@ -68,10 +71,12 @@ class VolumeAndBrightnessGestureState(
     fun onDragStart(offset: Offset, size: IntSize) {
         val viewCenterX = size.width / 2
         job?.cancel()
-        activeGesture = when {
+        val active = when {
             offset.x < viewCenterX -> VerticalGesture.BRIGHTNESS.takeIf { isBrightnessGestureEnabled }
             else -> VerticalGesture.VOLUME.takeIf { isVolumeGestureEnabled }
         }
+        activeGesture = active
+        isDragging = active != null
         startingY = offset.y
         startVolumePercentage = volumeState.volumePercentage
         startBrightnessPercentage = brightnessState.brightnessPercentage
@@ -108,6 +113,7 @@ class VolumeAndBrightnessGestureState(
     }
 
     fun onDragEnd() {
+        isDragging = false
         startingY = 0f
         startVolumePercentage = 0
         startBrightnessPercentage = 0

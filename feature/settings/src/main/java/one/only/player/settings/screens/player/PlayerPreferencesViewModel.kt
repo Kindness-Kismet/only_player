@@ -14,6 +14,7 @@ import one.only.player.core.data.repository.PreferencesRepository
 import one.only.player.core.model.CenteredBottomTimeStyle
 import one.only.player.core.model.CenteredBufferingStyle
 import one.only.player.core.model.ControllerAutoHidePreset
+import one.only.player.core.model.CustomPictureInPictureStyle
 import one.only.player.core.model.PictureInPictureMode
 import one.only.player.core.model.PlayerControl
 import one.only.player.core.model.PlayerControlSlot
@@ -54,6 +55,7 @@ class PlayerPreferencesViewModel @Inject constructor(
             PlayerPreferencesUiEvent.TogglePauseAtEndOfQueue -> togglePauseAtEndOfQueue()
             PlayerPreferencesUiEvent.ToggleAutoPip -> toggleAutoPip()
             is PlayerPreferencesUiEvent.UpdatePictureInPictureMode -> updatePictureInPictureMode(event.value)
+            is PlayerPreferencesUiEvent.UpdateCustomPictureInPictureStyle -> updateCustomPictureInPictureStyle(event.value)
             PlayerPreferencesUiEvent.ToggleAutoBackgroundPlay -> toggleAutoBackgroundPlay()
             PlayerPreferencesUiEvent.ToggleRememberBrightnessLevel -> toggleRememberBrightnessLevel()
             PlayerPreferencesUiEvent.ToggleRememberPlayerScreenOrientation -> toggleRememberPlayerScreenOrientation()
@@ -120,6 +122,14 @@ class PlayerPreferencesViewModel @Inject constructor(
         viewModelScope.launch {
             preferencesRepository.updatePlayerPreferences {
                 it.copy(pictureInPictureMode = value)
+            }
+        }
+    }
+
+    private fun updateCustomPictureInPictureStyle(value: CustomPictureInPictureStyle) {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(customPictureInPictureStyle = value)
             }
         }
     }
@@ -281,6 +291,7 @@ sealed interface PlayerPreferenceDialog {
     data object PlayerScreenOrientationDialog : PlayerPreferenceDialog
     data object VideoLandscapeOrientationDialog : PlayerPreferenceDialog
     data object PictureInPictureModeDialog : PlayerPreferenceDialog
+    data object CustomPictureInPictureStyleDialog : PlayerPreferenceDialog
 }
 
 sealed interface PlayerPreferencesUiEvent {
@@ -290,6 +301,7 @@ sealed interface PlayerPreferencesUiEvent {
     data object TogglePauseAtEndOfQueue : PlayerPreferencesUiEvent
     data object ToggleAutoPip : PlayerPreferencesUiEvent
     data class UpdatePictureInPictureMode(val value: PictureInPictureMode) : PlayerPreferencesUiEvent
+    data class UpdateCustomPictureInPictureStyle(val value: CustomPictureInPictureStyle) : PlayerPreferencesUiEvent
     data object ToggleAutoBackgroundPlay : PlayerPreferencesUiEvent
     data object ToggleRememberBrightnessLevel : PlayerPreferencesUiEvent
     data object ToggleRememberPlayerScreenOrientation : PlayerPreferencesUiEvent

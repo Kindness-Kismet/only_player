@@ -144,7 +144,7 @@ private fun MediaLibraryPreferencesContent(
                         modifier = Modifier.testTag("item_settings_media_all_files_access"),
                         title = stringResource(id = R.string.all_files_access_title),
                         description = stringResource(id = R.string.media_library_all_files_access_desc),
-                        icon = AppIcons.Settings,
+                        icon = AppIcons.FolderPermission,
                         onClick = onOpenAllFilesAccessSettings,
                     )
                     PreferenceSwitch(
@@ -193,7 +193,7 @@ private fun MediaLibraryPreferencesContent(
                         description = stringResource(
                             id = R.string.mark_last_played_media_desc,
                         ),
-                        icon = AppIcons.Check,
+                        icon = AppIcons.BookmarkCheck,
                         isChecked = preferences.shouldMarkLastPlayedMedia,
                         onClick = { onEvent(MediaLibraryPreferencesUiEvent.ToggleMarkLastPlayedMedia) },
                     )

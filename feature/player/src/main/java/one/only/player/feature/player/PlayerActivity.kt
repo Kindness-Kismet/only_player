@@ -32,6 +32,7 @@ import androidx.activity.result.contract.ActivityResultContracts.RequestPermissi
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -63,6 +64,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
 import java.io.IOException
+import java.lang.ref.WeakReference
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -95,6 +97,7 @@ import one.only.player.core.model.PictureInPictureMode
 import one.only.player.core.model.StoragePath
 import one.only.player.core.model.ThemeConfig
 import one.only.player.core.ui.components.AppDialogHost
+import one.only.player.core.ui.designsystem.LocalAppIconStyle
 import one.only.player.core.ui.extensions.scaledAppContext
 import one.only.player.core.ui.theme.OnlyPlayerTheme
 import one.only.player.feature.player.extensions.OpenDocumentWithInitialUri
@@ -235,6 +238,7 @@ open class PlayerActivity : AppCompatActivity() {
         private const val TAG = "PlayerActivity"
         private const val MAX_MEDIA3_PLAYLIST_ITEMS = 500
         const val EXTRA_LAUNCH_ORIENTATION = "one.only.player.extra.LAUNCH_ORIENTATION"
+        private var activeInstanceRef: WeakReference<PlayerActivity>? = null
 
         private val SUBTITLE_DOCUMENT_MIME_TYPES = arrayOf(
             "application/octet-stream",
@@ -267,6 +271,10 @@ open class PlayerActivity : AppCompatActivity() {
     private var isPlaybackFinished = false
     private var hasPausedAtEndOfQueue = false
     private var shouldPlayInBackground: Boolean = false
+    private var isReplacedByNewInstance = false
+
+    @Volatile
+    private var isPreparingNewMedia = false
     private var isIntentNew: Boolean = true
     private var keyboardEventHandler: ((KeyEvent) -> Boolean)? = null
 
@@ -314,6 +322,12 @@ open class PlayerActivity : AppCompatActivity() {
         val launchOrientation = intent.launchOrientationExtra().takeIf { savedInstanceState == null }
         launchOrientation?.let(::applyRequestedOrientation)
         super.onCreate(savedInstanceState)
+        // 单播放会话只保留一个活跃播放页，避免跨任务栈切换后残留旧界面争抢输出。
+        val previousInstance = activeInstanceRef?.get()
+        if (previousInstance != null && previousInstance !== this && !previousInstance.isFinishing && !previousInstance.isDestroyed) {
+            previousInstance.finishAsReplaced()
+        }
+        activeInstanceRef = WeakReference(this)
         applyPrivacyProtection(
             shouldPreventScreenshots = viewModel.uiState.value.shouldPreventScreenshots,
             shouldHideInRecents = viewModel.uiState.value.shouldHideInRecents,
@@ -394,70 +408,74 @@ open class PlayerActivity : AppCompatActivity() {
                 },
                 shouldUseDynamicColor = uiState.applicationPreferences.shouldUseDynamicColors,
             ) {
-                MediaPlayerScreen(
-                    modifier = Modifier.semantics {
-                        testTagsAsResourceId = true
-                    },
-                    player = player,
-                    videoOutputGeneration = videoOutputGeneration,
-                    viewModel = viewModel,
-                    subtitlePanelViewModel = subtitlePanelViewModel,
-                    playerPreferences = uiState.playerPreferences ?: return@OnlyPlayerTheme,
-                    externalSubtitleFontSource = uiState.externalSubtitleFontSource,
-                    onSelectSubtitleClick = ::chooseLocalSubtitle,
-                    onAddOnlineSubtitleClick = ::addOnlineSubtitle,
-                    onSaveSubtitleClick = ::saveSubtitle,
-                    onRemoveSubtitleClick = ::removeAddedSubtitle,
-                    onUndoSubtitleRemoval = ::undoSubtitleRemoval,
-                    onSaveSubtitleToLibrary = { subtitlePanelViewModel.saveToDirectory(it, onChooseDirectory = ::chooseSubtitleDirectory) },
-                    onImportSubtitleFonts = {
-                        subtitlePanelViewModel.setPickerOpen(true)
-                        subtitleFontsLauncher.launch(arrayOf("*/*"))
-                    },
-                    onImportSubtitleFontDirectory = {
-                        subtitlePanelViewModel.setPickerOpen(true)
-                        subtitleFontDirectoryLauncher.launch(null)
-                    },
-                    onSelectSubtitleDirectory = ::chooseSubtitleDirectory,
-                    onBackClick = { finishAndStopPlayerSession() },
-                    onPlayInBackgroundClick = {
-                        notificationPermission.playInBackground {
-                            shouldPlayInBackground = true
-                            finish()
-                        }
-                    },
-                    isTakingScreenshot = isTakingScreenshot,
-                    onScreenshotClick = screenshotClick@{
-                        if (isTakingScreenshot) return@screenshotClick
-                        lifecycleScope.launch {
-                            isTakingScreenshot = true
-                            try {
-                                val messageResId = runCatching {
-                                    if (saveCurrentFrameScreenshot()) {
-                                        one.only.player.core.ui.R.string.screenshot_saved
-                                    } else {
+                CompositionLocalProvider(
+                    LocalAppIconStyle provides uiState.applicationPreferences.appIconStyle,
+                ) {
+                    MediaPlayerScreen(
+                        modifier = Modifier.semantics {
+                            testTagsAsResourceId = true
+                        },
+                        player = player,
+                        videoOutputGeneration = videoOutputGeneration,
+                        viewModel = viewModel,
+                        subtitlePanelViewModel = subtitlePanelViewModel,
+                        playerPreferences = uiState.playerPreferences ?: return@CompositionLocalProvider,
+                        externalSubtitleFontSource = uiState.externalSubtitleFontSource,
+                        onSelectSubtitleClick = ::chooseLocalSubtitle,
+                        onAddOnlineSubtitleClick = ::addOnlineSubtitle,
+                        onSaveSubtitleClick = ::saveSubtitle,
+                        onRemoveSubtitleClick = ::removeAddedSubtitle,
+                        onUndoSubtitleRemoval = ::undoSubtitleRemoval,
+                        onSaveSubtitleToLibrary = { subtitlePanelViewModel.saveToDirectory(it, onChooseDirectory = ::chooseSubtitleDirectory) },
+                        onImportSubtitleFonts = {
+                            subtitlePanelViewModel.setPickerOpen(true)
+                            subtitleFontsLauncher.launch(arrayOf("*/*"))
+                        },
+                        onImportSubtitleFontDirectory = {
+                            subtitlePanelViewModel.setPickerOpen(true)
+                            subtitleFontDirectoryLauncher.launch(null)
+                        },
+                        onSelectSubtitleDirectory = ::chooseSubtitleDirectory,
+                        onBackClick = { finishAndStopPlayerSession() },
+                        onPlayInBackgroundClick = {
+                            notificationPermission.playInBackground {
+                                shouldPlayInBackground = true
+                                finish()
+                            }
+                        },
+                        isTakingScreenshot = isTakingScreenshot,
+                        onScreenshotClick = screenshotClick@{
+                            if (isTakingScreenshot) return@screenshotClick
+                            lifecycleScope.launch {
+                                isTakingScreenshot = true
+                                try {
+                                    val messageResId = runCatching {
+                                        if (saveCurrentFrameScreenshot()) {
+                                            one.only.player.core.ui.R.string.screenshot_saved
+                                        } else {
+                                            one.only.player.core.ui.R.string.screenshot_failed
+                                        }
+                                    }.getOrElse {
+                                        Logger.error(TAG, "Failed to take screenshot", it)
                                         one.only.player.core.ui.R.string.screenshot_failed
                                     }
-                                }.getOrElse {
-                                    Logger.error(TAG, "Failed to take screenshot", it)
-                                    one.only.player.core.ui.R.string.screenshot_failed
+                                    Toast.makeText(this@PlayerActivity, messageResId, Toast.LENGTH_SHORT).show()
+                                } finally {
+                                    isTakingScreenshot = false
                                 }
-                                Toast.makeText(this@PlayerActivity, messageResId, Toast.LENGTH_SHORT).show()
-                            } finally {
-                                isTakingScreenshot = false
                             }
-                        }
-                    },
-                    onKeyboardEventHandlerChanged = { handler ->
-                        keyboardEventHandler = handler
-                    },
-                )
-                SubtitleSaveConflictDialog(subtitlePanelViewModel, ::chooseSubtitleDirectory)
-                AppDialogHost(dialog = Unit.takeIf { notificationPermission.isSettingsDialogVisible }) {
-                    NotificationPermissionDialog(
-                        onOpenSettings = notificationPermission::openSettings,
-                        onDismissRequest = notificationPermission::dismissDialog,
+                        },
+                        onKeyboardEventHandlerChanged = { handler ->
+                            keyboardEventHandler = handler
+                        },
                     )
+                    SubtitleSaveConflictDialog(subtitlePanelViewModel, ::chooseSubtitleDirectory)
+                    AppDialogHost(dialog = Unit.takeIf { notificationPermission.isSettingsDialogVisible }) {
+                        NotificationPermissionDialog(
+                            onOpenSettings = notificationPermission::openSettings,
+                            onDismissRequest = notificationPermission::dismissDialog,
+                        )
+                    }
                 }
             }
         }
@@ -497,15 +515,17 @@ open class PlayerActivity : AppCompatActivity() {
             viewModel.shouldPlayWhenReady = playWhenReady
             removeListener(playbackStateListener)
         }
-        val shouldPlayInBackground = shouldPlayInBackground || playerPreferences?.shouldAutoPlayInBackground == true
-        if (subtitleFileSuspendLauncher.isAwaitingResult || subtitlePanelViewModel.isPickerOpen || viewModel.isChoosingSubtitleDestination || !shouldPlayInBackground) {
-            mediaController?.pause()
-        }
+        if (!isReplacedByNewInstance) {
+            val shouldPlayInBackground = shouldPlayInBackground || playerPreferences?.shouldAutoPlayInBackground == true
+            if (subtitleFileSuspendLauncher.isAwaitingResult || subtitlePanelViewModel.isPickerOpen || viewModel.isChoosingSubtitleDestination || !shouldPlayInBackground) {
+                mediaController?.pause()
+            }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode) {
-            finish()
-            if (!shouldPlayInBackground) {
-                mediaController?.stopPlayerSession()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode) {
+                finish()
+                if (!shouldPlayInBackground) {
+                    mediaController?.stopPlayerSession()
+                }
             }
         }
 
@@ -514,6 +534,9 @@ open class PlayerActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (activeInstanceRef?.get() === this) {
+            activeInstanceRef = null
+        }
         releaseController()
         super.onDestroy()
     }
@@ -720,6 +743,7 @@ open class PlayerActivity : AppCompatActivity() {
         }
 
         isIntentNew = false
+        isPreparingNewMedia = true
 
         lifecycleScope.launch {
             playVideo(uri)
@@ -730,31 +754,38 @@ open class PlayerActivity : AppCompatActivity() {
         val t0 = System.currentTimeMillis()
         Logger.info(TAG, "playVideo start uri=${uri.toPrivateLogSummary()}")
 
-        val playbackUri = resolvePlaybackUri(uri)
-        val requestHeaders = buildRequestHeadersFromIntent()
-        val t1 = System.currentTimeMillis()
-        Logger.info(TAG, "playVideo resolveUri=${t1 - t0}ms resolved=${playbackUri.toPrivateLogSummary()}")
+        val playbackTarget: PlaybackTarget
+        val requestHeaders: Map<String, String>
+        try {
+            val playbackUri = resolvePlaybackUri(uri)
+            requestHeaders = buildRequestHeadersFromIntent()
+            val t1 = System.currentTimeMillis()
+            Logger.info(TAG, "playVideo resolveUri=${t1 - t0}ms resolved=${playbackUri.toPrivateLogSummary()}")
 
-        val playbackTarget = PlaybackTarget(
-            sourceUriString = uri.toString(),
-            playbackUriString = playbackUri.toString(),
-            currentPath = playbackUri.path?.takeIf { playbackUri.scheme == "file" }
-                ?.canonicalPathOrSelf()?.let(StoragePath::of),
-        )
-        val currentMediaItem = buildMediaItem(
-            uriString = playbackUri.toString(),
-            requestHeaders = requestHeaders,
-            isCurrentItem = true,
-            localParentPath = null,
-        )
+            playbackTarget = PlaybackTarget(
+                sourceUriString = uri.toString(),
+                playbackUriString = playbackUri.toString(),
+                currentPath = playbackUri.path?.takeIf { playbackUri.scheme == "file" }
+                    ?.canonicalPathOrSelf()?.let(StoragePath::of),
+            )
+            val currentMediaItem = buildMediaItem(
+                uriString = playbackUri.toString(),
+                requestHeaders = requestHeaders,
+                isCurrentItem = true,
+                localParentPath = null,
+            )
 
-        withContext(Dispatchers.Main) {
-            mediaController?.run {
-                setMediaItem(currentMediaItem, playerApi.position?.toLong() ?: C.TIME_UNSET)
-                playWhenReady = viewModel.shouldPlayWhenReady
-                prepare()
-                Logger.info(TAG, "playVideo prepare total=${System.currentTimeMillis() - t0}ms")
+            withContext(Dispatchers.Main) {
+                mediaController?.run {
+                    // 显式从索引 0 设置媒体，避免 MediaController 在旧队列索引 >= 1 时误判越界并同步触发 STATE_ENDED。
+                    setMediaItems(listOf(currentMediaItem), 0, playerApi.position?.toLong() ?: C.TIME_UNSET)
+                    playWhenReady = viewModel.shouldPlayWhenReady
+                    prepare()
+                    Logger.info(TAG, "playVideo prepare total=${System.currentTimeMillis() - t0}ms")
+                }
             }
+        } finally {
+            isPreparingNewMedia = false
         }
 
         if (uri.scheme == "file") {
@@ -993,7 +1024,7 @@ open class PlayerActivity : AppCompatActivity() {
             updateKeepScreenOnFlag()
             when (playbackState) {
                 Player.STATE_ENDED -> {
-                    if (viewModel.abLoopState.isActive) return
+                    if (isPreparingNewMedia || viewModel.abLoopState.isActive) return
                     val controller = mediaController
                     if (controller != null && !hasPausedAtEndOfQueue && controller.shouldPauseAtEndOfCurrentMediaItem()) {
                         hasPausedAtEndOfQueue = true
@@ -1044,7 +1075,7 @@ open class PlayerActivity : AppCompatActivity() {
                 return
             }
 
-            if (viewModel.abLoopState.isActive || mediaController?.repeatMode != Player.REPEAT_MODE_OFF) return
+            if (isPreparingNewMedia || viewModel.abLoopState.isActive || mediaController?.repeatMode != Player.REPEAT_MODE_OFF) return
             val controller = mediaController ?: return
             if (controller.shouldPauseAtEndOfCurrentMediaItem()) {
                 hasPausedAtEndOfQueue = true
@@ -1064,8 +1095,13 @@ open class PlayerActivity : AppCompatActivity() {
             (isCurrentMediaItemLast() || (!preferences.shouldAutoPlay && currentMediaItem?.mediaMetadata?.isExplicitPlaybackQueue != true))
     } == true
 
+    private fun finishAsReplaced() {
+        isReplacedByNewInstance = true
+        finish()
+    }
+
     override fun finish() {
-        if (playerApi.shouldReturnResult) {
+        if (!isReplacedByNewInstance && ::playerApi.isInitialized && playerApi.shouldReturnResult) {
             val result = playerApi.getResult(
                 isPlaybackFinished = isPlaybackFinished,
                 duration = mediaController?.duration ?: C.TIME_UNSET,
@@ -1073,7 +1109,11 @@ open class PlayerActivity : AppCompatActivity() {
             )
             setResult(RESULT_OK, result)
         }
-        super.finish()
+        if (isTaskRoot) {
+            super.finishAndRemoveTask()
+        } else {
+            super.finish()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

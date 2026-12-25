@@ -52,6 +52,7 @@ import one.only.player.core.common.storagePermission
 import one.only.player.core.datastore.readPersistedApplicationPreferences
 import one.only.player.core.media.services.MediaService
 import one.only.player.core.media.sync.MediaSynchronizer
+import one.only.player.core.model.AppIconStyle
 import one.only.player.core.model.AppScale
 import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.NavigationBarStyle
@@ -66,6 +67,7 @@ import one.only.player.core.ui.components.LocalPopupMenuStyle
 import one.only.player.core.ui.components.LocalTopBarBlur
 import one.only.player.core.ui.components.LocalTopBarStyle
 import one.only.player.core.ui.composables.rememberRuntimePermissionState
+import one.only.player.core.ui.designsystem.LocalAppIconStyle
 import one.only.player.core.ui.extensions.scaledAppContext
 import one.only.player.core.ui.navigation.MiuixNavHost
 import one.only.player.core.ui.navigation.miuixComposable
@@ -231,6 +233,7 @@ class MainActivity : AppCompatActivity() {
                 shouldUseDynamicColor = shouldUseDynamicColor,
             ) {
                 CompositionLocalProvider(
+                    LocalAppIconStyle provides shellPreferences.appIconStyle,
                     LocalTopBarBlur provides shouldBlurTopBar,
                     LocalTopBarStyle provides shellPreferences.topBarStyle,
                     LocalPopupMenuStyle provides shellPreferences.popupMenuStyle,
@@ -559,6 +562,7 @@ internal data class BootstrapThemeResolution(
 private data class MainShellPreferences(
     val themeConfig: ThemeConfig,
     val shouldUseDynamicColors: Boolean,
+    val appIconStyle: AppIconStyle,
     val appScale: Float,
     val shouldPreventScreenshots: Boolean,
     val shouldHideInRecents: Boolean,
@@ -575,6 +579,7 @@ private data class MainShellPreferences(
 private fun ApplicationPreferences.toMainShellPreferences(): MainShellPreferences = MainShellPreferences(
     themeConfig = themeConfig,
     shouldUseDynamicColors = shouldUseDynamicColors,
+    appIconStyle = appIconStyle,
     appScale = appScale,
     shouldPreventScreenshots = shouldPreventScreenshots,
     shouldHideInRecents = shouldHideInRecents,

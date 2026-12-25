@@ -33,7 +33,7 @@ Android 本地视频播放器，使用 Kotlin、Jetpack Compose、Hilt、Media3�
 
 ### 组件生命周期
 
-主入口 `MainActivity` 使用默认 `standard` 启动模式，应用导航由 `app` 组装。播放器通过 Activity / Intent 进入，`PlayerActivity` 及横、竖屏变体使用 `singleTask`，新播放请求由 `onNewIntent` 处理。
+主入口 `MainActivity` 使用默认 `standard` 启动模式，应用导航由 `app` 组装。播放器通过 Activity / Intent 进入，`PlayerActivity`（空 `taskAffinity`）及横、竖屏变体使用 `singleTop`，栈顶新播放请求由 `onNewIntent` 处理。
 
 播放会话由 `feature/player` 的 `PlayerService` 持有，可在界面进入后台后继续运行；Activity 关闭与播放服务退出分别按当前播放策略处理。崩溃展示与文件提供器使用独立 `:crash` 进程。Debug 命令入口位于 `app/src/debug`，校验调用 UID，Release 不暴露该 Provider。
 

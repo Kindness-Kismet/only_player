@@ -52,6 +52,11 @@
     <string name="pip_mode">Picture-in-picture style</string>
     <string name="pip_mode_native">Native picture in picture</string>
     <string name="pip_mode_custom">Custom floating player</string>
+    <string name="custom_pip_style">Floating window style</string>
+    <string name="custom_pip_style_dock_morph">Dock morph</string>
+    <string name="custom_pip_style_micro_expand_hud">Micro-expand HUD</string>
+    <string name="custom_pip_style_detached_island">Detached island</string>
+    <string name="custom_pip_style_split_shutter">Split shutter</string>
     <string name="enable_custom_pip_from_settings">Allow display over other apps to use the custom floating player.</string>
     <string name="custom_pip_open_player">Open player</string>
     <string name="custom_pip_drag">Move floating player</string>
@@ -547,6 +552,10 @@
     <string name="volume_gesture_description">Adjust volume by swiping vertically</string>
     <string name="brightness_gesture">Brightness gesture</string>
     <string name="brightness_gesture_description">Adjust brightness by swiping vertically</string>
+    <string name="volume_brightness_bar_style">Volume &amp; brightness bar style</string>
+    <string name="volume_brightness_bar_style_top_pill">Top floating pill</string>
+    <string name="volume_brightness_bar_style_md3_expressive">MD3 Expressive</string>
+    <string name="volume_brightness_bar_style_mechanical_dial">Edge mechanical dial</string>
     <string name="pan_gesture">Pan gesture</string>
     <string name="pan_gesture_description">Zoom and pan the video</string>
     <string name="m_n_selected">%1$d / %2$d Selected</string>
@@ -743,6 +752,9 @@
     <string name="home_title_long_press_to_root">Long press title to go home</string>
     <string name="home_title_long_press_to_root_description">Long press the title bar to navigate back to the root folder</string>
     <string name="top_bar_style">Top bar style</string>
+    <string name="app_icon_style">Icon style</string>
+    <string name="app_icon_style_solar_line_duotone">Solar (Line Duotone)</string>
+    <string name="app_icon_style_solar_bold_duotone">Solar (Bold Duotone)</string>
     <string name="bar_style_hyperos4">HyperOS 4</string>
     <string name="hyperos_bottom_bar_width">Bottom bar width</string>
     <string name="hyperos_bottom_bar_height">Minimum bottom bar height</string>

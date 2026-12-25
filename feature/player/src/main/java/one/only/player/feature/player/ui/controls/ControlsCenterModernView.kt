@@ -36,6 +36,7 @@ import one.only.player.core.model.CenteredBufferingStyle
 import one.only.player.core.model.PlayerControlsLayout
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.feature.player.ui.panel.controlBlurRadiusGlass
 import one.only.player.feature.player.ui.panel.controlBlurRadiusPill
 import one.only.player.feature.player.ui.panel.controlBlurRadiusPrimary
 import one.only.player.feature.player.ui.panel.controlBlurRadiusSecondary
@@ -60,6 +61,7 @@ private data class CenteredStyleMetrics(
     val playFallbackContainerColor: Color,
     val playBorderColor: Color,
     val playBorderWidth: Dp,
+    val playBlurRadius: Float,
     val skipContainerColor: Color,
     val skipFallbackContainerColor: Color,
     val skipDisabledContainerColor: Color,
@@ -91,9 +93,9 @@ internal fun ControlsCenterModernView(
         modifier
             .playerFrostedControlSurface(
                 shape = CircleShape,
-                containerColor = Color(0xFF141822).copy(alpha = 0.48f),
-                fallbackContainerColor = Color(0xFF161922).copy(alpha = 0.88f),
-                borderColor = Color.White.copy(alpha = 0.24f),
+                containerColor = Color(0xFF1B1C20).copy(alpha = 0.90f),
+                fallbackContainerColor = Color(0xFF1B1C20).copy(alpha = 0.92f),
+                borderColor = Color.White.copy(alpha = 0.12f),
                 borderWidth = 1.dp,
                 blurRadius = controlBlurRadiusPill(),
             )
@@ -180,7 +182,7 @@ private fun CenterPlayPauseButton(
                 fallbackContainerColor = metrics.playFallbackContainerColor,
                 borderColor = metrics.playBorderColor,
                 borderWidth = metrics.playBorderWidth,
-                blurRadius = controlBlurRadiusPrimary(),
+                blurRadius = metrics.playBlurRadius,
             )
         } else {
             Modifier
@@ -354,6 +356,7 @@ private fun centeredStyleMetrics(
         playFallbackContainerColor = Color.Transparent,
         playBorderColor = Color.Transparent,
         playBorderWidth = 0.dp,
+        playBlurRadius = controlBlurRadiusPrimary(),
         skipContainerColor = Color.Transparent,
         skipFallbackContainerColor = Color.Transparent,
         skipDisabledContainerColor = Color.Transparent,
@@ -375,6 +378,7 @@ private fun centeredStyleMetrics(
         playFallbackContainerColor = Color(0xFF10141C).copy(alpha = 0.76f),
         playBorderColor = Color.White.copy(alpha = 0.24f),
         playBorderWidth = 1.dp,
+        playBlurRadius = controlBlurRadiusPrimary(),
         skipContainerColor = Color(0xFF141822).copy(alpha = 0.34f),
         skipFallbackContainerColor = Color(0xFF10141C).copy(alpha = 0.64f),
         skipDisabledContainerColor = Color(0xFF141822).copy(alpha = 0.20f),
@@ -391,10 +395,11 @@ private fun centeredStyleMetrics(
         buttonGap = if (isPortrait) 24.dp else 46.dp,
         outerRingSize = 74.dp,
         outerRingStrokeWidth = 3.dp,
-        playContainerColor = Color(0xFF141822).copy(alpha = 0.44f),
-        playFallbackContainerColor = Color(0xFF12161E).copy(alpha = 0.78f),
-        playBorderColor = Color.White.copy(alpha = 0.26f),
-        playBorderWidth = 1.5.dp,
+        playContainerColor = Color(0xFF181A20).copy(alpha = 0.80f),
+        playFallbackContainerColor = Color(0xFF181A20).copy(alpha = 0.88f),
+        playBorderColor = Color.White.copy(alpha = 0.15f),
+        playBorderWidth = 1.dp,
+        playBlurRadius = controlBlurRadiusGlass(),
         skipContainerColor = Color.Transparent,
         skipFallbackContainerColor = Color.Transparent,
         skipDisabledContainerColor = Color.Transparent,
@@ -411,10 +416,11 @@ private fun centeredStyleMetrics(
         buttonGap = if (isPortrait) 10.dp else 14.dp,
         outerRingSize = 58.dp,
         outerRingStrokeWidth = 2.5.dp,
-        playContainerColor = Color.White.copy(alpha = 0.14f),
-        playFallbackContainerColor = Color.White.copy(alpha = 0.14f),
-        playBorderColor = Color.White.copy(alpha = 0.20f),
+        playContainerColor = Color(0xFFB0BDE3).copy(alpha = 0.18f),
+        playFallbackContainerColor = Color(0xFFB0BDE3).copy(alpha = 0.18f),
+        playBorderColor = Color(0xFFB0BDE3).copy(alpha = 0.22f),
         playBorderWidth = 1.dp,
+        playBlurRadius = controlBlurRadiusPill(),
         skipContainerColor = Color.Transparent,
         skipFallbackContainerColor = Color.Transparent,
         skipDisabledContainerColor = Color.Transparent,

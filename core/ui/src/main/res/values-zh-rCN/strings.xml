@@ -355,6 +355,11 @@
     <string name="pip_mode">画中画样式</string>
     <string name="pip_mode_native">原生画中画</string>
     <string name="pip_mode_custom">自绘悬浮播放器</string>
+    <string name="custom_pip_style">自绘悬浮样式</string>
+    <string name="custom_pip_style_dock_morph">灵动伸缩托盘</string>
+    <string name="custom_pip_style_micro_expand_hud">双态微扩浮层</string>
+    <string name="custom_pip_style_detached_island">分离悬浮胶囊</string>
+    <string name="custom_pip_style_split_shutter">影院双翼开合</string>
     <string name="enable_custom_pip_from_settings">使用自绘悬浮播放器前，请允许显示在其他应用上层。</string>
     <string name="custom_pip_open_player">打开播放器</string>
     <string name="custom_pip_drag">移动悬浮播放器</string>
@@ -538,6 +543,10 @@
     <string name="volume_gesture_description">通过纵向滑动调整音量</string>
     <string name="brightness_gesture">亮度手势</string>
     <string name="brightness_gesture_description">通过纵向滑动调整亮度</string>
+    <string name="volume_brightness_bar_style">音量与亮度调节条样式</string>
+    <string name="volume_brightness_bar_style_top_pill">顶部悬浮胶囊</string>
+    <string name="volume_brightness_bar_style_md3_expressive">MD3 Expressive 波浪</string>
+    <string name="volume_brightness_bar_style_mechanical_dial">边缘机械拨轮</string>
     <string name="m_n_selected">已选择 %1$d / %2$d</string>
     <string name="select_all">全选</string>
     <string name="deselect_all">全不选</string>
@@ -738,6 +747,9 @@
     <string name="home_title_long_press_to_root">长按标题回到首页</string>
     <string name="home_title_long_press_to_root_description">长按标题栏可直接返回根目录</string>
     <string name="top_bar_style">顶栏样式</string>
+    <string name="app_icon_style">图标风格</string>
+    <string name="app_icon_style_solar_line_duotone">Solar（双层线框）</string>
+    <string name="app_icon_style_solar_bold_duotone">Solar（双色实心）</string>
     <string name="bar_style_hyperos4">HyperOS 4</string>
     <string name="hyperos_bottom_bar_width">底栏宽度</string>
     <string name="hyperos_bottom_bar_height">底栏最小高度</string>

@@ -151,7 +151,7 @@ private fun GeneralPreferencesContent(
                         modifier = Modifier.testTag("switch_settings_privacy_prevent_screenshots"),
                         title = stringResource(id = R.string.prevent_screenshots),
                         description = stringResource(id = R.string.prevent_screenshots_description),
-                        icon = AppIcons.HideSource,
+                        icon = AppIcons.PreventScreenshot,
                         isChecked = uiState.preferences.shouldPreventScreenshots,
                         onClick = { onEvent(GeneralPreferencesUiEvent.TogglePreventScreenshots) },
                     )
@@ -160,7 +160,7 @@ private fun GeneralPreferencesContent(
                             modifier = Modifier.testTag("switch_settings_privacy_hide_in_recents"),
                             title = stringResource(id = R.string.hide_in_recents),
                             description = stringResource(id = R.string.hide_in_recents_description),
-                            icon = AppIcons.Background,
+                            icon = AppIcons.Incognito,
                             isChecked = uiState.preferences.shouldHideInRecents,
                             onClick = { onEvent(GeneralPreferencesUiEvent.ToggleHideInRecents) },
                         )
@@ -171,14 +171,14 @@ private fun GeneralPreferencesContent(
                         modifier = Modifier.testTag("item_settings_general_backup_settings"),
                         title = stringResource(R.string.backup_settings),
                         description = stringResource(R.string.backup_settings_description),
-                        icon = AppIcons.FileOpen,
+                        icon = AppIcons.BackupExport,
                         onClick = { onEvent(GeneralPreferencesUiEvent.BackupSettings) },
                     )
                     ClickablePreferenceItem(
                         modifier = Modifier.testTag("item_settings_general_restore_settings"),
                         title = stringResource(R.string.restore_settings),
                         description = stringResource(R.string.restore_settings_description),
-                        icon = AppIcons.History,
+                        icon = AppIcons.BackupRestore,
                         onClick = { onEvent(GeneralPreferencesUiEvent.RestoreSettings) },
                     )
                 }

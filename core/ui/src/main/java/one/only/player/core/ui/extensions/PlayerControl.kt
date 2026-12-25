@@ -51,6 +51,7 @@ fun PlayerControl.labelRes(): Int = when (this) {
 @Composable
 fun PlayerControl.label(): String = stringResource(labelRes())
 
+@Composable
 fun PlayerControl.icon(): ImageVector = when (this) {
     PlayerControl.BACK -> AppIcons.ArrowBack
     PlayerControl.PLAYLIST -> AppIcons.PlaylistPlay
@@ -74,7 +75,7 @@ fun PlayerControl.icon(): ImageVector = when (this) {
     PlayerControl.SCREENSHOT -> AppIcons.Screenshot
     PlayerControl.BACKGROUND_PLAY -> AppIcons.Headset
     PlayerControl.LOOP -> AppIcons.Loop
-    PlayerControl.AB_LOOP -> AppIcons.Loop
+    PlayerControl.AB_LOOP -> AppIcons.AbLoop
     PlayerControl.SHUFFLE -> AppIcons.Shuffle
     PlayerControl.SLEEP_TIMER -> AppIcons.Timer
     PlayerControl.ROTATE -> AppIcons.Rotation

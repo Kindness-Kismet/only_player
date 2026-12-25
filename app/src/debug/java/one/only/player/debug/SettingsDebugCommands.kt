@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import one.only.player.core.common.AppLanguageManager
 import one.only.player.core.common.AppThemeMode
 import one.only.player.core.common.AppThemeModeManager
+import one.only.player.core.model.AppIconStyle
 import one.only.player.core.model.AppScale
 import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.AudioEqualizerBand
@@ -15,6 +16,7 @@ import one.only.player.core.model.AudioEqualizerPreset
 import one.only.player.core.model.CenteredBottomTimeStyle
 import one.only.player.core.model.CenteredBufferingStyle
 import one.only.player.core.model.ControllerAutoHidePreset
+import one.only.player.core.model.CustomPictureInPictureStyle
 import one.only.player.core.model.DecoderPriority
 import one.only.player.core.model.DoubleTapGesture
 import one.only.player.core.model.Font
@@ -38,6 +40,7 @@ import one.only.player.core.model.TopBarStyle
 import one.only.player.core.model.UpdateChannel
 import one.only.player.core.model.VideoFilterPreset
 import one.only.player.core.model.VideoLandscapeOrientation
+import one.only.player.core.model.VolumeBrightnessBarStyle
 import one.only.player.core.model.toAudioEqualizerPreset
 import one.only.player.core.model.toVideoFilterPreset
 import one.only.player.core.model.withAudioEqualizerBandLevel
@@ -108,6 +111,10 @@ internal suspend fun DebugCommandEntryPoint.setSetting(
         }
         "appearance.dynamic_colors" -> updateApplicationBoolean(value) { preferences, isEnabled ->
             preferences.copy(shouldUseDynamicColors = isEnabled)
+        }
+        "appearance.icon_style" -> {
+            val style = enumValue<AppIconStyle>(value.requiredString(EXTRA_VALUE))
+            preferencesRepository().updateApplicationPreferences { it.copy(appIconStyle = style) }
         }
         "appearance.title_long_press_home" -> updateApplicationBoolean(value) { preferences, isEnabled ->
             preferences.copy(shouldNavigateHomeOnTitleLongPress = isEnabled)
@@ -243,6 +250,10 @@ internal suspend fun DebugCommandEntryPoint.setSetting(
             val mode = enumValue<PictureInPictureMode>(value.requiredString(EXTRA_VALUE))
             preferencesRepository().updatePlayerPreferences { it.copy(pictureInPictureMode = mode) }
         }
+        "player.custom_pip_style" -> {
+            val style = enumValue<CustomPictureInPictureStyle>(value.requiredString(EXTRA_VALUE))
+            preferencesRepository().updatePlayerPreferences { it.copy(customPictureInPictureStyle = style) }
+        }
         "player.control_slot" -> {
             val control = enumValue<PlayerControl>(value.requiredString(EXTRA_NAME))
             val slot = enumValue<PlayerControlSlot>(value.requiredString(EXTRA_VALUE))
@@ -268,6 +279,10 @@ internal suspend fun DebugCommandEntryPoint.setSetting(
         "gesture.volume" -> updatePlayerBoolean(value) { preferences, isEnabled -> preferences.copy(isVolumeSwipeGestureEnabled = isEnabled) }
         "gesture.volume_sensitivity" -> updatePlayerFloat(value) { preferences, floatValue ->
             preferences.copy(volumeGestureSensitivity = floatValue.coerceIn(0.1f, 2.0f))
+        }
+        "gesture.volume_brightness_bar_style" -> {
+            val style = enumValue<VolumeBrightnessBarStyle>(value.requiredString(EXTRA_VALUE))
+            preferencesRepository().updatePlayerPreferences { it.copy(volumeBrightnessBarStyle = style) }
         }
         "gesture.double_tap" -> {
             val gesture = enumValue<DoubleTapGesture>(value.requiredString(EXTRA_VALUE))

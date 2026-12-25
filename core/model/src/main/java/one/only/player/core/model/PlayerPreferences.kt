@@ -28,6 +28,7 @@ data class PlayerPreferences(
     val shouldPauseAtEndOfQueue: Boolean = false,
     val shouldAutoEnterPip: Boolean = true,
     val pictureInPictureMode: PictureInPictureMode = PictureInPictureMode.NATIVE,
+    val customPictureInPictureStyle: CustomPictureInPictureStyle = CustomPictureInPictureStyle.DOCK_MORPH,
     val shouldAutoPlayInBackground: Boolean = false,
     val loopMode: LoopMode = LoopMode.OFF,
 
@@ -36,6 +37,7 @@ data class PlayerPreferences(
     val shouldUseSwipeControls: Boolean = true,
     val isVolumeSwipeGestureEnabled: Boolean = true,
     val isBrightnessSwipeGestureEnabled: Boolean = true,
+    val volumeBrightnessBarStyle: VolumeBrightnessBarStyle = VolumeBrightnessBarStyle.TOP_PILL,
     val shouldUseSeekControls: Boolean = true,
     val isSeekPreviewFrameEnabled: Boolean = false,
     val shouldUseZoomControls: Boolean = true,
@@ -312,4 +314,19 @@ enum class ControllerAutoHidePreset {
 enum class PictureInPictureMode {
     NATIVE,
     CUSTOM,
+}
+
+@Serializable
+enum class CustomPictureInPictureStyle {
+    DOCK_MORPH,
+    MICRO_EXPAND_HUD,
+    DETACHED_ISLAND,
+    SPLIT_SHUTTER,
+}
+
+@Serializable
+enum class VolumeBrightnessBarStyle {
+    TOP_PILL,
+    MD3_EXPRESSIVE,
+    MECHANICAL_DIAL,
 }
