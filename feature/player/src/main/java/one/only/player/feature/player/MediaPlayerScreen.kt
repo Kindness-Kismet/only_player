@@ -988,9 +988,13 @@ internal fun MediaPlayerScreen(
         longPressSpeed = tapGestureState.currentLongPressSpeed,
         shouldShowOverlay = shouldShowOverlay,
     )
-    // 进度指示或真实长按倍速指示出现时，立即移除并清空音量/亮度条，避免遮挡和松手后回弹。
+    // 进度指示、长按倍速或非预览菜单/锁屏/画中画期间，立即移除并清空音量/亮度条。
+    val isMenuPanelVisible = menuRouteStack.isNotEmpty() && !isSubtitlePreviewing
     val shouldHideVolumeBrightnessOverlay = seekGestureState.seekAmount != null ||
-        (tapGestureState.isLongPressGestureInAction && longPressOverlayUiState != null)
+        (tapGestureState.isLongPressGestureInAction && longPressOverlayUiState != null) ||
+        controlsVisibilityState.isControlsLocked ||
+        pictureInPictureState.isInPictureInPictureMode ||
+        isMenuPanelVisible
     val shouldShowControlsScrim = controlsVisibilityState.isControlsVisible &&
         playerPreferences.shouldDimVideoWhenControlsVisible
 
@@ -1526,7 +1530,7 @@ internal fun MediaPlayerScreen(
                     )
                 }
 
-                if (isBufferingVisible && !shouldShowCenteredControls) {
+                if (isBufferingVisible && !shouldShowCenteredControls && !hasMiddleInfoOverlay) {
                     CircularProgressIndicator(
                         modifier = Modifier
                             .align(Alignment.Center)
