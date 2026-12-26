@@ -13,6 +13,9 @@
 - Shift the landscape edge mechanical dial clear of display cutouts and close its back edge border when detached from the screen edge
 - Support adding and removing local external audio tracks in the player audio selector without changing playback position or video duration
 - Move the volume and brightness bar style setting from Gestures to Player settings
+- Redesign the file move picker with storage capacity rings and a floating action bar that keeps the target folder, remaining space, and the move button together
+- Allow opening the path panel while moving files to jump straight to a parent folder or the storage root
+- Keep the custom video filter presets card visible with an empty-state hint when no preset is saved yet
 
 ---
 
@@ -31,3 +34,6 @@
 - 优化横屏边缘机械拨轮的显示位置，自动避让挖孔屏等异形屏区域并在脱离屏边时闭合背侧描边
 - 支持在播放器音轨面板中添加和移除本地外挂音轨，切换时保持播放进度与视频总时长不变
 - 将音量与亮度调节条样式设置从「手势」页迁移至「播放器」页
+- 重新设计移动文件的目标选择界面，存储位置以容量圆环展示占用情况，底部悬浮操作条集中显示目标文件夹、剩余空间与移动按钮
+- 移动文件时支持展开路径面板，直接跳转到上级文件夹或存储根目录
+- 画面滤镜的自定义预设卡片在未保存任何预设时也保持显示，并提供空状态提示
