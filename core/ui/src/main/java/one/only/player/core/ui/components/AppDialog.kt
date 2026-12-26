@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -57,23 +58,26 @@ fun AppDialog(
         ) {
             Column {
                 if (titleAction != null) {
-                    Row(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(horizontal = 44.dp),
                             text = title,
                             style = MiuixTheme.textStyles.title4,
                             fontWeight = FontWeight.Medium,
                             color = MiuixTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        titleAction()
+                        Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+                            titleAction()
+                        }
                     }
                 }
                 Column(
