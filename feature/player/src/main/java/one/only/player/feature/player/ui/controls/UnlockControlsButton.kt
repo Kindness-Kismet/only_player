@@ -28,6 +28,10 @@ internal fun UnlockControlsButton(
     MiuixIconButton(
         modifier = modifier
             .size(UnlockControlsButtonSize)
+            .playerFocusableControl(
+                label = stringResource(R.string.controls_unlock),
+                shortcutKey = "L",
+            )
             .testTag("btn_unlock_controls")
             .clip(CircleShape)
             .background(tokens.containerColor),

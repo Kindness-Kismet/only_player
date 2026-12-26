@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -47,10 +48,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.platform.LocalDensity
@@ -111,6 +118,8 @@ internal fun ControlsBottomModernView(
     abLoopState: AbLoopState? = null,
     positionOverrideMs: Long? = null,
     durationOverrideMs: Long? = null,
+    seekStepMs: Long = 10_000L,
+    onOpenShortcutsOverlay: (() -> Unit)? = null,
 ) {
     val systemBarsPadding = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
     val controlsVisibilityState = LocalControlsVisibilityState.current
@@ -143,6 +152,7 @@ internal fun ControlsBottomModernView(
     val showAbLoop = abLoopState?.isActive == true && positionOverrideMs == null && effectiveDuration > 0L
     val activeAbLoopState = abLoopState.takeIf { showAbLoop }
     val keepControlsVisible: () -> Unit = { controlsVisibilityState?.showControls() }
+    val inputHintsState = LocalPlayerInputHintsState.current
 
     Column(
         modifier = modifier
@@ -150,6 +160,19 @@ internal fun ControlsBottomModernView(
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        if (inputHintsState?.isKeyboardOrRemoteMode == true && onOpenShortcutsOverlay != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 2.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                PlayerKeyboardHintBar(
+                    hintsState = inputHintsState,
+                    onOpenShortcutsOverlay = onOpenShortcutsOverlay,
+                )
+            }
+        }
         if (activeAbLoopState != null) {
             AbLoopControlDock(
                 modifier = Modifier.padding(bottom = 4.dp),
@@ -167,6 +190,7 @@ internal fun ControlsBottomModernView(
                 position = displayedPosition.toFloat(),
                 bufferedPosition = bufferedPosition,
                 duration = effectiveDuration.toFloat(),
+                seekStepMs = seekStepMs,
                 positionText = positionText,
                 durationText = durationText,
                 abLoopState = activeAbLoopState,
@@ -212,6 +236,7 @@ internal fun ControlsBottomModernView(
             position = displayedPosition.toFloat(),
             bufferedPosition = bufferedPosition,
             duration = effectiveDuration.toFloat(),
+            seekStepMs = seekStepMs,
             abLoopState = activeAbLoopState,
             onKeepControlsVisible = keepControlsVisible,
             onSeek = handleSeek,
@@ -268,13 +293,29 @@ private fun ClassicBottomActionRow(
     maxVisibleControls: Int,
     onOpenPanel: (MenuRoute) -> Unit,
 ) {
+    val hintsState = LocalPlayerInputHintsState.current
+    val playPauseLabel = stringResource(R.string.player_controls_play_pause)
+    val previousLabel = stringResource(R.string.player_controls_previous)
+    val nextLabel = stringResource(R.string.player_controls_next)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CompositionLocalProvider(LocalIndication provides NoOpIndication) {
             MiuixIconButton(
-                modifier = Modifier.testTag("btn_play_pause_modern"),
+                modifier = Modifier
+                    .then(
+                        if (hintsState != null) {
+                            Modifier.focusRequester(hintsState.primaryPlayFocusRequester)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .playerFocusableControl(
+                        label = playPauseLabel,
+                        shortcutKey = "Space",
+                    )
+                    .testTag("btn_play_pause_modern"),
                 onClick = onPlayPauseClick,
             ) {
                 Crossfade(
@@ -285,7 +326,7 @@ private fun ClassicBottomActionRow(
                     MiuixIcon(
                         modifier = Modifier.size(28.dp),
                         imageVector = if (playing) AppIcons.Pause else AppIcons.Play,
-                        contentDescription = stringResource(R.string.player_controls_play_pause),
+                        contentDescription = playPauseLabel,
                         tint = Color.White,
                     )
                 }
@@ -299,26 +340,36 @@ private fun ClassicBottomActionRow(
             durationText = durationText,
         )
         MiuixIconButton(
-            modifier = Modifier.testTag("btn_previous_modern"),
+            modifier = Modifier
+                .playerFocusableControl(
+                    label = previousLabel,
+                    shortcutKey = "P",
+                )
+                .testTag("btn_previous_modern"),
             onClick = onPreviousClick,
             enabled = hasPrevious,
         ) {
             MiuixIcon(
                 modifier = Modifier.size(24.dp),
                 imageVector = AppIcons.SkipPrevious,
-                contentDescription = stringResource(R.string.player_controls_previous),
+                contentDescription = previousLabel,
                 tint = if (hasPrevious) Color.White else Color.White.copy(alpha = 0.4f),
             )
         }
         MiuixIconButton(
-            modifier = Modifier.testTag("btn_next_modern"),
+            modifier = Modifier
+                .playerFocusableControl(
+                    label = nextLabel,
+                    shortcutKey = "N",
+                )
+                .testTag("btn_next_modern"),
             onClick = onNextClick,
             enabled = hasNext,
         ) {
             MiuixIcon(
                 modifier = Modifier.size(24.dp),
                 imageVector = AppIcons.SkipNext,
-                contentDescription = stringResource(R.string.player_controls_next),
+                contentDescription = nextLabel,
                 tint = if (hasNext) Color.White else Color.White.copy(alpha = 0.4f),
             )
         }
@@ -473,6 +524,7 @@ private fun SeekbarWithSideTimes(
     position: Float,
     bufferedPosition: Float?,
     duration: Float,
+    seekStepMs: Long,
     positionText: String,
     durationText: String,
     abLoopState: AbLoopState?,
@@ -504,6 +556,7 @@ private fun SeekbarWithSideTimes(
             position = position,
             bufferedPosition = bufferedPosition,
             duration = duration,
+            seekStepMs = seekStepMs,
             abLoopState = abLoopState,
             onKeepControlsVisible = onKeepControlsVisible,
             onSeek = onSeek,
@@ -539,6 +592,7 @@ private fun ModernSeekbar(
     position: Float,
     bufferedPosition: Float?,
     duration: Float,
+    seekStepMs: Long,
     abLoopState: AbLoopState?,
     onKeepControlsVisible: () -> Unit,
     onSeek: (Float) -> Unit,
@@ -563,6 +617,7 @@ private fun ModernSeekbar(
 
     // 播放进度推进时同步外部位置；拖动中 onValueChange 已把最新值写回 position，同值赋值无跳变
     sliderState.value = position.coerceIn(valueRange)
+    val seekbarLabel = stringResource(R.string.player_controls_seekbar)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         BoxWithConstraints(
             modifier = modifier.fillMaxWidth(),
@@ -573,6 +628,27 @@ private fun ModernSeekbar(
                 enabled = !isSeekbarLocked,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .playerFocusableControl(
+                        label = seekbarLabel,
+                        shortcutKey = "←/→",
+                        shape = RoundedCornerShape(10.dp),
+                    )
+                    .onPreviewKeyEvent { keyEvent ->
+                        if (isSeekbarLocked || duration <= 0f) return@onPreviewKeyEvent false
+                        val step = seekStepMs.coerceAtLeast(1_000L).toFloat()
+                        val delta = when (keyEvent.key) {
+                            Key.DirectionLeft -> -step
+                            Key.DirectionRight -> step
+                            else -> return@onPreviewKeyEvent false
+                        }
+                        if (keyEvent.type == KeyEventType.KeyDown) {
+                            val target = (position + delta).coerceIn(0f, duration)
+                            onKeepControlsVisible()
+                            onSeek(target)
+                            onSeekFinished()
+                        }
+                        true
+                    }
                     .testTag("seekbar_modern")
                     .then(
                         if (isSeekbarLocked) {

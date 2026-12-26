@@ -49,7 +49,12 @@ internal fun ControlsTopModernView(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MiuixIconButton(
-            modifier = Modifier.testTag("btn_back"),
+            modifier = Modifier
+                .playerFocusableControl(
+                    label = stringResource(R.string.navigate_up),
+                    shortcutKey = "Esc",
+                )
+                .testTag("btn_back"),
             onClick = onBackClick,
         ) {
             MiuixIcon(
@@ -77,7 +82,12 @@ internal fun ControlsTopModernView(
             onOpenPanel = onOpenPanel,
         )
         MiuixIconButton(
-            modifier = Modifier.testTag("btn_menu"),
+            modifier = Modifier
+                .playerFocusableControl(
+                    label = stringResource(R.string.menu),
+                    shortcutKey = "Menu",
+                )
+                .testTag("btn_menu"),
             onClick = onMenuClick,
         ) {
             MiuixIcon(
