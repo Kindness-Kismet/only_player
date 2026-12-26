@@ -19,7 +19,7 @@ import one.only.player.core.ui.designsystem.AppIcons
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-// 圆角底板为正方形，列表布局左右留出间距避免紧贴边缘
+// 圆角底板为正方形，列表布局左右留出间距，与屏幕边缘保持间隔
 private val PlateSize = 65.dp
 private val PlateHorizontalPadding = 15.dp
 private val PlateShape = RoundedCornerShape(percent = 30)

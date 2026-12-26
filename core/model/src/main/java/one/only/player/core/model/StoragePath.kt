@@ -9,11 +9,11 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 // 外部存储上的媒体路径。该挂载点大小写不敏感，故比较按大小写归一，value 保留真实写法供访问与展示。
-// 不可用于 /data 等大小写敏感的挂载点
+// 只适用于外部存储等大小写不敏感挂载点
 @Serializable(with = StoragePathSerializer::class)
 class StoragePath private constructor(val value: String) : Comparable<StoragePath> {
 
-    // 只折叠 ASCII：各文件系统折叠规则的公共子集，不会把非 ASCII 的不同文件判成同一个
+    // 只折叠 ASCII：各文件系统折叠规则的公共子集，非 ASCII 字符按原样比较
     private val comparisonKey: String = foldAsciiString(value)
 
     val name: String get() = value.substringAfterLast(SEPARATOR)
@@ -26,10 +26,10 @@ class StoragePath private constructor(val value: String) : Comparable<StoragePat
             return StoragePath(value.substring(0, lastSlash))
         }
 
-    // 文件系统根，不对应任何可浏览的媒体目录
+    // 文件系统根，仅作路径基准。
     val isRoot: Boolean get() = comparisonKey == ROOT_VALUE
 
-    // 按分隔符对齐，避免 /a/bc 被当成在 /a/b 之下
+    // 按分隔符对齐，/a/bc 与 /a/b 分属不同层级
     fun isInside(directory: StoragePath): Boolean {
         val dirKey = directory.comparisonKey
         if (dirKey.isEmpty()) return false

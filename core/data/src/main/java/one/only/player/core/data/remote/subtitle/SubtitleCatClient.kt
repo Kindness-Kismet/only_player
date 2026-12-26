@@ -36,7 +36,7 @@ class SubtitleCatClient @Inject constructor() {
         val entries = parseEntries(searchHtml).take(MAX_ENTRIES)
         if (entries.isEmpty()) return emptyList()
 
-        // 每个条目页都要单独抓一次，限量并发，避免给站点压力
+        // 每个条目页都要单独抓一次，限量并发，控制对站点的请求压力
         return coroutineScope {
             val outcomes = entries
                 .map { entry -> async { fetchVariants(entry, languageCode) } }
@@ -70,7 +70,7 @@ class SubtitleCatClient @Inject constructor() {
     } catch (exception: CancellationException) {
         throw exception
     } catch (exception: Exception) {
-        // 单个条目页失败不影响其它条目
+        // 单个条目页失败止于本条目，其它条目照常返回
         Logger.error(TAG, "Failed to load subtitlecat entry", exception)
         Result.failure(exception)
     }

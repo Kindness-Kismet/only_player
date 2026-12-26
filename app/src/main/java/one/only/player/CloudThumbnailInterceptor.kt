@@ -30,7 +30,7 @@ internal class CloudThumbnailInterceptor(
             return chain.proceed()
         }
 
-        // 先查内存缓存，滚动命中时避免切 IO 线程打开磁盘快照。
+        // 先查内存缓存，滚动命中直接返回内存结果，省去切 IO 线程打开磁盘快照。
         if (request.memoryCachePolicy.readEnabled) {
             val memoryKey = request.memoryCacheKey ?: uri.toString()
             if (memoryCache[MemoryCache.Key(memoryKey)] != null) {
@@ -47,7 +47,7 @@ internal class CloudThumbnailInterceptor(
                 strategy = strategy,
                 isCloudDocument = true,
             )
-            // 缓存命中时直接加载图片，避免先连接服务器，也不占远程取图名额。
+            // 缓存命中时直接加载内存图片，连接服务器与占用远程取图名额都可以省去。
             if (request.diskCachePolicy.readEnabled) {
                 diskCache.openSnapshot(cacheKey)?.use { snapshot ->
                     return@withContext chain.withRequest(

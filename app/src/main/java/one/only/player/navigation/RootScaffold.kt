@@ -159,7 +159,7 @@ fun rememberRootBottomBarPadding(
     navigationBarStyle: NavigationBarStyle,
     hyperOsMeasuredHeight: Dp = HyperOsBottomBarDefaults.DEFAULT_HEIGHT_DP.dp,
 ): PaddingValues {
-    // 内容区底部预留：系统导航栏 + 底栏高度，避免导航栏遮挡内容。
+    // 内容区底部预留系统导航栏 + 底栏高度，内容保持完整可见。
     val navigationBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomInset = when (navigationBarStyle) {
         NavigationBarStyle.STANDARD -> standardBottomBarInsets().asPaddingValues().calculateBottomPadding()
@@ -280,7 +280,7 @@ fun RootBottomBar(
     }
 }
 
-// 标准底栏只消费系统实际占用的空间，导航栏隐藏时不补最小间距。
+// 标准底栏只消费系统实际占用的空间，导航栏隐藏时最小间距为零。
 @Composable
 private fun standardBottomBarInsets(): WindowInsets = WindowInsets.navigationBars
     .union(WindowInsets.displayCutout)
@@ -319,7 +319,7 @@ private fun FloatingRootBottomBar(
     onTabSelected: (RootDestination) -> Unit,
 ) {
     val navigationBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    // 仅在模糊关闭时创建空 backdrop，避免模糊开启时额外分配一层 GraphicsLayer。
+    // 仅在模糊关闭时创建空 backdrop，模糊开启时省去一层 GraphicsLayer。
     val backdrop = blurBackdrop ?: rememberLayerBackdrop()
     val selectedIndex = destinations.indexOf(currentRoot).coerceAtLeast(0)
 

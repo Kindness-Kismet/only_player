@@ -52,7 +52,7 @@ class AppUpdateViewModel @Inject constructor(
         }
         if (_uiState.value.shouldCheckForUpdatesOnStartup) {
             startupCheckJob = viewModelScope.launch {
-                // 首屏绘制后再检查，避免与冷启动争抢资源。
+                // 首屏绘制后再检查，给冷启动留出资源。
                 delay(STARTUP_CHECK_DELAY_MS)
                 if (_uiState.value.shouldCheckForUpdatesOnStartup) checkForUpdates()
             }

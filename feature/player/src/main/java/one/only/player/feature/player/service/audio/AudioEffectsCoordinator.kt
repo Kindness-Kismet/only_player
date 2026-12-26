@@ -22,7 +22,7 @@ internal class AudioEffectsCoordinator {
         get() = loudnessEnhancer != null
 
     fun createAudioProcessors(preferences: PlayerPreferences): Array<AudioProcessor> {
-        // 切换解码器时新旧播放器短暂共存，处理器状态不能共用
+        // 切换解码器时新旧播放器短暂共存，处理器状态各自独立
         val normalization = VolumeNormalizationAudioProcessor().apply {
             isEnabled = preferences.isVolumeNormalizationEnabled
         }

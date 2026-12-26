@@ -116,7 +116,7 @@ Only Player 是 Android 本地视频播放器，基于 Kotlin、Jetpack Compose�
 
 ### 媒体库里少了视频？
 
-先检查媒体访问权限和已排除的文件夹，再刷新媒体库。包含 `.nomedia` 文件的目录及其子目录默认不显示；需要显示时，在设置中启用 **忽略 .nomedia 文件**，并按提示授予所有文件访问权限。
+先检查媒体访问权限和已排除的文件夹，再刷新媒体库。包含 `.nomedia` 文件的目录及其子目录默认隐藏；需要显示时，在设置中启用 **忽略 .nomedia 文件**，并按提示授予所有文件访问权限。
 
 ### 视频无法播放？
 
@@ -150,7 +150,7 @@ cd only_player
 python scripts/prebuild.py
 ```
 
-`prebuild.py` 会补齐缺失的 Gradle 包装脚本文件，在没有便携 JDK 时下载 Temurin JDK 26 到 `build/jdk/`，并确认能找到 Android SDK。之后 `scripts/build.py` 会把这个 JDK 传给 Gradle，不需要在系统里安装 JDK。
+`prebuild.py` 会补齐缺失的 Gradle 包装脚本文件，在没有便携 JDK 时下载 Temurin JDK 26 到 `build/jdk/`，并确认能找到 Android SDK。之后 `scripts/build.py` 会把这个 JDK 传给 Gradle，系统里可以跳过 JDK 安装。
 
 | 参数 | 作用 |
 |---|---|
@@ -180,7 +180,7 @@ scripts/              构建环境准备与安装包构建脚本
 .github/workflows/    检查与发布工作流
 ```
 
-`app` 负责应用组装，功能模块依赖 `core` 模块，通过回调通信，彼此不直接依赖。`core/model` 不依赖 Android，也不依赖其他核心模块。
+`app` 负责应用组装，功能模块依赖 `core` 模块，通过回调通信，彼此只在 `app` 汇合。`core/model` 只依赖纯 Kotlin，与 Android 及其他核心模块解耦。
 
 建议从 [MainActivity](../../app/src/main/java/one/only/player/MainActivity.kt) 开始阅读，再沿具体功能进入用例和数据层。共享文案位于 `core/ui/src/main/res`。
 
@@ -233,7 +233,7 @@ python scripts/build.py build-apk --abi arm64-v8a --build-type debug
 
 除了命令结果，还要检查各模块 `build/reports/tests/` 下的测试报告。涉及播放行为时，在真机或模拟器上验证实际播放；需要运行设备测试时，使用 `./gradlew connectedAndroidTest`。
 
-纯文档改动不需要格式化、运行测试或构建安装包。
+纯文档改动只做内容、引用与配置一致性检查。
 
 ### 发布通道
 
@@ -294,7 +294,7 @@ Only Player 延续自 [Next Player](https://github.com/anilbeesetti/nextplayer)�
 
 <sub>[↑ 回到导航](#导航)</sub>
 
-如果 Only Player 对你有帮助，欢迎通过爱发电支持项目开发和日常模型调用费用。捐赠完全自愿，不会影响任何功能使用。
+如果 Only Player 对你有帮助，欢迎通过爱发电支持项目开发和日常模型调用费用。捐赠完全自愿，所有功能保持完整可用。
 
 <div align="center">
 

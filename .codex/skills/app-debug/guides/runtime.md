@@ -13,7 +13,7 @@ python <skill_dir>/scripts/run.py settings.set --help
 python <skill_dir>/scripts/run.py device.list
 ```
 
-前三项只读取命令声明，不依赖 adb、SDK、应用安装或联网。操作时 adb 依次从 PATH、`ANDROID_HOME`、`ANDROID_SDK_ROOT`、根目录 `local.properties` 的 `sdk.dir` 定位。
+前三项只读取命令声明，运行过程只需 Python 标准库。操作时 adb 依次从 PATH、`ANDROID_HOME`、`ANDROID_SDK_ROOT`、根目录 `local.properties` 的 `sdk.dir` 定位。
 
 ## 设备与生命周期
 
@@ -29,9 +29,9 @@ python <skill_dir>/scripts/run.py device.wake --device <device_id> + page.open h
 MSYS_NO_PATHCONV=1 adb -s <device_id> shell dumpsys window
 ```
 
-`page.open` 先启动 Debug MainActivity，再调用 Provider 导航；Manifest 使用默认 `standard` 启动模式，导航 Intent 显式携带 `NEW_TASK | CLEAR_TOP | SINGLE_TOP`，复用任务中的 MainActivity 并交付页面请求。`result.ok=true` 表示请求受理，页面内容以 UI 树和截图为准。播放器进入后台后服务仍可能运行，退出播放器用 `player.back`；锁屏不代表应用或播放服务已退出。
+`page.open` 先启动 Debug MainActivity，再调用 Provider 导航；Manifest 使用默认 `standard` 启动模式，导航 Intent 显式携带 `NEW_TASK | CLEAR_TOP | SINGLE_TOP`，复用任务中的 MainActivity 并交付页面请求。`result.ok=true` 表示请求受理，页面内容以 UI 树和截图为准。播放器进入后台后服务仍可能运行，退出播放器用 `player.back`；锁屏后应用或播放服务可能仍在后台运行。
 
-实机结束后恢复本次修改的设置并锁屏，模拟器无需锁屏：
+实机结束后恢复本次修改的设置并锁屏，模拟器跳过锁屏步骤：
 
 ```bash
 python <skill_dir>/scripts/run.py device.sleep --device <device_id>
@@ -61,7 +61,7 @@ python <skill_dir>/scripts/run.py page.open home --device <device_id> + media.li
 {"ok":true,"command":"media.list","result":{"ok":true,"command":"media.list","message":"...","target":null,"value":null}}
 ```
 
-运行失败保留已完成步骤和失败位置，后续不执行：
+运行失败保留已完成步骤和失败位置，后续命令到此停止：
 
 ```json
 {"ok":false,"command":"media.open","error":"Video not found","exit_code":1,"failed_index":2,"steps":[{"index":1,"ok":true,"command":"page.open","result":{"ok":true}},{"index":2,"ok":false,"command":"media.open","error":"Video not found","exit_code":1}]}

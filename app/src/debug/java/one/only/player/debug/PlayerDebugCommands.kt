@@ -233,7 +233,7 @@ private suspend fun MediaController.awaitSettledSeek(
         val targetPosition = duration?.let { targetPositionMs.coerceIn(0L, it) } ?: targetPositionMs.coerceAtLeast(0L)
         val requestedDistance = kotlin.math.abs(targetPosition - startPositionMs)
         val remainingDistance = kotlin.math.abs(position - targetPosition)
-        // 短距离跳转的容差必须小于请求距离，避免原地未跳转被判为落稳。
+        // 短距离跳转的容差必须小于请求距离，原地未跳转的样本按未落稳处理。
         val exactTolerance = if (requestedDistance == 0L) SEEK_SETTLE_TOLERANCE_MS else minOf(SEEK_SETTLE_TOLERANCE_MS, requestedDistance / 2)
         val isExactPositionReady = remainingDistance <= exactTolerance
         val isApproximatePositionReady = isApproximateSeekEnabled &&

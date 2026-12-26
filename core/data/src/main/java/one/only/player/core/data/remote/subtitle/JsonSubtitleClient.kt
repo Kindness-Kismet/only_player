@@ -40,7 +40,7 @@ class JsonSubtitleClient @Inject constructor() {
         val response = try {
             Json.parseToJsonElement(responseBody)
         } catch (_: SerializationException) {
-            // JSON 解析异常包含响应片段，不能沿日志链传出。
+            // JSON 解析异常包含响应片段，只在当前层处理。
             throw SubtitleSearchFailedException("Invalid custom subtitle response")
         }
         val entries = response.atPath(source.itemsPath) as? JsonArray ?: throw SubtitleSearchFailedException("Custom subtitle results are not an array")

@@ -387,7 +387,7 @@ private inline fun writeSubtitleAtomically(
                 return targetFile
             }
         }
-        // 原子替换失败时不覆盖目标文件，保留已完整写入的临时文件返回以避免暴露半写内容。
+        // 原子替换失败时保留目标文件原状，返回已完整写入的临时文件，半写内容保持隔离。
         return tempFile
     } catch (throwable: Throwable) {
         tempFile.delete()

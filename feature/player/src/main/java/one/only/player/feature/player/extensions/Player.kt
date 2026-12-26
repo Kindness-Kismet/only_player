@@ -58,7 +58,7 @@ fun Player.switchTrack(
     }
 }
 
-// 元数据中的新增列表不包含同目录自动加载的字幕，需与媒体配置合并
+// 元数据中的新增列表只含显式加入的字幕，同目录自动加载的字幕来自媒体配置，需与其合并
 @UnstableApi
 internal fun Player.externalSubtitleIds(): Set<String> {
     val configurationIds = currentMediaItem

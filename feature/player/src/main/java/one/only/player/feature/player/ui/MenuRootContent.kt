@@ -124,7 +124,7 @@ internal fun MenuRootContent(
     val latestMenuControls by rememberUpdatedState(menuControls)
     val latestReorderState by rememberUpdatedState(reorderState)
 
-    // 拖动过程中先在内存即时换位，松手后再一次性写回持久化，避免异步落盘导致的跳动。
+    // 拖动过程中先在内存即时换位，松手后再一次性写回持久化，异步落盘的延迟对界面连续性没有影响。
     var workingControls by remember { mutableStateOf(menuControls) }
     var pendingCommittedOrder by remember { mutableStateOf<List<PlayerControl>?>(null) }
     var isDraggingTile by remember { mutableStateOf(false) }

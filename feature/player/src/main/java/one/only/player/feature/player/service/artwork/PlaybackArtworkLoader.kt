@@ -39,7 +39,7 @@ internal class PlaybackArtworkLoader(
         appendPath(context.resources.getResourceEntryName(defaultArtwork))
     }.build()
 
-    // 仅异步加载当前播放项的 MediaSession 封面，避免 500 项列表触发并发解码与 Binder 替换风暴。
+    // 仅异步加载当前播放项的 MediaSession 封面，500 项列表的并发解码与 Binder 替换只落在当前项。
     fun loadForItem(mediaItem: MediaItem?) {
         val targetItem = mediaItem ?: return
         if (targetItem.mediaMetadata.artworkData != null) return
@@ -47,7 +47,7 @@ internal class PlaybackArtworkLoader(
         var jobToCancel: Job? = null
         var launchedJob: Job? = null
         synchronized(stateLock) {
-            // 同一媒体项已在加载中时复用现有任务，避免起播与切项回调重复解码。
+            // 同一媒体项已在加载中时复用现有任务，起播与切项回调只触发一次解码。
             if (currentLoadJob?.isActive == true && currentTargetMediaId == targetItem.mediaId) return
             jobToCancel = currentLoadJob
             currentTargetMediaId = targetItem.mediaId

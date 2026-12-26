@@ -115,7 +115,7 @@ internal fun PlayerControlsPreviewCard(
     }
 }
 
-// 菜单面板本身铺满宽度，不受竖屏窄框限制
+// 菜单面板本身铺满宽度，竖屏窄框下同样完整展开
 private fun ControlsPreviewLayout.previewWidth(): Dp = when (this) {
     ControlsPreviewLayout.PORTRAIT -> 320.dp
     ControlsPreviewLayout.LANDSCAPE, ControlsPreviewLayout.MENU -> 720.dp

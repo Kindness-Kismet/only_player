@@ -18,7 +18,7 @@ class GetMediaBearingFolderPathsUseCase @Inject constructor(
     private val preferencesRepository: PreferencesRepository,
     @Dispatcher(DispatcherType.Default) private val defaultDispatcher: CoroutineDispatcher,
 ) {
-    // 自身直接含可见媒体的目录，不含仅有子目录的中间层级
+    // 自身直接含可见媒体的目录，仅子目录的中间层级排除在外
     operator fun invoke(): Flow<Set<StoragePath>> = combine(
         mediaRepository.getFoldersFlow(),
         preferencesRepository.applicationPreferences.distinctUntilChangedBy {

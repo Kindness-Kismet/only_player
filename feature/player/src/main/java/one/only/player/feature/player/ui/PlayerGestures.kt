@@ -72,7 +72,7 @@ fun PlayerGestures(
 
                                 pointerId = change.id
                                 if (!change.pressed) {
-                                    // 消费抬起事件，避免单击检测把松手识别为点击而切换控制界面
+                                    // 消费抬起事件，让单击检测只匹配完整点击，松手动作到此结束
                                     change.consume()
                                     break
                                 }

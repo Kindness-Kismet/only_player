@@ -11,7 +11,7 @@ import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import kotlin.math.roundToInt
 
-// 支持动画裁切区与 1dp 描边同步更新的圆角画中画卡片容器，避免动画期触发布局重排。
+// 支持动画裁切区与 1dp 描边同步更新的圆角画中画卡片容器，动画期布局保持稳定。
 internal class PipClipCardLayout(
     context: Context,
 ) : FrameLayout(context) {

@@ -44,7 +44,7 @@ private val SplitBrightLabelColor = Color(0xFF0F172A).copy(alpha = 0.58f)
 private const val SPLIT_TOP_FRACTION = 0.54f
 private const val SPLIT_BOTTOM_FRACTION = 0.46f
 
-// 设置页专用的紧凑明暗斜切对比预览，不影响播放器浮窗面板。
+// 设置页专用的紧凑明暗斜切对比预览，与播放器浮窗面板相互独立。
 @Composable
 internal fun SubtitleSplitContrastPreview(
     preferences: PlayerPreferences,
@@ -152,7 +152,7 @@ private class SubtitleSplitSampleView(context: Context) : View(context) {
         val systemStyle = if (useSystem) captioningManager.userStyle else null
         paint.typeface = cachedTypeface
 
-        // 字号过大时按可用宽度等比缩小，避免预览文字被左右裁切。
+        // 字号过大时按可用宽度等比缩小，预览文字保持完整显示。
         val baseTextSize = preferences.subtitleTextSize * scaledDensity
         paint.textSize = baseTextSize
         val horizontalPadding = 32f * density

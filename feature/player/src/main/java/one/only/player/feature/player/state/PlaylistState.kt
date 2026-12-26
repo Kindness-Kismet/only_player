@@ -22,7 +22,7 @@ fun rememberPlaylistState(player: Player): PlaylistState {
 class PlaylistState(
     private val player: Player,
 ) {
-    // 构造时同步读取当前队列与索引，避免播放列表首帧闪现空态。
+    // 构造时同步读取当前队列与索引，播放列表首帧就有完整内容。
     var playlist: List<MediaItem> by mutableStateOf(readPlaylist())
         private set
 

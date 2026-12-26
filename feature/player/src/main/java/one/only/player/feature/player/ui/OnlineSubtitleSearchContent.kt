@@ -110,7 +110,7 @@ internal fun OnlineSubtitleSearchContent(
                         text = result.title,
                         description = result.describe(status),
                         testTag = "item_online_subtitle_${result.key}",
-                        // 已添加的条目不再接受点击，避免重复下载同一份字幕
+                        // 已添加的条目禁用点击，同一份字幕只下载一次。
                         isEnabled = state.downloadingKey == null && status == OnlineSubtitleResultStatus.AVAILABLE,
                         onClick = { onSelectResult(result) },
                     )

@@ -12,7 +12,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import one.only.player.core.common.Logger
 
-// 播放服务持有连接，数据源只借用共享并独立打开文件；seek 不重复连接和认证。
+// 播放服务持有连接，数据源只借用共享并独立打开文件；seek 复用现有连接，省去重复连接和认证。
 class SmbPlaybackSessions : Closeable {
     private var current: ConnectedShare? = null
     private var isClosed = false

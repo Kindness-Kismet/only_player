@@ -64,10 +64,10 @@
 | `folder.layout_scale` / `video.layout_scale` | 分别设置网格大小，`value` 范围 `0.75..1.5` |
 | `folder.inherit` / `video.inherit` | 删除对应类型的目录覆盖，恢复上级设置；必须提供 `directory` |
 
-- 不传 `--extra directory:s:<path>` 时修改媒体库默认值；传入时作用于该目录及未覆盖的子目录。
+- 传入 `--extra directory:s:<path>` 时作用于该目录及未覆盖的子目录；省略时修改媒体库默认值。
 - `get` 也接受 `directory`，返回有效布局、排序、字段显示，以及 `folder_source`、`video_source`；来源为 `default` 表示媒体库默认。
-- 目录路径按实际文件层级匹配；父目录修改不会覆盖子目录的显式设置，即使两者当前值相同。
-- 旧 `layout_mode`、`layout_scale` 参数保留为同时修改两类默认值的快捷方式，不改目录覆盖。
+- 目录路径按实际文件层级匹配；子目录的显式设置优先于父目录修改，即使两者当前值相同。
+- 旧 `layout_mode`、`layout_scale` 参数保留为同时修改两类默认值的快捷方式，目录级覆盖保持不变。
 
 - `sort_by`、`sort_order` 和全部 `field.*` 都接受 `directory`，写入时保存当前目录完整配置，读取时返回继承后的值。
 - `view_mode` 只作用于全局，传入 `directory` 会返回失败；界面仅在本地根页面提供该选项。

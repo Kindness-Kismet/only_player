@@ -76,7 +76,7 @@ data class Sort(
     }
 
     companion object {
-        // 原地分段自然比较，避免每次比较产生 lowercase 和 StringBuilder 分配。
+        // 原地分段自然比较，每次比较零临时对象，直接对比原字符。
         internal fun naturalCompareIgnoreCase(str1: String, str2: String): Int {
             var str1Marker = 0
             var str2Marker = 0

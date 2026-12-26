@@ -84,7 +84,7 @@ class LocalSubtitleDirectoryRepository @Inject constructor(
             if (existing != null && conflict == SubtitleFileConflict.ASK) return@accessDirectory SubtitleDirectorySaveResult.AlreadyExists
             val staged = File.createTempFile("subtitle-export-", ".tmp", context.cacheDir)
             try {
-                // 先读完源文件，避免 URI 别名指向同一文件时截断原内容。
+                // 先读完源文件再写入，URI 别名指向同一文件时原内容保持完整。
                 context.contentResolver.openInputStream(source)?.use { input ->
                     staged.outputStream().use { copySubtitle(input, it) }
                 } ?: throw IOException("Unable to open subtitle source")

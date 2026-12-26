@@ -71,7 +71,7 @@ private data class CenteredStyleMetrics(
     val shouldDrawSkipShadowHalo: Boolean,
 )
 
-// 居中播放控件组：严格按内容包裹，避免拦截周围手势区域。
+// 居中播放控件组：严格按内容包裹，手势命中范围与可见区域一致。
 @Composable
 internal fun ControlsCenterModernView(
     modifier: Modifier = Modifier,
@@ -164,7 +164,7 @@ private fun CenterPlayPauseButton(
     val hintsState = LocalPlayerInputHintsState.current
     val playPauseLabel = stringResource(R.string.player_controls_play_pause)
 
-    // 固定外框尺寸，避免缓冲外环显隐时左右挤压切换按钮。
+    // 固定外框尺寸，缓冲外环显隐时切换按钮位置稳定。
     Box(
         modifier = Modifier.size(metrics.playButtonSize),
         contentAlignment = Alignment.Center,

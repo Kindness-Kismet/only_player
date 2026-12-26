@@ -82,7 +82,7 @@ class RemoteSubtitleSearchRepository @Inject constructor(
         query: String,
         languageCode: String?,
     ): ProviderOutcome = try {
-        // 单个来源卡住不能拖死整次搜索，超时按失败处理
+        // 单个来源卡住时超时按失败处理，整次搜索继续汇总其他来源
         val results = withTimeoutOrNull(PROVIDER_TIMEOUT_MILLIS) {
             when (provider) {
                 OnlineSubtitleProvider.OPEN_SUBTITLES -> openSubtitlesRestClient.searchByQuery(

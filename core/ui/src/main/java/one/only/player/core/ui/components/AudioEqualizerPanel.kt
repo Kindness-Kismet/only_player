@@ -185,7 +185,7 @@ private fun AudioEqualizerBandSlider(
     sliderTestTag: String,
     resetTestTag: String,
 ) {
-    // 只保留当前频段的拖动草稿，其他偏好更新不打断手势
+    // 只保留当前频段的拖动草稿，其他偏好更新期间手势保持连续。
     var draftLevel by remember(levelDb, isEnabled) { mutableIntStateOf(levelDb) }
     val frequencyLabel = band.frequencyLabel()
     PreferenceSlider(

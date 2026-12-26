@@ -50,7 +50,7 @@ fun RenameDialog(
     )
 
     LaunchedEffect(key1 = Unit) {
-        // 延迟请求焦点，避免旋转后 FocusRequester 未初始化
+        // 延迟请求焦点，等 FocusRequester 完成初始化后再请求
         delay(200.milliseconds)
         focusRequester.requestFocus()
     }

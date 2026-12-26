@@ -5,7 +5,7 @@ import java.io.InputStream
 
 // 移植自 Next Player SmbClient.openStream（896154b）：按偏移读取，外包 2 MiB 缓冲。
 // https://github.com/anilbeesetti/nextplayer/blob/896154b5a23ec32eb124dfebc367a050a87bb2f9/core/media/src/main/java/dev/anilbeesetti/nextplayer/core/media/network/clients/SmbClient.kt
-// 共享由 SmbPlaybackSessions 的租约管理，关闭文件流时不直接关闭其他读取者仍在使用的共享。
+// 共享由 SmbPlaybackSessions 的租约管理，关闭文件流只释放本次借用，其他读取者仍在使用的共享保持打开。
 internal fun File.bufferedPlaybackStream(offset: Long): InputStream {
     val file = this
     val rawStream = object : InputStream() {

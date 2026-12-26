@@ -31,7 +31,7 @@ private const val CONTROL_SECONDARY_BLUR_RADIUS = 16f
 private const val CONTROL_GLASS_BLUR_RADIUS = 12f
 private const val CONTROL_PILL_BLUR_RADIUS = 14f
 
-// 优先取当前选中视频轨，避免多轨容器误读封面轨或漏判兼容回退的杜比视界轨。
+// 优先取当前选中视频轨，多轨容器据此正确区分封面轨与兼容回退的杜比视界轨。
 @OptIn(UnstableApi::class)
 internal fun Player.activeVideoTrackFormat(): Format? {
     val videoGroups = currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO && it.length > 0 }
@@ -45,7 +45,7 @@ internal fun Player.activeVideoTrackFormat(): Format? {
     return videoGroups.firstOrNull()?.getTrackFormat(0)
 }
 
-// 仅在检测到 DRM 或 HDR（PQ/HLG）轨时避开 TextureView；普通 SDR 视频直接启用实时模糊采样，避免起播重建画面。
+// 仅在检测到 DRM 或 HDR（PQ/HLG）轨时选用 TextureView；普通 SDR 视频直接启用实时模糊采样，起播沿用同一画面。
 @OptIn(UnstableApi::class)
 internal fun Player.canUseFrostedBackdrop(): Boolean {
     if (currentMediaItem?.localConfiguration?.drmConfiguration != null) return false
@@ -56,7 +56,7 @@ internal fun Player.canUseFrostedBackdrop(): Boolean {
 }
 
 // HDR（PQ/HLG/BT.2020）与杜比视界（含 P5/P7/P8）必须走 SurfaceView 原生链路，TextureView 会导致偏色。
-// 杜比视界按 MIME 判断，不依赖封装层是否提供 colorInfo。
+// 杜比视界按 MIME 判断，colorInfo 缺失时同样成立。
 @OptIn(UnstableApi::class)
 internal fun Format.isHdrOrDolbyVisionFormat(): Boolean {
     if (isDolbyVisionVideoFormat()) return true
@@ -106,7 +106,7 @@ internal fun Modifier.playerFrostedControlSurface(
     blurRadius: Float = CONTROL_PRIMARY_BLUR_RADIUS,
 ): Modifier {
     if (containerColor == Color.Transparent && borderColor == Color.Transparent) {
-        // 透明控件仍需按目标形状裁切，避免点击水波纹呈现直角矩形。
+        // 透明控件仍需按目标形状裁切，点击水波纹跟随目标形状。
         return this.clip(shape)
     }
     val backdrop = LocalPlayerBackdrop.current

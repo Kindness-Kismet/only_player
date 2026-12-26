@@ -492,7 +492,7 @@ internal fun MediaPlayerScreen(
     val latestShouldRememberVolume by rememberUpdatedState(playerPreferences.shouldRememberPlayerVolume)
     DisposableEffect(brightnessState, volumeState) {
         onDispose {
-            // 销毁时直接读取最新状态对象，避免同帧手势未重组导致写回旧值。
+            // 销毁时直接读取最新状态对象，同帧手势未重组时写回的也是最新值。
             val finalBrightness = brightnessState.currentBrightness
             if (latestShouldRememberBrightness && lastSavedBrightness != finalBrightness) {
                 lastSavedBrightness = finalBrightness

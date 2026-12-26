@@ -82,7 +82,7 @@ fun MoveTargetView(
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (currentDirectory != null && content.directories.isEmpty()) {
-            // 空目录保持既有星状轨道环视觉，并预留底部悬浮胶囊空间避免视觉偏低或遮挡。
+            // 空目录保持既有星状轨道环视觉，并为底部悬浮胶囊预留空间。
             MediaMessageState(
                 icon = AppIcons.Folder,
                 title = stringResource(R.string.empty_directory),
@@ -370,7 +370,7 @@ private fun FloatingCapacityIsland(
             .padding(start = 16.dp, end = 16.dp, bottom = bottomPadding)
             .shadow(elevation = 10.dp, shape = CircleShape, clip = false)
             .clip(CircleShape)
-            // 先垫不透明 surface 底色，再叠 container 层级，避免滚动列表文字透出。
+            // 先垫不透明 surface 底色，再叠 container 层级，滚动列表内容被完整遮住。
             .background(MiuixTheme.colorScheme.surface)
             .background(MiuixTheme.colorScheme.surfaceContainerHigh)
             .border(1.dp, borderColor, CircleShape)

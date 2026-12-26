@@ -126,7 +126,7 @@ internal fun buildMediaPickerPathEntries(
         var path = normalizedPath
         while (path != "/") {
             val ancestorPath = StoragePath.of(path)
-            // 主页已经展示了落点目录，它连同祖先都不再单独占一层
+            // 主页已经展示了落点目录，它连同祖先都收进主页一层
             if (scope.isCoveredByHome(ancestorPath)) break
 
             val isStorageRoot = ancestorPath in storageRootLabels

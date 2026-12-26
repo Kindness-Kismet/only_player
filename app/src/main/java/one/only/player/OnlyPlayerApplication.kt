@@ -37,7 +37,7 @@ class OnlyPlayerApplication :
     }
 
     override fun onCreate() {
-        // 崩溃进程不初始化 Hilt 业务图，避免恢复页依赖主业务启动。
+        // 崩溃进程跳过 Hilt 业务图初始化，恢复页与主业务启动相互独立。
         if (Application.getProcessName().endsWith(CRASH_PROCESS_SUFFIX)) return
         super.onCreate()
         AppForegroundTracker.register(this)
@@ -51,7 +51,7 @@ class OnlyPlayerApplication :
             isEnabled = startupPreferences.shouldEnablePredictiveBack,
         )
         localMcpServerManager.observePreferences()
-        // 后台组件也会启动应用，初始化完成后不等待 Activity 首帧。
+        // 后台组件也会启动应用，初始化完成后直接继续，Activity 首帧随后绘制。
         StartupRecovery.markReady()
     }
 

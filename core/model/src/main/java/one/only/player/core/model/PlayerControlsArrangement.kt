@@ -45,11 +45,11 @@ private val DefaultMenuControls = listOf(
     PlayerControl.SHUFFLE,
 )
 
-// 可编排控件池；返回、上一项、播放、下一项和菜单键位置固定，不参与编排
+// 可编排控件池；返回、上一项、播放、下一项和菜单键位置固定，始终留在原位
 val ArrangeablePlayerControls: List<PlayerControl> =
     DefaultTopRightControls + DefaultBottomRightControls + DefaultMenuControls
 
-// 列表顺序即渲染顺序，不在任何列表里的控件按池顺序补到菜单末尾
+// 列表顺序即渲染顺序，未列入任何列表的控件按池顺序补到菜单末尾
 @Serializable
 data class PlayerControlsArrangement(
     val topRight: List<PlayerControl> = DefaultTopRightControls,

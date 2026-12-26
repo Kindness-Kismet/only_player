@@ -176,7 +176,7 @@ class MainActivity : AppCompatActivity() {
             shouldUseDarkTheme = bootstrapTheme.shouldUseDarkTheme,
         )
 
-        // 只投影根壳层依赖的外观与隐私字段，避免排序、播放进度等偏好写入触发根树重组。
+        // 只投影根壳层依赖的外观与隐私字段，排序、播放进度等偏好写入只影响各自读取处。
         var shellPreferences by mutableStateOf(persistedStartupPreferences.toMainShellPreferences())
         var hasLoadedPreferences by mutableStateOf(false)
         lifecycleScope.launch {

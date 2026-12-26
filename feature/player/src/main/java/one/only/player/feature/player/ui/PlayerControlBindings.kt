@@ -23,7 +23,7 @@ internal data class PlayerControlBinding(
     val menuTestTag: String,
     val cornerTestTag: String,
     val action: PlayerControlAction,
-    // isAvailable 为 false 时整个控件不渲染；isEnabled 为 false 时渲染但不可点
+    // isAvailable 为 true 才渲染整个控件；isEnabled 为 true 才可点击
     val isAvailable: Boolean = true,
     val isEnabled: Boolean = true,
     val isHighlighted: Boolean = false,

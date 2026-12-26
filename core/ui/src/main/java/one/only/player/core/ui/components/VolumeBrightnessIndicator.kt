@@ -754,7 +754,7 @@ private fun DialCrownArc(
         val arcRadius = radius - 16.dp.toPx()
         val arcTopLeft = Offset(cx - arcRadius, cy - arcRadius)
         val arcSize = Size(arcRadius * 2f, arcRadius * 2f)
-        // ±48° 保证内弧两端在屏边内留出约 4.8dp 余量，圆帽不被裁切。
+        // ±48° 保证内弧两端在屏边内留出约 4.8dp 余量，圆帽完整显示。
         val startAngle = if (isLeftEdge) 48f else 132f
         val fullSweep = if (isLeftEdge) -96f else 96f
         drawArc(
@@ -911,7 +911,7 @@ private fun IndicatorGlyph(
     )
 }
 
-// 横向条与波浪条支持按下即响应与持续拖动，避免落到轨道外侧导致事件穿透至底层手势。
+// 横向条与波浪条支持按下即响应与持续拖动，轨道外侧的命中归本控件，事件留在控件内。
 private fun Modifier.horizontalBarScrub(
     isEnabled: Boolean,
     maxValue: Int,
@@ -1005,7 +1005,7 @@ private fun Modifier.verticalAbsoluteScrub(
     }
 }
 
-// 拨轮读数胶囊采用相对纵向拖动，按下不跳变数值，向上滑增大、向下滑减小。
+// 拨轮读数胶囊采用相对纵向拖动，按下时数值保持稳定，向上滑增大、向下滑减小。
 private fun Modifier.verticalRelativeScrub(
     isEnabled: Boolean,
     currentValue: Int,

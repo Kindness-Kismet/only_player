@@ -88,7 +88,7 @@ fun SavePresetNameDialog(
     )
 }
 
-// 弹窗获得焦点时保持系统栏隐藏，避免沉浸模式被打断导致底层面板高度变化
+// 弹窗获得焦点时保持系统栏隐藏，沉浸模式与底层面板高度保持稳定
 @Composable
 private fun KeepSystemBarsHidden() {
     val view = LocalView.current

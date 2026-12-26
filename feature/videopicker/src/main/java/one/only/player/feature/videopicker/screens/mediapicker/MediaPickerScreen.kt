@@ -247,7 +247,7 @@ internal fun MediaPickerScreen(
         !uiState.isMovingSelection &&
         pathEntries.size > 1
     val isPathPanelExpanded = shouldShowPathPanel && canOpenPathPanel
-    // 仅在路径面板展开时挂载离屏 backdrop，避免常规列表滚动每帧多捕获一层全屏 GraphicsLayer。
+    // 仅在路径面板展开时挂载离屏 backdrop，常规列表滚动保持单层捕获。
     val pathPanelBackdrop = if (isPathPanelExpanded) rememberPathPanelBackdrop() else null
     val isTitleLongPressHomeNavigationEnabled = shouldEnableTitleLongPressHomeNavigation(
         isInSelectionMode = selectionManager.isInSelectionMode || isMoveMode,
@@ -460,7 +460,7 @@ internal fun MediaPickerScreen(
                         } else {
                             emptyList()
                         }
-                        // 弹窗的定位节点留在按钮容器内，避免展开时改变操作栏间距。
+                        // 弹窗的定位节点留在按钮容器内，展开时操作栏间距保持不变。
                         Box {
                             IconButton(
                                 onClick = { shouldShowSelectionMenu = true },

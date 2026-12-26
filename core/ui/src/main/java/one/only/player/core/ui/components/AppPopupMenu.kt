@@ -73,7 +73,7 @@ private object FullScreenPopupPositionProvider : ComposePopupPositionProvider {
 }
 
 // 统一弹出菜单入口：按外观配置切换默认 / HyperOS 4 玻璃样式，
-// 在独立 Dialog 窗口内使用时需设 useWindowHost = true，避免被当前 Dialog 遮挡。
+// 在独立 Dialog 窗口内使用时需设 useWindowHost = true，让菜单在独立窗口中完整显示。
 @Composable
 fun AppPopupMenu(
     expanded: Boolean,

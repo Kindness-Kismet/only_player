@@ -160,7 +160,7 @@ object MkvCuesParser {
         return cuesPosition
     }
 
-    // 两阶段解析：先计数再按采样步长收集，避免分配 80 万个临时对象导致 OOM
+    // 两阶段解析：先计数再按采样步长收集，临时对象只按采样量分配，80 万个条目的内存峰值由此消除
     private fun parseCues(
         reader: BufferedReader,
         cuesEnd: Long,

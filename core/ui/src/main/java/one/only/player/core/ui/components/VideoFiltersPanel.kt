@@ -28,7 +28,7 @@ fun VideoFiltersPanel(
     onPreferencesChange: (PlayerPreferences) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // 拖动过程中只更新本地草稿，滑动结束才提交，避免逐帧写入
+    // 拖动过程中只更新本地草稿，滑动结束才提交，写入次数集中在手势结束
     var draftPreferences by remember(preferences) { mutableStateOf(preferences) }
     val commitDraft = {
         onPreferencesChange(draftPreferences)

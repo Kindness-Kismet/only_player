@@ -21,7 +21,7 @@ data class MediaDisplayFields(
     val shouldShowPlayedProgress: Boolean = true,
 )
 
-// 浏览模式属于媒体库导航，不参与目录配置和继承。
+// 浏览模式属于媒体库导航，与目录配置和继承无关。
 data class MediaQuickSettings(
     val folders: MediaItemLayout,
     val videos: MediaItemLayout,
@@ -184,7 +184,7 @@ fun CloudQuickSettings.withIndependentQuickSettings(
     copy(directoryQuickSettings = directoryQuickSettings - directory.trimEnd('/').ifEmpty { "/" })
 }
 
-// 快照和目录流使用相同的排序依赖；显示字段改变不触发重新排序。
+// 快照和目录流使用相同的排序依赖；显示字段改变只更新展示，排序保持稳定。
 fun ApplicationPreferences.directorySortOverrides(): Map<String, Pair<Sort.By, Sort.Order>> = directoryQuickSettings.entries.mapNotNull { (path, settings) ->
     settings.sort?.let { path.value to (it.by to it.order) }
 }.toMap()

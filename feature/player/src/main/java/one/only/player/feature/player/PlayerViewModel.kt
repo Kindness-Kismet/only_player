@@ -150,7 +150,7 @@ class PlayerViewModel @Inject constructor(
     )
     val onlineSubtitleSearch = internalOnlineSubtitleSearch.asStateFlow()
 
-    // 下载与挂载分居数据层与播放服务，只推送一次性事件，避免重复挂载
+    // 下载与挂载分居数据层与播放服务，只推送一次性事件，每次挂载只发生一次
     private val internalOnlineSubtitleEvents = Channel<OnlineSubtitleEvent>(Channel.BUFFERED)
     val onlineSubtitleEvents = internalOnlineSubtitleEvents.receiveAsFlow()
     private val internalSubtitleExportResults = Channel<Boolean>(Channel.BUFFERED)
@@ -247,7 +247,7 @@ class PlayerViewModel @Inject constructor(
         ?.takeIf { it.mediaKey == mediaKey }
         ?.bitmap
 
-    // 新媒体首帧到位前用于避免背景黑闪。
+    // 新媒体首帧到位前用于保持背景连续。
     fun latestAmbienceFrame(): Bitmap? = ambienceFrame?.bitmap
 
     fun updateAmbienceFrame(

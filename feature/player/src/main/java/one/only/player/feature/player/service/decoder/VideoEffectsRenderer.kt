@@ -61,7 +61,7 @@ internal class VideoEffectsRenderer(
         firstFrameReleaseInstruction: Int,
     ) {
         super.changeVideoSinkInputStream(videoSink, inputType, format, firstFrameReleaseInstruction)
-        // 效果管线可能不重发尺寸事件，此处已应用解码裁剪、旋转和像素比例。
+        // 效果管线可能省略尺寸事件，此处已应用解码裁剪、旋转和像素比例。
         eventDispatcher.videoSizeChanged(VideoSize(format.width, format.height, format.pixelWidthHeightRatio))
     }
 
@@ -83,8 +83,8 @@ internal class VideoEffectsRenderer(
             val hasOutputPathChanged = hasVideoEffects != shouldEnableEffects
             hasVideoEffects = shouldEnableEffects
             if (shouldEnableEffects) super.handleMessage(messageType, message)
-            // 同一个播放时钟下重选视频轨，避免重建播放器丢失运行状态。
-            // 首次选轨前没有播放周期，不能触发 Media3 的重选后 seek。
+            // 同一个播放时钟下重选视频轨，运行状态在重选后保持完整。
+            // 首次选轨前尚无播放周期，跳过 Media3 的重选后 seek。
             if (hasOutputPathChanged && (state != STATE_DISABLED || isDirectRendererEnabled())) {
                 onRendererCapabilitiesChanged()
             }

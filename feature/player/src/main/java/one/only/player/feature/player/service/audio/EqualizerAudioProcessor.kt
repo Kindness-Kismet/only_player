@@ -98,7 +98,7 @@ internal class EqualizerAudioProcessor : BaseAudioProcessor() {
             peak = maxOf(peak, abs(filtered))
         }
 
-        // 整块共用峰值限制，声道间保持比例；恢复增益时缓慢释放，避免硬削波
+        // 整块共用峰值限制，声道间保持比例；恢复增益时缓慢释放，硬削波保持在阈值之外
         val targetGain = if (peak > MAX_OUTPUT_LEVEL) MAX_OUTPUT_LEVEL / peak else 1.0
         val release = exp(-1.0 / (inputAudioFormat.sampleRate * GAIN_RELEASE_SECONDS))
         for (index in 0 until sampleCount) {

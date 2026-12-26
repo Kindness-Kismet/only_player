@@ -99,7 +99,7 @@ private const val LIGHT_REF_X = 0.5f
 private const val LIGHT_REF_Y = 0.7f
 private const val GRAVITY_DIR_THRESHOLD_SQ = 0.01f // |g_xy| > 0.1, ≈ 6° 倾斜
 
-// 在绘制阶段按重力方向旋转高光，避免传感器高频变化触发整个底栏重组。
+// 在绘制阶段按重力方向旋转高光，传感器高频变化只刷新绘制层。
 private fun rotateHighlightForTilt(
     tilt: DeviceTilt,
     base: EdgeStroke,
