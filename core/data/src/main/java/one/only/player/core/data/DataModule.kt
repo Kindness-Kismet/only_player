@@ -8,6 +8,7 @@ import javax.inject.Singleton
 import one.only.player.core.data.mcp.HttpMcpClientRepository
 import one.only.player.core.data.mcp.McpClientRepository
 import one.only.player.core.data.repository.AndroidSubtitleFontFileValidator
+import one.only.player.core.data.repository.AppUpdateDownloadRepository
 import one.only.player.core.data.repository.FavoriteRepository
 import one.only.player.core.data.repository.LocalFavoriteRepository
 import one.only.player.core.data.repository.LocalMediaRepository
@@ -29,10 +30,17 @@ import one.only.player.core.data.repository.SubtitleDirectoryRepository
 import one.only.player.core.data.repository.SubtitleFontFileValidator
 import one.only.player.core.data.repository.SubtitleFontRepository
 import one.only.player.core.data.repository.SubtitleSearchRepository
+import one.only.player.core.data.repository.SystemAppUpdateDownloadRepository
 
 @Module
 @InstallIn(SingletonComponent::class)
 interface DataModule {
+
+    @Binds
+    @Singleton
+    fun bindsAppUpdateDownloadRepository(
+        repository: SystemAppUpdateDownloadRepository,
+    ): AppUpdateDownloadRepository
 
     @Binds
     fun bindsMediaRepository(

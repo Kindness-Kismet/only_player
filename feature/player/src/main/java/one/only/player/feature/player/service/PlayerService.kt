@@ -101,6 +101,7 @@ import one.only.player.core.model.SubtitleCalibration
 import one.only.player.core.model.ThemeConfig
 import one.only.player.core.ui.R as coreUiR
 import one.only.player.feature.player.PlayerActivity
+import one.only.player.feature.player.PlayerUpdatePreparation
 import one.only.player.feature.player.datasource.FtpDataSource
 import one.only.player.feature.player.datasource.SmbDataSource
 import one.only.player.feature.player.datasource.SmbPlaybackSessions
@@ -1781,6 +1782,15 @@ class PlayerService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        PlayerUpdatePreparation.register(this) {
+            val player = mediaSession?.player ?: return@register
+            val item = player.currentMediaItem ?: return@register
+            val position = player.currentPosition
+            player.pause()
+            if (hasPlaybackReachedReady(item.mediaId)) {
+                mediaRepository.updateMediumPosition(playbackStateCoordinator.resolvePlaybackStateUri(item), position)
+            }
+        }
         activeServiceInstanceCount.incrementAndGet()
         sessionGeneration.incrementAndGet()
         serviceScope.launch {
@@ -1935,6 +1945,7 @@ class PlayerService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        PlayerUpdatePreparation.unregister(this)
         super.onDestroy()
         customPictureInPictureOverlay?.dismiss()
         customPictureInPictureOverlay = null

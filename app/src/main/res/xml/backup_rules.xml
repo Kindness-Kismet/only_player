@@ -8,6 +8,10 @@
     <exclude domain="file" path="datastore/search_history.json" />
     <exclude domain="file" path="only_player.log" />
     <exclude domain="file" path="thumbnails" />
+    <exclude domain="file" path="updates" />
+    <exclude domain="file" path="datastore/app_update_download.json" />
+    <exclude domain="external" path="updates" />
+    <exclude domain="sharedpref" path="app_update_notification_permission.xml" />
     <exclude domain="device_database" path="." />
     <exclude domain="device_file" path="datastore/app_preferences.json" />
     <exclude domain="device_file" path="datastore/player_preferences.json" />

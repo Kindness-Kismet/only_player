@@ -3,7 +3,9 @@ package one.only.player
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -25,6 +27,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -36,6 +39,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withResumed
 import androidx.navigation.NavHostController
 import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
@@ -113,7 +117,10 @@ import one.only.player.settings.navigation.navigateToPlayerControlsCustomize
 import one.only.player.settings.navigation.navigateToPlayerPreferences
 import one.only.player.settings.navigation.navigateToSubtitlePreferences
 import one.only.player.settings.navigation.navigateToThumbnailPreferencesScreen
+import one.only.player.settings.screens.about.AppUpdateUiEvent
 import one.only.player.settings.screens.about.AppUpdateViewModel
+import one.only.player.update.AppUpdateInstaller
+import one.only.player.update.AppUpdateNotificationPermission
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
@@ -143,8 +150,12 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var mediaService: MediaService
 
+    @Inject
+    lateinit var appUpdateInstaller: AppUpdateInstaller
+
     private val viewModel: MainViewModel by viewModels()
     private val appUpdateViewModel: AppUpdateViewModel by viewModels()
+    private val updateNotificationPermission = AppUpdateNotificationPermission(this)
     private var pendingDebugPageRoute by mutableStateOf<DebugPageRoute?>(null)
     private var pendingDebugPlayerIntent by mutableStateOf<Intent?>(null)
 
@@ -152,6 +163,7 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         consumeDebugIntent(intent)
+        consumeUpdateIntent(intent)
     }
 
     @OptIn(ExperimentalComposeUiApi::class)
@@ -199,6 +211,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         consumeDebugIntent(intent)
+        consumeUpdateIntent(intent)
 
         setContent {
             val shouldUseDarkTheme = resolveBootstrapTheme(
@@ -265,6 +278,22 @@ class MainActivity : AppCompatActivity() {
         window.decorView.doOnPreDraw {
             window.decorView.post {
                 StartupRecovery.markReady()
+            }
+        }
+    }
+
+    private fun consumeUpdateIntent(intent: Intent?) {
+        val action = intent?.action
+        if (action != AppUpdateInstaller.ACTION_INSTALL_UPDATE && action != AppUpdateInstaller.ACTION_SHOW_UPDATE) return
+        intent?.action = null
+        lifecycleScope.launch {
+            appUpdateViewModel.refreshDownload()
+            lifecycle.withResumed {
+                if (action == AppUpdateInstaller.ACTION_INSTALL_UPDATE) {
+                    appUpdateInstaller.requestInstallation()
+                } else {
+                    appUpdateViewModel.showDownloadedUpdate()
+                }
             }
         }
     }
@@ -454,7 +483,11 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-        AppUpdateDialogHost(viewModel = appUpdateViewModel)
+        AppUpdateDialogHost(
+            viewModel = appUpdateViewModel,
+            onInstallRequest = appUpdateInstaller::requestInstallation,
+            onDownloadStarted = updateNotificationPermission::requestOnce,
+        )
 
         val mainNavController = rememberMiuixNavController()
         val rootDestinations = rememberVisibleRootDestinations(shouldShowCloudTab = shouldShowCloudTab)
@@ -668,11 +701,33 @@ private fun AllFilesAccessDialog(
 }
 
 @Composable
-private fun AppUpdateDialogHost(viewModel: AppUpdateViewModel) {
+private fun AppUpdateDialogHost(viewModel: AppUpdateViewModel, onInstallRequest: () -> Unit, onDownloadStarted: () -> Unit) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     AppDialogHost(dialog = uiState.updateDialogInfo) { info ->
         AppUpdateDialog(
             info = info,
+            downloadState = uiState.downloadState,
+            isStartingDownload = uiState.isStartingDownload,
+            onUpdateClick = {
+                if (uiState.downloadState.isReadyToInstall) {
+                    viewModel.dismissUpdate()
+                    onInstallRequest()
+                } else {
+                    viewModel.onEvent(AppUpdateUiEvent.DownloadUpdate)
+                    onDownloadStarted()
+                }
+            },
+            onIgnoreClick = { viewModel.onEvent(AppUpdateUiEvent.IgnoreUpdate) },
+            onOpenReleaseClick = {
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.releaseUrl)))
+                    viewModel.dismissUpdate()
+                } catch (exception: Exception) {
+                    Logger.error("AppUpdate", "Failed to open update release page", exception)
+                    Toast.makeText(context, UiR.string.error_opening_link, Toast.LENGTH_SHORT).show()
+                }
+            },
             onDismissRequest = viewModel::dismissUpdate,
         )
     }

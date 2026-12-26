@@ -55,6 +55,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
+import one.only.player.core.model.AppUpdateDownloadStatus
 import one.only.player.core.model.TopBarStyle
 import one.only.player.core.model.UpdateChannel
 import one.only.player.core.ui.R
@@ -68,6 +69,7 @@ import one.only.player.core.ui.components.PreferenceItem
 import one.only.player.core.ui.components.PreferenceSwitch
 import one.only.player.core.ui.components.RadioTextButton
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.extensions.statusText
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.settings.composables.OptionsDialog
 import one.only.player.settings.extensions.name
@@ -262,7 +264,12 @@ private fun UpdateSection(
         ClickablePreferenceItem(
             modifier = Modifier.testTag("item_settings_about_check_updates"),
             title = stringResource(R.string.check_for_updates),
-            description = if (uiState.updateState == UpdateState.Idle) null else updateStatusText(uiState.updateState),
+            description = when {
+                uiState.isStartingDownload -> stringResource(R.string.update_download_progress, 0)
+                uiState.downloadState.status != AppUpdateDownloadStatus.IDLE -> uiState.downloadState.statusText()
+                uiState.updateState == UpdateState.Idle -> null
+                else -> updateStatusText(uiState.updateState)
+            },
             isEnabled = uiState.updateState != UpdateState.Checking,
             icon = AppIcons.Update,
             onClick = { onEvent(AppUpdateUiEvent.CheckForUpdates) },

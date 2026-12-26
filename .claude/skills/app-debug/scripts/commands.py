@@ -53,6 +53,11 @@ PROVIDER_COMMANDS = {
     "settings.set": "Set an explicit application or player preference",
     "settings.toggle": "Toggle a supported Boolean preference",
     "settings.action": "Run a settings maintenance action",
+    "update.check": "Check the selected update channel and APK metadata",
+    "update.state": "Read and reconcile the system update download",
+    "update.download": "Start an update download or a Debug loopback fixture",
+    "update.cancel": "Cancel the update download and clean its files",
+    "update.install": "Request installation of the verified update",
     "cloud.server.add": "Add a cloud server",
     "cloud.server.update": "Update a cloud server",
     "cloud.server.delete": "Delete a cloud server",
@@ -158,7 +163,7 @@ PROVIDER_COMMANDS = {
 
 GUIDES = {
     "page": "pages.md", "settings": "settings.md", "cloud": "cloud.md",
-    "quick_settings": "quick_settings.md", "favorite": "favorites.md",
+    "update": "updates.md", "quick_settings": "quick_settings.md", "favorite": "favorites.md",
     "playlist": "playlists.md", "history": "playlists.md", "media": "media.md", "player": "player.md",
 }
 
@@ -168,6 +173,11 @@ EXAMPLE_ARGUMENTS = {
     "settings.set": "appearance.navigation_bar_style --value HYPER_OS_4",
     "settings.toggle": "appearance.top_bar_blur",
     "settings.action": "player.reset_controls",
+    "update.check": "--extra version:s:2.0.9",
+    "update.download": "",
+    "update.state": "",
+    "update.cancel": "",
+    "update.install": "",
     "cloud.server.add": "--extra protocol:s:WEBDAV --extra host:s:192.168.1.10 --extra name:s:Demo",
     "cloud.server.update": "SERVER_ID --extra name:s:Demo",
     "cloud.server.delete": "SERVER_ID",
@@ -213,6 +223,11 @@ EXAMPLE_ARGUMENTS = {
 }
 
 VALUE_HELP = {
+    "update.check": "Check real GitHub Release assets. Optional version string extra overrides the current version for comparison; returns version, download_url, sha256, size_bytes and abi.",
+    "update.state": "Reconcile the persisted download with DownloadManager and the installed package. Returns status, version, download_id, downloaded_bytes, installation_version_code, should_request_installation and failure.",
+    "update.download": "Without extras, download the real available update. Debug fixture extras: download_url (HTTP 127.0.0.1 only), version, sha256, size_bytes (long) and optional abi. Reuses actual download and verification; started=false means no new task was submitted.",
+    "update.cancel": "Remove the application's update task and generated update files; preserve application data.",
+    "update.install": "Open MainActivity and request the system installer for the verified package; success means the request was accepted, not installation completed.",
     "player.seek_to": "Time: milliseconds, 1500ms, 15s or 2m; clamped to the media duration.",
     "player.seek_by": "Signed time offset; use --value=-5s for a negative value with a unit.",
     "player.long_press_speed": "Speed: 0.2..4.0. Extra duration_ms: positive milliseconds, recommended <=2500.",
