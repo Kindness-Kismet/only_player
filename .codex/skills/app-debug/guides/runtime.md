@@ -26,7 +26,7 @@ python <skill_dir>/scripts/run.py device.wake --device <device_id> + page.open h
 `device.wake` 请求唤醒并解除无密码锁屏；命令成功后检查窗口状态，确认屏幕可见。密码锁屏需用户解锁。
 
 ```bash
-MSYS_NO_PATHCONV=1 adb -s <device_id> shell dumpsys window
+adb -s <device_id> shell dumpsys window
 ```
 
 `page.open` 先启动 Debug MainActivity，再调用 Provider 导航；Manifest 使用默认 `standard` 启动模式，导航 Intent 显式携带 `NEW_TASK | CLEAR_TOP | SINGLE_TOP`，复用任务中的 MainActivity 并交付页面请求。`result.ok=true` 表示请求受理，页面内容以 UI 树和截图为准。播放器进入后台后服务仍可能运行，退出播放器用 `player.back`；锁屏后应用或播放服务可能仍在后台运行。

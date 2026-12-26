@@ -61,7 +61,7 @@ python <skill_dir>/scripts/run.py page.open home --device <device_id> + settings
 ## 输入与授权边界
 
 - Provider 命令调用实际业务入口；它的成功表示业务入口可达，交互验收覆盖控件命中、手势、弹窗和页面渲染。
-- UI 操作前检查 `testTag`、`contentDescription` 或资源 ID，优先用稳定标识定位；手工 adb 操作始终带 `-s <device_id>`，Git Bash 中加 `MSYS_NO_PATHCONV=1`。
+- UI 操作前检查 `testTag`、`contentDescription` 或资源 ID，优先用稳定标识定位；手工 adb 操作始终带 `-s <device_id>`。
 - 设备、安装、删除或重置操作沿用用户已授权范围；清空数据、卸载、覆盖正式包、永久删除及无备份的设备文件删除按项目规范处理。
 - 截图命令是设备显示屏截图，先查询 display ID，再保存原尺寸 PNG；播放器自身的截图动作使用 `player.screenshot`。
 
