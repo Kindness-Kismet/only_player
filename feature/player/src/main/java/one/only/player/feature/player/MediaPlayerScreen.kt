@@ -132,8 +132,6 @@ import one.only.player.feature.player.state.rememberTracksState
 import one.only.player.feature.player.state.rememberVideoZoomAndContentScaleState
 import one.only.player.feature.player.state.rememberVolumeAndBrightnessGestureState
 import one.only.player.feature.player.state.rememberVolumeState
-import one.only.player.feature.player.state.seekAmountFormatted
-import one.only.player.feature.player.state.seekToPositionFormated
 import one.only.player.feature.player.ui.AddSubtitleContent
 import one.only.player.feature.player.ui.AudioTrackSelectorContent
 import one.only.player.feature.player.ui.CastPanelContent
@@ -156,6 +154,7 @@ import one.only.player.feature.player.ui.PlaybackMarksContent
 import one.only.player.feature.player.ui.PlaybackSpeedSelectorContent
 import one.only.player.feature.player.ui.PlayerControlsView
 import one.only.player.feature.player.ui.PlaylistContent
+import one.only.player.feature.player.ui.SeekGestureIndicator
 import one.only.player.feature.player.ui.ShuffleModeSelectorContent
 import one.only.player.feature.player.ui.SleepTimerSelectorContent
 import one.only.player.feature.player.ui.SubtitleConfiguration
@@ -1348,6 +1347,7 @@ internal fun MediaPlayerScreen(
             menuRouteStack.isNotEmpty() ||
                 shouldShowCenteredControls ||
                 castState.phase != CastPhase.IDLE ||
+                seekGestureState.seekAmount != null ||
                 (abLoopState.isActive && controlsVisibilityState.isControlsVisible) ||
                 abLoopState.feedback != null
             )
@@ -1619,7 +1619,16 @@ internal fun MediaPlayerScreen(
                                 )
                             }
                             when {
-                                seekGestureState.seekAmount != null -> InfoView(info = "${seekGestureState.seekAmountFormatted}\n[${seekGestureState.seekToPositionFormated}]")
+                                seekGestureState.seekAmount != null -> {
+                                    val seekAmountMs = seekGestureState.seekAmount ?: 0L
+                                    val targetPositionMs = seekGestureState.pendingSeekPosition
+                                        ?: ((seekGestureState.seekStartPosition ?: 0L) + seekAmountMs)
+                                    SeekGestureIndicator(
+                                        seekAmountMs = seekAmountMs,
+                                        targetPositionMs = targetPositionMs,
+                                        durationMs = mediaPresentationState.duration,
+                                    )
+                                }
 
                                 videoZoomAndContentScaleState.isZooming -> InfoView(info = "${(videoZoomAndContentScaleState.zoom * 100).toInt()}%")
 
