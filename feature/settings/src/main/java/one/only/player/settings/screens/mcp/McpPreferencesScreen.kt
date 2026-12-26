@@ -185,7 +185,6 @@ fun McpPreferencesScreen(
                     onEditPort = { activeDialog = McpDialog.LocalPort },
                     onToggleLanAccess = viewModel::toggleLocalLanAccess,
                     onEditToken = { activeDialog = McpDialog.LocalToken },
-                    onOpenHelp = { activeDialog = McpDialog.Help },
                     onCopyEndpoint = { url -> copyText("MCP Endpoint", url, R.string.mcp_endpoint_copied) },
                     onSwitchAvailablePort = viewModel::switchToAvailablePort,
                     onRetryStart = viewModel::retryLocalServer,
@@ -307,7 +306,6 @@ private fun LocalMcpCard(
     onEditPort: () -> Unit,
     onToggleLanAccess: (Boolean) -> Unit,
     onEditToken: () -> Unit,
-    onOpenHelp: () -> Unit,
     onCopyEndpoint: (String) -> Unit,
     onSwitchAvailablePort: () -> Unit,
     onRetryStart: () -> Unit,
@@ -332,7 +330,6 @@ private fun LocalMcpCard(
                 shouldShowLanAuthWarning = shouldShowLanAuthWarning,
                 onCopyEndpoint = onCopyEndpoint,
                 onEditToken = onEditToken,
-                onOpenHelp = onOpenHelp,
                 onSwitchAvailablePort = onSwitchAvailablePort,
                 onRetryStart = onRetryStart,
             )
@@ -374,7 +371,6 @@ private fun LocalServerStatusSection(
     shouldShowLanAuthWarning: Boolean,
     onCopyEndpoint: (String) -> Unit,
     onEditToken: () -> Unit,
-    onOpenHelp: () -> Unit,
     onSwitchAvailablePort: () -> Unit,
     onRetryStart: () -> Unit,
 ) {
@@ -403,11 +399,26 @@ private fun LocalServerStatusSection(
         is LocalMcpServerState.Error -> StatusRed
         LocalMcpServerState.Stopped -> colorScheme.onSurfaceVariantSummary
     }
+    val copyActionDescription = stringResource(R.string.mcp_copy_endpoint)
 
     CardHairlineDivider(horizontalPadding = 16.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (primaryEndpoint != null) {
+                    Modifier
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = LocalIndication.current,
+                            role = Role.Button,
+                            onClick = { onCopyEndpoint(primaryEndpoint) },
+                        )
+                        .semantics { contentDescription = copyActionDescription }
+                } else {
+                    Modifier
+                },
+            )
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .testTag("status_mcp_local_server"),
         verticalAlignment = Alignment.CenterVertically,
@@ -445,39 +456,18 @@ private fun LocalServerStatusSection(
     }
 
     val footerActions = when (serverState) {
-        is LocalMcpServerState.Running -> buildList {
-            if (primaryEndpoint != null) {
-                add(
-                    SplitFooterAction(
-                        label = stringResource(R.string.mcp_copy_endpoint),
-                        color = colorScheme.onSurface,
-                        testTag = "btn_mcp_copy_endpoint",
-                        icon = AppIcons.Copy,
-                        onClick = { onCopyEndpoint(primaryEndpoint) },
-                    ),
-                )
-            }
-            if (shouldShowLanAuthWarning) {
-                add(
-                    SplitFooterAction(
-                        label = stringResource(R.string.mcp_set_token),
-                        color = StatusAmber,
-                        testTag = "warning_mcp_lan_no_token",
-                        icon = AppIcons.Lock,
-                        onClick = onEditToken,
-                    ),
-                )
-            } else {
-                add(
-                    SplitFooterAction(
-                        label = stringResource(R.string.mcp_help_title),
-                        color = colorScheme.primary,
-                        testTag = "btn_mcp_status_help",
-                        icon = AppIcons.Info,
-                        onClick = onOpenHelp,
-                    ),
-                )
-            }
+        is LocalMcpServerState.Running -> if (shouldShowLanAuthWarning) {
+            listOf(
+                SplitFooterAction(
+                    label = stringResource(R.string.mcp_set_token),
+                    color = StatusAmber,
+                    testTag = "warning_mcp_lan_no_token",
+                    icon = AppIcons.Lock,
+                    onClick = onEditToken,
+                ),
+            )
+        } else {
+            emptyList()
         }
 
         is LocalMcpServerState.Error -> buildList {
