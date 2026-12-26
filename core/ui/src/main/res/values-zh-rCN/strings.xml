@@ -124,6 +124,8 @@
     <string name="subtitle_bitmap_style_description">当前字幕以图片显示，可调整缩放大小。</string>
     <string name="subtitle_sample_preview">样字预览</string>
     <string name="subtitle_sample_text">越过这座山，还有风景。</string>
+    <string name="subtitle_preview_dark_scene">暗场</string>
+    <string name="subtitle_preview_bright_scene">亮场</string>
     <string name="subtitle_preview_screen">查看完整画面</string>
     <string name="subtitle_return_to_style">返回字幕样式</string>
     <string name="subtitle_sync_scope">仅用于此视频的当前字幕</string>

@@ -79,7 +79,6 @@ import one.only.player.core.ui.components.RadioTextButton
 import one.only.player.core.ui.components.ResetIconButton
 import one.only.player.core.ui.components.SettingsGroupGap
 import one.only.player.core.ui.components.SubtitleDirectorySettings
-import one.only.player.core.ui.components.SubtitleSamplePreview
 import one.only.player.core.ui.components.SubtitleSearchSettings
 import one.only.player.core.ui.components.SubtitleSettingsPage
 import one.only.player.core.ui.components.SubtitleStylePolicy
@@ -483,7 +482,7 @@ private fun SubtitleStyleSectionContent(
     Column(verticalArrangement = Arrangement.spacedBy(SettingsGroupGap)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SubtitleSectionHeader(title = stringResource(R.string.subtitle_style))
-            SubtitleSamplePreview(preferences, state.typeface)
+            SubtitleSplitContrastPreview(preferences, state.typeface)
         }
 
         SubtitleStylePolicy(preferences, onStyleChange)

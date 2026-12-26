@@ -146,6 +146,8 @@
     <string name="subtitle_bitmap_style_description">The current subtitle is rendered as an image. Adjust its scale below.</string>
     <string name="subtitle_sample_preview">Sample preview</string>
     <string name="subtitle_sample_text">Beyond the ridge, another view.</string>
+    <string name="subtitle_preview_dark_scene">Dark</string>
+    <string name="subtitle_preview_bright_scene">Bright</string>
     <string name="subtitle_preview_screen">View full picture</string>
     <string name="subtitle_return_to_style">Return to subtitle style</string>
     <string name="subtitle_sync_scope">Applies to this video and the current subtitle</string>

@@ -141,6 +141,8 @@
     <string name="subtitle_bitmap_style_description">目前字幕以圖片顯示，可調整縮放大小。</string>
     <string name="subtitle_sample_preview">樣字預覽</string>
     <string name="subtitle_sample_text">越過這座山，還有風景。</string>
+    <string name="subtitle_preview_dark_scene">暗場</string>
+    <string name="subtitle_preview_bright_scene">亮場</string>
     <string name="subtitle_preview_screen">查看完整畫面</string>
     <string name="subtitle_return_to_style">返回字幕樣式</string>
     <string name="subtitle_sync_scope">僅用於此影片的目前字幕</string>
