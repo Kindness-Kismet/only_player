@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.security.SecureRandom
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,6 +30,7 @@ class McpPreferencesViewModel @Inject constructor(
     private val mcpClientRepository: McpClientRepository,
 ) : ViewModel() {
 
+    private val probeJobs = mutableMapOf<String, Job>()
     private val internalState = MutableStateFlow(
         McpPreferencesUiState(
             preferences = preferencesRepository.applicationPreferences.value.mcpPreferences,
@@ -47,6 +49,25 @@ class McpPreferencesViewModel @Inject constructor(
             localMcpServerManager.state.collect { serverState ->
                 internalState.update { it.copy(localServerState = serverState) }
             }
+        }
+    }
+
+    fun refreshLocalEndpoints() {
+        localMcpServerManager.refreshEndpoints()
+    }
+
+    fun retryLocalServer() {
+        localMcpServerManager.retryStart()
+    }
+
+    fun switchToAvailablePort() {
+        viewModelScope.launch {
+            val current = internalState.value.preferences.localServer
+            val available = localMcpServerManager.findAvailablePort(
+                preferredPort = current.port,
+                shouldAllowLanAccess = current.shouldAllowLanAccess,
+            ) ?: return@launch
+            updateLocalConfig { it.copy(port = available, isEnabled = true) }
         }
     }
 
@@ -72,6 +93,19 @@ class McpPreferencesViewModel @Inject constructor(
         return bytes.joinToString(separator = "") { byte -> "%02x".format(byte) }
     }
 
+    fun isValidEndpointUrl(rawUrl: String): Boolean = mcpClientRepository.isValidEndpointUrl(rawUrl)
+
+    fun hasDuplicateUrl(
+        rawUrl: String,
+        excludingId: String?,
+    ): Boolean {
+        val target = rawUrl.trim().trimEnd('/')
+        if (target.isEmpty()) return false
+        return internalState.value.preferences.externalServers.any { server ->
+            server.id != excludingId && server.normalizedUrl().equals(target, ignoreCase = true)
+        }
+    }
+
     fun saveExternalServer(
         editingId: String?,
         name: String,
@@ -80,12 +114,10 @@ class McpPreferencesViewModel @Inject constructor(
         bearerToken: String,
         customHeaders: Map<String, String>,
     ) {
-        val trimmedName = name.trim()
-        val trimmedUrl = url.trim()
         val server = McpServerConfig(
             id = editingId ?: UUID.randomUUID().toString(),
-            name = trimmedName,
-            url = trimmedUrl,
+            name = name.trim(),
+            url = url.trim(),
             transport = transport,
             bearerToken = bearerToken.trim(),
             customHeaders = customHeaders,
@@ -94,8 +126,9 @@ class McpPreferencesViewModel @Inject constructor(
                 ?.isEnabled
                 ?: true,
         )
-        if (!server.isValid()) return
+        if (!server.isValid() || !isValidEndpointUrl(server.url)) return
 
+        cancelProbe(server.id)
         viewModelScope.launch {
             preferencesRepository.updateApplicationPreferences { current ->
                 val existing = current.mcpPreferences.externalServers
@@ -108,11 +141,20 @@ class McpPreferencesViewModel @Inject constructor(
             }
         }
         internalState.update { state ->
-            state.copy(probeResults = state.probeResults - server.id)
+            state.copy(
+                probingServerIds = state.probingServerIds - server.id,
+                probeResults = state.probeResults - server.id,
+            )
         }
     }
 
     fun toggleExternalServer(serverId: String) {
+        val willDisable = internalState.value.preferences.externalServers
+            .firstOrNull { it.id == serverId }
+            ?.isEnabled == true
+        if (willDisable) {
+            cancelProbe(serverId)
+        }
         viewModelScope.launch {
             preferencesRepository.updateApplicationPreferences { current ->
                 val updated = current.mcpPreferences.externalServers.map { server ->
@@ -121,9 +163,15 @@ class McpPreferencesViewModel @Inject constructor(
                 current.copy(mcpPreferences = current.mcpPreferences.copy(externalServers = updated))
             }
         }
+        if (willDisable) {
+            internalState.update { state ->
+                state.copy(probingServerIds = state.probingServerIds - serverId)
+            }
+        }
     }
 
     fun deleteExternalServer(serverId: String) {
+        cancelProbe(serverId)
         viewModelScope.launch {
             preferencesRepository.updateApplicationPreferences { current ->
                 val updated = current.mcpPreferences.externalServers.filterNot { it.id == serverId }
@@ -141,15 +189,23 @@ class McpPreferencesViewModel @Inject constructor(
     fun probeExternalServer(server: McpServerConfig) {
         if (server.id in internalState.value.probingServerIds) return
         internalState.update { it.copy(probingServerIds = it.probingServerIds + server.id) }
-        viewModelScope.launch {
+        val job = viewModelScope.launch {
             val result = mcpClientRepository.probeServer(server)
+            val stillExists = internalState.value.preferences.externalServers.any { it.id == server.id }
             internalState.update { state ->
+                val nextResults = if (stillExists) state.probeResults + (server.id to result) else state.probeResults - server.id
                 state.copy(
                     probingServerIds = state.probingServerIds - server.id,
-                    probeResults = state.probeResults + (server.id to result),
+                    probeResults = nextResults,
                 )
             }
+            probeJobs.remove(server.id)
         }
+        probeJobs[server.id] = job
+    }
+
+    private fun cancelProbe(serverId: String) {
+        probeJobs.remove(serverId)?.cancel()
     }
 
     private fun updateLocalConfig(transform: (LocalMcpServerConfig) -> LocalMcpServerConfig) {

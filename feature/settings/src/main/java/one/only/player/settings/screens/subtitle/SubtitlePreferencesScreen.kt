@@ -266,36 +266,18 @@ fun SubtitlePreferencesScreen(
 }
 
 @Composable
-private fun SubtitleSectionHeader(
-    title: String,
-    modifier: Modifier = Modifier,
-) {
-    MiuixText(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp),
-        text = title,
-        style = MiuixTheme.textStyles.footnote1,
-        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-    )
-}
-
-@Composable
 private fun SubtitleDirectorySection(
     preferences: PlayerPreferences,
     status: SubtitleDirectoryStatus?,
     onPreferencesChange: (PlayerPreferences) -> Unit,
     onChooseDirectory: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SubtitleSectionHeader(title = stringResource(R.string.subtitle_directory))
-        SubtitleDirectorySettings(
-            preferences = preferences,
-            status = status,
-            onPreferencesChange = onPreferencesChange,
-            onChooseDirectory = onChooseDirectory,
-        )
-    }
+    SubtitleDirectorySettings(
+        preferences = preferences,
+        status = status,
+        onPreferencesChange = onPreferencesChange,
+        onChooseDirectory = onChooseDirectory,
+    )
 }
 
 @Composable
@@ -310,43 +292,40 @@ private fun SubtitleLoadingSection(
         ?.let { Locale.forLanguageTag(it).displayLanguage }
         ?: stringResource(R.string.none)
 
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SubtitleSectionHeader(title = stringResource(R.string.subtitle_loading_settings))
-        PreferenceGroup {
-            PreferenceSwitch(
-                modifier = Modifier.testTag("switch_settings_subtitle_auto_load"),
-                title = stringResource(R.string.subtitle_auto_load),
-                icon = AppIcons.Magic,
-                isChecked = preferences.isSubtitleAutoLoadEnabled,
-                onClick = {
-                    onPreferencesChange(preferences.copy(isSubtitleAutoLoadEnabled = !preferences.isSubtitleAutoLoadEnabled))
-                },
-            )
-            ClickablePreferenceItem(
-                modifier = Modifier.testTag("item_settings_subtitle_language"),
-                title = stringResource(R.string.preferred_subtitle_lang),
-                description = languageDescription,
-                icon = AppIcons.Language,
-                isEnabled = preferences.isSubtitleAutoLoadEnabled,
-                onClick = onOpenLanguageDialog,
-            )
-            PreferenceSwitch(
-                modifier = Modifier.testTag("switch_settings_subtitle_remember_track"),
-                title = stringResource(R.string.remember_subtitle_track),
-                icon = AppIcons.Bookmark,
-                isChecked = preferences.shouldRememberSubtitleTrack,
-                onClick = {
-                    onPreferencesChange(preferences.copy(shouldRememberSubtitleTrack = !preferences.shouldRememberSubtitleTrack))
-                },
-            )
-            ClickablePreferenceItem(
-                modifier = Modifier.testTag("item_settings_subtitle_encoding"),
-                title = stringResource(R.string.subtitle_text_encoding),
-                description = preferences.subtitleTextEncoding.ifBlank { stringResource(R.string.subtitle_encoding_auto) },
-                icon = AppIcons.Code,
-                onClick = onOpenEncodingDialog,
-            )
-        }
+    PreferenceGroup {
+        PreferenceSwitch(
+            modifier = Modifier.testTag("switch_settings_subtitle_auto_load"),
+            title = stringResource(R.string.subtitle_auto_load),
+            icon = AppIcons.Magic,
+            isChecked = preferences.isSubtitleAutoLoadEnabled,
+            onClick = {
+                onPreferencesChange(preferences.copy(isSubtitleAutoLoadEnabled = !preferences.isSubtitleAutoLoadEnabled))
+            },
+        )
+        ClickablePreferenceItem(
+            modifier = Modifier.testTag("item_settings_subtitle_language"),
+            title = stringResource(R.string.preferred_subtitle_lang),
+            description = languageDescription,
+            icon = AppIcons.Language,
+            isEnabled = preferences.isSubtitleAutoLoadEnabled,
+            onClick = onOpenLanguageDialog,
+        )
+        PreferenceSwitch(
+            modifier = Modifier.testTag("switch_settings_subtitle_remember_track"),
+            title = stringResource(R.string.remember_subtitle_track),
+            icon = AppIcons.Bookmark,
+            isChecked = preferences.shouldRememberSubtitleTrack,
+            onClick = {
+                onPreferencesChange(preferences.copy(shouldRememberSubtitleTrack = !preferences.shouldRememberSubtitleTrack))
+            },
+        )
+        ClickablePreferenceItem(
+            modifier = Modifier.testTag("item_settings_subtitle_encoding"),
+            title = stringResource(R.string.subtitle_text_encoding),
+            description = preferences.subtitleTextEncoding.ifBlank { stringResource(R.string.subtitle_encoding_auto) },
+            icon = AppIcons.Code,
+            onClick = onOpenEncodingDialog,
+        )
     }
 }
 
@@ -363,46 +342,43 @@ private fun SubtitleSearchSection(
         OnlineSubtitleProvider.entries.filter { it != OnlineSubtitleProvider.CUSTOM }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SubtitleSectionHeader(title = stringResource(R.string.online_subtitle_search_settings))
-        PreferenceGroup {
-            ClickablePreferenceItem(
-                modifier = Modifier.testTag("btn_online_subtitle_language"),
-                title = stringResource(R.string.online_subtitle_search_language),
-                description = searchPrefs.languageFilter.label(),
-                icon = AppIcons.Translate,
-                onClick = onOpenSearchLanguageDialog,
-            )
-            builtInProviders.forEach { provider ->
-                PreferenceSwitch(
-                    modifier = Modifier.testTag("switch_online_subtitle_provider_${provider.name.lowercase()}"),
-                    title = provider.label(),
-                    icon = AppIcons.Server,
-                    isChecked = provider in searchPrefs.providers,
-                    onClick = { onProviderToggle(provider) },
-                )
-            }
-            searchPrefs.customSources.forEach { source ->
-                CustomSubtitleSourceRow(
-                    source = source,
-                    onToggle = {
-                        val updated = searchPrefs.customSources.map {
-                            if (it.id == source.id) it.copy(isEnabled = !it.isEnabled) else it
-                        }
-                        onCustomSourcesChange(updated)
-                    },
-                    onRemove = {
-                        onCustomSourcesChange(searchPrefs.customSources.filterNot { it.id == source.id })
-                    },
-                )
-            }
-            ClickablePreferenceItem(
-                modifier = Modifier.testTag("btn_add_subtitle_source"),
-                title = stringResource(R.string.subtitle_add_source),
-                icon = AppIcons.Add,
-                onClick = onAddSource,
+    PreferenceGroup {
+        ClickablePreferenceItem(
+            modifier = Modifier.testTag("btn_online_subtitle_language"),
+            title = stringResource(R.string.online_subtitle_search_language),
+            description = searchPrefs.languageFilter.label(),
+            icon = AppIcons.Translate,
+            onClick = onOpenSearchLanguageDialog,
+        )
+        builtInProviders.forEach { provider ->
+            PreferenceSwitch(
+                modifier = Modifier.testTag("switch_online_subtitle_provider_${provider.name.lowercase()}"),
+                title = provider.label(),
+                icon = AppIcons.Server,
+                isChecked = provider in searchPrefs.providers,
+                onClick = { onProviderToggle(provider) },
             )
         }
+        searchPrefs.customSources.forEach { source ->
+            CustomSubtitleSourceRow(
+                source = source,
+                onToggle = {
+                    val updated = searchPrefs.customSources.map {
+                        if (it.id == source.id) it.copy(isEnabled = !it.isEnabled) else it
+                    }
+                    onCustomSourcesChange(updated)
+                },
+                onRemove = {
+                    onCustomSourcesChange(searchPrefs.customSources.filterNot { it.id == source.id })
+                },
+            )
+        }
+        ClickablePreferenceItem(
+            modifier = Modifier.testTag("btn_add_subtitle_source"),
+            title = stringResource(R.string.subtitle_add_source),
+            icon = AppIcons.Add,
+            onClick = onAddSource,
+        )
     }
 }
 
@@ -480,10 +456,7 @@ private fun SubtitleStyleSectionContent(
         .roundToStep(PlayerPreferences.SUBTITLE_BOTTOM_PADDING_FRACTION_STEP)
 
     Column(verticalArrangement = Arrangement.spacedBy(SettingsGroupGap)) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            SubtitleSectionHeader(title = stringResource(R.string.subtitle_style))
-            SubtitleSplitContrastPreview(preferences, state.typeface)
-        }
+        SubtitleSplitContrastPreview(preferences, state.typeface)
 
         SubtitleStylePolicy(preferences, onStyleChange)
 

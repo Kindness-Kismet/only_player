@@ -3,6 +3,7 @@ package one.only.player.core.data.mcp
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.net.BindException
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -13,9 +14,12 @@ import java.nio.charset.StandardCharsets
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +28,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -41,6 +50,7 @@ import one.only.player.core.common.di.ApplicationScope
 import one.only.player.core.data.repository.MediaRepository
 import one.only.player.core.data.repository.PreferencesRepository
 import one.only.player.core.model.LocalMcpServerConfig
+import one.only.player.core.model.LocalMcpServerErrorReason
 import one.only.player.core.model.LocalMcpServerState
 
 @Singleton
@@ -51,6 +61,8 @@ class LocalMcpServerManager @Inject constructor(
     @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
+    private val serverMutex = Mutex()
+    private val clientSemaphore = Semaphore(MAX_CONCURRENT_CLIENTS)
     private val internalState = MutableStateFlow<LocalMcpServerState>(LocalMcpServerState.Stopped)
     val state: StateFlow<LocalMcpServerState> = internalState.asStateFlow()
 
@@ -71,65 +83,159 @@ class LocalMcpServerManager @Inject constructor(
         }
     }
 
-    private fun reconcileServer(config: LocalMcpServerConfig) {
-        stopServerLocked()
-        if (!config.isEnabled) {
-            internalState.value = LocalMcpServerState.Stopped
-            return
-        }
-
-        try {
-            val bindHost = if (config.shouldAllowLanAccess) "0.0.0.0" else "127.0.0.1"
-            val socket = ServerSocket().apply {
-                reuseAddress = true
-                bind(InetSocketAddress(InetAddress.getByName(bindHost), config.port))
-            }
-            activeSocket = socket
-            val loopbackUrl = "http://127.0.0.1:${config.port}$MCP_ENDPOINT_PATH"
-            val lanUrls = if (config.shouldAllowLanAccess) {
-                discoverLanIpv4Addresses().map { ip -> "http://$ip:${config.port}$MCP_ENDPOINT_PATH" }
-            } else {
-                emptyList()
-            }
-            internalState.value = LocalMcpServerState.Running(
-                loopbackUrl = loopbackUrl,
-                lanUrls = lanUrls,
-                port = config.port,
-            )
-            Logger.info(TAG, "Local MCP server listening on $bindHost:${config.port}")
-
-            serverJob = applicationScope.launch(ioDispatcher) {
-                while (isActive && !socket.isClosed) {
-                    val client = try {
-                        socket.accept()
-                    } catch (exception: IOException) {
-                        if (!socket.isClosed) {
-                            Logger.error(TAG, "Local MCP accept failed", exception)
-                        }
-                        break
-                    }
-                    launch(ioDispatcher) {
-                        handleClient(client, config)
-                    }
-                }
-            }
-        } catch (exception: Exception) {
-            Logger.error(TAG, "Failed to start local MCP server on port ${config.port}", exception)
-            stopServerLocked()
-            internalState.value = LocalMcpServerState.Error(
-                exception.message?.takeIf(String::isNotBlank) ?: "Failed to bind port ${config.port}",
-            )
+    fun retryStart() {
+        applicationScope.launch(ioDispatcher) {
+            val config = preferencesRepository.applicationPreferences.value.mcpPreferences.localServer.normalized()
+            reconcileServer(config)
         }
     }
 
-    private fun stopServerLocked() {
-        serverJob?.cancel()
-        serverJob = null
+    fun refreshEndpoints() {
+        applicationScope.launch(ioDispatcher) {
+            serverMutex.withLock {
+                val running = internalState.value as? LocalMcpServerState.Running ?: return@withLock
+                val config = preferencesRepository.applicationPreferences.value.mcpPreferences.localServer.normalized()
+                val lanUrls = if (config.shouldAllowLanAccess) {
+                    discoverLanIpv4Addresses().map { ip -> "http://$ip:${running.port}$MCP_ENDPOINT_PATH" }
+                } else {
+                    emptyList()
+                }
+                internalState.value = running.copy(lanUrls = lanUrls)
+            }
+        }
+    }
+
+    suspend fun findAvailablePort(
+        preferredPort: Int,
+        shouldAllowLanAccess: Boolean,
+    ): Int? = withContext(ioDispatcher) {
+        val bindHost = if (shouldAllowLanAccess) "0.0.0.0" else "127.0.0.1"
+        val startPort = (preferredPort + 1).coerceIn(LocalMcpServerConfig.MIN_PORT, LocalMcpServerConfig.MAX_PORT)
+        val endPort = (startPort + PORT_SCAN_WINDOW).coerceAtMost(LocalMcpServerConfig.MAX_PORT)
+        for (candidate in startPort..endPort) {
+            if (isPortBindable(bindHost, candidate)) return@withContext candidate
+        }
+        runCatching {
+            ServerSocket().use { probe ->
+                probe.reuseAddress = true
+                probe.bind(InetSocketAddress(InetAddress.getByName(bindHost), 0))
+                probe.localPort.takeIf { it in LocalMcpServerConfig.MIN_PORT..LocalMcpServerConfig.MAX_PORT }
+            }
+        }.getOrNull()
+    }
+
+    private fun isPortBindable(
+        bindHost: String,
+        port: Int,
+    ): Boolean = runCatching {
+        ServerSocket().use { probe ->
+            probe.reuseAddress = true
+            probe.bind(InetSocketAddress(InetAddress.getByName(bindHost), port))
+        }
+        true
+    }.getOrDefault(false)
+
+    private suspend fun reconcileServer(config: LocalMcpServerConfig) {
+        serverMutex.withLock {
+            val hadPreviousSocket = activeSocket != null
+            stopServerLocked()
+            if (!config.isEnabled) {
+                internalState.value = LocalMcpServerState.Stopped
+                return
+            }
+
+            try {
+                val bindHost = if (config.shouldAllowLanAccess) "0.0.0.0" else "127.0.0.1"
+                val socket = bindServerSocket(
+                    bindHost = bindHost,
+                    port = config.port,
+                    allowTransientRetry = hadPreviousSocket,
+                )
+                activeSocket = socket
+                val loopbackUrl = "http://127.0.0.1:${config.port}$MCP_ENDPOINT_PATH"
+                val lanUrls = if (config.shouldAllowLanAccess) {
+                    discoverLanIpv4Addresses().map { ip -> "http://$ip:${config.port}$MCP_ENDPOINT_PATH" }
+                } else {
+                    emptyList()
+                }
+                internalState.value = LocalMcpServerState.Running(
+                    loopbackUrl = loopbackUrl,
+                    lanUrls = lanUrls,
+                    port = config.port,
+                )
+                Logger.info(TAG, "Local MCP server listening on $bindHost:${config.port}")
+
+                serverJob = applicationScope.launch(ioDispatcher) {
+                    while (isActive && !socket.isClosed) {
+                        val client = try {
+                            socket.accept()
+                        } catch (exception: IOException) {
+                            if (!socket.isClosed) {
+                                Logger.error(TAG, "Local MCP accept failed", exception)
+                            }
+                            break
+                        }
+                        launch(ioDispatcher) {
+                            clientSemaphore.withPermit {
+                                handleClient(client, config)
+                            }
+                        }
+                    }
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: BindException) {
+                Logger.error(TAG, "Port ${config.port} already in use for local MCP server", exception)
+                stopServerLocked()
+                internalState.value = LocalMcpServerState.Error(
+                    reason = LocalMcpServerErrorReason.PORT_IN_USE,
+                    port = config.port,
+                    detail = exception.message.orEmpty(),
+                )
+            } catch (exception: Exception) {
+                Logger.error(TAG, "Failed to start local MCP server on port ${config.port}", exception)
+                stopServerLocked()
+                internalState.value = LocalMcpServerState.Error(
+                    reason = LocalMcpServerErrorReason.START_FAILED,
+                    port = config.port,
+                    detail = exception.message.orEmpty(),
+                )
+            }
+        }
+    }
+
+    private suspend fun bindServerSocket(
+        bindHost: String,
+        port: Int,
+        allowTransientRetry: Boolean,
+    ): ServerSocket {
+        val attempts = if (allowTransientRetry) REBIND_RETRY_ATTEMPTS else 1
+        var lastBindError: BindException? = null
+        repeat(attempts) { attempt ->
+            try {
+                return ServerSocket().apply {
+                    reuseAddress = true
+                    bind(InetSocketAddress(InetAddress.getByName(bindHost), port))
+                }
+            } catch (exception: BindException) {
+                lastBindError = exception
+                if (attempt < attempts - 1) {
+                    delay(REBIND_RETRY_DELAY_MS)
+                }
+            }
+        }
+        throw checkNotNull(lastBindError)
+    }
+
+    private suspend fun stopServerLocked() {
         val socket = activeSocket
         activeSocket = null
         if (socket != null) {
             runCatching { socket.close() }
         }
+        val job = serverJob
+        serverJob = null
+        job?.cancelAndJoin()
     }
 
     private suspend fun handleClient(
@@ -138,8 +244,17 @@ class LocalMcpServerManager @Inject constructor(
     ) {
         socket.use { client ->
             client.soTimeout = CLIENT_TIMEOUT_MS
-            val request = readHttpRequest(BufferedInputStream(client.getInputStream())) ?: return
-            val response = routeRequest(request, config)
+            val parsed = readHttpRequest(BufferedInputStream(client.getInputStream()))
+            val response = when (parsed) {
+                HttpReadResult.Empty -> return
+                HttpReadResult.PayloadTooLarge -> HttpResponse(
+                    statusCode = 413,
+                    statusText = "Payload Too Large",
+                    body = buildJsonObject { put("error", "Payload too large") }.toString(),
+                )
+
+                is HttpReadResult.Success -> routeRequest(parsed.request, config)
+            }
             writeHttpResponse(client, response)
         }
     }
@@ -171,6 +286,10 @@ class LocalMcpServerManager @Inject constructor(
                 }
                 return HttpResponse(statusCode = 401, statusText = "Unauthorized", body = unauthorized.toString())
             }
+        }
+
+        if (request.method == "DELETE" && path == MCP_ENDPOINT_PATH) {
+            return HttpResponse(statusCode = 200, statusText = "OK", body = "{}")
         }
 
         if (request.method != "POST" || path != MCP_ENDPOINT_PATH) {
@@ -428,12 +547,12 @@ class LocalMcpServerManager @Inject constructor(
         return HttpResponse(statusCode = 200, statusText = "OK", body = body.toString())
     }
 
-    private fun readHttpRequest(input: BufferedInputStream): HttpRequest? {
+    private fun readHttpRequest(input: BufferedInputStream): HttpReadResult {
         val headerBytes = ByteArrayOutputStream()
         var matched = 0
         while (headerBytes.size() < MAX_HEADER_BYTES) {
             val byteRead = input.read()
-            if (byteRead == -1) return null
+            if (byteRead == -1) return HttpReadResult.Empty
             headerBytes.write(byteRead)
             matched = when {
                 matched == 0 && byteRead == '\r'.code -> 1
@@ -445,12 +564,12 @@ class LocalMcpServerManager @Inject constructor(
             }
             if (matched == 4) break
         }
-        if (matched != 4) return null
+        if (matched != 4) return HttpReadResult.Empty
 
         val headerText = headerBytes.toString(StandardCharsets.UTF_8.name())
         val lines = headerText.split("\r\n").filter(String::isNotEmpty)
-        val requestLine = lines.firstOrNull()?.split(' ') ?: return null
-        if (requestLine.size < 2) return null
+        val requestLine = lines.firstOrNull()?.split(' ') ?: return HttpReadResult.Empty
+        if (requestLine.size < 2) return HttpReadResult.Empty
 
         val headers = mutableMapOf<String, String>()
         lines.drop(1).forEach { line ->
@@ -462,7 +581,9 @@ class LocalMcpServerManager @Inject constructor(
             }
         }
 
-        val contentLength = (headers["content-length"]?.toIntOrNull() ?: 0).coerceIn(0, MAX_BODY_BYTES)
+        val declaredLength = headers["content-length"]?.toIntOrNull() ?: 0
+        if (declaredLength > MAX_BODY_BYTES) return HttpReadResult.PayloadTooLarge
+        val contentLength = declaredLength.coerceAtLeast(0)
         val bodyBuffer = ByteArray(contentLength)
         var readTotal = 0
         while (readTotal < contentLength) {
@@ -471,11 +592,13 @@ class LocalMcpServerManager @Inject constructor(
             readTotal += count
         }
 
-        return HttpRequest(
-            method = requestLine[0].uppercase(Locale.US),
-            path = requestLine[1],
-            headers = headers,
-            body = String(bodyBuffer, 0, readTotal, StandardCharsets.UTF_8),
+        return HttpReadResult.Success(
+            HttpRequest(
+                method = requestLine[0].uppercase(Locale.US),
+                path = requestLine[1],
+                headers = headers,
+                body = String(bodyBuffer, 0, readTotal, StandardCharsets.UTF_8),
+            ),
         )
     }
 
@@ -488,9 +611,10 @@ class LocalMcpServerManager @Inject constructor(
             append("HTTP/1.1 ${response.statusCode} ${response.statusText}\r\n")
             append("Content-Type: application/json; charset=utf-8\r\n")
             append("Content-Length: ${bodyBytes.size}\r\n")
+            append("Mcp-Protocol-Version: $MCP_PROTOCOL_VERSION\r\n")
             append("Access-Control-Allow-Origin: *\r\n")
             append("Access-Control-Allow-Headers: Content-Type, Authorization, Mcp-Session-Id\r\n")
-            append("Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n")
+            append("Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS\r\n")
             append("Connection: close\r\n\r\n")
         }
         val output = socket.getOutputStream()
@@ -513,6 +637,12 @@ class LocalMcpServerManager @Inject constructor(
             .distinct()
     }.getOrDefault(emptyList())
 
+    private sealed interface HttpReadResult {
+        data object Empty : HttpReadResult
+        data object PayloadTooLarge : HttpReadResult
+        data class Success(val request: HttpRequest) : HttpReadResult
+    }
+
     private data class HttpRequest(
         val method: String,
         val path: String,
@@ -534,5 +664,9 @@ class LocalMcpServerManager @Inject constructor(
         private const val CLIENT_TIMEOUT_MS = 10_000
         private const val MAX_HEADER_BYTES = 16 * 1024
         private const val MAX_BODY_BYTES = 256 * 1024
+        private const val MAX_CONCURRENT_CLIENTS = 16
+        private const val PORT_SCAN_WINDOW = 50
+        private const val REBIND_RETRY_ATTEMPTS = 4
+        private const val REBIND_RETRY_DELAY_MS = 80L
     }
 }

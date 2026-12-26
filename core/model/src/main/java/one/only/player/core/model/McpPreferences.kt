@@ -18,6 +18,8 @@ data class McpServerConfig(
     val customHeaders: Map<String, String> = emptyMap(),
     val isEnabled: Boolean = true,
 ) {
+    fun normalizedUrl(): String = url.trim().trimEnd('/')
+
     fun isValid(): Boolean {
         val trimmedName = name.trim()
         val trimmedUrl = url.trim()
@@ -57,6 +59,16 @@ data class McpToolInfo(
     val description: String = "",
 )
 
+enum class McpProbeFailureReason {
+    INVALID_CONFIG,
+    TIMEOUT,
+    CONNECTION_REFUSED,
+    UNAUTHORIZED,
+    HTTP_ERROR,
+    INVALID_RESPONSE,
+    NETWORK_ERROR,
+}
+
 sealed interface McpProbeResult {
     data class Connected(
         val serverName: String,
@@ -65,8 +77,14 @@ sealed interface McpProbeResult {
     ) : McpProbeResult
 
     data class Failed(
-        val reason: String,
+        val reason: McpProbeFailureReason,
+        val detail: String = "",
     ) : McpProbeResult
+}
+
+enum class LocalMcpServerErrorReason {
+    PORT_IN_USE,
+    START_FAILED,
 }
 
 sealed interface LocalMcpServerState {
@@ -79,6 +97,8 @@ sealed interface LocalMcpServerState {
     ) : LocalMcpServerState
 
     data class Error(
-        val message: String,
+        val reason: LocalMcpServerErrorReason,
+        val port: Int,
+        val detail: String = "",
     ) : LocalMcpServerState
 }

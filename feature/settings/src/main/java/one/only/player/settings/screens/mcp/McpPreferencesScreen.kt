@@ -7,14 +7,17 @@ import android.widget.Toast
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -41,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,7 +54,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import one.only.player.core.model.LocalMcpServerConfig
+import one.only.player.core.model.LocalMcpServerErrorReason
 import one.only.player.core.model.LocalMcpServerState
+import one.only.player.core.model.McpProbeFailureReason
 import one.only.player.core.model.McpProbeResult
 import one.only.player.core.model.McpServerConfig
 import one.only.player.core.model.McpTransport
@@ -79,14 +87,25 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val StatusGreen = Color(0xFF22C55E)
+private val StatusAmber = Color(0xFFF59E0B)
 private val StatusRed = Color(0xFFEF4444)
 
 private sealed interface McpDialog {
+    data object Help : McpDialog
     data object LocalPort : McpDialog
     data object LocalToken : McpDialog
     data class EditServer(val server: McpServerConfig?) : McpDialog
     data class ConfirmDeleteServer(val server: McpServerConfig) : McpDialog
 }
+
+private data class SplitFooterAction(
+    val label: String,
+    val color: Color,
+    val testTag: String,
+    val icon: ImageVector? = null,
+    val enabled: Boolean = true,
+    val onClick: () -> Unit,
+)
 
 @Composable
 fun McpPreferencesScreen(
@@ -99,10 +118,18 @@ fun McpPreferencesScreen(
     val scrollBehavior = MiuixScrollBehavior()
     val scrollState = rememberScrollState()
 
-    fun copyEndpoint(url: String) {
+    LaunchedEffect(Unit) {
+        viewModel.refreshLocalEndpoints()
+    }
+
+    fun copyText(
+        label: String,
+        value: String,
+        toastRes: Int,
+    ) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("MCP Endpoint", url))
-        Toast.makeText(context, R.string.mcp_endpoint_copied, Toast.LENGTH_SHORT).show()
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, value))
+        Toast.makeText(context, toastRes, Toast.LENGTH_SHORT).show()
     }
 
     AppScaffold(
@@ -124,6 +151,18 @@ fun McpPreferencesScreen(
                         )
                     }
                 },
+                actions = {
+                    AppIconButton(
+                        onClick = { activeDialog = McpDialog.Help },
+                        modifier = Modifier.testTag("btn_mcp_help"),
+                    ) {
+                        MiuixIcon(
+                            imageVector = AppIcons.Info,
+                            contentDescription = stringResource(R.string.mcp_help_title),
+                            tint = MiuixTheme.colorScheme.onBackground,
+                        )
+                    }
+                },
             )
         },
     ) { innerPadding ->
@@ -139,26 +178,44 @@ fun McpPreferencesScreen(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
             ) {
-                LocalMcpSection(
+                LocalMcpCard(
                     config = uiState.preferences.localServer,
                     serverState = uiState.localServerState,
                     onToggleEnabled = viewModel::toggleLocalServer,
                     onEditPort = { activeDialog = McpDialog.LocalPort },
                     onToggleLanAccess = viewModel::toggleLocalLanAccess,
                     onEditToken = { activeDialog = McpDialog.LocalToken },
-                    onCopyEndpoint = ::copyEndpoint,
+                    onOpenHelp = { activeDialog = McpDialog.Help },
+                    onCopyEndpoint = { url -> copyText("MCP Endpoint", url, R.string.mcp_endpoint_copied) },
+                    onSwitchAvailablePort = viewModel::switchToAvailablePort,
+                    onRetryStart = viewModel::retryLocalServer,
                 )
 
-                ExternalMcpSection(
-                    servers = uiState.preferences.externalServers,
-                    probingServerIds = uiState.probingServerIds,
-                    probeResults = uiState.probeResults,
-                    onAddServer = { activeDialog = McpDialog.EditServer(server = null) },
-                    onEditServer = { server -> activeDialog = McpDialog.EditServer(server = server) },
-                    onToggleServer = viewModel::toggleExternalServer,
-                    onProbeServer = viewModel::probeExternalServer,
-                    onDeleteServer = { server -> activeDialog = McpDialog.ConfirmDeleteServer(server) },
-                )
+                PreferenceGroup {
+                    ClickablePreferenceItem(
+                        modifier = Modifier.testTag("btn_mcp_add_server"),
+                        title = stringResource(R.string.mcp_add_server),
+                        description = if (uiState.preferences.externalServers.isEmpty()) {
+                            stringResource(R.string.mcp_external_empty)
+                        } else {
+                            stringResource(R.string.mcp_external_count, uiState.preferences.externalServers.size)
+                        },
+                        icon = AppIcons.Add,
+                        onClick = { activeDialog = McpDialog.EditServer(server = null) },
+                    )
+                }
+
+                uiState.preferences.externalServers.forEach { server ->
+                    ExternalMcpServerCard(
+                        server = server,
+                        isProbing = server.id in uiState.probingServerIds,
+                        probeResult = uiState.probeResults[server.id],
+                        onToggle = { viewModel.toggleExternalServer(server.id) },
+                        onEdit = { activeDialog = McpDialog.EditServer(server = server) },
+                        onProbe = { viewModel.probeExternalServer(server) },
+                        onDelete = { activeDialog = McpDialog.ConfirmDeleteServer(server) },
+                    )
+                }
             }
             AppVerticalScrollbar(
                 state = scrollState,
@@ -169,6 +226,16 @@ fun McpPreferencesScreen(
 
     AppDialogHost(dialog = activeDialog) { dialog ->
         when (dialog) {
+            McpDialog.Help -> McpHelpDialog(
+                config = uiState.preferences.localServer,
+                serverState = uiState.localServerState,
+                onDismiss = { activeDialog = null },
+                onCopyConfig = { snippet ->
+                    copyText("MCP Config", snippet, R.string.mcp_help_copied)
+                    activeDialog = null
+                },
+            )
+
             McpDialog.LocalPort -> LocalPortDialog(
                 currentPort = uiState.preferences.localServer.port,
                 onDismiss = { activeDialog = null },
@@ -190,7 +257,12 @@ fun McpPreferencesScreen(
 
             is McpDialog.EditServer -> EditMcpServerDialog(
                 existing = dialog.server,
+                isValidUrl = viewModel::isValidEndpointUrl,
+                isDuplicateUrl = { url -> viewModel.hasDuplicateUrl(url, dialog.server?.id) },
                 onDismiss = { activeDialog = null },
+                onDelete = dialog.server?.let { server ->
+                    { activeDialog = McpDialog.ConfirmDeleteServer(server) }
+                },
                 onSave = { name, url, transport, token, headers ->
                     viewModel.saveExternalServer(
                         editingId = dialog.server?.id,
@@ -228,76 +300,83 @@ fun McpPreferencesScreen(
 }
 
 @Composable
-private fun McpSectionHeader(title: String) {
-    MiuixText(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp),
-        text = title,
-        style = MiuixTheme.textStyles.footnote1,
-        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-    )
-}
-
-@Composable
-private fun LocalMcpSection(
+private fun LocalMcpCard(
     config: LocalMcpServerConfig,
     serverState: LocalMcpServerState,
     onToggleEnabled: (Boolean) -> Unit,
     onEditPort: () -> Unit,
     onToggleLanAccess: (Boolean) -> Unit,
     onEditToken: () -> Unit,
+    onOpenHelp: () -> Unit,
     onCopyEndpoint: (String) -> Unit,
+    onSwitchAvailablePort: () -> Unit,
+    onRetryStart: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        McpSectionHeader(title = stringResource(R.string.mcp_local_section))
-        PreferenceGroup {
-            LocalServerStatusBanner(
+    val shouldShowLanAuthWarning = config.isEnabled &&
+        config.shouldAllowLanAccess &&
+        config.bearerToken.isBlank()
+
+    PreferenceGroup {
+        PreferenceSwitch(
+            modifier = Modifier.testTag("switch_mcp_local_enabled"),
+            title = stringResource(R.string.mcp_local_enable),
+            description = stringResource(R.string.mcp_local_enable_desc),
+            icon = AppIcons.Server,
+            isChecked = config.isEnabled,
+            onClick = { onToggleEnabled(!config.isEnabled) },
+        )
+
+        if (config.isEnabled || serverState !is LocalMcpServerState.Stopped) {
+            LocalServerStatusSection(
                 serverState = serverState,
+                shouldShowLanAuthWarning = shouldShowLanAuthWarning,
                 onCopyEndpoint = onCopyEndpoint,
+                onEditToken = onEditToken,
+                onOpenHelp = onOpenHelp,
+                onSwitchAvailablePort = onSwitchAvailablePort,
+                onRetryStart = onRetryStart,
             )
-            PreferenceSwitch(
-                modifier = Modifier.testTag("switch_mcp_local_enabled"),
-                title = stringResource(R.string.mcp_local_enable),
-                description = stringResource(R.string.mcp_local_enable_desc),
-                icon = AppIcons.Server,
-                isChecked = config.isEnabled,
-                onClick = { onToggleEnabled(!config.isEnabled) },
-            )
-            ClickablePreferenceItem(
-                modifier = Modifier.testTag("item_mcp_local_port"),
-                title = stringResource(R.string.mcp_local_port),
-                description = config.port.toString(),
-                icon = AppIcons.Link,
-                onClick = onEditPort,
-            )
-            PreferenceSwitch(
-                modifier = Modifier.testTag("switch_mcp_local_lan"),
-                title = stringResource(R.string.mcp_local_lan_access),
-                description = stringResource(R.string.mcp_local_lan_access_desc),
-                icon = AppIcons.Cloud,
-                isChecked = config.shouldAllowLanAccess,
-                onClick = { onToggleLanAccess(!config.shouldAllowLanAccess) },
-            )
-            ClickablePreferenceItem(
-                modifier = Modifier.testTag("item_mcp_local_token"),
-                title = stringResource(R.string.mcp_local_token),
-                description = if (config.bearerToken.isBlank()) {
-                    stringResource(R.string.mcp_local_token_not_set)
-                } else {
-                    stringResource(R.string.mcp_local_token_set)
-                },
-                icon = AppIcons.Lock,
-                onClick = onEditToken,
-            )
+            CardHairlineDivider()
         }
+
+        ClickablePreferenceItem(
+            modifier = Modifier.testTag("item_mcp_local_port"),
+            title = stringResource(R.string.mcp_local_port),
+            description = config.port.toString(),
+            icon = AppIcons.Link,
+            onClick = onEditPort,
+        )
+        PreferenceSwitch(
+            modifier = Modifier.testTag("switch_mcp_local_lan"),
+            title = stringResource(R.string.mcp_local_lan_access),
+            description = stringResource(R.string.mcp_local_lan_access_desc),
+            icon = AppIcons.Cloud,
+            isChecked = config.shouldAllowLanAccess,
+            onClick = { onToggleLanAccess(!config.shouldAllowLanAccess) },
+        )
+        ClickablePreferenceItem(
+            modifier = Modifier.testTag("item_mcp_local_token"),
+            title = stringResource(R.string.mcp_local_token),
+            description = if (config.bearerToken.isBlank()) {
+                stringResource(R.string.mcp_local_token_not_set)
+            } else {
+                stringResource(R.string.mcp_local_token_set)
+            },
+            icon = AppIcons.Lock,
+            onClick = onEditToken,
+        )
     }
 }
 
 @Composable
-private fun LocalServerStatusBanner(
+private fun LocalServerStatusSection(
     serverState: LocalMcpServerState,
+    shouldShowLanAuthWarning: Boolean,
     onCopyEndpoint: (String) -> Unit,
+    onEditToken: () -> Unit,
+    onOpenHelp: () -> Unit,
+    onSwitchAvailablePort: () -> Unit,
+    onRetryStart: () -> Unit,
 ) {
     val colorScheme = MiuixTheme.colorScheme
     val dotColor = when (serverState) {
@@ -308,122 +387,130 @@ private fun LocalServerStatusBanner(
     val primaryEndpoint = (serverState as? LocalMcpServerState.Running)?.let { running ->
         running.lanUrls.firstOrNull() ?: running.loopbackUrl
     }
-    val statusText = when (serverState) {
-        is LocalMcpServerState.Running -> stringResource(R.string.mcp_status_running, primaryEndpoint.orEmpty())
+    val statusLine = when (serverState) {
+        is LocalMcpServerState.Running -> primaryEndpoint.orEmpty()
         LocalMcpServerState.Stopped -> stringResource(R.string.mcp_status_stopped)
-        is LocalMcpServerState.Error -> stringResource(R.string.mcp_status_error, serverState.message)
+        is LocalMcpServerState.Error -> when (serverState.reason) {
+            LocalMcpServerErrorReason.PORT_IN_USE -> stringResource(R.string.mcp_status_port_in_use, serverState.port)
+            LocalMcpServerErrorReason.START_FAILED -> stringResource(
+                R.string.mcp_status_error,
+                serverState.detail.ifBlank { serverState.port.toString() },
+            )
+        }
+    }
+    val statusColor = when (serverState) {
+        is LocalMcpServerState.Running -> StatusGreen
+        is LocalMcpServerState.Error -> StatusRed
+        LocalMcpServerState.Stopped -> colorScheme.onSurfaceVariantSummary
     }
 
+    CardHairlineDivider(horizontalPadding = 16.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .testTag("status_mcp_local_server"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(10.dp)
+                .size(7.dp)
                 .clip(CircleShape)
                 .background(dotColor),
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             MiuixText(
-                text = statusText,
-                style = MiuixTheme.textStyles.body2,
+                text = statusLine,
+                style = if (serverState is LocalMcpServerState.Running) {
+                    MiuixTheme.textStyles.footnote1.copy(fontFamily = FontFamily.Monospace)
+                } else {
+                    MiuixTheme.textStyles.body2
+                },
                 fontWeight = FontWeight.Medium,
-                color = colorScheme.onSurface,
+                color = statusColor,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (serverState is LocalMcpServerState.Running && serverState.lanUrls.isNotEmpty()) {
                 MiuixText(
                     text = serverState.loopbackUrl,
-                    style = MiuixTheme.textStyles.footnote1,
+                    style = MiuixTheme.textStyles.footnote2.copy(fontFamily = FontFamily.Monospace),
                     color = colorScheme.onSurfaceVariantSummary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        if (primaryEndpoint != null) {
-            val copyDesc = stringResource(R.string.mcp_copy_endpoint)
-            Box(
-                modifier = Modifier
-                    .testTag("btn_mcp_copy_endpoint")
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(colorScheme.onBackground.copy(alpha = 0.08f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = LocalIndication.current,
-                        role = Role.Button,
+    }
+
+    val footerActions = when (serverState) {
+        is LocalMcpServerState.Running -> buildList {
+            if (primaryEndpoint != null) {
+                add(
+                    SplitFooterAction(
+                        label = stringResource(R.string.mcp_copy_endpoint),
+                        color = colorScheme.onSurface,
+                        testTag = "btn_mcp_copy_endpoint",
+                        icon = AppIcons.Copy,
                         onClick = { onCopyEndpoint(primaryEndpoint) },
-                    )
-                    .semantics { contentDescription = copyDesc },
-                contentAlignment = Alignment.Center,
-            ) {
-                MiuixIcon(
-                    modifier = Modifier.size(18.dp),
-                    imageVector = AppIcons.Copy,
-                    contentDescription = null,
-                    tint = colorScheme.onSurface,
+                    ),
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun ExternalMcpSection(
-    servers: List<McpServerConfig>,
-    probingServerIds: Set<String>,
-    probeResults: Map<String, McpProbeResult>,
-    onAddServer: () -> Unit,
-    onEditServer: (McpServerConfig) -> Unit,
-    onToggleServer: (String) -> Unit,
-    onProbeServer: (McpServerConfig) -> Unit,
-    onDeleteServer: (McpServerConfig) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        McpSectionHeader(title = stringResource(R.string.mcp_external_section))
-        PreferenceGroup {
-            if (servers.isEmpty()) {
-                MiuixText(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                        .testTag("text_mcp_external_empty"),
-                    text = stringResource(R.string.mcp_external_empty),
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            if (shouldShowLanAuthWarning) {
+                add(
+                    SplitFooterAction(
+                        label = stringResource(R.string.mcp_set_token),
+                        color = StatusAmber,
+                        testTag = "warning_mcp_lan_no_token",
+                        icon = AppIcons.Lock,
+                        onClick = onEditToken,
+                    ),
                 )
             } else {
-                servers.forEach { server ->
-                    ExternalMcpServerCardRow(
-                        server = server,
-                        isProbing = server.id in probingServerIds,
-                        probeResult = probeResults[server.id],
-                        onToggle = { onToggleServer(server.id) },
-                        onEdit = { onEditServer(server) },
-                        onProbe = { onProbeServer(server) },
-                        onDelete = { onDeleteServer(server) },
-                    )
-                }
+                add(
+                    SplitFooterAction(
+                        label = stringResource(R.string.mcp_help_title),
+                        color = colorScheme.primary,
+                        testTag = "btn_mcp_status_help",
+                        icon = AppIcons.Info,
+                        onClick = onOpenHelp,
+                    ),
+                )
             }
-            ClickablePreferenceItem(
-                modifier = Modifier.testTag("btn_mcp_add_server"),
-                title = stringResource(R.string.mcp_add_server),
-                icon = AppIcons.Add,
-                onClick = onAddServer,
+        }
+
+        is LocalMcpServerState.Error -> buildList {
+            if (serverState.reason == LocalMcpServerErrorReason.PORT_IN_USE) {
+                add(
+                    SplitFooterAction(
+                        label = stringResource(R.string.mcp_switch_available_port),
+                        color = colorScheme.primary,
+                        testTag = "btn_mcp_switch_port",
+                        onClick = onSwitchAvailablePort,
+                    ),
+                )
+            }
+            add(
+                SplitFooterAction(
+                    label = stringResource(R.string.retry),
+                    color = colorScheme.onSurface,
+                    testTag = "btn_mcp_retry_local",
+                    onClick = onRetryStart,
+                ),
             )
         }
+
+        LocalMcpServerState.Stopped -> emptyList()
+    }
+
+    if (footerActions.isNotEmpty()) {
+        SplitActionFooter(actions = footerActions)
     }
 }
 
 @Composable
-private fun ExternalMcpServerCardRow(
+private fun ExternalMcpServerCard(
     server: McpServerConfig,
     isProbing: Boolean,
     probeResult: McpProbeResult?,
@@ -433,141 +520,157 @@ private fun ExternalMcpServerCardRow(
     onDelete: () -> Unit,
 ) {
     val colorScheme = MiuixTheme.colorScheme
-    val editDesc = stringResource(R.string.mcp_edit_server)
-    val deleteDesc = stringResource(R.string.mcp_delete_server)
     val transportLabel = when (server.transport) {
         McpTransport.STREAMABLE_HTTP -> stringResource(R.string.mcp_transport_streamable_http)
         McpTransport.SSE -> stringResource(R.string.mcp_transport_sse)
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onEdit)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .testTag("item_mcp_server_${server.id}"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+    PreferenceGroup {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onEdit)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .testTag("item_mcp_server_${server.id}"),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        MiuixText(
+                            text = server.name,
+                            style = MiuixTheme.textStyles.body1,
+                            fontWeight = FontWeight.Medium,
+                            color = colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        ProbeInlineSummary(
+                            result = probeResult,
+                            fallbackLabel = transportLabel,
+                            serverId = server.id,
+                        )
+                    }
                     MiuixText(
-                        text = server.name,
-                        style = MiuixTheme.textStyles.body1,
-                        fontWeight = FontWeight.Medium,
-                        color = colorScheme.onSurface,
+                        text = server.url,
+                        style = MiuixTheme.textStyles.footnote1.copy(fontFamily = FontFamily.Monospace),
+                        color = colorScheme.onSurfaceVariantSummary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    MiuixText(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(colorScheme.primary.copy(alpha = 0.14f))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                        text = transportLabel,
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = colorScheme.primary,
-                    )
                 }
+                Spacer(modifier = Modifier.width(10.dp))
+                AppSwitch(
+                    modifier = Modifier.testTag("switch_mcp_server_${server.id}"),
+                    isChecked = server.isEnabled,
+                    onCheckedChange = { onToggle() },
+                )
+            }
+
+            if (probeResult is McpProbeResult.Connected && probeResult.tools.isNotEmpty()) {
+                val toolNames = probeResult.tools.joinToString(", ") { it.name }
                 MiuixText(
-                    text = server.url,
-                    style = MiuixTheme.textStyles.footnote1,
+                    text = stringResource(R.string.mcp_tools_discovered, toolNames),
+                    style = MiuixTheme.textStyles.footnote2,
                     color = colorScheme.onSurfaceVariantSummary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            AppSwitch(
-                modifier = Modifier.testTag("switch_mcp_server_${server.id}"),
-                isChecked = server.isEnabled,
-                onCheckedChange = { onToggle() },
-            )
         }
 
-        if (probeResult != null) {
-            ProbeResultBadge(result = probeResult, serverId = server.id)
+        val probeActionLabel = when {
+            isProbing -> stringResource(R.string.mcp_testing)
+            probeResult is McpProbeResult.Failed -> stringResource(R.string.mcp_retry_connection)
+            else -> stringResource(R.string.mcp_test_connection)
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MiuixTextButton(
-                modifier = Modifier.testTag("btn_mcp_probe_${server.id}"),
-                text = if (isProbing) {
-                    stringResource(R.string.mcp_testing)
-                } else {
-                    stringResource(R.string.mcp_test_connection)
-                },
-                enabled = !isProbing,
-                onClick = onProbe,
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            SmallActionIcon(
-                icon = AppIcons.Edit,
-                contentDescription = editDesc,
-                testTag = "btn_mcp_edit_${server.id}",
-                onClick = onEdit,
-            )
-            SmallActionIcon(
-                icon = AppIcons.Delete,
-                contentDescription = deleteDesc,
-                testTag = "btn_mcp_delete_${server.id}",
-                onClick = onDelete,
-            )
-        }
+        SplitActionFooter(
+            actions = listOf(
+                SplitFooterAction(
+                    label = probeActionLabel,
+                    color = if (isProbing) colorScheme.onSurfaceVariantSummary else colorScheme.primary,
+                    testTag = "btn_mcp_probe_${server.id}",
+                    enabled = !isProbing,
+                    onClick = onProbe,
+                ),
+                SplitFooterAction(
+                    label = stringResource(R.string.mcp_edit_action),
+                    color = colorScheme.onSurfaceVariantSummary,
+                    testTag = "btn_mcp_edit_${server.id}",
+                    onClick = onEdit,
+                ),
+                SplitFooterAction(
+                    label = stringResource(R.string.delete),
+                    color = StatusRed,
+                    testTag = "btn_mcp_delete_${server.id}",
+                    onClick = onDelete,
+                ),
+            ),
+        )
     }
 }
 
 @Composable
-private fun ProbeResultBadge(
-    result: McpProbeResult,
+private fun ProbeInlineSummary(
+    result: McpProbeResult?,
+    fallbackLabel: String,
     serverId: String,
 ) {
-    val (bgColor, textColor, summary) = when (result) {
-        is McpProbeResult.Connected -> Triple(
-            StatusGreen.copy(alpha = 0.14f),
-            StatusGreen,
-            stringResource(R.string.mcp_probe_connected, result.tools.size, result.serverName),
+    val colorScheme = MiuixTheme.colorScheme
+    when (result) {
+        null -> MiuixText(
+            text = fallbackLabel,
+            style = MiuixTheme.textStyles.footnote2,
+            color = colorScheme.onSurfaceVariantSummary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
 
-        is McpProbeResult.Failed -> Triple(
-            StatusRed.copy(alpha = 0.14f),
-            StatusRed,
-            stringResource(R.string.mcp_probe_failed, result.reason),
-        )
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(bgColor)
-            .padding(horizontal = 10.dp, vertical = 6.dp)
-            .testTag("probe_result_mcp_$serverId"),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        MiuixText(
-            text = summary,
-            style = MiuixTheme.textStyles.footnote1,
-            fontWeight = FontWeight.Medium,
-            color = textColor,
-        )
-        if (result is McpProbeResult.Connected && result.tools.isNotEmpty()) {
-            val toolNames = result.tools.joinToString(", ") { it.name }
+        is McpProbeResult.Connected -> Row(
+            modifier = Modifier.testTag("probe_result_mcp_$serverId"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(StatusGreen),
+            )
             MiuixText(
-                text = stringResource(R.string.mcp_tools_discovered, toolNames),
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                maxLines = 2,
+                text = stringResource(R.string.mcp_probe_connected, result.tools.size, result.serverName),
+                style = MiuixTheme.textStyles.footnote2,
+                fontWeight = FontWeight.Medium,
+                color = StatusGreen,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        is McpProbeResult.Failed -> Row(
+            modifier = Modifier.testTag("probe_result_mcp_$serverId"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(StatusRed),
+            )
+            MiuixText(
+                text = result.localizedReason(),
+                style = MiuixTheme.textStyles.footnote2,
+                fontWeight = FontWeight.Medium,
+                color = StatusRed,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -575,19 +678,98 @@ private fun ProbeResultBadge(
 }
 
 @Composable
-private fun SmallActionIcon(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun SplitActionFooter(
+    actions: List<SplitFooterAction>,
+) {
+    val dividerColor = MiuixTheme.colorScheme.outline.copy(alpha = 0.16f)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(dividerColor),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            actions.forEachIndexed { index, action ->
+                if (index > 0) {
+                    Box(
+                        modifier = Modifier
+                            .width(0.5.dp)
+                            .fillMaxHeight(0.55f)
+                            .background(dividerColor),
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .testTag(action.testTag)
+                        .clickable(
+                            enabled = action.enabled,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = LocalIndication.current,
+                            role = Role.Button,
+                            onClick = action.onClick,
+                        )
+                        .padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (action.icon != null) {
+                        MiuixIcon(
+                            modifier = Modifier.size(16.dp),
+                            imageVector = action.icon,
+                            contentDescription = null,
+                            tint = action.color,
+                        )
+                    }
+                    MiuixText(
+                        text = action.label,
+                        style = MiuixTheme.textStyles.footnote1,
+                        fontWeight = FontWeight.Medium,
+                        color = action.color,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardHairlineDivider(
+    horizontalPadding: androidx.compose.ui.unit.Dp = 0.dp,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding)
+            .height(0.5.dp)
+            .background(MiuixTheme.colorScheme.outline.copy(alpha = 0.16f)),
+    )
+}
+
+@Composable
+private fun DialogTitleIconAction(
+    icon: ImageVector,
     contentDescription: String,
     testTag: String,
+    tint: Color,
+    backgroundColor: Color,
     onClick: () -> Unit,
 ) {
-    val colorScheme = MiuixTheme.colorScheme
     Box(
         modifier = Modifier
             .testTag(testTag)
-            .size(32.dp)
+            .size(36.dp)
             .clip(CircleShape)
-            .background(colorScheme.onBackground.copy(alpha = 0.08f))
+            .background(backgroundColor)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = LocalIndication.current,
@@ -598,11 +780,140 @@ private fun SmallActionIcon(
         contentAlignment = Alignment.Center,
     ) {
         MiuixIcon(
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(19.dp),
             imageVector = icon,
             contentDescription = null,
-            tint = colorScheme.onSurfaceVariantSummary,
+            tint = tint,
         )
+    }
+}
+
+@Composable
+private fun McpProbeResult.Failed.localizedReason(): String = when (reason) {
+    McpProbeFailureReason.INVALID_CONFIG -> stringResource(R.string.mcp_error_invalid_config)
+    McpProbeFailureReason.TIMEOUT -> stringResource(R.string.mcp_error_timeout)
+    McpProbeFailureReason.CONNECTION_REFUSED -> stringResource(R.string.mcp_error_connection_refused)
+    McpProbeFailureReason.UNAUTHORIZED -> stringResource(R.string.mcp_error_unauthorized)
+    McpProbeFailureReason.HTTP_ERROR -> stringResource(R.string.mcp_error_http, detail)
+    McpProbeFailureReason.INVALID_RESPONSE -> stringResource(R.string.mcp_error_invalid_response)
+    McpProbeFailureReason.NETWORK_ERROR -> stringResource(R.string.mcp_error_network)
+}
+
+@Composable
+private fun McpHelpDialog(
+    config: LocalMcpServerConfig,
+    serverState: LocalMcpServerState,
+    onDismiss: () -> Unit,
+    onCopyConfig: (String) -> Unit,
+) {
+    val snippet = remember(config, serverState) {
+        buildMcpClientConfigSnippet(config = config, serverState = serverState)
+    }
+
+    AppDialog(
+        modifier = Modifier.testTag("dialog_mcp_help"),
+        title = stringResource(R.string.mcp_help_title),
+        onDismissRequest = onDismiss,
+        content = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = AppDialogDefaults.contentMaxHeight)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                MiuixText(
+                    text = stringResource(R.string.mcp_help_description),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+                        .horizontalScroll(rememberScrollState())
+                        .padding(12.dp)
+                        .testTag("text_mcp_help_snippet"),
+                ) {
+                    MiuixText(
+                        text = snippet,
+                        style = MiuixTheme.textStyles.footnote1.copy(fontFamily = FontFamily.Monospace),
+                        color = MiuixTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            MiuixTextButton(
+                modifier = Modifier.testTag("btn_mcp_help_copy"),
+                text = stringResource(R.string.mcp_help_copy),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+                onClick = { onCopyConfig(snippet) },
+            )
+        },
+        dismissButton = {
+            CancelButton(
+                modifier = Modifier.testTag("btn_mcp_help_cancel"),
+                onClick = onDismiss,
+            )
+        },
+    )
+}
+
+private fun buildMcpClientConfigSnippet(
+    config: LocalMcpServerConfig,
+    serverState: LocalMcpServerState,
+): String {
+    val normalized = config.normalized()
+    val endpointUrl = when (serverState) {
+        is LocalMcpServerState.Running -> serverState.lanUrls.firstOrNull() ?: serverState.loopbackUrl
+        else -> {
+            val host = if (normalized.shouldAllowLanAccess) "<device-ip>" else "127.0.0.1"
+            "http://$host:${normalized.port}/mcp"
+        }
+    }
+    val escapedUrl = escapeJsonString(endpointUrl)
+    val token = normalized.bearerToken
+    return if (token.isBlank()) {
+        """
+        {
+          "mcpServers": {
+            "only-player": {
+              "type": "http",
+              "url": "$escapedUrl"
+            }
+          }
+        }
+        """.trimIndent()
+    } else {
+        val escapedAuth = escapeJsonString("Bearer $token")
+        """
+        {
+          "mcpServers": {
+            "only-player": {
+              "type": "http",
+              "url": "$escapedUrl",
+              "headers": {
+                "Authorization": "$escapedAuth"
+              }
+            }
+          }
+        }
+        """.trimIndent()
+    }
+}
+
+private fun escapeJsonString(raw: String): String = buildString(raw.length) {
+    raw.forEach { ch ->
+        when (ch) {
+            '\\' -> append("\\\\")
+            '"' -> append("\\\"")
+            '\n' -> append("\\n")
+            '\r' -> append("\\r")
+            '\t' -> append("\\t")
+            else -> append(ch)
+        }
     }
 }
 
@@ -670,43 +981,65 @@ private fun LocalTokenDialog(
     AppDialog(
         title = stringResource(R.string.mcp_local_token),
         onDismissRequest = onDismiss,
+        titleAction = {
+            DialogTitleIconAction(
+                icon = AppIcons.Magic,
+                contentDescription = stringResource(R.string.mcp_generate_token),
+                testTag = "btn_mcp_generate_token",
+                tint = MiuixTheme.colorScheme.primary,
+                backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.14f),
+                onClick = { tokenText = onGenerate() },
+            )
+        },
         content = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                TextField(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("input_mcp_local_token"),
-                    value = tokenText,
-                    onValueChange = { tokenText = it },
-                    label = stringResource(R.string.mcp_local_token_hint),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MiuixTextButton(
-                        modifier = Modifier.testTag("btn_mcp_generate_token"),
-                        text = stringResource(R.string.mcp_generate_token),
-                        onClick = { tokenText = onGenerate() },
-                    )
-                    if (tokenText.isNotEmpty()) {
-                        MiuixTextButton(
-                            modifier = Modifier.testTag("btn_mcp_clear_token"),
-                            text = stringResource(R.string.mcp_clear_token),
+            TextField(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("input_mcp_local_token"),
+                value = tokenText,
+                onValueChange = { tokenText = it },
+                label = stringResource(R.string.mcp_local_token_hint),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
+                trailingIcon = if (tokenText.isNotEmpty()) {
+                    {
+                        AppIconButton(
+                            modifier = Modifier
+                                .padding(end = 6.dp)
+                                .size(32.dp)
+                                .testTag("btn_mcp_clear_token"),
                             onClick = { tokenText = "" },
-                        )
+                        ) {
+                            MiuixIcon(
+                                modifier = Modifier.size(18.dp),
+                                imageVector = AppIcons.Close,
+                                contentDescription = stringResource(R.string.mcp_clear_token),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
                     }
-                }
-            }
+                } else {
+                    null
+                },
+            )
         },
         confirmButton = { DoneButton(onClick = { onSave(tokenText) }) },
         dismissButton = { CancelButton(onClick = onDismiss) },
     )
 }
 
+private enum class EditServerError {
+    INVALID,
+    DUPLICATE_URL,
+}
+
 @Composable
 private fun EditMcpServerDialog(
     existing: McpServerConfig?,
+    isValidUrl: (String) -> Boolean,
+    isDuplicateUrl: (String) -> Boolean,
     onDismiss: () -> Unit,
+    onDelete: (() -> Unit)?,
     onSave: (
         name: String,
         url: String,
@@ -726,11 +1059,23 @@ private fun EditMcpServerDialog(
             existing?.customHeaders?.entries?.joinToString("\n") { (k, v) -> "$k: $v" }.orEmpty(),
         )
     }
-    var hasError by rememberSaveable { mutableStateOf(false) }
+    var validationError by rememberSaveable { mutableStateOf<EditServerError?>(null) }
 
     AppDialog(
         title = stringResource(if (existing == null) R.string.mcp_add_server else R.string.mcp_edit_server),
         onDismissRequest = onDismiss,
+        titleAction = onDelete?.let { deleteAction ->
+            {
+                DialogTitleIconAction(
+                    icon = AppIcons.Delete,
+                    contentDescription = stringResource(R.string.mcp_delete_server),
+                    testTag = "btn_mcp_dialog_delete",
+                    tint = StatusRed,
+                    backgroundColor = StatusRed.copy(alpha = 0.14f),
+                    onClick = deleteAction,
+                )
+            }
+        },
         content = {
             Column(
                 modifier = Modifier
@@ -746,7 +1091,7 @@ private fun EditMcpServerDialog(
                     value = name,
                     onValueChange = {
                         name = it
-                        hasError = false
+                        validationError = null
                     },
                     label = stringResource(R.string.mcp_server_name),
                     singleLine = true,
@@ -758,7 +1103,7 @@ private fun EditMcpServerDialog(
                     value = url,
                     onValueChange = {
                         url = it
-                        hasError = false
+                        validationError = null
                     },
                     label = stringResource(R.string.mcp_server_url_hint),
                     singleLine = true,
@@ -803,9 +1148,13 @@ private fun EditMcpServerDialog(
                     maxLines = 4,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
                 )
-                if (hasError) {
+                validationError?.let { error ->
+                    val errorRes = when (error) {
+                        EditServerError.INVALID -> R.string.mcp_server_invalid
+                        EditServerError.DUPLICATE_URL -> R.string.mcp_server_duplicate_url
+                    }
                     MiuixText(
-                        text = stringResource(R.string.mcp_server_invalid),
+                        text = stringResource(errorRes),
                         style = MiuixTheme.textStyles.footnote1,
                         color = StatusRed,
                     )
@@ -824,10 +1173,16 @@ private fun EditMcpServerDialog(
                         bearerToken = token,
                         customHeaders = parseCustomHeaders(headersText),
                     )
-                    if (!candidate.isValid()) {
-                        hasError = true
-                    } else {
-                        onSave(
+                    when {
+                        !candidate.isValid() || !isValidUrl(candidate.url) -> {
+                            validationError = EditServerError.INVALID
+                        }
+
+                        isDuplicateUrl(candidate.url) -> {
+                            validationError = EditServerError.DUPLICATE_URL
+                        }
+
+                        else -> onSave(
                             candidate.name,
                             candidate.url,
                             candidate.transport,

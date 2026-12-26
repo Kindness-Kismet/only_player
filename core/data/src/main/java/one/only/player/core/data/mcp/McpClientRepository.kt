@@ -1,8 +1,11 @@
 package one.only.player.core.data.mcp
 
+import java.net.ConnectException
+import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -15,6 +18,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -22,12 +26,14 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import one.only.player.core.common.Dispatcher
 import one.only.player.core.common.DispatcherType
 import one.only.player.core.common.Logger
+import one.only.player.core.model.McpProbeFailureReason
 import one.only.player.core.model.McpProbeResult
 import one.only.player.core.model.McpServerConfig
 import one.only.player.core.model.McpToolInfo
 
 interface McpClientRepository {
     suspend fun probeServer(config: McpServerConfig): McpProbeResult
+    fun isValidEndpointUrl(rawUrl: String): Boolean
 }
 
 @Singleton
@@ -43,9 +49,15 @@ class HttpMcpClientRepository @Inject constructor(
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    override fun isValidEndpointUrl(rawUrl: String): Boolean {
+        val parsed = rawUrl.trim().toHttpUrlOrNull() ?: return false
+        return parsed.scheme.equals("http", ignoreCase = true) ||
+            parsed.scheme.equals("https", ignoreCase = true)
+    }
+
     override suspend fun probeServer(config: McpServerConfig): McpProbeResult = withContext(ioDispatcher) {
-        if (!config.isValid()) {
-            return@withContext McpProbeResult.Failed("Invalid MCP server configuration")
+        if (!config.isValid() || !isValidEndpointUrl(config.url)) {
+            return@withContext McpProbeResult.Failed(McpProbeFailureReason.INVALID_CONFIG)
         }
 
         try {
@@ -69,12 +81,12 @@ class HttpMcpClientRepository @Inject constructor(
                 )
             }
             val initOutcome = postJsonRpc(config = config, payload = initBody, sessionId = null)
-            if (initOutcome.error != null) {
-                return@withContext McpProbeResult.Failed(initOutcome.error)
+            if (initOutcome.failure != null) {
+                return@withContext initOutcome.failure
             }
 
             val initResult = initOutcome.result?.jsonObject
-                ?: return@withContext McpProbeResult.Failed("Empty initialize response")
+                ?: return@withContext McpProbeResult.Failed(McpProbeFailureReason.INVALID_RESPONSE)
             val serverInfo = initResult["serverInfo"]?.jsonObject
             val serverName = serverInfo?.get("name")?.jsonPrimitive?.contentOrNull
                 ?.takeIf(String::isNotBlank)
@@ -110,9 +122,20 @@ class HttpMcpClientRepository @Inject constructor(
                 protocolVersion = protocolVersion,
                 tools = tools,
             )
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: IllegalArgumentException) {
+            Logger.error(TAG, "Invalid MCP request header or URL for ${config.name}", exception)
+            McpProbeResult.Failed(McpProbeFailureReason.INVALID_CONFIG)
+        } catch (exception: SocketTimeoutException) {
+            Logger.error(TAG, "MCP probe timed out for ${config.name}", exception)
+            McpProbeResult.Failed(McpProbeFailureReason.TIMEOUT)
+        } catch (exception: ConnectException) {
+            Logger.error(TAG, "MCP probe connection refused for ${config.name}", exception)
+            McpProbeResult.Failed(McpProbeFailureReason.CONNECTION_REFUSED)
         } catch (exception: Exception) {
             Logger.error(TAG, "Failed to probe MCP server ${config.name}", exception)
-            McpProbeResult.Failed(exception.message?.takeIf(String::isNotBlank) ?: "Connection failed")
+            McpProbeResult.Failed(McpProbeFailureReason.NETWORK_ERROR)
         }
     }
 
@@ -121,8 +144,10 @@ class HttpMcpClientRepository @Inject constructor(
         payload: JsonObject,
         sessionId: String?,
     ): RpcOutcome {
+        val parsedUrl = config.url.trim().toHttpUrlOrNull()
+            ?: return RpcOutcome(failure = McpProbeResult.Failed(McpProbeFailureReason.INVALID_CONFIG))
         val requestBuilder = Request.Builder()
-            .url(config.url.trim())
+            .url(parsedUrl)
             .header("Accept", "application/json, text/event-stream")
             .header("Content-Type", "application/json")
             .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
@@ -144,32 +169,40 @@ class HttpMcpClientRepository @Inject constructor(
             val responseSessionId = response.header("Mcp-Session-Id") ?: sessionId
             val rawBody = response.body.string()
             if (!response.isSuccessful) {
-                return RpcOutcome(
-                    result = null,
-                    sessionId = responseSessionId,
-                    error = "HTTP ${response.code}: ${response.message.ifBlank { "Request failed" }}",
-                )
+                val failure = when (response.code) {
+                    401, 403 -> McpProbeResult.Failed(
+                        reason = McpProbeFailureReason.UNAUTHORIZED,
+                        detail = response.code.toString(),
+                    )
+
+                    else -> McpProbeResult.Failed(
+                        reason = McpProbeFailureReason.HTTP_ERROR,
+                        detail = response.code.toString(),
+                    )
+                }
+                return RpcOutcome(sessionId = responseSessionId, failure = failure)
             }
             if (rawBody.isBlank()) {
-                return RpcOutcome(result = null, sessionId = responseSessionId, error = null)
+                return RpcOutcome(sessionId = responseSessionId)
             }
 
             val jsonBody = extractJsonPayload(rawBody, response.header("Content-Type"))
                 ?: return RpcOutcome(
-                    result = null,
                     sessionId = responseSessionId,
-                    error = "Unsupported MCP response payload",
+                    failure = McpProbeResult.Failed(McpProbeFailureReason.INVALID_RESPONSE),
                 )
             val parsed = json.parseToJsonElement(jsonBody).jsonObject
             val rpcError = parsed["error"]?.jsonObject
             if (rpcError != null) {
-                val message = (rpcError["message"] as? JsonPrimitive)?.contentOrNull ?: "MCP RPC error"
-                return RpcOutcome(result = null, sessionId = responseSessionId, error = message)
+                val message = (rpcError["message"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+                return RpcOutcome(
+                    sessionId = responseSessionId,
+                    failure = McpProbeResult.Failed(McpProbeFailureReason.INVALID_RESPONSE, detail = message),
+                )
             }
             return RpcOutcome(
                 result = parsed["result"],
                 sessionId = responseSessionId,
-                error = null,
             )
         }
     }
@@ -191,9 +224,9 @@ class HttpMcpClientRepository @Inject constructor(
     }
 
     private data class RpcOutcome(
-        val result: JsonElement?,
-        val sessionId: String?,
-        val error: String?,
+        val result: JsonElement? = null,
+        val sessionId: String? = null,
+        val failure: McpProbeResult.Failed? = null,
     )
 
     companion object {
