@@ -16,6 +16,10 @@
 - Redesign the file move picker with storage capacity rings and a floating action bar that keeps the target folder, remaining space, and the move button together
 - Allow opening the path panel while moving files to jump straight to a parent folder or the storage root
 - Keep the custom video filter presets card visible with an empty-state hint when no preset is saved yet
+- Flatten Subtitle settings onto a single page with standard option dialogs, matching scrolling behavior, and a split dark-and-bright subtitle preview
+- Replace gesture icons in settings with dedicated touch and swipe graphics
+- Add MCP settings with a built-in local Streamable HTTP server (custom port, LAN access, access token, tap-to-copy endpoint, and setup guide) and external MCP server management with connection testing
+- Improve TV remote and external keyboard playback with D-pad control focus rings, locked-screen remote unlock, and an on-demand shortcuts guide
 
 ---
 
@@ -37,3 +41,7 @@
 - 重新设计移动文件的目标选择界面，存储位置以容量圆环展示占用情况，底部悬浮操作条集中显示目标文件夹、剩余空间与移动按钮
 - 移动文件时支持展开路径面板，直接跳转到上级文件夹或存储根目录
 - 画面滤镜的自定义预设卡片在未保存任何预设时也保持显示，并提供空状态提示
+- 将字幕目录、加载、搜索与样式整合到字幕设置主页，改用标准选项弹窗与一致的滚动折叠体验，并换用明暗分屏对比字幕预览
+- 为手势设置与各项触摸手势换用专属触控示意图标
+- 新增 MCP 设置页，支持开启本机 Streamable HTTP 服务（自定义端口、端口占用切换、局域网访问、访问令牌、点击地址复制与配置帮助）以及管理外部 MCP 服务并测试连接
+- 优化 TV 遥控器与外接键盘的播放操作，支持方向键焦点环导航、锁屏状态下遥控解锁，以及按需显示的按键提示与快捷键说明
