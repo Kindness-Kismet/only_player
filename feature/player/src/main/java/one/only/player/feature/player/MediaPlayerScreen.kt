@@ -988,8 +988,17 @@ internal fun MediaPlayerScreen(
         longPressSpeed = tapGestureState.currentLongPressSpeed,
         shouldShowOverlay = shouldShowOverlay,
     )
+    // 进度指示或真实长按倍速指示出现时，立即移除并清空音量/亮度条，避免遮挡和松手后回弹。
+    val shouldHideVolumeBrightnessOverlay = seekGestureState.seekAmount != null ||
+        (tapGestureState.isLongPressGestureInAction && longPressOverlayUiState != null)
     val shouldShowControlsScrim = controlsVisibilityState.isControlsVisible &&
         playerPreferences.shouldDimVideoWhenControlsVisible
+
+    LaunchedEffect(shouldHideVolumeBrightnessOverlay) {
+        if (shouldHideVolumeBrightnessOverlay) {
+            volumeAndBrightnessGestureState.dismiss()
+        }
+    }
 
     LaunchedEffect(playerPreferences) {
         if (subtitleStylePreviewPreferences?.hasSameSubtitleStyle(playerPreferences) == true) {
@@ -1709,17 +1718,19 @@ internal fun MediaPlayerScreen(
                     )
                 }
 
-                VolumeBrightnessOverlay(
-                    style = playerPreferences.volumeBrightnessBarStyle,
-                    activeGesture = volumeAndBrightnessGestureState.activeGesture,
-                    isDragging = volumeAndBrightnessGestureState.isDragging,
-                    volumePercentage = volumeState.volumePercentage,
-                    maxVolumePercentage = volumeState.maxVolumePercentage,
-                    brightnessPercentage = brightnessState.brightnessPercentage,
-                    onDirectDragStart = volumeAndBrightnessGestureState::onDirectDragStart,
-                    onDirectValueChange = volumeAndBrightnessGestureState::onDirectValueChange,
-                    onDirectDragEnd = volumeAndBrightnessGestureState::onDirectDragEnd,
-                )
+                if (!shouldHideVolumeBrightnessOverlay) {
+                    VolumeBrightnessOverlay(
+                        style = playerPreferences.volumeBrightnessBarStyle,
+                        activeGesture = volumeAndBrightnessGestureState.activeGesture,
+                        isDragging = volumeAndBrightnessGestureState.isDragging,
+                        volumePercentage = volumeState.volumePercentage,
+                        maxVolumePercentage = volumeState.maxVolumePercentage,
+                        brightnessPercentage = brightnessState.brightnessPercentage,
+                        onDirectDragStart = volumeAndBrightnessGestureState::onDirectDragStart,
+                        onDirectValueChange = volumeAndBrightnessGestureState::onDirectValueChange,
+                        onDirectDragEnd = volumeAndBrightnessGestureState::onDirectDragEnd,
+                    )
+                }
             }
 
             val currentRoute = menuRouteStack.lastOrNull()

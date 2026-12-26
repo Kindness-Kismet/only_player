@@ -148,6 +148,18 @@ class VolumeAndBrightnessGestureState(
         scheduleAutoHide()
     }
 
+    fun dismiss() {
+        job?.cancel()
+        job = null
+        activeGesture = null
+        isDragging = false
+        startingY = 0f
+        startVolumePercentage = 0
+        startBrightnessPercentage = 0
+        volumeChangePercentage = 0
+        brightnessChangePercentage = 0
+    }
+
     private fun scheduleAutoHide() {
         job?.cancel()
         job = coroutineScope.launch {
