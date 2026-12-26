@@ -22,6 +22,7 @@
 | `page.open` | `settings.decoder` | 打开解码与视频处理设置页 |
 | `page.open` | `settings.audio` | 打开音频设置页 |
 | `page.open` | `settings.subtitle` | 打开字幕设置页 |
+| `page.open` | `settings.mcp` | 打开 MCP 配置页 |
 | `page.open` | `settings.general` | 打开通用设置页 |
 | `page.open` | `settings.about` | 打开关于设置页 |
 | `page.open` | `settings.libraries` | 打开开源库页面 |

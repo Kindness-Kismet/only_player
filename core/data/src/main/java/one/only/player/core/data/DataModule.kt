@@ -5,6 +5,8 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
+import one.only.player.core.data.mcp.HttpMcpClientRepository
+import one.only.player.core.data.mcp.McpClientRepository
 import one.only.player.core.data.repository.AndroidSubtitleFontFileValidator
 import one.only.player.core.data.repository.FavoriteRepository
 import one.only.player.core.data.repository.LocalFavoriteRepository
@@ -95,4 +97,10 @@ interface DataModule {
     fun bindsSubtitleSearchRepository(
         subtitleSearchRepository: RemoteSubtitleSearchRepository,
     ): SubtitleSearchRepository
+
+    @Binds
+    @Singleton
+    fun bindsMcpClientRepository(
+        mcpClientRepository: HttpMcpClientRepository,
+    ): McpClientRepository
 }
