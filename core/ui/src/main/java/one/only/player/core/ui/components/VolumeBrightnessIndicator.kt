@@ -117,13 +117,14 @@ private fun resolveIndicatorPalette(
     kind: VolumeBrightnessIndicatorKind,
     value: Int,
     maxValue: Int,
+    volumeAccentColor: Color? = null,
 ): IndicatorPalette {
     val isBoost = kind == VolumeBrightnessIndicatorKind.VOLUME &&
         maxValue > NORMAL_MAX_PERCENTAGE &&
         value > NORMAL_MAX_PERCENTAGE
     val isMute = kind == VolumeBrightnessIndicatorKind.VOLUME && value == 0
     if (isLight) {
-        val volAccent = Color(0xFF3482FF)
+        val volAccent = volumeAccentColor ?: Color(0xFF3482FF)
         val briAccent = Color(0xFFE59200)
         val boostColor = Color(0xFFE5483B)
         val muted = Color(0xFF64748B)
@@ -174,7 +175,7 @@ private fun resolveIndicatorPalette(
         )
     }
 
-    val volAccent = Color(0xFFB0BDE3)
+    val volAccent = volumeAccentColor ?: Color(0xFFB0BDE3)
     val briAccent = Color(0xFFF3D299)
     val boostColor = Color(0xFFF9735B)
     val muted = Color(0xFF8E96A8)
@@ -243,12 +244,18 @@ fun VolumeBrightnessIndicator(
     val clampedValue = value.coerceIn(0, safeMax)
     val fraction = clampedValue.toFloat() / safeMax.toFloat()
     val hasBoostZone = kind == VolumeBrightnessIndicatorKind.VOLUME && safeMax > NORMAL_MAX_PERCENTAGE
-    val palette = remember(isLightTheme, kind, clampedValue, safeMax) {
+    val dialVolumeAccent = if (style == VolumeBrightnessBarStyle.MECHANICAL_DIAL) {
+        MiuixTheme.colorScheme.primary
+    } else {
+        null
+    }
+    val palette = remember(isLightTheme, kind, clampedValue, safeMax, dialVolumeAccent) {
         resolveIndicatorPalette(
             isLight = isLightTheme,
             kind = kind,
             value = clampedValue,
             maxValue = safeMax,
+            volumeAccentColor = dialVolumeAccent,
         )
     }
 
