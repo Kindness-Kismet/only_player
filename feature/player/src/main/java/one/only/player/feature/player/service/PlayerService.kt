@@ -106,6 +106,7 @@ import one.only.player.feature.player.datasource.SmbDataSource
 import one.only.player.feature.player.datasource.SmbPlaybackSessions
 import one.only.player.feature.player.extensions.SUBTITLE_DISABLED_KEY
 import one.only.player.feature.player.extensions.addAdditionalSubtitleConfiguration
+import one.only.player.feature.player.extensions.addedAudioTracks
 import one.only.player.feature.player.extensions.addedSubtitleIds
 import one.only.player.feature.player.extensions.audioTrackIndex
 import one.only.player.feature.player.extensions.copy
@@ -133,6 +134,11 @@ import one.only.player.feature.player.model.extractVideoChapters
 import one.only.player.feature.player.model.toBundle
 import one.only.player.feature.player.service.artwork.PlaybackArtworkLoader
 import one.only.player.feature.player.service.audio.AudioEffectsCoordinator
+import one.only.player.feature.player.service.audio.PendingExternalAudioSelection
+import one.only.player.feature.player.service.audio.handleAddAudioTrackCommand
+import one.only.player.feature.player.service.audio.handleRemoveAudioTrackCommand
+import one.only.player.feature.player.service.audio.mergeExternalAudioSources
+import one.only.player.feature.player.service.audio.selectPendingExternalAudioIfAvailable
 import one.only.player.feature.player.service.audio.toAudioEqualizerSettings
 import one.only.player.feature.player.service.audio.toPlaybackAudioAttributes
 import one.only.player.feature.player.service.decoder.DirectVideoRenderer
@@ -307,6 +313,7 @@ class PlayerService : MediaSessionService() {
     private var isPendingExternalSubAutoSelect = false
     private var pendingRememberedSubtitleSelection: PendingSubtitleSelection? = null
     private var pendingExternalSubtitleSelection: ExternalSubtitleSelection? = null
+    private var pendingExternalAudioSelection: PendingExternalAudioSelection? = null
     private var activeDecoderPriority: DecoderPriority = DecoderPriority.AUTOMATIC
     private var hasPausedAtEndOfQueue = false
     private var customPictureInPictureOverlay: CustomPictureInPictureOverlay? = null
@@ -406,6 +413,7 @@ class PlayerService : MediaSessionService() {
             activeSubtitleCalibration = SubtitleCalibration.Default
             pendingRememberedSubtitleSelection = null
             if (pendingExternalSubtitleSelection?.mediaId != mediaItem?.mediaId) pendingExternalSubtitleSelection = null
+            if (pendingExternalAudioSelection?.mediaId != mediaItem?.mediaId) pendingExternalAudioSelection = null
             if (mediaItem != null) {
                 if (softwareFallbackMediaId != null && mediaItem.mediaId != softwareFallbackMediaId) {
                     softwareFallbackMediaId = null
@@ -508,6 +516,11 @@ class PlayerService : MediaSessionService() {
             super.onTracksChanged(tracks)
             isRestoringTrackSelection = true
             try {
+                mediaSession?.player?.let { player ->
+                    selectPendingExternalAudioIfAvailable(player, tracks, pendingExternalAudioSelection) {
+                        pendingExternalAudioSelection = null
+                    }
+                }
                 restoreSubtitleSelection(tracks)
             } finally {
                 isRestoringTrackSelection = false
@@ -551,7 +564,8 @@ class PlayerService : MediaSessionService() {
 
             val player = mediaSession?.player ?: return
             val metadata = player.currentMediaItem?.mediaMetadata ?: return
-            if (playerPreferences.shouldRememberAudioTrack) {
+            val hasPendingExternalAudio = pendingExternalAudioSelection?.mediaId == player.currentMediaItem?.mediaId
+            if (playerPreferences.shouldRememberAudioTrack && !hasPendingExternalAudio) {
                 metadata.audioTrackIndex?.let { player.switchTrack(C.TRACK_TYPE_AUDIO, it) }
             }
 
@@ -1469,6 +1483,8 @@ class PlayerService : MediaSessionService() {
                 }
 
                 CustomCommands.REMOVE_SUBTITLE_TRACK -> removeAddedSubtitle(args)
+                CustomCommands.ADD_AUDIO_TRACK -> handleAddAudioTrackCommand(TAG, args, mediaSession?.player) { pendingExternalAudioSelection = it }
+                CustomCommands.REMOVE_AUDIO_TRACK -> handleRemoveAudioTrackCommand(TAG, args, mediaSession?.player) { pendingExternalAudioSelection = it }
 
                 CustomCommands.PRECISE_SEEK_TO -> {
                     val targetPositionMs = args.getLong(CustomCommands.SEEK_POSITION_MS_KEY, C.TIME_UNSET)
@@ -1995,13 +2011,18 @@ class PlayerService : MediaSessionService() {
         val dataSourceFactory = createDataSourceFactory(uri, requestHeaders)
         val cachedSeekMap = preciseSeekCoordinator.cachedSeekMap(mediaItem.mediaId)
         val shouldUseFastStart = mediaItem.mediaMetadata.isApproximateSeekEnabled && mediaItem.mediaId !in preciseSeekCoordinator
-        return createMediaSourceFactory(
+        val videoSource = createMediaSourceFactory(
             dataSourceFactory = dataSourceFactory,
             extractorsFactory = createPlaybackExtractorsFactory(
                 shouldUseFastStart = shouldUseFastStart,
                 seekMap = cachedSeekMap.takeUnless { shouldUseFastStart },
             ),
         ).createMediaSource(mediaItem)
+        return mergeExternalAudioSources(
+            videoSource = videoSource,
+            externalAudioTracks = mediaItem.mediaMetadata.addedAudioTracks,
+            createDataSourceFactory = ::createDataSourceFactory,
+        )
     }
 
     private fun createDataSourceFactory(

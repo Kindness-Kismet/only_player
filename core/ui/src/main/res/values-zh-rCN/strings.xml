@@ -306,6 +306,7 @@
     <string name="audio_equalizer_custom">自定义</string>
     <string name="audio_equalizer_custom_presets">自定义预设</string>
     <string name="audio_equalizer_presets_empty">暂无自定义预设，可在高级调节中调整声音并保存</string>
+    <string name="video_filter_presets_empty">暂无自定义预设，可在画面滤镜中调整参数并保存</string>
     <string name="save_current_as_audio_equalizer_preset">保存当前为预设</string>
     <string name="audio_equalizer_preset_name">预设名称</string>
     <string name="delete_audio_equalizer_preset">删除预设</string>
@@ -401,6 +402,14 @@
     <string name="online_subtitle_default_language">默认搜索语言</string>
     <string name="online_subtitle_default_sources">字幕来源</string>
     <string name="remove_subtitle">移除字幕</string>
+    <string name="add_audio_track">添加音轨</string>
+    <string name="external_audio_track">外挂音轨</string>
+    <string name="remove_audio_track">移除音轨</string>
+    <string name="audio_track_added">已添加音轨</string>
+    <string name="audio_track_removed">已移除音轨</string>
+    <string name="audio_track_load_failed">加载音轨失败</string>
+    <string name="audio_track_remove_failed">移除音轨失败</string>
+    <string name="local_audio_unsupported">不支持的音频文件</string>
     <string name="subtitle_save_as">字幕另存为…</string>
     <string name="subtitle_details">字幕详情</string>
     <string name="subtitle_remove_description">从本视频移除，保留原字幕文件。</string>
@@ -560,7 +569,7 @@
     <string name="brightness_gesture">亮度手势</string>
     <string name="brightness_gesture_description">通过纵向滑动调整亮度</string>
     <string name="volume_brightness_bar_style">音量与亮度调节条样式</string>
-    <string name="volume_brightness_bar_style_top_pill">顶部悬浮胶囊</string>
+    <string name="volume_brightness_bar_style_default">默认</string>
     <string name="volume_brightness_bar_style_md3_expressive">MD3 Expressive 波浪</string>
     <string name="volume_brightness_bar_style_mechanical_dial">边缘机械拨轮</string>
     <string name="m_n_selected">已选择 %1$d / %2$d</string>

@@ -54,6 +54,8 @@ fun File.isSubtitle(): Boolean = extension.isSubtitleExtension()
 
 fun String.isSubtitleExtension(): Boolean = lowercase() in SUBTITLE_EXTENSIONS
 
+fun String.isAudioExtension(): Boolean = lowercase() in AUDIO_EXTENSIONS
+
 fun String.matchesSubtitleBase(videoName: String): Boolean {
     val subtitleBase = substringBeforeLast('.', missingDelimiterValue = this)
     return subtitleBase.equals(videoName, ignoreCase = true) || subtitleBase.startsWith("$videoName.", ignoreCase = true)
@@ -139,3 +141,26 @@ private fun isInsideNoMediaDirectoryCached(
 }
 
 private val SUBTITLE_EXTENSIONS = setOf("srt", "ssa", "ass", "vtt", "webvtt", "ttml", "smi", "sami")
+
+private val AUDIO_EXTENSIONS = setOf(
+    "aac",
+    "ac3",
+    "amr",
+    "caf",
+    "dts",
+    "eac3",
+    "ec3",
+    "flac",
+    "m4a",
+    "m4b",
+    "mka",
+    "mp2",
+    "mp3",
+    "mpga",
+    "oga",
+    "ogg",
+    "opus",
+    "wav",
+    "webm",
+    "wma",
+)

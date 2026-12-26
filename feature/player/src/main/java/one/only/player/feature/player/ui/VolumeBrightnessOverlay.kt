@@ -13,12 +13,14 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import one.only.player.core.model.VolumeBrightnessBarStyle
 import one.only.player.core.ui.components.VolumeBrightnessIndicator
@@ -47,7 +51,7 @@ internal fun VolumeBrightnessOverlay(
     modifier: Modifier = Modifier,
 ) {
     when (style) {
-        VolumeBrightnessBarStyle.TOP_PILL,
+        VolumeBrightnessBarStyle.DEFAULT,
         VolumeBrightnessBarStyle.MD3_EXPRESSIVE,
         -> TopCenteredVolumeBrightnessOverlay(
             style = style,
@@ -144,10 +148,18 @@ private fun EdgeDialVolumeBrightnessOverlay(
     onDirectDragEnd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val safeHorizontalInsets = WindowInsets.navigationBars
+        .union(WindowInsets.displayCutout)
+        .only(WindowInsetsSides.Horizontal)
+    val layoutDirection = LocalLayoutDirection.current
+    val density = LocalDensity.current
+    val isLeftDetached = safeHorizontalInsets.getLeft(density, layoutDirection) > 0
+    val isRightDetached = safeHorizontalInsets.getRight(density, layoutDirection) > 0
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)),
+            .windowInsetsPadding(safeHorizontalInsets),
     ) {
         AnimatedVisibility(
             modifier = Modifier.align(Alignment.CenterStart),
@@ -161,6 +173,7 @@ private fun EdgeDialVolumeBrightnessOverlay(
                 value = volumePercentage,
                 maxValue = maxVolumePercentage,
                 isDragging = isDragging,
+                isDetachedFromEdge = isLeftDetached,
                 onDragStart = { onDirectDragStart(VerticalGesture.VOLUME) },
                 onValueChange = { target -> onDirectValueChange(VerticalGesture.VOLUME, target) },
                 onDragEnd = onDirectDragEnd,
@@ -179,6 +192,7 @@ private fun EdgeDialVolumeBrightnessOverlay(
                 value = brightnessPercentage,
                 maxValue = 100,
                 isDragging = isDragging,
+                isDetachedFromEdge = isRightDetached,
                 onDragStart = { onDirectDragStart(VerticalGesture.BRIGHTNESS) },
                 onValueChange = { target -> onDirectValueChange(VerticalGesture.BRIGHTNESS, target) },
                 onDragEnd = onDirectDragEnd,

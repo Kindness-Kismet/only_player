@@ -111,7 +111,7 @@ fun Player.addAdditionalSubtitleConfiguration(subtitle: MediaItem.SubtitleConfig
         .setSubtitleConfigurations(existingSubConfigurations + listOf(subtitle))
         .build()
 
-    replaceCurrentSubtitleItem(updateMediaItem)
+    replaceCurrentMediaSourceItem(updateMediaItem)
 }
 
 fun Player.removeAdditionalSubtitleConfiguration(
@@ -127,10 +127,10 @@ fun Player.removeAdditionalSubtitleConfiguration(
     ).buildUpon()
         .setSubtitleConfigurations(configurations.filterNot { it.id == subtitleId })
         .build()
-    replaceCurrentSubtitleItem(updatedMediaItem)
+    replaceCurrentMediaSourceItem(updatedMediaItem)
 }
 
-private fun Player.replaceCurrentSubtitleItem(mediaItem: MediaItem) {
+internal fun Player.replaceCurrentMediaSourceItem(mediaItem: MediaItem) {
     val index = currentMediaItemIndex
     val position = currentPosition
     val shouldPlayWhenReady = playWhenReady

@@ -24,6 +24,7 @@ import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.Resume
 import one.only.player.core.model.ScreenOrientation
 import one.only.player.core.model.VideoLandscapeOrientation
+import one.only.player.core.model.VolumeBrightnessBarStyle
 import one.only.player.core.model.withControlMoved
 import one.only.player.core.model.withControlShifted
 
@@ -69,6 +70,7 @@ class PlayerPreferencesViewModel @Inject constructor(
             is PlayerPreferencesUiEvent.UpdateCenteredBottomTimeStyle -> updateCenteredBottomTimeStyle(event.value)
             is PlayerPreferencesUiEvent.UpdateCenteredBufferingStyle -> updateCenteredBufferingStyle(event.value)
             PlayerPreferencesUiEvent.ToggleHideSingleVideoSkipControls -> toggleHideSingleVideoSkipControls()
+            is PlayerPreferencesUiEvent.UpdateVolumeBrightnessBarStyle -> updateVolumeBrightnessBarStyle(event.value)
             is PlayerPreferencesUiEvent.MoveControl -> moveControl(event.control, event.slot)
             is PlayerPreferencesUiEvent.ShiftControl -> shiftControl(event.control, event.offset)
             PlayerPreferencesUiEvent.ResetControlsArrangement -> resetControlsArrangement()
@@ -275,6 +277,14 @@ class PlayerPreferencesViewModel @Inject constructor(
             }
         }
     }
+
+    private fun updateVolumeBrightnessBarStyle(value: VolumeBrightnessBarStyle) {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(volumeBrightnessBarStyle = value)
+            }
+        }
+    }
 }
 
 @Stable
@@ -292,6 +302,7 @@ sealed interface PlayerPreferenceDialog {
     data object VideoLandscapeOrientationDialog : PlayerPreferenceDialog
     data object PictureInPictureModeDialog : PlayerPreferenceDialog
     data object CustomPictureInPictureStyleDialog : PlayerPreferenceDialog
+    data object VolumeBrightnessBarStyleDialog : PlayerPreferenceDialog
 }
 
 sealed interface PlayerPreferencesUiEvent {
@@ -315,6 +326,7 @@ sealed interface PlayerPreferencesUiEvent {
     data class UpdateCenteredBottomTimeStyle(val value: CenteredBottomTimeStyle) : PlayerPreferencesUiEvent
     data class UpdateCenteredBufferingStyle(val value: CenteredBufferingStyle) : PlayerPreferencesUiEvent
     data object ToggleHideSingleVideoSkipControls : PlayerPreferencesUiEvent
+    data class UpdateVolumeBrightnessBarStyle(val value: VolumeBrightnessBarStyle) : PlayerPreferencesUiEvent
     data class MoveControl(val control: PlayerControl, val slot: PlayerControlSlot) : PlayerPreferencesUiEvent
 
     // offset 为 -1 上移、1 下移

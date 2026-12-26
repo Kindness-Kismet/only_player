@@ -225,6 +225,8 @@ internal fun MediaPlayerScreen(
     externalSubtitleFontSource: ExternalSubtitleFontSource?,
     modifier: Modifier = Modifier,
     onSelectSubtitleClick: () -> Unit,
+    onSelectAudioTrackClick: () -> Unit = {},
+    onRemoveAudioTrackClick: (String) -> Unit = {},
     onAddOnlineSubtitleClick: (String) -> Unit,
     onSaveSubtitleClick: (String) -> Unit,
     onRemoveSubtitleClick: (String) -> Unit,
@@ -1686,6 +1688,8 @@ internal fun MediaPlayerScreen(
 
                         MenuRoute.Audio -> AudioTrackSelectorContent(
                             player = player,
+                            onSelectAudioTrackClick = onSelectAudioTrackClick,
+                            onRemoveAudioTrackClick = onRemoveAudioTrackClick,
                             onDismiss = ::dismissOverlay,
                         )
 

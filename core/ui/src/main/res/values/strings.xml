@@ -333,6 +333,7 @@
     <string name="audio_equalizer_custom">Custom</string>
     <string name="audio_equalizer_custom_presets">Custom presets</string>
     <string name="audio_equalizer_presets_empty">No saved presets yet. Adjust the sound in Advanced tuning and save it as a preset.</string>
+    <string name="video_filter_presets_empty">No saved presets yet. Adjust the video filter settings and save them as a preset.</string>
     <string name="save_current_as_audio_equalizer_preset">Save current as preset</string>
     <string name="audio_equalizer_preset_name">Preset name</string>
     <string name="delete_audio_equalizer_preset">Delete preset</string>
@@ -377,6 +378,14 @@
     <string name="dynamic_range">Dynamic range</string>
     <string name="video_track">Video Track</string>
     <string name="audio_track">Audio Track</string>
+    <string name="add_audio_track">Add audio track</string>
+    <string name="external_audio_track">External audio track</string>
+    <string name="remove_audio_track">Remove audio track</string>
+    <string name="audio_track_added">Audio track added</string>
+    <string name="audio_track_removed">Audio track removed</string>
+    <string name="audio_track_load_failed">Failed to load audio track</string>
+    <string name="audio_track_remove_failed">Failed to remove audio track</string>
+    <string name="local_audio_unsupported">Unsupported audio file</string>
     <string name="subtitle_track">Subtitle Track</string>
     <string name="codec">Codec</string>
     <string name="sample_rate">Sample rate</string>
@@ -569,7 +578,7 @@
     <string name="brightness_gesture">Brightness gesture</string>
     <string name="brightness_gesture_description">Adjust brightness by swiping vertically</string>
     <string name="volume_brightness_bar_style">Volume &amp; brightness bar style</string>
-    <string name="volume_brightness_bar_style_top_pill">Top floating pill</string>
+    <string name="volume_brightness_bar_style_default">Default</string>
     <string name="volume_brightness_bar_style_md3_expressive">MD3 Expressive</string>
     <string name="volume_brightness_bar_style_mechanical_dial">Edge mechanical dial</string>
     <string name="pan_gesture">Pan gesture</string>

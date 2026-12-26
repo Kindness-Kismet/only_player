@@ -145,6 +145,8 @@ internal val PLAYER_ACTION_METHODS = setOf(
     "player.show_playlist",
     "player.show_speed",
     "player.show_audio",
+    "player.audio.add",
+    "player.audio.remove",
     "player.show_subtitle",
     "player.show_subtitle_style",
     "player.subtitle.save",

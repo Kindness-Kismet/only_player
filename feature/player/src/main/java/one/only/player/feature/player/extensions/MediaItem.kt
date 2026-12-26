@@ -6,6 +6,25 @@ import androidx.media3.common.MediaMetadata
 import java.util.Locale
 
 private const val MEDIA_METADATA_ADDED_SUBTITLE_IDS_KEY = "added_subtitle_ids"
+private const val MEDIA_METADATA_ADDED_AUDIO_TRACK_URIS_KEY = "added_audio_track_uris"
+private const val MEDIA_METADATA_ADDED_AUDIO_TRACK_LABELS_KEY = "added_audio_track_labels"
+
+const val EXTERNAL_AUDIO_TRACK_ID_PREFIX = "ext_audio:"
+
+data class ExternalAudioTrack(
+    val id: String,
+    val uri: String,
+    val label: String,
+) {
+    fun matchesTrackId(trackId: String?): Boolean {
+        val normalizedId = trackId?.withoutTrackPeriodPrefix() ?: return false
+        return normalizedId == id || normalizedId.startsWith("$id:")
+    }
+
+    companion object {
+        fun idForUri(uri: String): String = "$EXTERNAL_AUDIO_TRACK_ID_PREFIX$uri"
+    }
+}
 
 private const val MEDIA_METADATA_POSITION_KEY = "media_metadata_position"
 private const val MEDIA_METADATA_PLAYBACK_SPEED_KEY = "media_metadata_playback_speed"
@@ -49,6 +68,7 @@ private fun Bundle.setExtras(
     remoteDirectoryPath: String? = null,
     isExplicitPlaybackQueue: Boolean? = null,
     addedSubtitleIds: List<String>? = null,
+    addedAudioTracks: List<ExternalAudioTrack>? = null,
 ) = apply {
     positionMs?.let { putLong(MEDIA_METADATA_POSITION_KEY, it) }
     videoScale?.let { putFloat(MEDIA_METADATA_VIDEO_ZOOM_KEY, it) }
@@ -69,6 +89,10 @@ private fun Bundle.setExtras(
     remoteDirectoryPath?.let { putString(MEDIA_METADATA_REMOTE_DIRECTORY_PATH_KEY, it) }
     isExplicitPlaybackQueue?.let { putBoolean(MEDIA_METADATA_EXPLICIT_PLAYBACK_QUEUE_KEY, it) }
     addedSubtitleIds?.let { putStringArrayList(MEDIA_METADATA_ADDED_SUBTITLE_IDS_KEY, ArrayList(it)) }
+    addedAudioTracks?.let { tracks ->
+        putStringArrayList(MEDIA_METADATA_ADDED_AUDIO_TRACK_URIS_KEY, ArrayList(tracks.map(ExternalAudioTrack::uri)))
+        putStringArrayList(MEDIA_METADATA_ADDED_AUDIO_TRACK_LABELS_KEY, ArrayList(tracks.map(ExternalAudioTrack::label)))
+    }
 }
 
 fun MediaMetadata.Builder.setExtras(
@@ -92,6 +116,7 @@ fun MediaMetadata.Builder.setExtras(
     remoteDirectoryPath: String? = null,
     isExplicitPlaybackQueue: Boolean? = null,
     addedSubtitleIds: List<String>? = null,
+    addedAudioTracks: List<ExternalAudioTrack>? = null,
 ): MediaMetadata.Builder = setExtras(
     Bundle().setExtras(
         positionMs = positionMs,
@@ -113,6 +138,7 @@ fun MediaMetadata.Builder.setExtras(
         remoteDirectoryPath = remoteDirectoryPath,
         isExplicitPlaybackQueue = isExplicitPlaybackQueue,
         addedSubtitleIds = addedSubtitleIds,
+        addedAudioTracks = addedAudioTracks,
     ).apply {
         requestHeaders.forEach { (key, value) ->
             putString("$MEDIA_METADATA_REQUEST_HEADERS_PREFIX$key", value)
@@ -247,6 +273,7 @@ fun MediaItem.copy(
     remoteDirectoryPath: String? = this.mediaMetadata.remoteDirectoryPath,
     isExplicitPlaybackQueue: Boolean? = this.mediaMetadata.isExplicitPlaybackQueue,
     addedSubtitleIds: List<String> = this.mediaMetadata.addedSubtitleIds,
+    addedAudioTracks: List<ExternalAudioTrack> = this.mediaMetadata.addedAudioTracks,
 ): MediaItem = buildUpon().setMediaMetadata(
     mediaMetadata.buildUpon()
         .setDurationMs(durationMs)
@@ -271,6 +298,7 @@ fun MediaItem.copy(
                 remoteDirectoryPath = remoteDirectoryPath,
                 isExplicitPlaybackQueue = isExplicitPlaybackQueue,
                 addedSubtitleIds = addedSubtitleIds,
+                addedAudioTracks = addedAudioTracks,
             ).apply {
                 requestHeaders.forEach { (key, value) ->
                     putString("$MEDIA_METADATA_REQUEST_HEADERS_PREFIX$key", value)
@@ -360,3 +388,16 @@ private val VIDEO_EXTENSIONS = setOf(
 
 val MediaMetadata.addedSubtitleIds: List<String>
     get() = extras?.getStringArrayList(MEDIA_METADATA_ADDED_SUBTITLE_IDS_KEY).orEmpty()
+
+val MediaMetadata.addedAudioTracks: List<ExternalAudioTrack>
+    get() {
+        val uris = extras?.getStringArrayList(MEDIA_METADATA_ADDED_AUDIO_TRACK_URIS_KEY).orEmpty()
+        val labels = extras?.getStringArrayList(MEDIA_METADATA_ADDED_AUDIO_TRACK_LABELS_KEY).orEmpty()
+        return uris.mapIndexed { index, uri ->
+            ExternalAudioTrack(
+                id = ExternalAudioTrack.idForUri(uri),
+                uri = uri,
+                label = labels.getOrNull(index).orEmpty(),
+            )
+        }
+    }
