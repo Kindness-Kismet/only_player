@@ -87,6 +87,7 @@ Android 本地视频播放器，使用 Kotlin、Jetpack Compose、Hilt、Media3�
 ## 技能使用
 
 - 编写、修改、重构或审查代码时，阅读 code-style skill。
+- 设计、新增、调整或审查界面布局、弹窗与共享控件时，阅读 ui-design skill。
 - 新增或修改界面文案、翻译键或多语言资源时，阅读 translation skill。
 - 创建、修改或整理提交时，阅读 commit skill。
 - 推送 Git 提交、分支或标签到远端时，阅读 git-push skill。
