@@ -29,7 +29,7 @@ data class Video(
 
     val displayName: String = nameWithExtension.substringBeforeLast(".")
 
-    // 负位置按已播完处理；时长未知（远程条目）时不展示进度
+    // 负位置按已播完处理；时长未知（远程条目）时隐藏进度
     val playedPercentage: Float = when {
         playbackPosition < 0 -> 1f
         duration <= 0 -> 0f

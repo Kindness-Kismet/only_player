@@ -58,7 +58,7 @@ private val EXCLUDED_DIRECTORY_NAMES = setOf(".globalTrash", "MIUI")
 private const val TARGETED_REFRESH_AUTOMATIC_SYNC_SUPPRESS_MILLIS = 8_000L
 private const val SQLITE_IN_CLAUSE_CHUNK_SIZE = 500
 
-// 同一同步轮次内缓存完整路径的 canonicalPath 结果，避免重复解析并保留文件级符号链接规范化。
+// 同一同步轮次内缓存完整路径的 canonicalPath 结果，每个完整路径只解析一次并保留文件级符号链接规范化。
 private class CanonicalStoragePathCache {
     private val resolvedPathCache = HashMap<String, StoragePath>()
 
@@ -355,7 +355,7 @@ class LocalMediaSynchronizer @Inject constructor(
         }
     }
 
-    // 固定窗口合并重复通知；null 表示全库变更，不能与超时混淆。
+    // 固定窗口合并重复通知；null 表示全库变更，超时用独立信号区分。
     private suspend fun Channel<Uri?>.awaitChangeBatch(): Set<Uri?> {
         val batch = linkedSetOf(receive())
         withTimeoutOrNull(MEDIA_CHANGE_BATCH_WINDOW_MILLIS) {
@@ -629,7 +629,7 @@ class LocalMediaSynchronizer @Inject constructor(
         return file.toBasicMediaVideo()
     }
 
-    // 调用方给的大小写不可信，canonicalPath 只解符号链接不纠正大小写，需要还原文件系统真实写法
+    // 调用方给的大小写只作参考；canonicalPath 只解符号链接，文件系统真实写法由这里还原
     private fun String.toRealCasePath(): String {
         // MediaStore 的 DATA 是 COLLATE NOCASE 且保存真实大小写，命中即可直接采用
         val indexedPath = getMediaVideo(
@@ -642,7 +642,7 @@ class LocalMediaSynchronizer @Inject constructor(
         return resolveRealCaseFromFileSystem()
     }
 
-    // MediaStore 未收录时逐级比对真实目录项，找不到的层级保持原样
+    // MediaStore 未收录时逐级比对真实目录项，缺失层级沿用输入
     private fun String.resolveRealCaseFromFileSystem(): String {
         var currentDirectory = File(File.separator)
         val realSegments = split(File.separatorChar).filter(String::isNotEmpty).map { segment ->
@@ -1116,7 +1116,7 @@ class LocalMediaSynchronizer @Inject constructor(
         }
     }
 
-    // 只补齐列表必需元数据，避免全库 FFmpeg 流信息拖慢扫描。
+    // 只补齐列表必需元数据，全库 FFmpeg 流信息留给后台补全，扫描保持快速。
     private suspend fun scheduleMediaInfoSync() {
         val startTime = System.currentTimeMillis()
         val syncUris = mediumDao.getUrisNeedingMetadata().map(String::toUri)
@@ -1240,7 +1240,7 @@ class LocalMediaSynchronizer @Inject constructor(
         return mimeType?.startsWith("video/") == true
     }
 
-    // 不使用 MediaMetadataRetriever，避免大文件解析阻塞；缺失元数据交由后台 MediaInfoSynchronizer 补齐。
+    // 这里跳过 MediaMetadataRetriever，大文件解析交给后台 MediaInfoSynchronizer 补齐。
     private fun File.toBasicMediaVideo(): MediaVideo = MediaVideo(
         id = -path.hashCode().toLong().absoluteValue,
         uri = toUri(),

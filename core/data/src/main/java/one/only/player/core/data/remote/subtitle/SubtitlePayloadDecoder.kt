@@ -20,7 +20,7 @@ internal object SubtitlePayloadDecoder {
 
         val bytes = if (rawBytes.isGzip()) gunzip(rawBytes) else rawBytes
         if (bytes.isEmpty()) throw SubtitlePayloadEmptyException()
-        // 免费下载部分条目只会拿到 VIP 广告占位，不能当字幕落盘
+        // 免费下载部分条目只会拿到 VIP 广告占位，按无效响应处理
         if (bytes.isVipPlaceholder()) throw SubtitleVipRequiredException()
         val extension = resolveExtension(declaredFormat, bytes)
 
@@ -45,7 +45,7 @@ internal object SubtitlePayloadDecoder {
             if (readCount == -1) break
 
             totalBytes += readCount
-            // 超限立即中断，避免把超大字幕读进内存
+            // 超限立即中断，字幕读取量保持在内存上限内
             if (totalBytes > MAX_PAYLOAD_BYTES) throw SubtitlePayloadTooLargeException(totalBytes)
             output.write(buffer, 0, readCount)
         }

@@ -93,7 +93,7 @@ private fun TopCenteredVolumeBrightnessOverlay(
     onDirectDragEnd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // 退出动画期间保留最后一次手势类型，避免淡出瞬间图标与数值跳变。
+    // 退出动画期间保留最后一次手势类型，淡出瞬间图标与数值保持稳定。
     var lastGesture by remember { mutableStateOf(VerticalGesture.VOLUME) }
     if (activeGesture != null) {
         lastGesture = activeGesture

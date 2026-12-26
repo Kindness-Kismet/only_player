@@ -51,7 +51,7 @@ internal fun mergeExternalAudioSources(
         DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
             .createMediaSource(MediaItem.fromUri(audioUri))
     }
-    // 对齐周期起点但不裁剪时长，避免较短的外挂音频截断主视频时间线。
+    // 对齐周期起点并保留原时长，较短的外挂音频下主视频时间线保持完整。
     return MergingMediaSource(
         true,
         false,

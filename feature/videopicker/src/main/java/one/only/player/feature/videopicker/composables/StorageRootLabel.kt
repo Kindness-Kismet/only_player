@@ -19,7 +19,7 @@ private data class CachedStorageRootLabels(
 private var cachedStorageRootLabels: CachedStorageRootLabels? = null
 private const val STORAGE_ROOT_LABELS_TTL_MS = 5_000L
 
-// 列表滚动期间会高频查询存储根名称，按短 TTL 与语言缓存以避免主线程重复触发 StorageManager IPC 与 canonicalPath。
+// 列表滚动期间会高频查询存储根名称，按短 TTL 与语言缓存，主线程直接读缓存，省去重复的 StorageManager IPC 与 canonicalPath。
 internal fun Context.cachedStorageRootLabels(): Map<StoragePath, String> {
     val now = SystemClock.elapsedRealtime()
     val localeTag = Locale.getDefault().toLanguageTag()

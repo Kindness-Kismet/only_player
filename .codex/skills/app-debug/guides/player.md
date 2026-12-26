@@ -6,9 +6,9 @@
 - `seek_to`：`0` 到当前视频总时长。
 - `seek_by`：负数后退，正数前进，最终会停在 `0` 到当前视频总时长之间。
 - `long_press_speed` 的 `value`：`0.2..4.0`。
-- `long_press_speed` 的 `duration_ms`：至少 `1ms`，建议不要超过 `2500ms`。
-- `shuffle` 的 `enabled`：`true` 或 `false`，不填就切换当前状态。
-- `loop` 的 `value`：`off`、`one`、`all`，不填就切换到下一个模式。
+- `long_press_speed` 的 `duration_ms`：至少 `1ms`，建议控制在 `2500ms` 以内。
+- `shuffle` 的 `enabled`：`true` 或 `false`，省略时切换当前状态。
+- `loop` 的 `value`：`off`、`one`、`all`，省略时切换到下一个模式。
 
 | method | arg | 作用 |
 |---|---|---|
@@ -59,7 +59,7 @@
 | `player.mark.add` | 空 | 按当前播放位置添加播放标记 |
 | `player.mark.list` | 空 | 返回当前媒体播放标记，`value` 形如 `id@positionMs|id@positionMs` |
 | `player.mark.seek` | id/时间 | 跳转到播放标记；`id` 可填标记 id，`arg` 或 `value` 可填标记 id 或毫秒位置 |
-| `player.mark.delete` | id | 删除播放标记；`id` 或 `value` 可填标记 id，不填则删除第一条 |
+| `player.mark.delete` | id | 删除播放标记；`id` 或 `value` 可填标记 id，省略时删除第一条 |
 | `player.show_menu` | 空 | 打开播放器一级菜单 |
 | `player.menu_back` | 空 | 在播放器菜单中回到上一级 |
 | `player.stress_pan_zoom` | 空 | 连续触发 zoom 与 pan；`value` 填循环次数，`interval_ms` 填间隔 |
@@ -87,10 +87,10 @@
 
 字幕样式中 `btn_subtitle_fonts` 进入字体选择，`btn_subtitle_font_library` 进入增量字体管理。`btn_import_subtitle_fonts` 与 `btn_import_subtitle_font_directory` 打开系统选择器；导入后须检查原字体仍在、当前选择与重启持久化。`btn_subtitle_preview_screen` 临时隐藏面板，`btn_return_subtitle_style` 恢复原页面和滚动位置。最小面板省去固定样字区；图片字幕提供缩放。
 
-字幕列表行尾的 `btn_subtitle_details_<index>` 打开同一悬浮窗内的 `panel_subtitle_details`，不改变当前选择；`text_subtitle_details_name` 显示完整名称。已添加的外挂字幕提供 `btn_save_subtitle_library`（默认目录）、`btn_save_subtitle`（另存为）和 `btn_remove_subtitle`，其他轨道只显示详情；`btn_menu_back` 返回列表。选择 `item_subtitle_<index>` 后收起面板，移除成功或视频切换导致详情目标失效时返回列表。`btn_undo_subtitle_remove` 恢复当前视频最近移除的字幕，源文件始终保留。
+字幕列表行尾的 `btn_subtitle_details_<index>` 打开同一悬浮窗内的 `panel_subtitle_details`，保持当前选择；`text_subtitle_details_name` 显示完整名称。已添加的外挂字幕提供 `btn_save_subtitle_library`（默认目录）、`btn_save_subtitle`（另存为）和 `btn_remove_subtitle`，其他轨道只显示详情；`btn_menu_back` 返回列表。选择 `item_subtitle_<index>` 后收起面板，移除成功或视频切换导致详情目标失效时返回列表。`btn_undo_subtitle_remove` 恢复当前视频最近移除的字幕，源文件始终保留。
 
 来源页保留现有提供方，`btn_add_subtitle_source` 配置 HTTPS GET 地址及 JSON 字段映射；`{name}` 替换搜索词，字段路径支持对象和数组下标。`status_online_subtitle_custom_<id>` 显示各自定义来源状态；关闭全部内置来源后仍可搜索启用的自定义来源。
 
 验证字幕效果时，必须让播放器处在字幕应该出现的时间点。可以播放到对应时间，也可以用 `seek_to` 跳过去；需要固定画面看清字幕时，再按实际情况暂停。
 
-如果不是为了验证播放器控制器本身，截图前优先用 `player.hide_controls` 隐藏控制器；需要观察控制器时优先用 `player.show_controls` 显示。
+截图前优先用 `player.hide_controls` 隐藏控制器；需要观察控制器时优先用 `player.show_controls` 显示，此时以控制器验收为目标。

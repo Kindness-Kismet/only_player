@@ -84,7 +84,7 @@ internal class PreciseSeekCoordinator(
     ) {
         val mediaId = mediaItem.mediaId
         val resumePosition = resumePositionMs?.takeIf { it >= STARTUP_PRECISE_RESUME_THRESHOLD_MS }
-        // 加入播放列表时已用缓存索引创建了可跳转的媒体源，无需重建
+        // 加入播放列表时已用缓存索引创建了可跳转的媒体源，直接复用
         if (mediaId in preciseSeekMediaIds) {
             resumePosition?.let { currentPlayerProvider()?.seekTo(it) }
             return
@@ -166,7 +166,7 @@ internal class PreciseSeekCoordinator(
         val resumePosition = pendingStartupResumePositionMs?.takeIf { pendingStartupResumeToken == mediaId }
         clearPendingStartupResume()
         if (resumePosition == null) {
-            // 首帧补齐时长后提前解析索引，首次跳转无需等待
+            // 首帧补齐时长后提前解析索引，首次跳转直接复用
             scheduleCueCache(currentMediaItem)
             return
         }

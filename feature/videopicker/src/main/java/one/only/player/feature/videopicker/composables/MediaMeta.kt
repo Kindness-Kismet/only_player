@@ -18,7 +18,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val META_SEPARATOR = " · "
 
-// 视频附加信息的统一顺序，各页面共用避免同一视频在不同列表里顺序不一致
+// 视频附加信息的统一顺序，各页面共用以保证同一视频在不同列表里顺序一致
 internal fun Video.metaParts(preferences: ApplicationPreferences): List<String> = buildList {
     if (preferences.shouldShowResolutionField && height > 0) {
         add("${height}p")
@@ -28,7 +28,7 @@ internal fun Video.metaParts(preferences: ApplicationPreferences): List<String> 
     }
 }
 
-// 媒体附加信息合并为一行弱化小字，层次靠字号与明度区分，不用色块
+// 媒体附加信息合并为一行弱化小字，层次靠字号与明度区分。
 @Composable
 internal fun MediaMetaText(
     parts: List<String>,

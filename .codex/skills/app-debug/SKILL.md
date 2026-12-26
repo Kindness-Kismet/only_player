@@ -51,24 +51,24 @@ python <skill_dir>/scripts/run.py settings.set --help
 python <skill_dir>/scripts/run.py page.open home --device <device_id> + settings.set appearance.top_bar_style --value HYPER_OS_4
 ```
 
-- 叶命令统一 `domain.action`，例如 `settings.set`、`cloud.media.open`；`target` 映射到 Provider 的 `arg`。不新增 `domain + arg=action` 形式。
+- 叶命令统一 `domain.action`，例如 `settings.set`、`cloud.media.open`；`target` 映射到 Provider 的 `arg`，动作落在叶子段。
 - `--value`、`--enabled true|false` 为常用值；其他字段用可重复的 `--extra KEY:TYPE:VALUE`。完整取值和业务前置条件放在对应分类指南。
-- 无参数与 `--help` 输出相同的完整英文帮助并退出 0；帮助由 `commands.py` 注册表生成，不能连接设备、加载执行模块或准备构建环境。每条命令提供独立帮助和完整示例。
+- 无参数与 `--help` 输出相同的完整英文帮助并退出 0；帮助由 `commands.py` 注册表直接生成，整个帮助路径只读声明表。每条命令提供独立帮助和完整示例。
 - 操作 stdout 只返回一个 JSON；诊断和子工具输出走 stderr。单条成功含 `ok`、`command`、`result`；失败含 `ok: false`、`error`、`exit_code`，业务失败保留应用返回的 `result`。
-- 参数错误退出 2；业务失败退出 1；子工具失败保留实际非零码。不能仅凭 adb 退出 0 判断应用操作成功。
+- 参数错误退出 2；业务失败退出 1；子工具失败保留实际非零码。adb 退出 0 仅说明传输成功，应用操作成功以 `ok` 和业务结果为准。
 - 独立参数 `+` 串联命令，先解析全链，再顺序执行；同链共享明确设备，冲突设备拒绝执行。整组返回有序 `steps`，执行失败停止后续命令，保留完成步骤、失败步骤、从 1 开始的 `failed_index` 及退出码。
 
 ## 输入与授权边界
 
-- Provider 命令调用实际业务入口；它的成功不能代替控件命中、手势、弹窗和页面渲染的交互验收。
-- UI 操作前检查 `testTag`、`contentDescription` 或资源 ID，优先用稳定标识定位；手工 adb 操作始终带 `-s <device_id>`，Git Bash 中加 `MSYS_NO_PATHCONV=1`。
+- Provider 命令调用实际业务入口；它的成功表示业务入口可达，交互验收覆盖控件命中、手势、弹窗和页面渲染。
+- UI 操作前检查 `testTag`、`contentDescription` 或资源 ID，优先用稳定标识定位；手工 adb 操作始终带 `-s <device_id>`。
 - 设备、安装、删除或重置操作沿用用户已授权范围；清空数据、卸载、覆盖正式包、永久删除及无备份的设备文件删除按项目规范处理。
 - 截图命令是设备显示屏截图，先查询 display ID，再保存原尺寸 PNG；播放器自身的截图动作使用 `player.screenshot`。
 
 ## 维护规则
 
-- 新增、变更或移除业务，或调试需求增加时，同步检查并成组维护：应用端处理器、`commands.py` 注册与帮助/示例、对应分类指南、技能索引及镜像。优先复用已有能力，业务改动完成前验证受影响命令，不把调试维护推迟到下一次任务。
-- `scripts/run.py` 只负责引导、参数/帮助、全链校验和结果编排；`scripts/commands.py` 只放标准库与无 IO 声明，处理器使用延迟加载引用；`scripts/client.py` 负责设备、adb 传输和结果解析。需要 Shell 支持时放 `scripts/shell/`，不得另建平行主入口。
+- 新增、变更或移除业务，或调试需求增加时，同步检查并成组维护：应用端处理器、`commands.py` 注册与帮助/示例、对应分类指南、技能索引及镜像。优先复用已有能力，业务改动完成前验证受影响命令，调试维护随业务改动同批完成。
+- `scripts/run.py` 只负责引导、参数/帮助、全链校验和结果编排；`scripts/commands.py` 只放标准库与无 IO 声明，处理器使用延迟加载引用；`scripts/client.py` 负责设备、adb 传输和结果解析。需要 Shell 支持时放 `scripts/shell/`，入口统一走 `run.py`。
 - 指令表保存在 `guides/*.md`，`SKILL.md` 保留任务配置、入口、执行流程、授权边界和索引；文档只列实际实现的能力，删掉已失效的方法和示例。
 - 首次修改技能源前核对镜像与同步基线。修改后执行 `python scripts/build_support/sync_skills.py --sync`，再执行 `--check` 核对文件集合与字节一致。
-- 验证涵盖本次受影响的帮助、参数失败、JSON/退出码、链式预解析与中断、真实业务结果；应用端有改动时编译 Debug 并实机验证。继承未受影响的历史结果，默认不新增或调整 test 文件。
+- 验证涵盖本次受影响的帮助、参数失败、JSON/退出码、链式预解析与中断、真实业务结果；应用端有改动时编译 Debug 并实机验证。继承未受影响的历史结果，test 文件按用户明确要求增减。

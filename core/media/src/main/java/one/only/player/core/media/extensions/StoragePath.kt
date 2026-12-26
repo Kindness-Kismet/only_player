@@ -3,7 +3,7 @@ package one.only.player.core.media.extensions
 import java.io.File
 import one.only.player.core.model.StoragePath
 
-// .nomedia 目录下的路径不进媒体库；同一批路径按父目录记忆结果，避免重复 stat。
+// .nomedia 目录下的路径留在媒体库之外；同一批路径按父目录记忆结果，每个父目录只 stat 一次。
 fun Iterable<StoragePath>.excludeNoMediaPaths(): List<StoragePath> {
     if (this is Collection && isEmpty()) return emptyList()
     val directoryNoMediaCache = HashMap<String, Boolean>()

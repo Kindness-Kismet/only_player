@@ -142,7 +142,7 @@ private fun MiuixEntryContent(
     onNavigateBack: () -> Unit,
 ) {
     val lifecycleState by entry.lifecycle.currentStateAsState()
-    // 离栈条目可能被转场缓存重放，生命周期结束后禁止再次提供 ViewModel Owner。
+    // 离栈条目可能被转场缓存重放，生命周期结束后只返回空的 ViewModel Owner。
     if (lifecycleState == Lifecycle.State.DESTROYED || entry.lifecycle.currentState == Lifecycle.State.DESTROYED) return
 
     val transitionScope = LocalNavTransitionScope.current

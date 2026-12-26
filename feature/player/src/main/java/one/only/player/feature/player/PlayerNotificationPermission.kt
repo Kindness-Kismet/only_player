@@ -37,7 +37,7 @@ internal class PlayerNotificationPermission(
         if (ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
         if (preferences.getBoolean(HAS_REQUESTED_PERMISSION, false)) return
 
-        // 保存申请记录，避免每次进入播放器都打断播放。
+        // 保存申请记录，每次进入播放器只询问一次。
         preferences.edit { putBoolean(HAS_REQUESTED_PERMISSION, true) }
         launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }

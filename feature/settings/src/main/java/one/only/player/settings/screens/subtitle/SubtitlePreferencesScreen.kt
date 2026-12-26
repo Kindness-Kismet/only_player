@@ -156,7 +156,7 @@ fun SubtitlePreferencesScreen(
     val pageKey = if (isAddingSource) PAGE_KEY_ADD_SOURCE else PAGE_KEY_MAIN
     val titleRes = if (isAddingSource) R.string.subtitle_add_source else R.string.subtitle
 
-    // 每个页面独立持有滚动与顶栏折叠状态，避免切换子页时状态串扰。
+    // 每个页面独立持有滚动与顶栏折叠状态，切换子页时状态互不串扰。
     holder.SaveableStateProvider(pageKey) {
         val scrollBehavior = MiuixScrollBehavior()
         val scrollState = rememberScrollState()

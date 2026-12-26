@@ -115,7 +115,7 @@ class FtpDataSource private constructor(
     override fun close() {
         val shouldCompletePendingCommand = inputStream != null && hasReachedEndOfStream
         runCatching { inputStream?.close() }
-        // 中途 seek 断流时不等待服务端排空控制应答，避免阻塞最长 30 秒数据超时。
+        // 中途 seek 断流时跳过服务端控制应答排空，数据超时保持在 30 秒内。
         if (shouldCompletePendingCommand) {
             runCatching { client?.completePendingCommand() }
             runCatching {

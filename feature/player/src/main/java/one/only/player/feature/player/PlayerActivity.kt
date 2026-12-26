@@ -331,7 +331,7 @@ open class PlayerActivity : AppCompatActivity() {
         val launchOrientation = intent.launchOrientationExtra().takeIf { savedInstanceState == null }
         launchOrientation?.let(::applyRequestedOrientation)
         super.onCreate(savedInstanceState)
-        // 单播放会话只保留一个活跃播放页，避免跨任务栈切换后残留旧界面争抢输出。
+        // 单播放会话只保留一个活跃播放页，跨任务栈切换后输出始终由唯一活跃播放页持有。
         val previousInstance = activeInstanceRef?.get()
         if (previousInstance != null && previousInstance !== this && !previousInstance.isFinishing && !previousInstance.isDestroyed) {
             previousInstance.finishAsReplaced()
@@ -344,7 +344,7 @@ open class PlayerActivity : AppCompatActivity() {
         if (savedInstanceState == null && launchOrientation == null) {
             applyConfiguredOrientation()
         }
-        // 播放页系统栏保持全透明；最近任务隐藏由 TaskDescription 承载，避免 API 35+ 叠出黑条。
+        // 播放页系统栏保持全透明；最近任务隐藏由 TaskDescription 承载，API 35+ 的黑条由此消除。
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
@@ -848,7 +848,7 @@ open class PlayerActivity : AppCompatActivity() {
 
             withContext(Dispatchers.Main) {
                 mediaController?.run {
-                    // 显式从索引 0 设置媒体，避免 MediaController 在旧队列索引 >= 1 时误判越界并同步触发 STATE_ENDED。
+                    // 显式从索引 0 设置媒体，MediaController 从新队列起点解析，旧队列索引 >= 1 的越界误判与同步 STATE_ENDED 由此排除。
                     setMediaItems(listOf(currentMediaItem), 0, playerApi.position?.toLong() ?: C.TIME_UNSET)
                     playWhenReady = viewModel.shouldPlayWhenReady
                     prepare()
@@ -971,7 +971,7 @@ open class PlayerActivity : AppCompatActivity() {
         val remoteServerId = requestHeaders["_remote_server_id"]?.toLongOrNull()
         val remoteProtocol = requestHeaders["_remote_protocol"]
         val hasRemoteMetadata = remoteServerId != null && remoteProtocol != null
-        // 显式队列的本地项可能无远程元数据与父目录，仍需 metadata 携带队列标记，避免关闭自动播放时逐项暂停。
+        // 显式队列的本地项可能无远程元数据与父目录，metadata 仍需携带队列标记，保证关闭自动播放时的队列连贯。
         val isExplicitPlaybackQueue = playerApi.getPlaylist().isNotEmpty()
         if (isCurrentItem || hasRemoteMetadata || localParentPath != null || isExplicitPlaybackQueue) {
             val filePath = if (isCurrentItem) {
@@ -1022,7 +1022,7 @@ open class PlayerActivity : AppCompatActivity() {
     private suspend fun resolvePlaybackUri(uri: Uri): Uri {
         val t0 = System.currentTimeMillis()
 
-        // file:// 已有路径，跳过 MediaStore 查询避免 ContentResolver 阻塞
+        // file:// 已有路径，直接跳过 MediaStore 查询，ContentResolver 阻塞就此省去
         if (uri.scheme == "file") {
             val rawPath = uri.path ?: return uri
             val canonicalPath = rawPath.canonicalPathOrSelf()

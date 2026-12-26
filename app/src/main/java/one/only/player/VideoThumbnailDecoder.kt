@@ -61,7 +61,7 @@ class VideoThumbnailDecoder(
 ) : Decoder {
 
     companion object {
-        // 缩略图最大尺寸，避免 4K 全分辨率 Bitmap 占用过多内存
+        // 缩略图最大尺寸，限制 4K 全分辨率 Bitmap 的内存占用
         private const val MAX_THUMBNAIL_SIZE = 512
         private const val LARGE_CONTAINER_ARTWORK_LIMIT_BYTES = 256L * 1024L * 1024L
         private const val MIN_MPEG_TS_THUMBNAIL_SCORE = 80f
@@ -993,7 +993,7 @@ private class PatchedMpegTsMediaDataSource(
             val packetEnd = packetStart + MPEG_TS_PACKET_SIZE_BYTES
             if (packetEnd > 0L && packetStart < sourceSize) {
                 if (packetStart >= readStart && packetEnd <= readEnd) {
-                    // 完整落在当前缓冲区内的 TS 包直接原地修补，避免每 188B 发起一次 pread。
+                    // 完整落在当前缓冲区内的 TS 包直接原地修补，每 188B 一次 pread 的开销就此省去。
                     buffer.patchMpegTsProgramMapPid(
                         bufferOffset = bufferOffset + (packetStart - readStart).toInt(),
                         readStart = packetStart,

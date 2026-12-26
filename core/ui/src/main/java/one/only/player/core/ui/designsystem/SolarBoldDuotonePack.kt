@@ -1,5 +1,5 @@
 // Solar Icons Bold Duotone (CC BY 4.0, 480 Design)
-// 由 scripts/sync_icons.py 自动生成，请勿手工修改路径数据。
+// 由 scripts/sync_icons.py 自动生成，手工修改会在下次同步时被覆盖。
 package one.only.player.core.ui.designsystem
 
 import androidx.compose.ui.graphics.vector.ImageVector

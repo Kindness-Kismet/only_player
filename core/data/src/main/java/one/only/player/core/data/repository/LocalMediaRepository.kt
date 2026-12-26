@@ -122,7 +122,7 @@ class LocalMediaRepository @Inject constructor(
         directoryDao.getAll(),
         getVideosFlow(),
     ) { directories, videos ->
-        // 按 StoragePath 聚合目录与视频，避免父路径大小写不同导致 Room @Relation 漏挂。
+        // 按 StoragePath 聚合目录与视频，父路径大小写差异下 Room @Relation 仍能正确挂接。
         val videosByParent = HashMap<StoragePath, MutableList<Video>>(directories.size)
         for (video in videos) {
             videosByParent.getOrPut(StoragePath.of(video.parentPath)) { ArrayList() }.add(video)

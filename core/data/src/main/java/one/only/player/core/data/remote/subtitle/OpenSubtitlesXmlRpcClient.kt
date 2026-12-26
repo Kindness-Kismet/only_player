@@ -16,7 +16,7 @@ import one.only.player.core.model.OnlineSubtitlePayload
 import one.only.player.core.model.OnlineSubtitleProvider
 import one.only.player.core.model.OnlineSubtitleResult
 
-// OpenSubtitles.org 的 XML-RPC 接口：同样免 key，但下载走 base64 内联数据，不依赖签名直链
+// OpenSubtitles.org 的 XML-RPC 接口：同样免 key，下载走 base64 内联数据，与签名直链无关
 @Singleton
 class OpenSubtitlesXmlRpcClient @Inject constructor() {
 

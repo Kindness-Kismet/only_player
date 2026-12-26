@@ -95,7 +95,7 @@ class SelectionManager(
         }
     }
 
-    // 一次性批量写入，避免全选时按项拷贝集合引发 O(N²) 分配。
+    // 一次性批量写入，把全选时的集合拷贝控制在一次。
     fun selectAll(
         folders: List<Folder>,
         videos: List<Video>,

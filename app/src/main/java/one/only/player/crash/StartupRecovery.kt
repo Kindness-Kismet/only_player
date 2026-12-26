@@ -75,7 +75,7 @@ internal object StartupRecovery {
         exception: String,
         shouldIncludeThreads: Boolean,
     ) {
-        // 报告独立保存，避免等待可能被卡死线程占用的日志锁。
+        // 报告独立保存，与可能被卡死线程占用的日志锁解耦。
         val isReportSaved = CrashReportStore(context).writeSnapshot(exception, shouldIncludeThreads)
         val intent = Intent(context, CrashActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)

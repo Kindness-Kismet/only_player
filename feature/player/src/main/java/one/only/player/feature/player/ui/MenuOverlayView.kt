@@ -250,7 +250,7 @@ fun BoxScope.MenuOverlayView(
     content: @Composable (MenuRoute) -> Unit,
 ) {
     val tokens = rememberPlayerPanelTokens()
-    // 面板退出动画期间沿用最后一次可见的路由、返回态与尺寸档位，避免退场瞬间尺寸闪跳
+    // 面板退出动画期间沿用最后一次可见的路由、返回态与尺寸档位，退场瞬间保持尺寸连续
     var lastVisibleRoute by remember { mutableStateOf(externalRoute) }
     var lastVisibleCanGoBack by remember { mutableStateOf(canGoBack) }
     var lastVisibleSizeTier by remember { mutableStateOf(sizeTier) }
@@ -321,7 +321,7 @@ fun BoxScope.MenuOverlayView(
                 }
             },
         ) { key ->
-            // 按已提交路由渲染，等外壳布局稳定后再统一渐变显示，避免提前切换或形变期重排。
+            // 按已提交路由渲染，等外壳布局稳定后再统一渐变显示，切换与渐显落在布局稳定之后。
             val route = key.route
             if (route != null) {
                 Box(modifier = Modifier.fillMaxSize()) {

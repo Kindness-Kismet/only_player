@@ -119,7 +119,7 @@ def read_app_name(project_root: Path) -> str:
         return sanitize_file_part(label)
     resource_name = label.removeprefix("@string/")
     for strings_file in sorted(project_root.glob("**/src/main/res/values/strings.xml")):
-        # 排除隐藏目录与构建产物目录，避免参考源码污染 app 名
+        # 只读取源码目录的 strings.xml，隐藏目录与构建产物目录排除在外
         dir_parts = strings_file.relative_to(project_root).parts[:-1]
         if any(part.startswith(".") or part == "build" for part in dir_parts):
             continue
@@ -166,7 +166,7 @@ def resolve_build_jdk(console: Console, project_root: Path) -> Jdk:
     return Jdk(Path(system_home), major)
 
 
-# JDK home 经 -D 传给 Gradle，不写 local.properties；JDK_HOME 会盖过 JAVA_HOME，必须清掉
+# JDK home 经 -D 传给 Gradle，local.properties 保持原样；JDK_HOME 会盖过 JAVA_HOME，需从环境移除
 def gradle_env(java_home: Path, sdk_dir: Path) -> dict[str, str]:
     env = {
         **os.environ,

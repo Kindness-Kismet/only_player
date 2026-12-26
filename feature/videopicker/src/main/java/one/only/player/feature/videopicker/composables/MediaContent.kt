@@ -195,7 +195,7 @@ private fun ConcentricOrbitEmblem(
         modifier = modifier.size(OrbitContainerSize),
         contentAlignment = Alignment.Center,
     ) {
-        // 外环虚线轨道在图层上缓慢旋转，避免每帧触发组合阶段重绘。
+        // 外环虚线轨道在图层上缓慢旋转，组合阶段只在内容变化时执行。
         Canvas(
             modifier = Modifier
                 .fillMaxSize()

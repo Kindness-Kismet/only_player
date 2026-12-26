@@ -152,7 +152,7 @@ fun PlayerPanelTokens.rememberPanelMiuixColors(): MiuixColors {
     }
 }
 
-// 面板内沿用 Material 组件的内容跟随面板风格换色，避免逐个组件手工适配。
+// 面板内沿用 Material 组件的内容跟随面板风格换色，逐个组件的手工适配可以省去。
 @Composable
 fun PlayerPanelTokens.rememberPanelMaterialColorScheme(): ColorScheme {
     val baseScheme = MaterialTheme.colorScheme

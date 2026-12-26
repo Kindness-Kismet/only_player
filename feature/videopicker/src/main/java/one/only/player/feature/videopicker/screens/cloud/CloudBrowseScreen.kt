@@ -1234,7 +1234,7 @@ private fun CloudBrowseLoadingState(
         modifier = Modifier
             .fillMaxSize()
             .padding(contentPadding)
-            // 与 MediaMessageState 保持相同的底部留白重心，加载切到星轨空态/失败态时不跳动。
+            // 与 MediaMessageState 保持相同的底部留白重心，加载切到星轨空态/失败态时底部稳定。
             .padding(
                 start = 28.dp,
                 top = 24.dp,

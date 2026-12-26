@@ -28,7 +28,7 @@ data class OnlineSubtitleSearchResult(
 
 data class CustomSubtitleSourceState(val name: String, val status: OnlineSubtitleProviderStatus)
 
-// providerId 由提供方解释（直链或字幕编号），不要跨来源复用
+// providerId 由提供方解释（直链或字幕编号），只在同一来源内复用
 data class OnlineSubtitleResult(
     val provider: OnlineSubtitleProvider,
     val providerId: String,
@@ -179,7 +179,7 @@ data class OnlineSubtitleSearchPreferences(
     }
 }
 
-// 排序依据，取自当前片源文件名；缺项只会让该维度失效，不影响其余维度
+// 排序依据，取自当前片源文件名；缺项只让该维度失效，其余维度照常排序
 data class OnlineSubtitleMatchHint(
     val releaseTokens: Set<String> = emptySet(),
     val episodeTag: String = "",

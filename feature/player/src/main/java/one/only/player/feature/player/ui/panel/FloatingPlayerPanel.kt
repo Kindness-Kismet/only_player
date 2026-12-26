@@ -618,7 +618,7 @@ fun <T> BoxScope.FloatingPlayerPanel(
     val targetGeometry = layout.toGeometry()
     var isMovingByDrag by remember { mutableStateOf(false) }
     var hasEntered by remember { mutableStateOf(false) }
-    // 以不可变 key 与目标尺寸驱动内部渲染，形变进度与内容渐显共用同一时钟，避免滞后与重排。
+    // 以不可变 key 与目标尺寸驱动内部渲染，形变进度与内容渐显共用同一时钟，两者保持同步。
     var committedKey by remember { mutableStateOf(contentKey) }
     var committedIsMiniIsland by remember { mutableStateOf(isMiniIsland) }
     var committedWidthPx by remember { mutableIntStateOf(layout.width) }
@@ -688,7 +688,7 @@ fun <T> BoxScope.FloatingPlayerPanel(
         val isPositionChanging = abs(currentGeometry.x - targetGeometry.x) > LAYOUT_SETTLE_EPSILON_PX ||
             abs(currentGeometry.y - targetGeometry.y) > LAYOUT_SETTLE_EPSILON_PX
 
-        // 同内容仅尺寸或位置变化时保持内部控件持续可见，避免系统栏收起或面板伸缩触发闪烁。
+        // 同内容仅尺寸或位置变化时保持内部控件持续可见，系统栏收起或面板伸缩时显示保持连续。
         if (!isContentChanging) {
             committedWidthPx = layout.width
             committedHeightPx = layout.height
@@ -718,7 +718,7 @@ fun <T> BoxScope.FloatingPlayerPanel(
             return@LaunchedEffect
         }
 
-        // 阶段 1：固定当前外壳几何，旧内容在原尺寸内快速淡出，避免被裁切或挤压。
+        // 阶段 1：固定当前外壳几何，旧内容在原尺寸内快速淡出，退出期间保持完整形状。
         fromGeometry = currentGeometry
         toGeometry = currentGeometry
         morphProgress.snapTo(1f)
@@ -876,7 +876,7 @@ fun <T> BoxScope.FloatingPlayerPanel(
                 .testTag("panel_mini_twin_orb")
                 .requiredSize(twinOrbWidthDp, twinOrbHeightDp)
                 .graphicsLayer {
-                    // 进出场变换与阴影合在同一 RenderNode，随透明度同步更新阴影高度以刷新 Outline 透明度并避免离屏裁切。
+                    // 进出场变换与阴影合在同一 RenderNode，随透明度同步更新阴影高度以刷新 Outline 透明度，离屏裁切由此省去。
                     alpha = twinOrbAlpha
                     scaleX = twinOrbScale
                     scaleY = twinOrbScale
@@ -937,7 +937,7 @@ fun <T> BoxScope.FloatingPlayerPanel(
                 )
                 .requiredSize(panelWidth, panelHeight)
                 .graphicsLayer {
-                    // 进出场变换与阴影合在同一 RenderNode，随透明度同步更新阴影高度以刷新 Outline 透明度并避免离屏裁切。
+                    // 进出场变换与阴影合在同一 RenderNode，随透明度同步更新阴影高度以刷新 Outline 透明度，离屏裁切由此省去。
                     alpha = panelAlpha
                     scaleX = panelScale
                     scaleY = panelScale

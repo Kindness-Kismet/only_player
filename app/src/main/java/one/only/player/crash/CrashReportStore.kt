@@ -48,7 +48,7 @@ internal class CrashReportStore(private val context: Context) {
         } else {
             exception
         }
-        // 恢复进程仅阅读日志，不初始化主进程的 Logger 或业务依赖。
+        // 恢复进程仅阅读日志，与主进程的 Logger 和业务依赖保持隔离。
         val logs = runCatching { FileLogStore(context).read() }
             .getOrElse { "Log read failed: ${it.javaClass.simpleName}" }
         return Logger.sanitize("$snapshot\n\nApp logs:\n$logs")

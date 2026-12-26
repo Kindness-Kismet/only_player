@@ -15,7 +15,7 @@ import one.only.player.core.model.UpdateChannel
 import org.json.JSONArray
 import org.json.JSONObject
 
-// 拿不到结果和确认已是最新是两回事，前者不能当成最新版本展示
+// 拿不到结果和确认已是最新是两回事，拿不到结果时保持未确认状态
 sealed interface AppUpdateResult {
     data class Available(val info: AppUpdateInfo) : AppUpdateResult
     data object UpToDate : AppUpdateResult
@@ -43,7 +43,7 @@ class AppUpdateChecker @Inject constructor(
     ): AppUpdateResult = withContext(ioDispatcher) {
         runCatching {
             val installedVersion = requireNotNull(parseVersion(currentVersion))
-            // 正式版单独查询，避免被大量测试版挤出发布列表首页。
+            // 正式版单独查询，发布列表首页保持正式版可见。
             val stable = requireNotNull(JSONObject(fetchReleaseJson("$RELEASES_URL/latest")).toRemoteRelease())
             val candidate = when (channel) {
                 UpdateChannel.STABLE -> stable

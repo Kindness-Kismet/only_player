@@ -59,7 +59,7 @@ internal class DirectVideoRenderer(
         outputMediaFormat: MediaFormat?,
     ) {
         super.onOutputFormatChanged(format, outputMediaFormat)
-        // 记录 MediaCodec 实际输出的 transfer，避免容器缺失色彩标签时误判 Surface 色彩空间
+        // 记录 MediaCodec 实际输出的 transfer，容器缺失色彩标签时 Surface 色彩空间仍按实测值处理
         outputColorTransfer = outputMediaFormat?.getInteger(
             MediaFormat.KEY_COLOR_TRANSFER,
             Format.NO_VALUE,
@@ -80,7 +80,7 @@ internal class DirectVideoRenderer(
         messageType: Int,
         message: Any?,
     ) {
-        // 原生输出不能接收效果指令，空列表也会创建中间 Surface。
+        // 原生输出只接收原始帧，空列表也会创建中间 Surface。
         if (messageType == MSG_SET_VIDEO_EFFECTS) return
         super.handleMessage(messageType, message)
     }

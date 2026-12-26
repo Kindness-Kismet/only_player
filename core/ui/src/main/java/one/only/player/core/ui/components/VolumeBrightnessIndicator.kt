@@ -117,13 +117,14 @@ private fun resolveIndicatorPalette(
     kind: VolumeBrightnessIndicatorKind,
     value: Int,
     maxValue: Int,
+    volumeAccentColor: Color? = null,
 ): IndicatorPalette {
     val isBoost = kind == VolumeBrightnessIndicatorKind.VOLUME &&
         maxValue > NORMAL_MAX_PERCENTAGE &&
         value > NORMAL_MAX_PERCENTAGE
     val isMute = kind == VolumeBrightnessIndicatorKind.VOLUME && value == 0
     if (isLight) {
-        val volAccent = Color(0xFF3482FF)
+        val volAccent = volumeAccentColor ?: Color(0xFF3482FF)
         val briAccent = Color(0xFFE59200)
         val boostColor = Color(0xFFE5483B)
         val muted = Color(0xFF64748B)
@@ -174,7 +175,7 @@ private fun resolveIndicatorPalette(
         )
     }
 
-    val volAccent = Color(0xFFB0BDE3)
+    val volAccent = volumeAccentColor ?: Color(0xFFB0BDE3)
     val briAccent = Color(0xFFF3D299)
     val boostColor = Color(0xFFF9735B)
     val muted = Color(0xFF8E96A8)
@@ -243,12 +244,18 @@ fun VolumeBrightnessIndicator(
     val clampedValue = value.coerceIn(0, safeMax)
     val fraction = clampedValue.toFloat() / safeMax.toFloat()
     val hasBoostZone = kind == VolumeBrightnessIndicatorKind.VOLUME && safeMax > NORMAL_MAX_PERCENTAGE
-    val palette = remember(isLightTheme, kind, clampedValue, safeMax) {
+    val dialVolumeAccent = if (style == VolumeBrightnessBarStyle.MECHANICAL_DIAL) {
+        MiuixTheme.colorScheme.primary
+    } else {
+        null
+    }
+    val palette = remember(isLightTheme, kind, clampedValue, safeMax, dialVolumeAccent) {
         resolveIndicatorPalette(
             isLight = isLightTheme,
             kind = kind,
             value = clampedValue,
             maxValue = safeMax,
+            volumeAccentColor = dialVolumeAccent,
         )
     }
 
@@ -754,7 +761,7 @@ private fun DialCrownArc(
         val arcRadius = radius - 16.dp.toPx()
         val arcTopLeft = Offset(cx - arcRadius, cy - arcRadius)
         val arcSize = Size(arcRadius * 2f, arcRadius * 2f)
-        // ±48° 保证内弧两端在屏边内留出约 4.8dp 余量，圆帽不被裁切。
+        // ±48° 保证内弧两端在屏边内留出约 4.8dp 余量，圆帽完整显示。
         val startAngle = if (isLeftEdge) 48f else 132f
         val fullSweep = if (isLeftEdge) -96f else 96f
         drawArc(
@@ -911,7 +918,7 @@ private fun IndicatorGlyph(
     )
 }
 
-// 横向条与波浪条支持按下即响应与持续拖动，避免落到轨道外侧导致事件穿透至底层手势。
+// 横向条与波浪条支持按下即响应与持续拖动，轨道外侧的命中归本控件，事件留在控件内。
 private fun Modifier.horizontalBarScrub(
     isEnabled: Boolean,
     maxValue: Int,
@@ -1005,7 +1012,7 @@ private fun Modifier.verticalAbsoluteScrub(
     }
 }
 
-// 拨轮读数胶囊采用相对纵向拖动，按下不跳变数值，向上滑增大、向下滑减小。
+// 拨轮读数胶囊采用相对纵向拖动，按下时数值保持稳定，向上滑增大、向下滑减小。
 private fun Modifier.verticalRelativeScrub(
     isEnabled: Boolean,
     currentValue: Int,

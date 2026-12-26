@@ -638,7 +638,7 @@ private suspend fun DebugCommandEntryPoint.togglePlayer(transform: (PlayerPrefer
     preferencesRepository().updatePlayerPreferences(transform)
 }
 
-// 先查再写：预设不存在时直接报错，避免被 DataSource 的 IO 容错吞掉
+// 先查再写：预设不存在时直接报错，错误落在 DataSource 容错之前
 private fun DebugCommandEntryPoint.findVideoFilterPreset(name: String): VideoFilterPreset = preferencesRepository().playerPreferences.value.videoFilterPresets
     .firstOrNull { it.name == name }
     ?: error("Filter preset not found: $name")

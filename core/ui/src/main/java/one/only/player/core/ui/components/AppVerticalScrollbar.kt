@@ -66,7 +66,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-// 存在明显可滚动余量（超过视口 2%）即启用，避免静态页出现无效滚动条。
+// 存在明显可滚动余量（超过视口 2%）即启用，静态页保持无滚动条。
 private const val SCROLLBAR_ENABLE_CONTENT_RATIO = 1.02f
 private const val IDLE_HIDE_DELAY_MS = 1400L
 private const val SHOW_FADE_DURATION_MS = 160
@@ -338,7 +338,7 @@ private fun BoxScope.AppVerticalScrollbarOverlay(
             )
         }
 
-        // 仅在可见滑块区域挂载手势命中；不声明系统手势豁免，由系统与本地方向阈值自然区分侧边返回与垂直拖拽。
+        // 仅在可见滑块区域挂载手势命中；系统手势豁免保持默认，侧边返回与垂直拖拽由系统与本地方向阈值区分。
         Box(
             modifier = Modifier
                 .scrollbarThumbHitLayout(
@@ -396,7 +396,7 @@ private fun Modifier.scrollbarThumbHitLayout(
         }
     }
 
-    // 拖拽期间固定命中框位置，避免节点随手指移动造成局部坐标偏移。
+    // 拖拽期间固定命中框位置，局部坐标保持稳定。
     if (!isDragging || hitLayoutState.hitHeightPx <= 0f) {
         val thumbHeight = resolveThumbHeight(
             trackHeight = trackHeight,
@@ -491,7 +491,7 @@ private suspend fun AwaitPointerEventScope.awaitScrollbarDragStartY(
     hitLayoutState: ScrollbarHitLayoutState,
     dragSlopPx: Float,
 ): Float? {
-    // 仅在确认垂直拖动或按住停顿后进入拖拽，避免拦截系统侧边返回手势或触发误震动。
+    // 仅在确认垂直拖动或按住停顿后进入拖拽，系统侧边返回手势保持可用，震动只在确认拖拽后触发。
     var latestYInTrack = downYInTrack
     var isRejected = false
     withTimeoutOrNull(HOLD_TO_GRAB_TIMEOUT_MS) {
@@ -788,7 +788,7 @@ private class LazyGridScrollbarAdapter(
         val visibleItemSpan = visibleRows.visibleSpanInViewport(viewportHeight, spacing)
         val maxScrollItems = (totalItems - visibleItemSpan).coerceAtLeast(0f)
         val targetItemFloat = clamped * maxScrollItems
-        // 按主列数对齐行首索引并映射行内像素偏移，避免多列网格拖行内索引回跳。
+        // 按主列数对齐行首索引并映射行内像素偏移，多列网格拖行内索引保持稳定。
         val dominantColumns = visibleRows.maxOf { it.spanCount }.coerceAtLeast(1)
         val targetRowFloat = targetItemFloat / dominantColumns
         val snappedRow = floor(targetRowFloat).toInt().coerceAtLeast(0)

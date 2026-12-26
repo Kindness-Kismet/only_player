@@ -75,7 +75,7 @@ class LocalPreferencesRepository @Inject constructor(
         playerPreferencesDataSource.update { PlayerPreferences() }
     }
 
-    // 启动初值不执行阻塞磁盘遍历，.nomedia 过滤交由后台 IO 流完成。
+    // 启动初值直接返回，阻塞磁盘遍历留给后台 IO 流完成 .nomedia 过滤。
     private fun sanitizeBootstrapPreferences(preferences: ApplicationPreferences): ApplicationPreferences {
         if (hasManageExternalStorageAccess()) return preferences
         if (!preferences.shouldIgnoreNoMediaFiles && !preferences.isRecycleBinEnabled) return preferences

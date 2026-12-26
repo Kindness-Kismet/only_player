@@ -20,7 +20,7 @@ import org.json.JSONObject
 @Singleton
 class OpenSubtitlesRestClient @Inject constructor() {
 
-    // 该接口把非规范路径 302 到不可用主机，搜索请求一律不跟随重定向
+    // 该接口把非规范路径 302 到不可用主机，搜索请求只处理首跳响应
     private val searchClient = OkHttpClient.Builder()
         .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)

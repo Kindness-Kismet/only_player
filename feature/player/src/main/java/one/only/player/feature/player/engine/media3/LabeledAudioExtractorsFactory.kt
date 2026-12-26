@@ -85,7 +85,7 @@ private class LabeledAudioExtractorOutput(
     private var audioTrackCount = 0
 
     override fun track(id: Int, type: Int): TrackOutput {
-        // 丢弃外挂文件中的封面、视频或字幕轨，避免合并时干扰主视频轨道。
+        // 丢弃外挂文件中的封面、视频或字幕轨，让合并后的轨道只保留主视频。
         if (type != C.TRACK_TYPE_AUDIO) return DiscardingTrackOutput()
         val ordinal = audioTrackCount++
         val trackId = if (ordinal == 0) externalAudioId else "$externalAudioId:$ordinal"

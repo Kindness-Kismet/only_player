@@ -22,20 +22,20 @@ Android 本地视频播放器，使用 Kotlin、Jetpack Compose、Hilt、Media3�
 
 ### 依赖与状态边界
 
-- `app` 负责组装所需模块；`feature/*` 可依赖 `core/*`，feature 之间通过回调或公共契约通信，不直接依赖彼此。
+- `app` 负责组装所需模块；`feature/*` 可依赖 `core/*`，feature 之间通过回调或公共契约通信，彼此只在 `app` 组装。
 - `core/domain` 依赖 `core/data`、`core/model`、`core/common`。
 - `core/data` 依赖 `core/database`、`core/datastore`、`core/media`、`core/model`、`core/common`。
 - `core/media` 依赖 `core/common`、`core/database`、`core/datastore`、`core/model`；`core/datastore` 依赖 `core/common`、`core/model`。
-- `core/ui` 依赖 `core/model`；`core/common`、`core/database` 不依赖其他 core 模块；`core/model` 不依赖 Android 或其他 core 模块，不执行 IO。
-- 依赖保持单向，禁止循环。核心 Repository 的接口与实现位于 `core/data`，通过 Hilt 绑定；feature 内的 IO helper 仅服务本 feature。
-- 界面订阅只读状态并提交事件，ViewModel 与 Use Case 编排业务，Repository 管理数据访问。异步任务归属实际生命周期，IO 不在 UI 主线程执行。
+- `core/ui` 依赖 `core/model`；`core/common`、`core/database` 只保留各自职责；`core/model` 保持纯 Kotlin，零 Android 与 core 模块依赖，IO 全部留在边界层。
+- 依赖保持单向，模块图无环。核心 Repository 的接口与实现位于 `core/data`，通过 Hilt 绑定；feature 内的 IO helper 仅服务本 feature。
+- 界面订阅只读状态并提交事件，ViewModel 与 Use Case 编排业务，Repository 管理数据访问。异步任务归属实际生命周期，IO 放在注入的后台调度器执行。
 - 调度器和应用级协程作用域由 `core/common` 注入；核心数据加载与错误使用 `DataState<T>` 传递给展示层。
 
 ### 组件生命周期
 
 主入口 `MainActivity` 使用默认 `standard` 启动模式，应用导航由 `app` 组装。播放器通过 Activity / Intent 进入，`PlayerActivity`（空 `taskAffinity`）及横、竖屏变体使用 `singleTop`，栈顶新播放请求由 `onNewIntent` 处理。
 
-播放会话由 `feature/player` 的 `PlayerService` 持有，可在界面进入后台后继续运行；Activity 关闭与播放服务退出分别按当前播放策略处理。崩溃展示与文件提供器使用独立 `:crash` 进程。Debug 命令入口位于 `app/src/debug`，校验调用 UID，Release 不暴露该 Provider。
+播放会话由 `feature/player` 的 `PlayerService` 持有，可在界面进入后台后继续运行；Activity 关闭与播放服务退出分别按当前播放策略处理。崩溃展示与文件提供器使用独立 `:crash` 进程。Debug 命令入口位于 `app/src/debug`，校验调用 UID，仅打包进 Debug 变体。
 
 ## 配置来源
 
@@ -59,9 +59,9 @@ Android 本地视频播放器，使用 Kotlin、Jetpack Compose、Hilt、Media3�
 
 ## 持续代码约束
 
-- 在真实输入、文件与网络边界校验，错误沿实际调用边界传播；数据访问层捕获 IO 错误并通过 `Logger.error()` 记录，不使用 `printStackTrace()`。
+- 在真实输入、文件与网络边界校验，错误沿实际调用边界传播；数据访问层捕获 IO 错误并通过 `Logger.error()` 记录，项目自有代码统一走 `Logger`。
 - 程序自有错误返回、异常与诊断日志使用英文；展示层按错误类型、错误码或操作上下文选择当前语言的提示。
-- 单个自有代码文件最多 2400 行，含注释与空行；超限按职责拆分，不压行或按编号分片规避。
+- 单个自有代码文件最多 2400 行，含注释与空行；超限按职责拆分。
 - 注释使用简体中文，中英文之间空一格；使用目标语言原生语法，只说明意图、约束和边界，同段最多 2 行。
 - 所有可交互 Compose 控件提供稳定 `testTag` 或 `contentDescription`，使业务验证与真实控件交互可分别定位。
 - 共享文件采用仓库相对路径或运行时定位；账号、凭据、设备标识、本机独特路径与会话材料保存在本地。
@@ -75,14 +75,14 @@ Android 本地视频播放器，使用 Kotlin、Jetpack Compose、Hilt、Media3�
 3. 访问文件、写入数据库和展示用 `value`；持久化字段直接声明为 `StoragePath`，序列化为裸字符串。
 4. Room 路径列使用 `collate = ColumnInfo.NOCASE`；未声明 collation 的表在按路径查询时加 `COLLATE NOCASE`。
 5. 批量路径查询使用 `getAllByPaths` 一次取回，再按 `StoragePath` 建映射。
-6. `/data` 等大小写敏感挂载点的路径使用 `String`，不套用外部存储路径语义。
+6. `/data` 等大小写敏感挂载点的路径使用 `String`，保留原始大小写语义。
 
 ## 修改与提交
 
 - 每次提交对应一个完整逻辑目标，关联实现、配置和文档一起提交；独立目标分开提交。
 - 独立修改完成且必要验证通过后及时创建本地提交；依赖尚未完成的关联改动保留到同一目标完成。
-- `.gitignore` 默认忽略，目录只放行遍历，源码、资源与支持脚本按用途和类型放行，关键配置按文件放行。新增类型或目录时核对源码/构建输入的正向探针与产物/缓存/私人文件的负向探针，不整树放行文件。
-- 构建产物、本地配置、方案、记录与备份不入库，不使用 `git add -f`。清理生成物时保留 `build/docs/`、`build/record/` 及有效验收证据。
+- `.gitignore` 默认忽略，目录只放行遍历，源码、资源与支持脚本按用途和类型放行，关键配置按文件放行。新增类型或目录时核对源码/构建输入的正向探针与产物/缓存/私人文件的负向探针，逐项放行文件。
+- 入库范围限于源码、资源与支持脚本；构建产物、本地配置、方案、记录与备份留在 `build/`。暂存只使用普通 `git add`。清理生成物时保留 `build/docs/`、`build/record/` 及有效验收证据。
 
 ## 技能使用
 
@@ -97,16 +97,16 @@ Android 本地视频播放器，使用 Kotlin、Jetpack Compose、Hilt、Media3�
 
 ## 方案与记录
 
-按复现、验收和交接需要创建方案与记录；普通修改用提交与回复说明，完整工具输出保存在附件中。`build/` 整体不入库；构建清理保留 `build/docs/`、`build/record/` 和需要保留的验证证据。
+按复现、验收和交接需要创建方案与记录；普通修改用提交与回复说明，完整工具输出保存在附件中。`build/` 留在本地；构建清理保留 `build/docs/`、`build/record/` 和需要保留的验证证据。
 
 ### 命名与阶段
 
 - 方案保存为 `build/docs/YYYYMMDD-简体中文标题.md`，同一任务维护一份。
-- 记录保存为 `build/record/YYYYMMDD-简体中文标题-序号.md`，附件放在同名目录；文件首行使用与文件名一致的 H1 标题，不含 `.md` 后缀。
+- 记录保存为 `build/record/YYYYMMDD-简体中文标题-序号.md`，附件放在同名目录；文件首行使用与文件名一致的 H1 标题，省略 `.md` 后缀。
 - 日期取任务开始日，标题用简体中文概括目标，跨天和跨会话保持相同日期与标题。
 - 同一日期和标题下，序号从 1 连续递增。每个序号对应一个独立探索或实施目标，至少包含一项可复核的验收条件。
 - 同一目标的重试、修正、补编和恢复继续更新原文件；切换到独立目标时才增加序号，保留前一阶段的实际完成或受阻状态。
-- 每个阶段记录最多 300 行，含空行；超过时合并重复内容，将完整工具输出保存为附件，不按篇幅另开阶段。
+- 每个阶段记录最多 300 行，含空行；超过时合并重复内容，将完整工具输出保存为附件，阶段记录保持在单文件内。
 
 ### 内容与证据
 
@@ -190,9 +190,9 @@ APK、AAB 与原生库的支持 ABI 统一由 [gradle.properties](gradle.propert
 ### 验证范围
 
 - 已通过且未受本次改动影响的验证直接继承；按实际代码、接口、依赖、环境变化确定最小验证范围。
-- 除非明确要求，不新增或调整 test 文件。已有测试须核对实际报告，`NO-SOURCE` 不计作测试用例通过。
+- test 文件的新增与调整按用户明确要求进行。已有测试须核对实际报告，`NO-SOURCE` 计入未运行。
 - Kotlin、Gradle、资源、Manifest 等代码或格式相关修改提交前，先运行 `ktlintFormat`，成功后另行运行 `ktlintCheck`；可限定受影响模块。
-- 纯文档、更新日志、提交信息和版本说明按内容、引用与配置一致性检查，不因此运行构建或应用测试。
+- 纯文档、更新日志、提交信息和版本说明按内容、引用与配置一致性检查。
 - 影响构建、运行逻辑、依赖、资源或 APK 行为时，按实际影响选择构建、已有测试或应用调试；新增失败或证据只重开受影响的验收项。
 
 ```bash
@@ -204,6 +204,6 @@ APK、AAB 与原生库的支持 ABI 统一由 [gradle.properties](gradle.propert
 
 - `scripts/build.py build-apk --jobs N` 接受 1～64 的整数，省略时默认 12；参数校验先于环境检查与构建。
 - 用户指定后，本次会话后续构建显式沿用该值，跨上下文压缩保持；用户更改时更新，恢复默认或新会话使用 12。
-- 会话覆盖只通过命令传入，不修改脚本默认值或共享配置。实际 Gradle 调用传入 `--max-workers=N`，跨模块并行沿用 `gradle.properties`。
+- 会话覆盖只通过命令传入，脚本默认值与共享配置保持原样。实际 Gradle 调用传入 `--max-workers=N`，跨模块并行沿用 `gradle.properties`。
 - 单次构建的 ABI 与模块共用一个调度额度；独立阶段串行时各用 N，并发阶段的额度合计不超过 N，同一输出目录的构建串行执行。
-- 直接调用 wrapper 时同样显式传入当前额度；格式化与检查分两次串行调用，避免一边修改一边检查。
+- 直接调用 wrapper 时同样显式传入当前额度；格式化与检查分两次串行调用，检查基于格式化后的文件。

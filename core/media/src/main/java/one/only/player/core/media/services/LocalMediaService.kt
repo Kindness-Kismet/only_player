@@ -655,7 +655,7 @@ class LocalMediaService @Inject constructor(
         val storagePath = StoragePath.of(parentPath.canonicalPathOrSelf())
         val storage = resolveStorageVolume(storagePath, volumes) ?: return null
         val volumeName = storage.mediaStoreVolumeName ?: return null
-        // 已确认在卷内，按卷根长度切出相对路径，不做前缀匹配，避免大小写不一致时切不掉
+        // 已确认在卷内，按卷根长度切出相对路径，大小写不一致时同样切得干净
         val relativePath = storagePath.value
             .drop(storage.rootPath.value.length)
             .trimStart('/')

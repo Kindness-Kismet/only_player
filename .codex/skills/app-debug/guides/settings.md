@@ -25,7 +25,7 @@
 | `settings.set` | `appearance.navigation_bar_blur` | 设置底栏模糊开关；标准、悬浮和 HyperOS 4 样式生效，需 Android 13 及以上；切换到原生样式时保留设置 |
 | `settings.set` | `appearance.predictive_back` | 设置预测性返回手势开关，重启应用后生效 |
 | `settings.set` | `appearance.app_scale` | 设置全应用缩放：`0.8..1.2`，步进 `0.05`；保存后自动重建当前页面，`1.0` 恢复默认，保留系统字体倍率 |
-| `settings.set` | `appearance.show_cloud_tab` | 设置底部导航是否显示云端入口；关闭后 `page.open cloud` 无效 |
+| `settings.set` | `appearance.show_cloud_tab` | 设置底部导航是否显示云端入口；关闭后云端入口隐藏，`page.open cloud` 返回失败 |
 | `settings.set` | `media.mark_last_played` | 设置标记最近播放媒体 |
 | `settings.set` | `media.restore_last_played_in_folders` | 设置文件夹恢复最近播放 |
 | `settings.set` | `media.ignore_nomedia` | 设置忽略 `.nomedia` |
@@ -112,7 +112,7 @@
 
 ## toggle：快速切换
 
-`settings.toggle` 支持普通开关类 `settings.set` 目标；快捷设置字段开关不要用 toggle，改用 `quick_settings.set field.* --extra enabled:b:true/false`。
+`settings.toggle` 支持普通开关类 `settings.set` 目标；快捷设置字段开关改用 `quick_settings.set field.* --extra enabled:b:true/false`。
 
 | method | arg | 作用 |
 |---|---|---|
@@ -120,7 +120,7 @@
 
 ## action：执行设置动作
 
-这些命令也属于设置指令，但不是 `set`：它们不会写入一个可复查的目标值，而是立即清理缓存、重置设置或清除资源。
+这些命令也属于设置指令，归在 `clear`、`reset` 等独立动作，直接清理缓存、重置设置或清除资源，没有可复查的目标值。
 
 | method | arg | 作用 |
 |---|---|---|

@@ -371,7 +371,7 @@ internal class VideoEffectsCoordinator(
         isEnabled: Boolean,
         decoderPriority: DecoderPriority,
     ): Boolean {
-        // 氛围背景由 UI 独立绘制，不能改写主视频输出
+        // 氛围背景由 UI 独立绘制，只作用于氛围层，主视频输出保持原样
         return false
     }
 

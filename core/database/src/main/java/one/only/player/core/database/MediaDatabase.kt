@@ -374,7 +374,7 @@ abstract class MediaDatabase : RoomDatabase() {
 
         val MIGRATION_13_14 = object : Migration(13, 14) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                // 重建父表前保存字幕校准，避免外键级联清除已有校准值。
+                // 重建父表前保存字幕校准，已有校准值由此避开外键级联清除。
                 db.execSQL("CREATE TEMP TABLE subtitle_calibration_backup AS SELECT * FROM subtitle_calibration")
                 db.execSQL(
                     """
@@ -413,7 +413,7 @@ abstract class MediaDatabase : RoomDatabase() {
             }
         }
 
-        // 旧校准值只由原选中轨道继承一次，避免污染其他字幕或覆盖重置结果
+        // 旧校准值只由原选中轨道继承一次，其他字幕与重置结果保持原样
         val MIGRATION_12_13 = object : Migration(12, 13) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(

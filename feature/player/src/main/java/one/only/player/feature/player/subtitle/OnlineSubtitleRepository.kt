@@ -80,7 +80,7 @@ class OnlineSubtitleRepository(
         DownloadedOnlineSubtitle(file = targetFile)
     }
 
-    // 复制时检查大小，避免超限字幕占满缓存。
+    // 复制时检查大小，超限字幕直接拒绝，缓存容量得到保护。
     private fun copyCapped(
         inputStream: InputStream,
         outputStream: OutputStream,
@@ -325,7 +325,7 @@ private class ResponseInputStream(
         try {
             super.close()
         } finally {
-            // 关闭响应，避免真实下载场景泄漏连接。
+            // 关闭响应，真实下载场景的连接正常释放。
             onClose()
         }
     }

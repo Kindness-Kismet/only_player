@@ -139,7 +139,7 @@ class LocalMediaInfoSynchronizer @Inject constructor(
             } catch (throwable: Throwable) {
                 Logger.error(TAG, "Failed to flush final media info batch", throwable)
             } finally {
-                // 在保证执行的 NonCancellable 路径内释放或交接所有权，避免异常/取消导致队列永久卡死。
+                // 在保证执行的 NonCancellable 路径内释放或交接所有权，异常或取消时队列保持可用。
                 withContext(NonCancellable) {
                     val shouldRestart = mutex.withLock {
                         if (pendingSyncUris.isEmpty() || !applicationScope.isActive) {
@@ -244,7 +244,7 @@ class LocalMediaInfoSynchronizer @Inject constructor(
         }
         if (wasAlreadyProbed) return null
 
-        // 在应用边界先确认输入可读，避免 nextlib 吞掉 FileNotFoundException 后再抛 NPE 被误判为持久格式错误。
+        // 在应用边界先确认输入可读，nextlib 吞掉 FileNotFoundException 后抛出的 NPE 就此拦截在入口。
         if (!canOpenMediaSource(uri)) return null
 
         val mediaInfo = try {

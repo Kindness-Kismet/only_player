@@ -316,7 +316,7 @@ private fun ThumbnailView(
             )
         }
 
-        // 正在播放标记叠在缩略图上，面板较窄时不挤占标题宽度
+        // 正在播放标记叠在缩略图上，面板较窄时标题保留完整宽度
         if (isCurrentItem) {
             Box(
                 modifier = Modifier

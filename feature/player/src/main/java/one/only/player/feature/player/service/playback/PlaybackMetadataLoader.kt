@@ -80,7 +80,7 @@ internal class PlaybackMetadataLoader(
         } else {
             emptyList()
         }
-        // 不在起播关键路径调用 MediaMetadataRetriever，未收录时长的远端与本地流由 ExoPlayer 首帧回调补齐。
+        // 起播关键路径跳过 MediaMetadataRetriever，未收录时长的远端与本地流由 ExoPlayer 首帧回调补齐。
         val durationMs = metadata.durationMs ?: video?.duration?.takeIf { it > 0L }
         val mediaPath = video?.path ?: context.getPath(uri) ?: uri.path
         val isLocalUri = uri.scheme == ContentResolver.SCHEME_FILE || uri.scheme == ContentResolver.SCHEME_CONTENT

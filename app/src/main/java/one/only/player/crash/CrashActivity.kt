@@ -65,7 +65,7 @@ class CrashActivity : AppCompatActivity() {
         super.attachBaseContext(scaledAppContext(newBase, scale))
     }
 
-    // 恢复进程跳过 Hilt，调度器直接取自不依赖业务图的基础模块。
+    // 恢复进程跳过 Hilt，调度器直接取自基础模块，与业务图解耦。
     private val ioDispatcher = DispatchersModule.providesIODispatcher()
     private val reportStore by lazy { CrashReportStore(this) }
     private var report by mutableStateOf<String?>(null)

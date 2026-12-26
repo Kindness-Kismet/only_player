@@ -304,7 +304,7 @@ private fun String.widenLatinSpaces(): String = buildString(length) {
                 isInOverrideBlock = false
             }
         }
-        // 绘图坐标保持原样，已添加的薄空格不重复扩展。
+        // 绘图坐标保持原样，已添加的薄空格只扩展一次。
         if (char == ' ' &&
             !isInOverrideBlock &&
             !isDrawing &&

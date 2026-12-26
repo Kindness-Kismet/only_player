@@ -180,10 +180,10 @@ class PlayerService : MediaSessionService() {
         private const val DEFAULT_AMBIENCE_TARGET_ASPECT_RATIO = 16f / 9f
         private val EXACT_SEEK_PARAMETERS = SeekParameters.DEFAULT
 
-        // 拖动预览只求快：落到最近关键帧，避免逐帧解码追不上手指
+        // 拖动预览只求快：落到最近关键帧，响应跟随手指，逐帧解码留给最终落点
         private val PREVIEW_SEEK_PARAMETERS = SeekParameters.CLOSEST_SYNC
 
-        // 追踪活跃服务实例数与代次，避免旧服务退出时误删新会话刚转码的共享字幕。
+        // 追踪活跃服务实例数与代次，旧服务退出时新会话刚转码的共享字幕保持完好。
         private val activeServiceInstanceCount = AtomicInteger(0)
         private val sessionGeneration = AtomicLong(0L)
     }
@@ -287,7 +287,7 @@ class PlayerService : MediaSessionService() {
         )
     }
 
-    // 当前加载或应用的字幕键，避免同一轨道重复查询
+    // 当前加载或应用的字幕键，同一轨道只查询一次
     private var appliedSubtitleCalibrationKey: String? = null
     private var subtitleCalibrationLoadJob: Job? = null
     private var activeSubtitleCalibration = SubtitleCalibration.Default
@@ -687,7 +687,7 @@ class PlayerService : MediaSessionService() {
             if (playbackState == Player.STATE_READY) {
                 val player = mediaSession?.player ?: return
                 val currentMediaItem = player.currentMediaItem ?: return
-                // 同一视频在 seek/缓冲恢复后重复进入 STATE_READY 时不重复写库，避免反复失效媒体库 Flow。
+                // 同一视频在 seek/缓冲恢复后重复进入 STATE_READY 时只写库一次，媒体库 Flow 保持稳定。
                 if (lastReadyRecordedMediaId != currentMediaItem.mediaId) {
                     lastReadyRecordedMediaId = currentMediaItem.mediaId
                     folderPlaybackAnchorUpdater.update(currentMediaItem)
@@ -789,7 +789,7 @@ class PlayerService : MediaSessionService() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             super.onIsPlayingChanged(isPlaying)
             mediaSession?.run {
-                // 缓冲抖动引起的短暂 isPlaying 翻转不必写库，减少播放期间媒体库 Flow 刷新。
+                // 缓冲抖动引起的短暂 isPlaying 翻转只停留在播放器状态，减少播放期间媒体库 Flow 刷新。
                 if (!isPlaying && player.playbackState == Player.STATE_BUFFERING) return@run
                 val currentMediaItem = player.currentMediaItem ?: return@run
                 if (!hasPlaybackReachedReady(currentMediaItem.mediaId)) return@run
@@ -850,7 +850,7 @@ class PlayerService : MediaSessionService() {
         val mediaId = failedPlayer.currentMediaItem?.mediaId ?: return false
         val retryDecoderPriority = when {
             isVideoFrameProcessingError(error) -> {
-                // 新管线出帧前只重试一次，避免持续失败时循环重建。
+                // 新管线出帧前只重试一次，持续失败时停止重建。
                 if (videoFrameProcessingRetryMediaId == mediaId) return false
                 videoFrameProcessingRetryMediaId = mediaId
                 activeDecoderPriority
@@ -1639,7 +1639,7 @@ class PlayerService : MediaSessionService() {
                 }
 
                 CustomCommands.GET_SUBTITLE_DELAY -> {
-                    // 等待切轨后的校准加载，避免面板提前取得旧值
+                    // 等待切轨后的校准加载，面板拿到新值后再展示
                     subtitleCalibrationLoadJob?.join()
                     val subtitleDelay = activeSubtitleCalibration.delayMilliseconds
                     return@future SessionResult(
@@ -1955,7 +1955,7 @@ class PlayerService : MediaSessionService() {
         applicationScope.launch(ioDispatcher) {
             smbPlaybackSessions.close()
             if (remainingInstances != 0) return@launch
-            // 逐文件复核会话代次与修改时间，避免新会话刚写入的共享字幕被旧清理误删。
+            // 逐文件复核会话代次与修改时间，新会话刚写入的共享字幕在旧清理中保留。
             val files = subtitleCacheDir.listFiles() ?: return@launch
             for (file in files) {
                 synchronized(subtitleCacheLock) {

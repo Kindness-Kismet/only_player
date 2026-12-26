@@ -56,7 +56,7 @@ class MediaPickerSnapshotCache(
                             pendingWrites[fileName] = op.key to op.folder
                         }
                         is DiskOperation.DeleteFile -> {
-                            // 按文件名保留最后一次操作，避免同批旧写入把刚淘汰的文件写回磁盘。
+                            // 按文件名保留最后一次操作，同批旧写入服从最后一次操作，刚淘汰的文件保持移除状态。
                             pendingWrites.remove(op.fileName)
                             pendingDeleteFiles.add(op.fileName)
                         }
@@ -68,7 +68,7 @@ class MediaPickerSnapshotCache(
                     }
                 }
                 record(operation)
-                // 合并队列中针对同一键的连续写入，避免扫描阶段背靠背重复序列化。
+                // 合并队列中针对同一键的连续写入，扫描阶段只序列化一次。
                 while (true) {
                     val next = diskOperations.tryReceive().getOrNull() ?: break
                     record(next)
@@ -104,7 +104,7 @@ class MediaPickerSnapshotCache(
         synchronized(this) {
             if (snapshots.containsKey(key)) return snapshots[key]
         }
-        // 冷启动只按需加载当前请求对应的单份快照文件，不必等待全部 32 份反序列化。
+        // 冷启动只按需加载当前请求对应的单份快照文件，省去全部 32 份的反序列化。
         if (!initialLoadCompleted.isCompleted) {
             loadSingleFromDisk(key)?.let { return it }
         }
@@ -277,7 +277,7 @@ class MediaPickerSnapshotCache(
         hasAllFilesAccess = hasAllFilesAccess,
     )
 
-    // 使用跨进程稳定的内容摘要命名，避免枚举 identity hashCode 在重启后变化。
+    // 使用跨进程稳定的内容摘要命名，重启后名称保持稳定。
     private fun SnapshotKey.fileName(): String {
         val canonicalKey = buildString(128) {
             append(folderPath.orEmpty())

@@ -62,7 +62,7 @@ fun SettingsScreen(
     }
     val scrollBehavior = MiuixScrollBehavior()
     val scrollState = rememberScrollState()
-    // API 33 以下模糊效果不可用，相关开关不进搜索索引
+    // 模糊效果从 API 33 起可用，相关开关只在 API 33+ 进入搜索索引
     val shouldIndexBlurSettings = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     val nonIndexedBlurSettingResIds = setOf(
         R.string.top_bar_blur,

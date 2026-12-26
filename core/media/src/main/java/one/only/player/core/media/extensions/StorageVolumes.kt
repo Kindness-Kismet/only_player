@@ -21,7 +21,7 @@ fun Context.mediaStorageVolumes(): List<MediaStorageVolume> = getSystemService(S
         MediaStorageVolume(
             label = volume.getDescription(this),
             rootPath = StoragePath.of(directory.path.canonicalPathOrSelf()),
-            // 个别 ROM 对主存储不返回卷名，而 MediaStore 写入必须有它
+            // 个别 ROM 对主存储省略卷名，MediaStore 写入依赖这里补上的名称
             mediaStoreVolumeName = volume.mediaStoreVolumeName
                 ?: MediaStore.VOLUME_EXTERNAL_PRIMARY.takeIf { volume.isPrimary },
             isPrimary = volume.isPrimary,

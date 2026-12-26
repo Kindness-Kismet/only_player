@@ -407,7 +407,7 @@ private fun CenteredBottomActionRow(
             .heightIn(min = 40.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // 左侧时间区吸收剩余宽度，避免大字号或长视频时长把右下角按钮挤出屏幕。
+        // 左侧时间区吸收剩余宽度，大字号或长视频时长下右下角按钮仍留在屏内。
         Row(
             modifier = Modifier
                 .weight(1f)
@@ -611,7 +611,7 @@ private fun ModernSeekbar(
     val valueRange = 0f..duration.coerceAtLeast(0f)
     val sliderState = remember(valueRange) { SliderState(trackRange = valueRange) }
     val showAbLoop = abLoopState?.isActive == true && duration > 0f
-    // 区间循环展开调节期间锁定进度条圆点，避免误触 seek 干扰 A/B 边界调节。
+    // 区间循环展开调节期间锁定进度条圆点，拖动集中用于 A/B 边界调节。
     val isSeekbarLocked = showAbLoop && abLoopState != null && (!abLoopState.isCollapsed || abLoopState.isDraggingHandle)
     val latestOnKeepControlsVisible by rememberUpdatedState(onKeepControlsVisible)
 
@@ -830,7 +830,7 @@ private fun AbLoopClampHandle(
             .testTag(testTag)
             .semantics { contentDescription = contentDesc }
             .drawBehind {
-                // 先以边框色实心绘制外轮廓，再内缩描边宽度绘制同心内填充，避免底色穿透外缘抗锯齿与描边曲线偏差。
+                // 先以边框色实心绘制外轮廓，再内缩描边宽度绘制同心内填充，底色只落在描边内部，外缘抗锯齿与描边曲线保持干净。
                 val widthPx = size.width.roundToInt().toFloat()
                 val heightPx = size.height.roundToInt().toFloat()
                 val outerRadiusPx = minOf(cornerRadiusPx.toFloat(), widthPx / 2f, heightPx / 2f)

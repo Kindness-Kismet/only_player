@@ -34,7 +34,7 @@ class FileLogStore(
     private var isParentDirReady = false
     private var trackedFileSizeBytes = -1L
 
-    // 保留正在写盘与此前写盘失败批次的有界尾部，避免写盘阻塞或失败时崩溃报告丢失最后几批日志。
+    // 保留正在写盘与此前写盘失败批次的有界尾部，写盘阻塞或失败时崩溃报告仍能带上最后几批日志。
     @Volatile
     private var inFlightBatchText: String = ""
 
@@ -138,7 +138,7 @@ class FileLogStore(
                 }
                 inFlightBatchText = ""
             }
-            // 写盘失败只写 Logcat，避免再次进入文件日志或触发全局崩溃处理器。
+            // 写盘失败只写 Logcat，绕开文件日志与全局崩溃处理器。
             runCatching { Log.e(LOG_TAG, "Failed to flush file logs", throwable) }
         } finally {
             isDrainScheduled.set(false)
@@ -244,7 +244,7 @@ class FileLogStore(
         }
     }
 
-    // 超出上限时裁至目标水位，避免满容量后每条日志都触发整文件重写。
+    // 超出上限时裁至目标水位，把整文件重写限制在裁切动作上。
     private fun trimToMaxSizeLocked() {
         if (trackedFileSizeBytes <= maxSizeBytes) return
 

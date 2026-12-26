@@ -223,7 +223,7 @@ class CastSessionManager @Inject constructor(
         }
         volumeJob?.cancel()
         volumeJob = applicationScope.launch(ioDispatcher) {
-            // 滑动调节 TV 音量时做轻量防抖，避免高频 SOAP 拥塞电视端。
+            // 滑动调节 TV 音量时做轻量防抖，高频 SOAP 请求合并后发送。
             delay(VOLUME_THROTTLE_MS)
             runCatching { soapClient.setVolume(device, clamped) }
                 .onFailure { Logger.error(TAG, "Failed to set TV volume=$clamped", it) }
@@ -357,7 +357,7 @@ class CastSessionManager @Inject constructor(
                     val (positionInfo, transportState) = pollResult.getOrThrow()
                     _state.update { current ->
                         if (!current.isCastingActive) return@update current
-                        // 本地已知时长优先保留，避免部分电视返回占位时长导致进度条失真。
+                        // 本地已知时长优先保留，部分电视返回的占位时长由本地值覆盖，进度条保持准确。
                         val resolvedDurationMs = current.durationMs.takeIf { it > 0L }
                             ?: positionInfo.durationMs.takeIf { it > 0L }
                             ?: 0L

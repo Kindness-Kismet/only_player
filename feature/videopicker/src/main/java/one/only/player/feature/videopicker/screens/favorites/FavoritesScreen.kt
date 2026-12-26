@@ -173,7 +173,7 @@ internal fun FavoritesScreen(
                         title = title,
                         scrollBehavior = scrollBehavior,
                         navigationIcon = {
-                            // 根目录作为底栏 Tab，不显示返回键；子目录显示返回键回到父目录
+                            // 根目录作为底栏 Tab，隐藏返回键；子目录显示返回键回到父目录
                             if (uiState.currentParentId != null) {
                                 MiuixIconButton(
                                     onClick = { onEvent(FavoritesUiEvent.NavigateParent) },
