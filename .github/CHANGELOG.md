@@ -20,6 +20,9 @@
 - Replace gesture icons in settings with dedicated touch and swipe graphics
 - Add MCP settings with a built-in local Streamable HTTP server (custom port, LAN access, access token, tap-to-copy endpoint, and setup guide) and external MCP server management with connection testing
 - Improve TV remote and external keyboard playback with D-pad control focus rings, locked-screen remote unlock, and an on-demand shortcuts guide
+- Redesign the horizontal seek indicator as a frosted card showing direction, target time, and seek offset
+- Refine the mechanical dial volume indicator accent to follow the theme primary color
+- Fix an issue where exiting the player on phones took two back presses while the controls were visible
 
 ---
 
@@ -45,3 +48,6 @@
 - 为手势设置与各项触摸手势换用专属触控示意图标
 - 新增 MCP 设置页，支持开启本机 Streamable HTTP 服务（自定义端口、端口占用切换、局域网访问、访问令牌、点击地址复制与配置帮助）以及管理外部 MCP 服务并测试连接
 - 优化 TV 遥控器与外接键盘的播放操作，支持方向键焦点环导航、锁屏状态下遥控解锁，以及按需显示的按键提示与快捷键说明
+- 重新设计横滑进度指示器为磨砂卡片，显示快退快进方向、目标时间与偏移量
+- 优化边缘机械拨轮音量指示器，强调色跟随主题主色
+- 修复手机端控制栏显示时退出播放器需要按两次返回的问题
