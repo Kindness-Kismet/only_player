@@ -16,9 +16,11 @@ class PlayerKeyboardController(
     private val onTogglePlayPause: () -> Unit,
     private val onPlay: () -> Unit = onTogglePlayPause,
     private val onPause: () -> Unit = onTogglePlayPause,
+    private val onStopPlayback: () -> Unit = onPause,
     private val onSeekPrevious: () -> Unit = {},
     private val onSeekNext: () -> Unit = {},
     private val onOpenMenu: () -> Unit = {},
+    private val onOpenVideoInfo: () -> Unit = {},
     private val onOpenSubtitles: () -> Unit = {},
     private val onOpenAudioTracks: () -> Unit = {},
     private val onToggleLock: () -> Unit = {},
@@ -91,6 +93,7 @@ class PlayerKeyboardController(
 
             KeyEvent.KEYCODE_MEDIA_PLAY -> handleSingleActionKey(action = action, isCanceled = isCanceled, onTrigger = onPlay)
             KeyEvent.KEYCODE_MEDIA_PAUSE -> handleSingleActionKey(action = action, isCanceled = isCanceled, onTrigger = onPause)
+            KeyEvent.KEYCODE_MEDIA_STOP -> handleSingleActionKey(action = action, isCanceled = isCanceled, onTrigger = onStopPlayback)
             KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> handleRepeatableActionKey(action = action, onTrigger = onSeekForward)
             KeyEvent.KEYCODE_MEDIA_REWIND,
             KeyEvent.KEYCODE_J,
@@ -105,6 +108,7 @@ class PlayerKeyboardController(
             -> handleSingleActionKey(action = action, isCanceled = isCanceled, onTrigger = onSeekPrevious)
 
             KeyEvent.KEYCODE_MENU -> handleSingleActionKey(action = action, isCanceled = isCanceled, onTrigger = onOpenMenu)
+            KeyEvent.KEYCODE_INFO -> handleSingleActionKey(action = action, isCanceled = isCanceled, onTrigger = onOpenVideoInfo)
             KeyEvent.KEYCODE_CAPTIONS,
             KeyEvent.KEYCODE_C,
             -> handleSingleActionKey(action = action, isCanceled = isCanceled, onTrigger = onOpenSubtitles)

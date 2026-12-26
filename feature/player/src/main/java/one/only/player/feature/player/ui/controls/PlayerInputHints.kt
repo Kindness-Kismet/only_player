@@ -60,6 +60,7 @@ internal class PlayerInputHintsState {
         private set
 
     val primaryPlayFocusRequester: FocusRequester = FocusRequester()
+    val unlockFocusRequester: FocusRequester = FocusRequester()
 
     fun markKeyboardOrRemoteActive() {
         isKeyboardOrRemoteMode = true
@@ -109,7 +110,9 @@ internal fun Modifier.playerFocusableControl(
             if (nowFocused) {
                 hintsState?.markKeyboardOrRemoteActive()
                 hintsState?.reportFocused(FocusedControlHint(label = label, shortcutKey = shortcutKey))
-                controlsVisibilityState?.showControls()
+                if (controlsVisibilityState?.isControlsLocked != true) {
+                    controlsVisibilityState?.showControls()
+                }
             } else {
                 hintsState?.clearFocused(label)
             }

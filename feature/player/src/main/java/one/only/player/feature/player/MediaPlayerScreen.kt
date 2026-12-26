@@ -765,6 +765,16 @@ internal fun MediaPlayerScreen(
         }
     }
 
+    LaunchedEffect(
+        controlsVisibilityState.isUnlockButtonVisible,
+        inputHintsState.isKeyboardOrRemoteMode,
+    ) {
+        if (controlsVisibilityState.isUnlockButtonVisible && inputHintsState.isKeyboardOrRemoteMode) {
+            withFrameNanos {}
+            runCatching { inputHintsState.unlockFocusRequester.requestFocus() }
+        }
+    }
+
     val keyboardInteractionEnabledState = rememberUpdatedState(
         menuRouteStack.isEmpty() &&
             !controlsVisibilityState.isControlsLocked,
@@ -891,6 +901,9 @@ internal fun MediaPlayerScreen(
                 currentControlsVisibilityState.value.hideControls()
                 menuRouteStack = listOf(MenuRoute.Root)
             },
+            onOpenVideoInfo = {
+                openOverlayPanel(MenuRoute.VideoInfo)
+            },
             onOpenSubtitles = {
                 openOverlayPanel(MenuRoute.Subtitle)
             },
@@ -945,9 +958,20 @@ internal fun MediaPlayerScreen(
             if (isShortcutsOverlayVisible) {
                 return@keyboardHandler keyboardController.handleKeyEvent(event)
             }
-            if (controlsVisibilityState.isControlsLocked && event.keyCode == KeyEvent.KEYCODE_L && event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
-                setControlsLocked(false)
-                return@keyboardHandler true
+            if (controlsVisibilityState.isControlsLocked) {
+                if (event.keyCode == KeyEvent.KEYCODE_L && event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+                    setControlsLocked(false)
+                    return@keyboardHandler true
+                }
+                val isConfirmKey = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+                    event.keyCode == KeyEvent.KEYCODE_ENTER ||
+                    event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+                if (isConfirmKey && !controlsVisibilityState.isUnlockButtonVisible) {
+                    if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+                        controlsVisibilityState.showUnlockButton(4.seconds)
+                    }
+                    return@keyboardHandler true
+                }
             }
             return@keyboardHandler false
         }
@@ -2171,6 +2195,7 @@ private fun isRemoteOrKeyboardNavKey(keyCode: Int): Boolean = keyCode in setOf(
     KeyEvent.KEYCODE_TAB,
     KeyEvent.KEYCODE_SPACE,
     KeyEvent.KEYCODE_MENU,
+    KeyEvent.KEYCODE_INFO,
     KeyEvent.KEYCODE_H,
     KeyEvent.KEYCODE_F1,
     KeyEvent.KEYCODE_SLASH,
@@ -2184,6 +2209,7 @@ private fun isRemoteOrKeyboardNavKey(keyCode: Int): Boolean = keyCode in setOf(
     KeyEvent.KEYCODE_J,
     KeyEvent.KEYCODE_MEDIA_PLAY,
     KeyEvent.KEYCODE_MEDIA_PAUSE,
+    KeyEvent.KEYCODE_MEDIA_STOP,
     KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
     KeyEvent.KEYCODE_MEDIA_NEXT,
     KeyEvent.KEYCODE_MEDIA_PREVIOUS,

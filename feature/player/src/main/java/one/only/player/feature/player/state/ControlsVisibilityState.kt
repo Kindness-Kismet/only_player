@@ -109,11 +109,11 @@ class ControlsVisibilityState(
         showControls()
     }
 
-    fun showUnlockButton() {
+    fun showUnlockButton(duration: Duration = UNLOCK_BUTTON_HIDE_AFTER) {
         isUnlockButtonVisible = true
         unlockButtonAutoHideJob?.cancel()
         unlockButtonAutoHideJob = scope.launch {
-            delay(UNLOCK_BUTTON_HIDE_AFTER)
+            delay(duration)
             isUnlockButtonVisible = false
         }
     }
