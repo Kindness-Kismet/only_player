@@ -340,7 +340,7 @@ internal enum class SettingRow(
     GESTURES(
         titleResId = R.string.gestures_name,
         descriptionResId = R.string.gestures_description,
-        icon = { AppIcons.SwipeHorizontal },
+        icon = { AppIcons.Gesture },
         setting = Setting.GESTURES,
         subSettingResIds = listOf(
             R.string.double_tap,
