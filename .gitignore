@@ -106,6 +106,9 @@
 !/.github/designs/about-support.html
 !/.github/docs/
 !/.github/docs/README.zh-CN.md
+!/.github/docs/assets/
+!/.github/docs/assets/*.svg
+!/.github/docs/assets/*.webp
 
 # 共享技能
 !/.codex/
