@@ -82,6 +82,10 @@ internal fun PlayerCornerControlButton(
     MiuixIconButton(
         modifier = Modifier
             .size(PlayerCornerControlSize)
+            .playerFocusableControl(
+                label = binding.label,
+                shortcutKey = binding.control.shortcutKey(),
+            )
             .testTag(binding.cornerTestTag),
         onClick = onClick,
         enabled = binding.isEnabled,

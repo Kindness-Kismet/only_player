@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -25,9 +26,21 @@ internal fun UnlockControlsButton(
     onClick: () -> Unit,
 ) {
     val tokens = rememberPlayerPanelTokens()
+    val hintsState = LocalPlayerInputHintsState.current
     MiuixIconButton(
         modifier = modifier
             .size(UnlockControlsButtonSize)
+            .then(
+                if (hintsState != null) {
+                    Modifier.focusRequester(hintsState.unlockFocusRequester)
+                } else {
+                    Modifier
+                },
+            )
+            .playerFocusableControl(
+                label = stringResource(R.string.controls_unlock),
+                shortcutKey = "L",
+            )
             .testTag("btn_unlock_controls")
             .clip(CircleShape)
             .background(tokens.containerColor),

@@ -44,6 +44,7 @@ data class ApplicationPreferences(
     @SerialName("directoryLayouts")
     val directoryQuickSettings: Map<StoragePath, MediaQuickSettingsOverrides> = emptyMap(),
     val cloudQuickSettingsByServerId: Map<String, CloudQuickSettings> = emptyMap(),
+    val mcpPreferences: McpPreferences = McpPreferences(),
 
     // 字段显示
     val shouldShowDurationField: Boolean = true,

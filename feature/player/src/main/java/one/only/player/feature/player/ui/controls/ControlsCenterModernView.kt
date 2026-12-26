@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -114,6 +115,7 @@ internal fun ControlsCenterModernView(
                 testTag = "btn_previous_center",
                 icon = AppIcons.SkipPrevious,
                 contentDescription = stringResource(R.string.player_controls_previous),
+                shortcutKey = "P",
                 enabled = hasPrevious,
                 metrics = metrics,
                 onClick = onPreviousClick,
@@ -134,6 +136,7 @@ internal fun ControlsCenterModernView(
                 testTag = "btn_next_center",
                 icon = AppIcons.SkipNext,
                 contentDescription = stringResource(R.string.player_controls_next),
+                shortcutKey = "N",
                 enabled = hasNext,
                 metrics = metrics,
                 onClick = onNextClick,
@@ -158,6 +161,8 @@ private fun CenterPlayPauseButton(
         else -> CenterPlayGlyphState.PLAY
     }
     val interactionSource = remember { MutableInteractionSource() }
+    val hintsState = LocalPlayerInputHintsState.current
+    val playPauseLabel = stringResource(R.string.player_controls_play_pause)
 
     // 固定外框尺寸，避免缓冲外环显隐时左右挤压切换按钮。
     Box(
@@ -224,6 +229,17 @@ private fun CenterPlayPauseButton(
                     },
                 )
                 .then(buttonSurfaceModifier)
+                .then(
+                    if (hintsState != null) {
+                        Modifier.focusRequester(hintsState.primaryPlayFocusRequester)
+                    } else {
+                        Modifier
+                    },
+                )
+                .playerFocusableControl(
+                    label = playPauseLabel,
+                    shortcutKey = "Space",
+                )
                 .clickable(
                     interactionSource = interactionSource,
                     indication = ripple(bounded = true, color = Color.White),
@@ -279,11 +295,14 @@ private fun CenterSkipButton(
     testTag: String,
     icon: ImageVector,
     contentDescription: String,
+    shortcutKey: String,
     enabled: Boolean,
     metrics: CenteredStyleMetrics,
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val hintsState = LocalPlayerInputHintsState.current
+    val playPauseLabel = stringResource(R.string.player_controls_play_pause)
     val backgroundColor = if (enabled) metrics.skipContainerColor else metrics.skipDisabledContainerColor
     val fallbackBackgroundColor = if (enabled) metrics.skipFallbackContainerColor else metrics.skipDisabledContainerColor
     val borderColor = if (enabled) {
@@ -320,6 +339,10 @@ private fun CenterSkipButton(
                 borderColor = borderColor,
                 borderWidth = if (metrics.skipBorderColor != Color.Transparent) 1.dp else 0.dp,
                 blurRadius = controlBlurRadiusSecondary(),
+            )
+            .playerFocusableControl(
+                label = contentDescription,
+                shortcutKey = shortcutKey,
             )
             .clickable(
                 enabled = enabled,

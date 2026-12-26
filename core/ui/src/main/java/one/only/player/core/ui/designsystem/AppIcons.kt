@@ -56,6 +56,7 @@ internal interface AppIconPack {
     val Font: ImageVector
     val FontSize: ImageVector
     val Frame: ImageVector
+    val Gesture: ImageVector
     val Headset: ImageVector
     val HeadsetOff: ImageVector
     val HideSource: ImageVector
@@ -209,6 +210,7 @@ object AppIcons {
     val Font: ImageVector @Composable get() = currentPack.Font
     val FontSize: ImageVector @Composable get() = currentPack.FontSize
     val Frame: ImageVector @Composable get() = currentPack.Frame
+    val Gesture: ImageVector @Composable get() = currentPack.Gesture
     val Headset: ImageVector @Composable get() = currentPack.Headset
     val HeadsetOff: ImageVector @Composable get() = currentPack.HeadsetOff
     val HideSource: ImageVector @Composable get() = currentPack.HideSource

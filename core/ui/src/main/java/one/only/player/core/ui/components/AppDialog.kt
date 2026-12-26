@@ -17,9 +17,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import one.only.player.core.ui.navigation.MiuixBackHandler
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
@@ -32,6 +37,7 @@ fun AppDialog(
     confirmButton: @Composable (() -> Unit)? = null,
     dismissButton: @Composable (() -> Unit)? = null,
     additionalButton: @Composable (() -> Unit)? = null,
+    titleAction: @Composable (() -> Unit)? = null,
 ) {
     val dialogState = LocalAppDialogState.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -46,11 +52,34 @@ fun AppDialog(
             show = isShown,
             modifier = modifier
                 .semantics { testTagsAsResourceId = true },
-            title = title,
+            title = if (titleAction == null) title else null,
             onDismissRequest = onDismissRequest,
             onDismissFinished = dialogState?.onDismissFinished,
         ) {
             Column {
+                if (titleAction != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 12.dp),
+                    ) {
+                        Text(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(horizontal = 44.dp),
+                            text = title,
+                            style = MiuixTheme.textStyles.title4,
+                            fontWeight = FontWeight.Medium,
+                            color = MiuixTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+                            titleAction()
+                        }
+                    }
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()

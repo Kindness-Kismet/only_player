@@ -14,6 +14,7 @@ import one.only.player.settings.navigation.generalPreferencesScreen
 import one.only.player.settings.navigation.gesturePreferencesScreen
 import one.only.player.settings.navigation.librariesScreen
 import one.only.player.settings.navigation.logsScreen
+import one.only.player.settings.navigation.mcpPreferencesScreen
 import one.only.player.settings.navigation.mediaLibraryPreferencesScreen
 import one.only.player.settings.navigation.navigateToAboutPreferences
 import one.only.player.settings.navigation.navigateToAppearancePreferences
@@ -24,6 +25,7 @@ import one.only.player.settings.navigation.navigateToGeneralPreferences
 import one.only.player.settings.navigation.navigateToGesturePreferences
 import one.only.player.settings.navigation.navigateToLibraries
 import one.only.player.settings.navigation.navigateToLogs
+import one.only.player.settings.navigation.navigateToMcpPreferences
 import one.only.player.settings.navigation.navigateToMediaLibraryPreferencesScreen
 import one.only.player.settings.navigation.navigateToPlayerControlsCustomize
 import one.only.player.settings.navigation.navigateToPlayerPreferences
@@ -88,6 +90,9 @@ fun NavGraphBuilder.settingsDetailNavGraph(
     subtitlePreferencesScreen(
         onNavigateUp = navController::navigateUp,
     )
+    mcpPreferencesScreen(
+        onNavigateUp = navController::navigateUp,
+    )
     generalPreferencesScreen(
         onNavigateUp = navController::navigateUp,
     )
@@ -114,6 +119,7 @@ private fun NavHostController.navigateToSetting(setting: Setting) {
         Setting.DECODER -> navigateToDecoderPreferences()
         Setting.AUDIO -> navigateToAudioPreferences()
         Setting.SUBTITLE -> navigateToSubtitlePreferences()
+        Setting.MCP -> navigateToMcpPreferences()
         Setting.GENERAL -> navigateToGeneralPreferences()
         Setting.ABOUT -> navigateToAboutPreferences()
     }

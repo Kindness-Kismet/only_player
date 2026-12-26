@@ -51,6 +51,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -168,6 +171,9 @@ import one.only.player.feature.player.ui.controls.AbLoopFeedbackIndicator
 import one.only.player.feature.player.ui.controls.ControlsBottomModernView
 import one.only.player.feature.player.ui.controls.ControlsCenterModernView
 import one.only.player.feature.player.ui.controls.ControlsTopModernView
+import one.only.player.feature.player.ui.controls.KeyboardShortcutsOverlay
+import one.only.player.feature.player.ui.controls.LocalPlayerInputHintsState
+import one.only.player.feature.player.ui.controls.PlayerInputHintsState
 import one.only.player.feature.player.ui.controls.UnlockControlsButton
 import one.only.player.feature.player.ui.isStylePage
 import one.only.player.feature.player.ui.panel.LocalPlayerBackdrop
@@ -722,57 +728,129 @@ internal fun MediaPlayerScreen(
         onToggleAbLoop = ::toggleAbLoop,
     )
     var longPressOverlayAnimationStep by remember { mutableIntStateOf(0) }
+    val inputHintsState = remember { PlayerInputHintsState() }
+    var isShortcutsOverlayVisible by remember { mutableStateOf(false) }
+    var shouldRequestInitialControlFocus by remember { mutableStateOf(false) }
+    var keyboardFeedbackMessage by remember { mutableStateOf<String?>(null) }
+    var keyboardFeedbackTick by remember { mutableIntStateOf(0) }
+    val mutedLabel = stringResource(coreUiR.string.player_muted_indicator)
+    val unmutedLabel = stringResource(coreUiR.string.player_unmuted_indicator)
+
+    fun showKeyboardFeedback(message: String) {
+        keyboardFeedbackMessage = message
+        keyboardFeedbackTick++
+    }
+
+    LaunchedEffect(keyboardFeedbackTick) {
+        if (keyboardFeedbackMessage == null) return@LaunchedEffect
+        delay(1200)
+        keyboardFeedbackMessage = null
+    }
+
+    LaunchedEffect(
+        controlsVisibilityState.isControlsVisible,
+        shouldRequestInitialControlFocus,
+        controlsVisibilityState.isControlsLocked,
+        menuRouteStack.isEmpty(),
+    ) {
+        if (
+            shouldRequestInitialControlFocus &&
+            controlsVisibilityState.isControlsVisible &&
+            !controlsVisibilityState.isControlsLocked &&
+            menuRouteStack.isEmpty()
+        ) {
+            withFrameNanos {}
+            runCatching { inputHintsState.primaryPlayFocusRequester.requestFocus() }
+            shouldRequestInitialControlFocus = false
+        }
+    }
+
+    LaunchedEffect(
+        controlsVisibilityState.isUnlockButtonVisible,
+        inputHintsState.isKeyboardOrRemoteMode,
+    ) {
+        if (controlsVisibilityState.isUnlockButtonVisible && inputHintsState.isKeyboardOrRemoteMode) {
+            withFrameNanos {}
+            runCatching { inputHintsState.unlockFocusRequester.requestFocus() }
+        }
+    }
+
     val keyboardInteractionEnabledState = rememberUpdatedState(
         menuRouteStack.isEmpty() &&
             !controlsVisibilityState.isControlsLocked,
     )
+    val currentShortcutsVisibleState = rememberUpdatedState(isShortcutsOverlayVisible)
     val seekIncrementState = rememberUpdatedState(playerPreferences.seekIncrement.seconds.inWholeMilliseconds)
     val currentPlayerState = rememberUpdatedState(player)
     val currentCastState = rememberUpdatedState(castState)
     val currentTapGestureState = rememberUpdatedState(tapGestureState)
     val currentControlsVisibilityState = rememberUpdatedState(controlsVisibilityState)
     val currentVolumeState = rememberUpdatedState(volumeState)
+    val currentMutedLabel = rememberUpdatedState(mutedLabel)
+    val currentUnmutedLabel = rememberUpdatedState(unmutedLabel)
     val keyboardController = remember {
         PlayerKeyboardController(
+            isControlsVisible = { currentControlsVisibilityState.value.isControlsVisible },
+            isShortcutsOverlayVisible = { currentShortcutsVisibleState.value },
+            onShowControlsForFocus = {
+                inputHintsState.markKeyboardOrRemoteActive()
+                shouldRequestInitialControlFocus = true
+                currentControlsVisibilityState.value.showControls()
+            },
+            onHideControls = {
+                currentControlsVisibilityState.value.hideControls()
+            },
+            onKeepControlsVisible = {
+                currentControlsVisibilityState.value.showControls()
+            },
             onSeekBackward = {
+                val seconds = (seekIncrementState.value / 1000L).coerceAtLeast(1L)
                 if (currentCastState.value.isCastingActive) {
                     val targetMs = (currentCastState.value.positionMs - seekIncrementState.value).coerceAtLeast(0L)
                     viewModel.castSessionManager.seekTo(targetMs)
-                    currentControlsVisibilityState.value.showControls()
+                    showKeyboardFeedback("-${seconds}s")
                     return@PlayerKeyboardController
                 }
                 Logger.debug(TAG, "Keyboard seek: offsetMs=${-seekIncrementState.value}")
                 currentPlayerState.value.seekByRequestedOffset(-seekIncrementState.value)
-                currentControlsVisibilityState.value.showControls()
+                showKeyboardFeedback("-${seconds}s")
             },
             onSeekForward = {
+                val seconds = (seekIncrementState.value / 1000L).coerceAtLeast(1L)
                 if (currentCastState.value.isCastingActive) {
                     val targetMs = currentCastState.value.positionMs + seekIncrementState.value
                     viewModel.castSessionManager.seekTo(targetMs)
-                    currentControlsVisibilityState.value.showControls()
+                    showKeyboardFeedback("+${seconds}s")
                     return@PlayerKeyboardController
                 }
                 Logger.debug(TAG, "Keyboard seek: offsetMs=${seekIncrementState.value}")
                 currentPlayerState.value.seekByRequestedOffset(seekIncrementState.value)
-                currentControlsVisibilityState.value.showControls()
+                showKeyboardFeedback("+${seconds}s")
             },
             onIncreaseVolume = {
                 if (currentCastState.value.isCastingActive) {
                     viewModel.castSessionManager.stepTvVolume(CAST_VOLUME_STEP)
-                    currentControlsVisibilityState.value.showControls()
                     return@PlayerKeyboardController
                 }
                 currentVolumeState.value.increaseVolume(shouldShowVolumePanel = true)
-                currentControlsVisibilityState.value.showControls()
             },
             onDecreaseVolume = {
                 if (currentCastState.value.isCastingActive) {
                     viewModel.castSessionManager.stepTvVolume(-CAST_VOLUME_STEP)
-                    currentControlsVisibilityState.value.showControls()
                     return@PlayerKeyboardController
                 }
                 currentVolumeState.value.decreaseVolume(shouldShowVolumePanel = true)
-                currentControlsVisibilityState.value.showControls()
+            },
+            onToggleMute = {
+                if (currentCastState.value.isCastingActive) {
+                    val nextMuted = !currentCastState.value.isTvMuted
+                    viewModel.castSessionManager.setTvMuted(nextMuted)
+                    showKeyboardFeedback(if (nextMuted) currentMutedLabel.value else currentUnmutedLabel.value)
+                    return@PlayerKeyboardController
+                }
+                currentVolumeState.value.toggleMute()
+                val nowMuted = currentVolumeState.value.isMuted
+                showKeyboardFeedback(if (nowMuted) currentMutedLabel.value else currentUnmutedLabel.value)
             },
             onTogglePlayPause = {
                 if (currentCastState.value.isCastingActive) {
@@ -786,6 +864,60 @@ internal fun MediaPlayerScreen(
                     currentPlayerState.value.play()
                 }
                 currentControlsVisibilityState.value.showControls()
+            },
+            onPlay = {
+                if (currentCastState.value.isCastingActive) {
+                    if (currentCastState.value.transportState != CastTransportState.PLAYING) {
+                        viewModel.castSessionManager.togglePlayPause()
+                    }
+                } else {
+                    currentPlayerState.value.play()
+                }
+                currentControlsVisibilityState.value.showControls()
+            },
+            onPause = {
+                if (currentCastState.value.isCastingActive) {
+                    if (currentCastState.value.transportState == CastTransportState.PLAYING) {
+                        viewModel.castSessionManager.togglePlayPause()
+                    }
+                } else {
+                    currentPlayerState.value.pause()
+                }
+                currentControlsVisibilityState.value.showControls()
+            },
+            onSeekPrevious = {
+                if (currentPlayerState.value.hasPreviousMediaItem()) {
+                    currentPlayerState.value.seekToPrevious()
+                    currentControlsVisibilityState.value.showControls()
+                }
+            },
+            onSeekNext = {
+                if (currentPlayerState.value.hasNextMediaItem()) {
+                    currentPlayerState.value.seekToNext()
+                    currentControlsVisibilityState.value.showControls()
+                }
+            },
+            onOpenMenu = {
+                currentControlsVisibilityState.value.hideControls()
+                menuRouteStack = listOf(MenuRoute.Root)
+            },
+            onOpenVideoInfo = {
+                openOverlayPanel(MenuRoute.VideoInfo)
+            },
+            onOpenSubtitles = {
+                openOverlayPanel(MenuRoute.Subtitle)
+            },
+            onOpenAudioTracks = {
+                openOverlayPanel(MenuRoute.Audio)
+            },
+            onToggleLock = {
+                setControlsLocked(!currentControlsVisibilityState.value.isControlsLocked)
+            },
+            onToggleShortcutsOverlay = {
+                isShortcutsOverlayVisible = !isShortcutsOverlayVisible
+            },
+            onDismissShortcutsOverlay = {
+                isShortcutsOverlayVisible = false
             },
             onStartTemporarySpeed = {
                 if (currentCastState.value.isCastingActive) return@PlayerKeyboardController false
@@ -801,6 +933,9 @@ internal fun MediaPlayerScreen(
         )
     }
     val keyboardEventHandler: (KeyEvent) -> Boolean = keyboardHandler@{ event ->
+        if (event.action == KeyEvent.ACTION_DOWN && isRemoteOrKeyboardNavKey(event.keyCode)) {
+            inputHintsState.markKeyboardOrRemoteActive()
+        }
         if (currentCastState.value.isCastingActive && event.action == KeyEvent.ACTION_DOWN) {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_VOLUME_UP -> {
@@ -819,7 +954,27 @@ internal fun MediaPlayerScreen(
                 }
             }
         }
-        if (!keyboardInteractionEnabledState.value) return@keyboardHandler false
+        if (!keyboardInteractionEnabledState.value) {
+            if (isShortcutsOverlayVisible) {
+                return@keyboardHandler keyboardController.handleKeyEvent(event)
+            }
+            if (controlsVisibilityState.isControlsLocked) {
+                if (event.keyCode == KeyEvent.KEYCODE_L && event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+                    setControlsLocked(false)
+                    return@keyboardHandler true
+                }
+                val isConfirmKey = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+                    event.keyCode == KeyEvent.KEYCODE_ENTER ||
+                    event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+                if (isConfirmKey && !controlsVisibilityState.isUnlockButtonVisible) {
+                    if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+                        controlsVisibilityState.showUnlockButton(4.seconds)
+                    }
+                    return@keyboardHandler true
+                }
+            }
+            return@keyboardHandler false
+        }
         keyboardController.handleKeyEvent(event)
     }
     val longPressOverlayUiState = resolveLongPressOverlayUiState(
@@ -1219,8 +1374,21 @@ internal fun MediaPlayerScreen(
     CompositionLocalProvider(
         LocalControlsVisibilityState provides controlsVisibilityState,
         LocalPlayerBackdrop provides playerBackdrop,
+        LocalPlayerInputHintsState provides inputHintsState,
     ) {
-        Box(modifier = modifier) {
+        Box(
+            modifier = modifier.pointerInput(Unit) {
+                // 任意触摸立即退出键盘/遥控提示态，不消费事件以保留原有手势。
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.type == PointerEventType.Press) {
+                            inputHintsState.markPointerTouch()
+                        }
+                    }
+                }
+            },
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1457,6 +1625,8 @@ internal fun MediaPlayerScreen(
 
                                 videoZoomAndContentScaleState.shouldShowContentScaleIndicator -> InfoView(info = stringResource(videoZoomAndContentScaleState.videoContentScale.nameRes()))
 
+                                keyboardFeedbackMessage != null -> InfoView(info = keyboardFeedbackMessage.orEmpty())
+
                                 else -> Unit
                             }
                         },
@@ -1516,6 +1686,8 @@ internal fun MediaPlayerScreen(
                                     abLoopState = abLoopState,
                                     positionOverrideMs = castState.positionMs.takeIf { isCasting },
                                     durationOverrideMs = castState.durationMs.takeIf { isCasting && it > 0L },
+                                    seekStepMs = playerPreferences.seekIncrement.seconds.inWholeMilliseconds,
+                                    onOpenShortcutsOverlay = { isShortcutsOverlayVisible = true },
                                 )
                             }
                         },
@@ -1921,6 +2093,11 @@ internal fun MediaPlayerScreen(
                     onClick = { isSubtitlePreviewing = false },
                 )
             }
+            if (isShortcutsOverlayVisible) {
+                KeyboardShortcutsOverlay(
+                    onDismiss = { isShortcutsOverlayVisible = false },
+                )
+            }
         }
     }
 
@@ -1996,13 +2173,50 @@ internal fun MediaPlayerScreen(
 
     BackHandler {
         when {
+            isShortcutsOverlayVisible -> isShortcutsOverlayVisible = false
             isSubtitlePreviewing -> isSubtitlePreviewing = false
             menuRouteStack.size > 1 -> popMenuRoute()
             menuRouteStack.isNotEmpty() -> dismissOverlay()
+            controlsVisibilityState.isControlsVisible && !controlsVisibilityState.isControlsLocked ->
+                controlsVisibilityState.hideControls()
             else -> onBackClick()
         }
     }
 }
+
+private fun isRemoteOrKeyboardNavKey(keyCode: Int): Boolean = keyCode in setOf(
+    KeyEvent.KEYCODE_DPAD_UP,
+    KeyEvent.KEYCODE_DPAD_DOWN,
+    KeyEvent.KEYCODE_DPAD_LEFT,
+    KeyEvent.KEYCODE_DPAD_RIGHT,
+    KeyEvent.KEYCODE_DPAD_CENTER,
+    KeyEvent.KEYCODE_ENTER,
+    KeyEvent.KEYCODE_NUMPAD_ENTER,
+    KeyEvent.KEYCODE_TAB,
+    KeyEvent.KEYCODE_SPACE,
+    KeyEvent.KEYCODE_MENU,
+    KeyEvent.KEYCODE_INFO,
+    KeyEvent.KEYCODE_H,
+    KeyEvent.KEYCODE_F1,
+    KeyEvent.KEYCODE_SLASH,
+    KeyEvent.KEYCODE_M,
+    KeyEvent.KEYCODE_C,
+    KeyEvent.KEYCODE_A,
+    KeyEvent.KEYCODE_N,
+    KeyEvent.KEYCODE_P,
+    KeyEvent.KEYCODE_L,
+    KeyEvent.KEYCODE_K,
+    KeyEvent.KEYCODE_J,
+    KeyEvent.KEYCODE_MEDIA_PLAY,
+    KeyEvent.KEYCODE_MEDIA_PAUSE,
+    KeyEvent.KEYCODE_MEDIA_STOP,
+    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+    KeyEvent.KEYCODE_MEDIA_NEXT,
+    KeyEvent.KEYCODE_MEDIA_PREVIOUS,
+    KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
+    KeyEvent.KEYCODE_MEDIA_REWIND,
+    KeyEvent.KEYCODE_CAPTIONS,
+)
 
 private fun PlayerPreferences.hasSameSubtitleStyle(other: PlayerPreferences): Boolean = subtitleFont == other.subtitleFont &&
     shouldUseSystemCaptionStyle == other.shouldUseSystemCaptionStyle &&

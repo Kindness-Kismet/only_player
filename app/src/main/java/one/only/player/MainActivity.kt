@@ -107,6 +107,7 @@ import one.only.player.settings.navigation.navigateToGeneralPreferences
 import one.only.player.settings.navigation.navigateToGesturePreferences
 import one.only.player.settings.navigation.navigateToLibraries
 import one.only.player.settings.navigation.navigateToLogs
+import one.only.player.settings.navigation.navigateToMcpPreferences
 import one.only.player.settings.navigation.navigateToMediaLibraryPreferencesScreen
 import one.only.player.settings.navigation.navigateToPlayerControlsCustomize
 import one.only.player.settings.navigation.navigateToPlayerPreferences
@@ -360,6 +361,10 @@ class MainActivity : AppCompatActivity() {
             DebugPageRoute.SETTINGS_SUBTITLE -> {
                 rootNavigationState.jumpTo(RootDestination.SETTINGS)
                 navController.navigateToSubtitlePreferences()
+            }
+            DebugPageRoute.SETTINGS_MCP -> {
+                rootNavigationState.jumpTo(RootDestination.SETTINGS)
+                navController.navigateToMcpPreferences()
             }
             DebugPageRoute.SETTINGS_GENERAL -> {
                 rootNavigationState.jumpTo(RootDestination.SETTINGS)

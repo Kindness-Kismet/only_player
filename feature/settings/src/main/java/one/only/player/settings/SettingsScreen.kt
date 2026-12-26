@@ -225,6 +225,7 @@ enum class Setting {
     DECODER,
     AUDIO,
     SUBTITLE,
+    MCP,
     GENERAL,
     ABOUT,
 }
@@ -249,6 +250,7 @@ private enum class SettingSection(
     ),
     SYSTEM_AND_SUPPORT(
         rows = listOf(
+            SettingRow.MCP,
             SettingRow.GENERAL,
             SettingRow.ABOUT,
         ),
@@ -340,7 +342,7 @@ internal enum class SettingRow(
     GESTURES(
         titleResId = R.string.gestures_name,
         descriptionResId = R.string.gestures_description,
-        icon = { AppIcons.SwipeHorizontal },
+        icon = { AppIcons.Gesture },
         setting = Setting.GESTURES,
         subSettingResIds = listOf(
             R.string.double_tap,
@@ -409,6 +411,21 @@ internal enum class SettingRow(
             R.string.subtitle_text_encoding,
             R.string.embedded_styles,
             R.string.system_caption_style,
+        ),
+    ),
+    MCP(
+        titleResId = R.string.mcp_name,
+        descriptionResId = R.string.mcp_description,
+        icon = { AppIcons.Server },
+        setting = Setting.MCP,
+        subSettingResIds = listOf(
+            R.string.mcp_local_section,
+            R.string.mcp_local_enable,
+            R.string.mcp_local_port,
+            R.string.mcp_local_lan_access,
+            R.string.mcp_local_token,
+            R.string.mcp_external_section,
+            R.string.mcp_add_server,
         ),
     ),
     GENERAL(

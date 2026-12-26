@@ -43,7 +43,7 @@ PAGES = (
     "home", "search", "recycle_bin", "favorites", "playlists", "history", "cloud", "settings",
     "settings.appearance", "settings.media_library", "settings.folders", "settings.thumbnails",
     "settings.player", "settings.player_controls", "settings.gestures", "settings.decoder",
-    "settings.audio", "settings.subtitle", "settings.general", "settings.about", "settings.libraries",
+    "settings.audio", "settings.subtitle", "settings.mcp", "settings.general", "settings.about", "settings.libraries",
     "settings.logs",
 )
 
