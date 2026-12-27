@@ -46,7 +46,7 @@ import one.only.player.feature.player.ui.panel.PlayerPanelTokens
 import one.only.player.feature.player.ui.panel.playerFrostedPanelSurface
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
 
-/** 顶部同位置指示条共用的字号、间距与图标尺寸，保证切换时视觉高度与字重一致。 */
+// 顶部指示条共用文字与图标尺寸，保持切换时的视觉高度一致。
 internal object GestureIndicatorMetrics {
     val AnimatedIconSize = 24.dp
     val StaticIconSize = 16.dp
@@ -68,7 +68,7 @@ internal object GestureIndicatorMetrics {
     )
 }
 
-/** 播放器各类悬浮控件共用的进退场动效：纯粹淡入淡出，抢占切换时旧项快速退场避免重影。 */
+// 浮层统一淡入淡出，抢占切换时加速旧项退场以避免重影。
 internal object GestureIndicatorMotion {
     const val TOP_ENTER_DURATION_MS = 180
     const val TOP_EXIT_DURATION_MS = 220
@@ -99,7 +99,7 @@ internal object GestureIndicatorMotion {
     )
 }
 
-/** 指示条内的时钟秒针颜色，按深浅色主题保证足够对比度。 */
+// 秒针颜色按深浅色主题保持对比度。
 internal fun PlayerPanelTokens.seekSecondHandColor(): Color = if (isDarkTheme) {
     Color(0xFFFF7A59)
 } else {
@@ -135,7 +135,7 @@ internal fun LongPressSpeedOverlay(
     }
 }
 
-/** 三枚人字箭头依次从左滑入、向右淡出，流动速度与播放倍率成正比。 */
+// 三枚箭头从左滑入、向右淡出，流动速度与播放倍率成正比。
 @Composable
 private fun LongPressSpeedIndicator(
     speed: Float,

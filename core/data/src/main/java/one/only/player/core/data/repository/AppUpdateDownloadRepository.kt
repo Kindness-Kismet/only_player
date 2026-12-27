@@ -10,7 +10,7 @@ interface AppUpdateDownloadRepository {
 
     suspend fun startDownload(info: AppUpdateInfo, replaceReady: AppUpdateInfo? = null): Boolean
 
-    suspend fun refresh(clearFailure: Boolean = false)
+    suspend fun refresh(shouldClearFailure: Boolean = false)
 
     suspend fun prepareInstallation(): File?
 

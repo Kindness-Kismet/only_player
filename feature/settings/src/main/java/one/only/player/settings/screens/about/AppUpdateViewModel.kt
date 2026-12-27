@@ -152,7 +152,7 @@ class AppUpdateViewModel @Inject constructor(
         _uiState.update { it.copy(updateState = UpdateState.Checking, updateDialogInfo = if (isStartupCheck) it.updateDialogInfo else null) }
 
         updateCheckJob = viewModelScope.launch {
-            downloadRepository.refresh(clearFailure = !isStartupCheck)
+            downloadRepository.refresh(shouldClearFailure = !isStartupCheck)
             val versionName = withContext(ioDispatcher) {
                 context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
             }

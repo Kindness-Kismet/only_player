@@ -75,11 +75,11 @@ class TapGestureState(
 ) {
     var seekMillis by mutableLongStateOf(0L)
 
-    /** 本轮连续双击开始时的播放进度，换向时重新取值；供指示器按真实进度绘制。 */
+    // 连续双击起点在换向时重取，供指示器按播放进度绘制。
     var seekStartPositionMs by mutableLongStateOf(0L)
         private set
 
-    /** 本轮连续双击累计后的目标进度，限制在已知片长之内。 */
+    // 连续双击的累计目标限制在已知片长内。
     val seekTargetPositionMs: Long
         get() {
             val durationMs = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: Long.MAX_VALUE

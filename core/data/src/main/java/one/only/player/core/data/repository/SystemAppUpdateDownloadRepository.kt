@@ -107,12 +107,12 @@ class SystemAppUpdateDownloadRepository @Inject constructor(
         }
     }
 
-    override suspend fun refresh(clearFailure: Boolean) = withContext(ioDispatcher) {
+    override suspend fun refresh(shouldClearFailure: Boolean) = withContext(ioDispatcher) {
         try {
             restoration.await()
             mutex.withLock {
                 refreshLocked()
-                if (clearFailure && state.value.status == AppUpdateDownloadStatus.FAILED) {
+                if (shouldClearFailure && state.value.status == AppUpdateDownloadStatus.FAILED) {
                     persistLocked(AppUpdateDownloadState())
                 }
             }

@@ -101,16 +101,12 @@ internal object FloatingPlayerPanelDefaults {
     val TwinOrbPortraitHeight = 42.dp
     val Elevation = 16.dp
     val HeaderTopPadding = 10.dp
-    val EnterSlideOffset = 16.dp
     const val PortraitLargeHeightFraction = 0.82f
 }
 
-private const val PANEL_ENTER_DURATION_MS = 200
-private const val PANEL_EXIT_DURATION_MS = 140
 private const val PANEL_MORPH_DURATION_MS = 220
 private const val PANEL_CONTENT_FADE_OUT_MS = 55
 private const val PANEL_SAME_SIZE_FADE_IN_MS = 140
-private const val ENTER_CONTENT_REVEAL_START = 0.20f
 private const val MORPH_CONTENT_REVEAL_START = 0.15f
 private const val LAYOUT_SETTLE_EPSILON_PX = 1f
 private const val CORNER_SETTLE_EPSILON_DP = 0.5f
@@ -794,12 +790,11 @@ fun <T> BoxScope.FloatingPlayerPanel(
     } else {
         contentAlpha.value
     }
-    // 首次展开与退场统一使用纯粹淡入淡出，内容跟随外壳同步渐显。
-    val enterContentMultiplier = 1f
+    // 内容跟随面板淡入淡出，首次进入前保持隐藏。
     val effectiveContentAlpha = if (shouldShow && !hasEntered) {
         0f
     } else {
-        baseContentAlpha * enterContentMultiplier
+        baseContentAlpha
     }
 
     // 分段双岛副岛：横屏悬浮在主岛外侧，竖屏居中悬浮在主岛上方；展开子面板时自动融合退场。

@@ -115,7 +115,7 @@ internal fun SeekGestureIndicator(
     }
 }
 
-/** 视时长选取 00:00 / 0:00:00 / 00:00:00 占位模板；超 100 小时时依靠 widthIn 自动放宽不截断。 */
+// 按时长选取时间模板；超出模板时由 widthIn 放宽，保留完整读数。
 private fun resolveSeekTimeSlotTemplate(referenceMs: Long): String = when {
     referenceMs >= TEN_HOURS_MS -> "88:88:88"
     referenceMs >= ONE_HOUR_MS -> "8:88:88"

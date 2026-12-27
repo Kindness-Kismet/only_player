@@ -1587,7 +1587,7 @@ internal fun MediaPlayerScreen(
                     else -> null
                 }
 
-                // 抢占切换时旧指示条短时快退（70ms），避免同位置重影；自然消失仍用舒缓 220ms 淡出。
+                // 抢占切换时旧指示条在 70 ms 内退场以避免重影，自然消失使用 220 ms 淡出。
                 AnimatedContent(
                     targetState = activeTopIndicator,
                     modifier = Modifier

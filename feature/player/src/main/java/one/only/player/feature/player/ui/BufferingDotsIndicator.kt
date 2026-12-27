@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import one.only.player.feature.player.ui.panel.playerFrostedPanelSurface
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
 
-/** 跟随播放器面板深浅色主题的三点呼吸缓冲胶囊，不因其他手势冲突而被隐藏。 */
+// 缓冲提示跟随面板主题，并与手势提示并存。
 @Composable
 internal fun BufferingDotsIndicator(
     modifier: Modifier = Modifier,
@@ -41,7 +41,7 @@ internal fun BufferingDotsIndicator(
     }
 }
 
-/** 复用的单色三点呼吸动画，供独立缓冲胶囊与中央播放键替换态共用。 */
+// 独立缓冲提示与中央播放键共用三点呼吸动画。
 @Composable
 internal fun BufferingDotsGlyph(
     color: Color,

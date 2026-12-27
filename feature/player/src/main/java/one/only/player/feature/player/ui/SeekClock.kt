@@ -17,17 +17,15 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 internal enum class SeekClockStyle {
-    /** 仅分针与秒针。 */
+    // 仅绘制分针与秒针。
     Plain,
 
-    /** 秒针身后带渐隐扫描扇形，用于较大尺寸时表达方向。 */
+    // 大尺寸时用秒针拖尾表达方向。
     Trail,
 }
 
-/**
- * 以真实播放进度驱动的时钟：分针一圈为 1 小时，秒针一圈为 1 分钟，与片长无关。
- * [direction] 大于 0 表示快进，小于 0 表示快退，仅用于拖尾朝向。
- */
+// 按播放位置绘制：分针每小时一圈，秒针每分钟一圈。
+// direction 的正负分别表示快进、快退，仅决定拖尾朝向。
 @Composable
 internal fun SeekClock(
     positionMs: Double,
@@ -165,7 +163,7 @@ private fun Offset.pointAt(radius: Float, degrees: Float, unit: Float): Offset {
     )
 }
 
-/** 按动画偏移量推导拖尾强度：刚起步时渐显，避免一开始就出现完整扇形。 */
+// 拖尾强度随动画偏移渐增，避免起步时直接显示完整扇形。
 internal fun resolveTrailStrength(offsetMs: Double): Float = (abs(offsetMs) / TRAIL_FULL_OFFSET_MS).toFloat().coerceIn(0f, 1f)
 
 private val DefaultSecondHandColor = Color(0xFFFF7A59)

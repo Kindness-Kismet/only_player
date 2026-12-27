@@ -25,7 +25,7 @@ import one.only.player.feature.player.model.VideoChapter
 import one.only.player.feature.player.ui.panel.playerFrostedPanelSurface
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
 
-/** 跟随播放器面板深浅色主题的章节切换胶囊，收紧最大宽度避免过长遮挡画面。 */
+// 章节提示跟随面板主题，并限制宽度以减少画面遮挡。
 @Composable
 fun ChapterSwitchIndicator(
     chapter: VideoChapter,
