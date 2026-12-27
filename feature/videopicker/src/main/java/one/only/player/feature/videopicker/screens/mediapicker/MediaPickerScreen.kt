@@ -503,6 +503,7 @@ internal fun MediaPickerScreen(
                                         onPlaylistsClick = onPlaylistsClick,
                                         onOpenNetworkStream = { shouldShowUrlDialog = true },
                                         onOpenLocalVideo = { selectVideoFileLauncher.launch("video/*") },
+                                        onSettingsClick = onSettingsClick,
                                         onExit = onExitAppClick,
                                     ),
                                 )
@@ -1300,7 +1301,7 @@ private fun selectionOverflowActions(
     return actions
 }
 
-// 主菜单按媒体库操作、打开操作和退出分组。
+// 主菜单按媒体库、打开方式和应用操作分组。
 @Composable
 private fun mainMenuActionGroups(
     onQuickSettingsClick: () -> Unit,
@@ -1308,6 +1309,7 @@ private fun mainMenuActionGroups(
     onPlaylistsClick: () -> Unit,
     onOpenNetworkStream: () -> Unit,
     onOpenLocalVideo: () -> Unit,
+    onSettingsClick: () -> Unit,
     onExit: () -> Unit,
 ): List<List<MenuAction>> {
     val libraryActions = listOf(
@@ -1344,7 +1346,13 @@ private fun mainMenuActionGroups(
             onClick = onOpenLocalVideo,
         ),
     )
-    val exitActions = listOf(
+    val appActions = listOf(
+        MenuAction(
+            text = stringResource(id = R.string.settings),
+            icon = AppIcons.Settings,
+            testTag = "item_main_menu_settings",
+            onClick = onSettingsClick,
+        ),
         MenuAction(
             text = stringResource(id = R.string.exit),
             icon = AppIcons.Close,
@@ -1352,7 +1360,7 @@ private fun mainMenuActionGroups(
             onClick = onExit,
         ),
     )
-    return listOf(libraryActions, openActions, exitActions)
+    return listOf(libraryActions, openActions, appActions)
 }
 
 @Composable
