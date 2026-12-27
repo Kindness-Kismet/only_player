@@ -988,9 +988,20 @@ internal fun MediaPlayerScreen(
         longPressSpeed = tapGestureState.currentLongPressSpeed,
         shouldShowOverlay = shouldShowOverlay,
     )
+    val activeSeekAmountMs = seekGestureState.seekAmount
+    val hasSeekGestureIndicator = activeSeekAmountMs != null
+    val speedOverlayUiState = longPressOverlayUiState.takeIf { !hasSeekGestureIndicator }
+    val isLongPressIndicatorVisible = speedOverlayUiState != null
+    val isChapterFeedbackVisible = chapterSwitchFeedback != null &&
+        !hasSeekGestureIndicator &&
+        !isLongPressIndicatorVisible
+    val isAbLoopFeedbackVisible = chapterSwitchFeedback == null &&
+        !hasSeekGestureIndicator &&
+        !isLongPressIndicatorVisible &&
+        abLoopState.feedback != null
     // 进度指示、长按倍速或非预览菜单/锁屏/画中画期间，立即触发退出动画并清空音量/亮度条状态。
     val isMenuPanelVisible = menuRouteStack.isNotEmpty() && !isSubtitlePreviewing
-    val shouldHideVolumeBrightnessOverlay = seekGestureState.seekAmount != null ||
+    val shouldHideVolumeBrightnessOverlay = hasSeekGestureIndicator ||
         (tapGestureState.isLongPressGestureInAction && longPressOverlayUiState != null) ||
         controlsVisibilityState.isControlsLocked ||
         pictureInPictureState.isInPictureInPictureMode ||
@@ -1335,7 +1346,7 @@ internal fun MediaPlayerScreen(
 
     val isCenteredLayout = playerPreferences.controlsLayout.isCentered
     val isBufferingVisible = mediaPresentationState.isBuffering && mediaPresentationState.hasRenderedFirstFrame
-    val hasMiddleInfoOverlay = seekGestureState.seekAmount != null ||
+    val shouldSuppressCenterOverlay = hasSeekGestureIndicator ||
         videoZoomAndContentScaleState.isZooming ||
         videoZoomAndContentScaleState.shouldShowContentScaleIndicator
     val isCenterGestureActive = tapGestureState.seekMillis != 0L ||
@@ -1345,7 +1356,7 @@ internal fun MediaPlayerScreen(
         controlsVisibilityState.isControlsVisible &&
         !controlsVisibilityState.isControlsLocked &&
         !controlsVisibilityState.isUnlockButtonVisible &&
-        !hasMiddleInfoOverlay &&
+        !shouldSuppressCenterOverlay &&
         !isCenterGestureActive
 
     val shouldUseFrostedBackdrop = remember(
@@ -1366,7 +1377,6 @@ internal fun MediaPlayerScreen(
             menuRouteStack.isNotEmpty() ||
                 shouldShowCenteredControls ||
                 castState.phase != CastPhase.IDLE ||
-                seekGestureState.seekAmount != null ||
                 (abLoopState.isActive && controlsVisibilityState.isControlsVisible) ||
                 abLoopState.feedback != null
             )
@@ -1419,7 +1429,7 @@ internal fun MediaPlayerScreen(
                 val safeDrawingTopPadding = WindowInsets.safeDrawing
                     .asPaddingValues()
                     .calculateTopPadding()
-                val longPressOverlayTopPadding = maxOf(
+                val gestureIndicatorTopPadding = maxOf(
                     safeDrawingTopPadding,
                     pictureInPictureState.videoViewRect
                         ?.top
@@ -1530,7 +1540,7 @@ internal fun MediaPlayerScreen(
                     )
                 }
 
-                if (isBufferingVisible && !shouldShowCenteredControls && !hasMiddleInfoOverlay) {
+                if (isBufferingVisible && !shouldShowCenteredControls && !shouldSuppressCenterOverlay) {
                     CircularProgressIndicator(
                         modifier = Modifier
                             .align(Alignment.Center)
@@ -1542,8 +1552,8 @@ internal fun MediaPlayerScreen(
                 AnimatedVisibility(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = longPressOverlayTopPadding),
-                    visible = chapterSwitchFeedback != null,
+                        .padding(top = gestureIndicatorTopPadding),
+                    visible = isChapterFeedbackVisible,
                     enter = fadeIn(),
                     exit = fadeOut(),
                 ) {
@@ -1555,8 +1565,8 @@ internal fun MediaPlayerScreen(
                 AnimatedVisibility(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = longPressOverlayTopPadding),
-                    visible = chapterSwitchFeedback == null && longPressOverlayUiState == null && abLoopState.feedback != null,
+                        .padding(top = gestureIndicatorTopPadding),
+                    visible = isAbLoopFeedbackVisible,
                     enter = fadeIn(),
                     exit = fadeOut(),
                 ) {
@@ -1565,14 +1575,26 @@ internal fun MediaPlayerScreen(
                     }
                 }
 
-                if (longPressOverlayUiState != null) {
+                if (speedOverlayUiState != null) {
                     LongPressSpeedOverlay(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .padding(top = longPressOverlayTopPadding)
+                            .padding(top = gestureIndicatorTopPadding)
                             .testTag("long_press_speed_overlay"),
-                        speedText = longPressOverlayUiState.speedText,
+                        speedText = speedOverlayUiState.speedText,
                         animationStep = longPressOverlayAnimationStep,
+                    )
+                }
+
+                if (activeSeekAmountMs != null) {
+                    val targetPositionMs = seekGestureState.pendingSeekPosition
+                        ?: ((seekGestureState.seekStartPosition ?: 0L) + activeSeekAmountMs)
+                    SeekGestureIndicator(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = gestureIndicatorTopPadding),
+                        seekAmountMs = activeSeekAmountMs,
+                        targetPositionMs = targetPositionMs,
                     )
                 }
 
@@ -1638,17 +1660,6 @@ internal fun MediaPlayerScreen(
                                 )
                             }
                             when {
-                                seekGestureState.seekAmount != null -> {
-                                    val seekAmountMs = seekGestureState.seekAmount ?: 0L
-                                    val targetPositionMs = seekGestureState.pendingSeekPosition
-                                        ?: ((seekGestureState.seekStartPosition ?: 0L) + seekAmountMs)
-                                    SeekGestureIndicator(
-                                        seekAmountMs = seekAmountMs,
-                                        targetPositionMs = targetPositionMs,
-                                        durationMs = mediaPresentationState.duration,
-                                    )
-                                }
-
                                 videoZoomAndContentScaleState.isZooming -> InfoView(info = "${(videoZoomAndContentScaleState.zoom * 100).toInt()}%")
 
                                 videoZoomAndContentScaleState.shouldShowContentScaleIndicator -> InfoView(info = stringResource(videoZoomAndContentScaleState.videoContentScale.nameRes()))

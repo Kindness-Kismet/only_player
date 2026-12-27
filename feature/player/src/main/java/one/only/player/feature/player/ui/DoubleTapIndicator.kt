@@ -58,7 +58,7 @@ fun DoubleTapIndicator(modifier: Modifier = Modifier, tapGestureState: TapGestur
                     },
                 )
                 .clip(if (tapGestureState.seekMillis > 0) RightSideOvalShape() else LeftSideOvalShape())
-                .background(Color.White.copy(0.2f))
+                .background(GestureIndicatorBackground)
                 .indication(tapGestureState.interactionSource, ripple()),
             contentAlignment = Alignment.Center,
         ) {

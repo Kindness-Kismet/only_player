@@ -20,14 +20,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import one.only.player.core.ui.R as coreUiR
+
+internal val GestureIndicatorBackground = Color.Black.copy(alpha = 0.40f)
+internal val GestureIndicatorShape = RoundedCornerShape(8.dp)
 
 @Composable
 internal fun LongPressSpeedOverlay(
@@ -38,8 +39,8 @@ internal fun LongPressSpeedOverlay(
     Row(
         modifier = modifier
             .background(
-                color = Color.Black.copy(alpha = 0.08f),
-                shape = RoundedCornerShape(8.dp),
+                color = GestureIndicatorBackground,
+                shape = GestureIndicatorShape,
             )
             .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -51,11 +52,6 @@ internal fun LongPressSpeedOverlay(
             modifier = Modifier.testTag("long_press_speed_text"),
             style = MaterialTheme.typography.titleSmall.copy(
                 fontWeight = FontWeight.Bold,
-                shadow = Shadow(
-                    color = Color.Black.copy(alpha = 0.10f),
-                    offset = Offset(0f, 1f),
-                    blurRadius = 2f,
-                ),
             ),
             color = Color.White,
         )
