@@ -703,6 +703,9 @@
     <string name="update_dialog_release_page">跳转更新页</string>
     <string name="update_download_size">下载大小：%1$s</string>
     <string name="update_download_progress">下载中… %1$d%%</string>
+    <string name="update_dialog_verifying">校验中…</string>
+    <string name="update_dialog_cancel_download">取消下载</string>
+    <string name="update_dialog_hide">收起</string>
     <string name="update_download_verifying">安装包校验中…</string>
     <string name="update_download_ready">更新已下载，点击安装</string>
     <string name="update_download_error">下载失败，点击更新重试。</string>
@@ -713,6 +716,7 @@
     <string name="update_install_permission">请在系统设置中允许此应用安装更新，然后点击安装。</string>
     <string name="update_install_error">无法打开安装器，请点击安装重试。</string>
     <string name="update_notification_channel">应用更新</string>
+    <string name="update_progress_notification_channel">更新进度</string>
     <string name="update_notification_title">Only Player %1$s 更新</string>
     <string name="update_notification_ready">更新已校验，点击安装。</string>
     <string name="tab_home">主页</string>

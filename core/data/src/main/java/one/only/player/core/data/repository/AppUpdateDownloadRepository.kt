@@ -8,13 +8,13 @@ import one.only.player.core.model.AppUpdateInfo
 interface AppUpdateDownloadRepository {
     val state: StateFlow<AppUpdateDownloadState>
 
-    suspend fun startDownload(info: AppUpdateInfo): Boolean
+    suspend fun startDownload(info: AppUpdateInfo, replaceReady: AppUpdateInfo? = null): Boolean
 
-    suspend fun refresh()
+    suspend fun refresh(clearFailure: Boolean = false)
 
     suspend fun prepareInstallation(): File?
 
     suspend fun acknowledgeInstallationRequest()
 
-    suspend fun cancelDownload()
+    suspend fun cancelDownload(expectedDownloadId: Long? = null)
 }

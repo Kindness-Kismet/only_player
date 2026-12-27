@@ -2,6 +2,7 @@ package one.only.player.update
 
 import android.app.Activity
 import android.app.Application
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -32,6 +33,7 @@ import one.only.player.MainActivity
 import one.only.player.core.common.Logger
 import one.only.player.core.common.di.ApplicationScope
 import one.only.player.core.data.repository.AppUpdateDownloadRepository
+import one.only.player.core.model.AppUpdateDownloadState
 import one.only.player.core.model.AppUpdateDownloadStatus
 import one.only.player.core.ui.R
 import one.only.player.core.ui.extensions.messageResource
@@ -51,12 +53,20 @@ class AppUpdateInstaller @Inject constructor(
 
     fun initialize(application: Application) {
         application.registerActivityLifecycleCallbacks(this)
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, context.getString(R.string.update_notification_channel), NotificationManager.IMPORTANCE_DEFAULT),
+        context.getSystemService(NotificationManager::class.java).createNotificationChannels(
+            listOf(
+                NotificationChannel(CHANNEL_ID, context.getString(R.string.update_notification_channel), NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(PROGRESS_CHANNEL_ID, context.getString(R.string.update_progress_notification_channel), NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { setSound(null, null) },
+            ),
         )
         scope.launch {
-            repository.state.collect { handler.post(::handleDownloadState) }
+            repository.state.collect { refreshNotification() }
         }
+    }
+
+    fun refreshNotification() {
+        handler.post(::handleDownloadState)
     }
 
     fun requestInstallation() {
@@ -114,19 +124,71 @@ class AppUpdateInstaller @Inject constructor(
 
     private fun handleDownloadState() {
         val current = repository.state.value
+        val isPreparingInstallation = current.status == AppUpdateDownloadStatus.VERIFYING && current.installationVersionCode > 0L
+        val manager = NotificationManagerCompat.from(context)
+        if (current.isBusy && !isPreparingInstallation) {
+            lastFailure = null
+            manager.cancel(NOTIFICATION_ID)
+            showProgressNotification(current)
+            return
+        }
+        manager.cancel(PROGRESS_NOTIFICATION_ID)
         when (current.status) {
-            AppUpdateDownloadStatus.IDLE -> NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+            AppUpdateDownloadStatus.IDLE -> {
+                lastFailure = null
+                manager.cancel(NOTIFICATION_ID)
+            }
             AppUpdateDownloadStatus.READY_TO_INSTALL -> {
                 lastFailure = null
                 if (current.shouldRequestInstallation) requestInstallation()
             }
             AppUpdateDownloadStatus.FAILED -> {
                 val failureIdentity = "${current.info?.latestVersion}:${current.failure}"
-                if (lastFailure != failureIdentity && current.info != null) showNotification(isFailure = true)
+                if (lastFailure != failureIdentity && current.info != null) {
+                    if (foregroundActivity() != null) {
+                        Toast.makeText(context, current.failure?.messageResource() ?: R.string.update_download_error, Toast.LENGTH_LONG).show()
+                    } else {
+                        showNotification(isFailure = true)
+                    }
+                }
                 lastFailure = failureIdentity
             }
-            AppUpdateDownloadStatus.DOWNLOADING, AppUpdateDownloadStatus.VERIFYING -> lastFailure = null
+            AppUpdateDownloadStatus.DOWNLOADING, AppUpdateDownloadStatus.VERIFYING -> Unit
         }
+    }
+
+    private fun showProgressNotification(current: AppUpdateDownloadState) {
+        val isDownloading = current.status == AppUpdateDownloadStatus.DOWNLOADING
+        val title = context.getString(R.string.update_notification_title, current.info?.latestVersion.orEmpty())
+        val message = if (isDownloading) {
+            context.getString(R.string.update_download_progress, current.progressPercent)
+        } else {
+            context.getString(R.string.update_download_verifying)
+        }
+        val notification = NotificationCompat.Builder(context, PROGRESS_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setContentIntent(updateContentIntent(ACTION_SHOW_UPDATE, PROGRESS_NOTIFICATION_ID))
+            .setProgress(100, current.progressPercent, !isDownloading)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+        if (isDownloading && current.downloadId >= 0L) {
+            notification.addAction(
+                0,
+                context.getString(R.string.update_dialog_cancel_download),
+                cancelDownloadIntent(current.downloadId),
+            )
+        }
+        notifyUpdate(PROGRESS_NOTIFICATION_ID, notification.build())
+    }
+
+    private fun cancelDownloadIntent(downloadId: Long): PendingIntent {
+        val intent = Intent(context, AppUpdateCancelReceiver::class.java).apply {
+            data = Uri.fromParts("update-download", downloadId.toString(), null)
+        }
+        return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
     }
 
     private fun foregroundActivity(): ComponentActivity? = resumedActivity?.get()?.takeIf {
@@ -134,26 +196,34 @@ class AppUpdateInstaller @Inject constructor(
     }
 
     private fun showNotification(isFailure: Boolean) {
-        val manager = NotificationManagerCompat.from(context)
-        if (!manager.areNotificationsEnabled()) return
         val current = repository.state.value
         val title = context.getString(R.string.update_notification_title, current.info?.latestVersion.orEmpty())
         val message = if (isFailure) current.failure?.messageResource() ?: R.string.update_download_error else R.string.update_notification_ready
-        val intent = Intent(context, MainActivity::class.java).apply {
-            action = if (isFailure) ACTION_SHOW_UPDATE else ACTION_INSTALL_UPDATE
-            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        }
-        val contentIntent = PendingIntent.getActivity(context, NOTIFICATION_ID, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val action = if (isFailure) ACTION_SHOW_UPDATE else ACTION_INSTALL_UPDATE
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle(title)
             .setContentText(context.getString(message))
             .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(message)))
-            .setContentIntent(contentIntent)
+            .setContentIntent(updateContentIntent(action, NOTIFICATION_ID))
             .setAutoCancel(true)
             .build()
+        notifyUpdate(NOTIFICATION_ID, notification)
+    }
+
+    private fun updateContentIntent(action: String, requestCode: Int): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            this.action = action
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        return PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    private fun notifyUpdate(id: Int, notification: Notification) {
+        val manager = NotificationManagerCompat.from(context)
+        if (!manager.areNotificationsEnabled()) return
         try {
-            manager.notify(NOTIFICATION_ID, notification)
+            manager.notify(id, notification)
         } catch (exception: SecurityException) {
             Logger.error(TAG, "Update notification permission was denied", exception)
         }
@@ -198,7 +268,9 @@ class AppUpdateInstaller @Inject constructor(
         const val ACTION_INSTALL_UPDATE = "one.only.player.action.INSTALL_UPDATE"
         const val ACTION_SHOW_UPDATE = "one.only.player.action.SHOW_UPDATE"
         private const val CHANNEL_ID = "app_updates"
+        private const val PROGRESS_CHANNEL_ID = "app_update_downloads"
         private const val NOTIFICATION_ID = 2401
+        private const val PROGRESS_NOTIFICATION_ID = 2403
         private const val TAG = "AppUpdateInstaller"
     }
 }

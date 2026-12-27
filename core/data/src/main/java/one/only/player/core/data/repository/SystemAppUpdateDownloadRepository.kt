@@ -54,8 +54,8 @@ class SystemAppUpdateDownloadRepository @Inject constructor(
                 mutableState.value = dataSource.state.first()
                 removeOrphanFilesLocked()
                 refreshLocked()
+                startMonitoringLocked()
             }
-            ensureMonitoring()
         } catch (exception: Exception) {
             if (exception is CancellationException) throw exception
             Logger.error(TAG, "Failed to restore update download", exception)
@@ -63,11 +63,14 @@ class SystemAppUpdateDownloadRepository @Inject constructor(
         }
     }
 
-    override suspend fun startDownload(info: AppUpdateInfo): Boolean = withContext(ioDispatcher) {
+    override suspend fun startDownload(info: AppUpdateInfo, replaceReady: AppUpdateInfo?): Boolean = withContext(ioDispatcher) {
         try {
             restoration.await()
             mutex.withLock {
-                if (state.value.isBusy || state.value.isReadyToInstall) return@withLock false
+                val current = state.value
+                if (current.isBusy) return@withLock false
+                // 仅在用户确认下载另一个包时替换弹窗对应的已校验包。
+                if (current.isReadyToInstall && (current.info != replaceReady || current.matchesPackage(info))) return@withLock false
                 val asset = info.downloadAsset ?: throw AppUpdatePackageException(AppUpdateDownloadFailure.MISSING_ASSET, "No compatible update asset")
                 require(asset.id > 0L && asset.sizeBytes > 0L && asset.sha256.matches(Regex("[a-f0-9]{64}"))) { "Invalid update asset metadata" }
                 val uri = Uri.parse(asset.downloadUrl)
@@ -88,13 +91,14 @@ class SystemAppUpdateDownloadRepository @Inject constructor(
                     .setMimeType("application/octet-stream")
                     .setAllowedOverMetered(true)
                     .setAllowedOverRoaming(false)
-                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN)
                     .setDestinationInExternalFilesDir(context, EXTERNAL_DIRECTORY, stagingFile(info).name)
                 val id = downloadManager.enqueue(request)
                 mutableState.value = state.value.copy(downloadId = id)
                 persistLocked(state.value)
+                startMonitoringLocked()
                 true
-            }.also { if (it) ensureMonitoring() }
+            }
         } catch (exception: Exception) {
             if (exception is CancellationException) throw exception
             Logger.error(TAG, "Failed to start update download", exception)
@@ -103,10 +107,15 @@ class SystemAppUpdateDownloadRepository @Inject constructor(
         }
     }
 
-    override suspend fun refresh() = withContext(ioDispatcher) {
+    override suspend fun refresh(clearFailure: Boolean) = withContext(ioDispatcher) {
         try {
             restoration.await()
-            mutex.withLock { refreshLocked() }
+            mutex.withLock {
+                refreshLocked()
+                if (clearFailure && state.value.status == AppUpdateDownloadStatus.FAILED) {
+                    persistLocked(AppUpdateDownloadState())
+                }
+            }
         } catch (exception: Exception) {
             if (exception is CancellationException) throw exception
             Logger.error(TAG, "Failed to refresh update download", exception)
@@ -143,16 +152,27 @@ class SystemAppUpdateDownloadRepository @Inject constructor(
         }
     }
 
-    override suspend fun cancelDownload() = withContext(ioDispatcher) {
+    override suspend fun cancelDownload(expectedDownloadId: Long?) = withContext(ioDispatcher) {
         restoration.await()
         mutex.withLock {
-            cleanupLocked()
-            persistLocked(AppUpdateDownloadState())
+            val current = state.value
+            if (expectedDownloadId != null && (current.status != AppUpdateDownloadStatus.DOWNLOADING || current.downloadId != expectedDownloadId)) {
+                return@withLock
+            }
+            try {
+                cleanupLocked()
+                persistLocked(AppUpdateDownloadState())
+            } catch (exception: Exception) {
+                if (exception is CancellationException) throw exception
+                Logger.error(TAG, "Failed to cancel update download", exception)
+                failLocked(exception)
+            }
         }
     }
 
-    private fun ensureMonitoring() {
-        if (monitorJob?.isActive == true || state.value.status != AppUpdateDownloadStatus.DOWNLOADING) return
+    private fun startMonitoringLocked() {
+        if (state.value.status != AppUpdateDownloadStatus.DOWNLOADING) return
+        monitorJob?.cancel()
         monitorJob = scope.launch(ioDispatcher) {
             while (isActive && state.value.status == AppUpdateDownloadStatus.DOWNLOADING) {
                 delay(1_000L)

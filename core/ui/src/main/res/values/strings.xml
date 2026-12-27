@@ -708,6 +708,9 @@
     <string name="update_dialog_release_page">Open update page</string>
     <string name="update_download_size">Download size: %1$s</string>
     <string name="update_download_progress">Downloading… %1$d%%</string>
+    <string name="update_dialog_verifying">Verifying…</string>
+    <string name="update_dialog_cancel_download">Cancel download</string>
+    <string name="update_dialog_hide">Hide</string>
     <string name="update_download_verifying">Verifying update package…</string>
     <string name="update_download_ready">Update downloaded, tap to install</string>
     <string name="update_download_error">Download failed. Tap Update to retry.</string>
@@ -718,6 +721,7 @@
     <string name="update_install_permission">Allow this app to install updates in system settings, then tap Install.</string>
     <string name="update_install_error">Could not open the installer. Tap Install to try again.</string>
     <string name="update_notification_channel">App updates</string>
+    <string name="update_progress_notification_channel">Update progress</string>
     <string name="update_notification_title">Only Player %1$s update</string>
     <string name="update_notification_ready">Update verified. Tap to install.</string>
     <string name="tab_home">Home</string>

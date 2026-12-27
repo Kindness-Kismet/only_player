@@ -58,6 +58,8 @@ import one.only.player.core.media.services.MediaService
 import one.only.player.core.media.sync.MediaSynchronizer
 import one.only.player.core.model.AppIconStyle
 import one.only.player.core.model.AppScale
+import one.only.player.core.model.AppUpdateDownloadState
+import one.only.player.core.model.AppUpdateDownloadStatus
 import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.NavigationBarStyle
 import one.only.player.core.model.PopupMenuStyle
@@ -155,7 +157,7 @@ class MainActivity : AppCompatActivity() {
 
     private val viewModel: MainViewModel by viewModels()
     private val appUpdateViewModel: AppUpdateViewModel by viewModels()
-    private val updateNotificationPermission = AppUpdateNotificationPermission(this)
+    private val updateNotificationPermission = AppUpdateNotificationPermission(this) { appUpdateInstaller.refreshNotification() }
     private var pendingDebugPageRoute by mutableStateOf<DebugPageRoute?>(null)
     private var pendingDebugPlayerIntent by mutableStateOf<Intent?>(null)
 
@@ -710,17 +712,29 @@ private fun AppUpdateDialogHost(viewModel: AppUpdateViewModel, onInstallRequest:
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     AppDialogHost(dialog = uiState.updateDialogInfo) { info ->
+        val download = uiState.downloadState.takeIf { it.matchesPackage(info) } ?: AppUpdateDownloadState()
+        LaunchedEffect(info) {
+            if (info.downloadAsset == null) {
+                Toast.makeText(context, UiR.string.update_download_missing_asset, Toast.LENGTH_LONG).show()
+            }
+        }
         AppUpdateDialog(
             info = info,
-            downloadState = uiState.downloadState,
+            downloadState = download,
             isStartingDownload = uiState.isStartingDownload,
             onUpdateClick = {
-                if (uiState.downloadState.isReadyToInstall) {
-                    viewModel.dismissUpdate()
-                    onInstallRequest()
-                } else {
-                    viewModel.onEvent(AppUpdateUiEvent.DownloadUpdate)
-                    onDownloadStarted()
+                when {
+                    download.isReadyToInstall -> {
+                        viewModel.dismissUpdate()
+                        onInstallRequest()
+                    }
+                    download.downloadId >= 0L && download.status == AppUpdateDownloadStatus.DOWNLOADING -> {
+                        viewModel.onEvent(AppUpdateUiEvent.CancelDownload(download.downloadId))
+                    }
+                    else -> {
+                        viewModel.onEvent(AppUpdateUiEvent.DownloadUpdate)
+                        onDownloadStarted()
+                    }
                 }
             },
             onIgnoreClick = { viewModel.onEvent(AppUpdateUiEvent.IgnoreUpdate) },

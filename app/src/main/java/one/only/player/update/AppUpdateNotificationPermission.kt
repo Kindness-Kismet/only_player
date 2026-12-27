@@ -9,8 +9,10 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 
-class AppUpdateNotificationPermission(private val activity: AppCompatActivity) {
-    private val launcher = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+class AppUpdateNotificationPermission(private val activity: AppCompatActivity, onGranted: () -> Unit) {
+    private val launcher = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) onGranted()
+    }
     private val preferences by lazy { activity.getSharedPreferences("app_update_notification_permission", Context.MODE_PRIVATE) }
 
     fun requestOnce() {

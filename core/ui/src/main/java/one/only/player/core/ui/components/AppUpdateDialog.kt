@@ -1,10 +1,8 @@
 package one.only.player.core.ui.components
 
-import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -19,10 +17,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import one.only.player.core.model.AppUpdateDownloadState
 import one.only.player.core.model.AppUpdateDownloadStatus
@@ -46,11 +45,18 @@ fun AppUpdateDialog(
     onOpenReleaseClick: () -> Unit,
     onDismissRequest: () -> Unit,
 ) {
-    val context = LocalContext.current
     val language = LocalConfiguration.current.locales[0].language
     val releaseNotes = remember(info.releaseNotes, language) { localizedReleaseNotes(info.releaseNotes, language) }
     var isMenuExpanded by remember { mutableStateOf(false) }
-    val isBusy = isStartingDownload || downloadState.isBusy
+    val canCancel = downloadState.status == AppUpdateDownloadStatus.DOWNLOADING && downloadState.downloadId >= 0L
+    val isVerifying = downloadState.status == AppUpdateDownloadStatus.VERIFYING
+    val primaryLabel = when {
+        isVerifying -> stringResource(R.string.update_dialog_verifying)
+        downloadState.status == AppUpdateDownloadStatus.DOWNLOADING -> downloadState.statusText()
+        isStartingDownload -> stringResource(R.string.update_download_progress, 0)
+        downloadState.isReadyToInstall -> stringResource(R.string.update_dialog_install)
+        else -> stringResource(R.string.update_dialog_confirm)
+    }
 
     AppDialog(
         modifier = Modifier.testTag("dialog_app_update"),
@@ -88,39 +94,37 @@ fun AppUpdateDialog(
             }
         },
         content = {
-            Column(
-                modifier = Modifier.heightIn(max = AppDialogDefaults.contentMaxHeight).verticalScroll(rememberScrollState()),
-            ) {
-                if (releaseNotes.isNotBlank()) Text(releaseNotes, modifier = Modifier.testTag("update_release_notes"))
-                info.downloadAsset?.let { asset ->
-                    Text(
-                        stringResource(R.string.update_download_size, Formatter.formatFileSize(context, asset.sizeBytes)),
-                        modifier = Modifier.testTag("update_download_size"),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-                val status = when {
-                    isStartingDownload -> stringResource(R.string.update_download_progress, 0)
-                    downloadState.status != AppUpdateDownloadStatus.IDLE -> downloadState.statusText()
-                    info.downloadAsset == null -> stringResource(R.string.update_download_missing_asset)
-                    else -> ""
-                }
-                if (status.isNotEmpty()) Text(status, modifier = Modifier.testTag("update_download_status"))
+            if (releaseNotes.isNotBlank()) {
+                Text(
+                    releaseNotes,
+                    modifier = Modifier
+                        .heightIn(max = AppDialogDefaults.contentMaxHeight)
+                        .verticalScroll(rememberScrollState())
+                        .testTag("update_release_notes"),
+                )
             }
         },
         confirmButton = {
+            val cancelLabel = stringResource(R.string.update_dialog_cancel_download)
             TextButton(
-                modifier = Modifier.testTag("btn_update_confirm"),
-                text = stringResource(if (downloadState.isReadyToInstall) R.string.update_dialog_install else R.string.update_dialog_confirm),
+                modifier = Modifier.testTag("btn_update_confirm").semantics {
+                    if (canCancel) {
+                        onClick(label = cancelLabel) {
+                            onUpdateClick()
+                            true
+                        }
+                    }
+                },
+                text = primaryLabel,
                 colors = ButtonDefaults.textButtonColorsPrimary(),
-                enabled = !isBusy && info.downloadAsset != null,
+                enabled = canCancel || (!isStartingDownload && !downloadState.isBusy && info.downloadAsset != null),
                 onClick = onUpdateClick,
             )
         },
         dismissButton = {
             TextButton(
                 modifier = Modifier.testTag("btn_update_not_now"),
-                text = stringResource(R.string.not_now),
+                text = stringResource(if (isStartingDownload || downloadState.isBusy) R.string.update_dialog_hide else R.string.not_now),
                 onClick = onDismissRequest,
             )
         },

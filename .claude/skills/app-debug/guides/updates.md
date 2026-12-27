@@ -37,13 +37,16 @@ python .codex/skills/app-debug/scripts/run.py update.download --device SERIAL \
 
 ## 控件与验收
 
-- 关于页检查入口：`item_settings_about_check_updates`；更新弹窗：`dialog_app_update`。
-- 主按钮：`btn_update_confirm`；暂不：`btn_update_not_now`；右上角菜单：`btn_update_more`。
-- 忽略本次：`menu_update_ignore`；跳转更新页：`menu_update_release_page`；状态：`update_download_status`。
-- 点击更新立即关闭弹窗；下载/校验时主按钮禁用；已有校验完成的包时显示安装。
+- 关于页检查入口：`item_settings_about_check_updates`；已下载包入口：`item_settings_about_downloaded_update`；更新弹窗：`dialog_app_update`。
+- 主按钮：`btn_update_confirm`；暂不或收起：`btn_update_not_now`；右上角菜单：`btn_update_more`。
+- 忽略本次：`menu_update_ignore`；跳转更新页：`menu_update_release_page`；正文仅显示更新日志：`update_release_notes`。
+- 点击更新后弹窗保留，主按钮显示下载进度，再点直接取消并恢复更新按钮。收起弹窗不停止下载；校验中主按钮禁用。
+- 检查更新重新查询所选通道并清除旧下载失败。下载或校验中点击检查入口会打开当前进度弹窗。
+- 下载大小和已下载提示仅在关于页显示。已校验包可从独立入口离线安装；同版本、同资产 ID 和摘要显示安装，不同包显示更新，确认后才替换旧包。
 - 忽略版本抑制启动自动弹窗，用户手动检查仍可查看；下载中忽略还会取消自动安装请求，保留下载结果供手动安装。
-- 首次从弹窗开始下载时申请更新通知权限；权限结果不阻断下载。原始暂存文件不作为可安装包。
-- 下载失败清理残留；取消系统安装保留校验包，重新打开弹窗或重启应用后仍可安装。
+- 首次从弹窗开始下载时申请通知权限；权限结果不阻断下载。应用显示无提示音的进度通知，点击打开弹窗，或点击「取消下载」结束对应任务。取消、成功、失败均清理进度通知。
+- 下载、存储、校验和包兼容性失败会清理更新文件，前台统一以 Toast 提示，后台以通知提示；弹窗和关于页不重复显示下载错误。
+- 没有适配资产时，打开弹窗以 Toast 提示且更新按钮不可用；安装权限与无法打开安装器也使用 Toast。取消系统安装保留已校验包，仍可手动安装。原始暂存文件不作为可安装包。
 - 即使 APK 默认打开方式为第三方应用，更新入口仍明确选择系统安装器。
 - 覆盖安装后由 MY_PACKAGE_REPLACED 或再次进入应用复核版本并清理任务与文件。
 - 下载接收器允许系统下载器的独立 UID 投递，并用 `SEND_DOWNLOAD_COMPLETED_INTENTS` 签名权限限制发送者。

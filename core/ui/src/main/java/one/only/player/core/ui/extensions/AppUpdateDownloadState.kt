@@ -20,11 +20,7 @@ fun AppUpdateDownloadFailure.messageResource(): Int = when (this) {
 @Composable
 fun AppUpdateDownloadState.statusText(): String = when (status) {
     AppUpdateDownloadStatus.IDLE -> ""
-    AppUpdateDownloadStatus.DOWNLOADING -> {
-        val size = info?.downloadAsset?.sizeBytes ?: 0L
-        val progress = if (size > 0L) (downloadedBytes * 100L / size).coerceIn(0L, 100L).toInt() else 0
-        stringResource(R.string.update_download_progress, progress)
-    }
+    AppUpdateDownloadStatus.DOWNLOADING -> stringResource(R.string.update_download_progress, progressPercent)
     AppUpdateDownloadStatus.VERIFYING -> stringResource(R.string.update_download_verifying)
     AppUpdateDownloadStatus.READY_TO_INSTALL -> stringResource(R.string.update_download_ready)
     AppUpdateDownloadStatus.FAILED -> stringResource(failure?.messageResource() ?: R.string.update_download_error)

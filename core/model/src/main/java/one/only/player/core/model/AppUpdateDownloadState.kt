@@ -12,6 +12,16 @@ data class AppUpdateDownloadState(
     val shouldRequestInstallation: Boolean = false,
     val failure: AppUpdateDownloadFailure? = null,
 ) {
+    fun matchesPackage(candidate: AppUpdateInfo): Boolean = info?.latestVersion == candidate.latestVersion &&
+        info.downloadAsset?.id == candidate.downloadAsset?.id &&
+        info.downloadAsset?.sha256 == candidate.downloadAsset?.sha256
+
+    val progressPercent: Int
+        get() {
+            val size = info?.downloadAsset?.sizeBytes ?: return 0
+            return if (size > 0L) (downloadedBytes * 100L / size).coerceIn(0L, 100L).toInt() else 0
+        }
+
     val isBusy: Boolean
         get() = status == AppUpdateDownloadStatus.DOWNLOADING || status == AppUpdateDownloadStatus.VERIFYING
 

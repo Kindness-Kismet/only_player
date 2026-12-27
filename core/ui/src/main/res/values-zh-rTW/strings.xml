@@ -697,6 +697,9 @@
     <string name="update_dialog_release_page">前往更新頁</string>
     <string name="update_download_size">下載大小：%1$s</string>
     <string name="update_download_progress">下載中… %1$d%%</string>
+    <string name="update_dialog_verifying">驗證中…</string>
+    <string name="update_dialog_cancel_download">取消下載</string>
+    <string name="update_dialog_hide">收起</string>
     <string name="update_download_verifying">安裝包驗證中…</string>
     <string name="update_download_ready">更新已下載，點擊安裝</string>
     <string name="update_download_error">下載失敗，點擊更新重試。</string>
@@ -707,6 +710,7 @@
     <string name="update_install_permission">請在系統設定中允許此應用程式安裝更新，然後點擊安裝。</string>
     <string name="update_install_error">無法開啟安裝程式，請點擊安裝重試。</string>
     <string name="update_notification_channel">應用程式更新</string>
+    <string name="update_progress_notification_channel">更新進度</string>
     <string name="update_notification_title">Only Player %1$s 更新</string>
     <string name="update_notification_ready">更新已驗證，點擊安裝。</string>
     <string name="tab_home">主頁</string>

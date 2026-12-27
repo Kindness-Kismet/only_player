@@ -2,6 +2,7 @@ package one.only.player.settings.screens.about
 
 import android.content.Context
 import android.os.Build
+import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,7 +56,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
-import one.only.player.core.model.AppUpdateDownloadStatus
 import one.only.player.core.model.TopBarStyle
 import one.only.player.core.model.UpdateChannel
 import one.only.player.core.ui.R
@@ -255,6 +255,11 @@ private fun UpdateSection(
     isDarkTheme: Boolean,
 ) {
     var isUpdateChannelDialogOpen by rememberSaveable { mutableStateOf(false) }
+    val download = uiState.downloadState
+    val ready = download.takeIf { it.isReadyToInstall }?.info
+    val candidate = (uiState.updateState as? UpdateState.UpdateAvailable)?.info
+    val candidateSize = candidate?.takeUnless { ready != null && download.matchesPackage(it) }
+        ?.downloadAsset?.sizeBytes?.let { updateSizeText(it) }
 
     AboutPanel(
         backdrop = backdrop,
@@ -266,14 +271,24 @@ private fun UpdateSection(
             title = stringResource(R.string.check_for_updates),
             description = when {
                 uiState.isStartingDownload -> stringResource(R.string.update_download_progress, 0)
-                uiState.downloadState.status != AppUpdateDownloadStatus.IDLE -> uiState.downloadState.statusText()
-                uiState.updateState == UpdateState.Idle -> null
-                else -> updateStatusText(uiState.updateState)
+                download.isBusy -> download.statusText()
+                uiState.updateState != UpdateState.Idle -> listOfNotNull(updateStatusText(uiState.updateState), candidateSize).joinToString("\n")
+                else -> null
             },
-            isEnabled = uiState.updateState != UpdateState.Checking,
+            isEnabled = uiState.updateState != UpdateState.Checking && !uiState.isStartingDownload,
             icon = AppIcons.Update,
             onClick = { onEvent(AppUpdateUiEvent.CheckForUpdates) },
         )
+        if (ready != null && !uiState.isStartingDownload) {
+            val size = ready.downloadAsset?.sizeBytes?.let { updateSizeText(it) }
+            ClickablePreferenceItem(
+                modifier = Modifier.testTag("item_settings_about_downloaded_update"),
+                title = stringResource(R.string.update_notification_title, ready.latestVersion),
+                description = listOfNotNull(size, stringResource(R.string.update_download_ready)).joinToString("\n"),
+                icon = AppIcons.FileOpen,
+                onClick = { onEvent(AppUpdateUiEvent.ShowDownloadedUpdate) },
+            )
+        }
         BasicComponent(
             modifier = Modifier.squircleClip(16.dp).testTag("item_settings_about_update_channel"),
             title = stringResource(R.string.update_channel),
@@ -319,6 +334,9 @@ private fun UpdateSection(
         }
     }
 }
+
+@Composable
+private fun updateSizeText(bytes: Long): String = stringResource(R.string.update_download_size, Formatter.formatFileSize(LocalContext.current, bytes))
 
 @Composable
 private fun updateStatusText(state: UpdateState): String = when (state) {
