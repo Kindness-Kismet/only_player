@@ -1,7 +1,6 @@
 package one.only.player.settings.screens.player
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -170,22 +169,7 @@ private fun CustomizePreviewCenterArea(
         return
     }
 
-    val isPill = controlsLayout == PlayerControlsLayout.CENTERED_FLOATING_PILL
-    val hasPlayCircle = controlsLayout != PlayerControlsLayout.CENTERED_MINIMAL
-    val gap = when {
-        isPill -> 8.dp
-        isPortrait -> 14.dp
-        else -> 24.dp
-    }
-    val rowModifier = if (isPill) {
-        Modifier
-            .clip(CircleShape)
-            .background(Color(0xFF1B1C20).copy(alpha = 0.90f))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
-            .padding(horizontal = 8.dp, vertical = 4.dp)
-    } else {
-        Modifier
-    }
+    val gap = if (isPortrait) 14.dp else 24.dp
 
     Box(
         modifier = Modifier
@@ -194,7 +178,6 @@ private fun CustomizePreviewCenterArea(
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            modifier = rowModifier,
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -202,23 +185,16 @@ private fun CustomizePreviewCenterArea(
                 imageVector = AppIcons.SkipPrevious,
                 buttonSize = 24.dp,
                 iconSize = 14.dp,
-                hasCircle = false,
-                isPrimary = false,
             )
             PreviewCenterButton(
                 imageVector = AppIcons.Play,
-                buttonSize = if (isPill) 30.dp else 36.dp,
-                iconSize = if (hasPlayCircle) 18.dp else 24.dp,
-                hasCircle = hasPlayCircle,
-                isPrimary = true,
-                isPill = isPill,
+                buttonSize = 36.dp,
+                iconSize = 24.dp,
             )
             PreviewCenterButton(
                 imageVector = AppIcons.SkipNext,
                 buttonSize = 24.dp,
                 iconSize = 14.dp,
-                hasCircle = false,
-                isPrimary = false,
             )
         }
     }
@@ -229,32 +205,9 @@ private fun PreviewCenterButton(
     imageVector: ImageVector,
     buttonSize: Dp,
     iconSize: Dp,
-    hasCircle: Boolean,
-    isPrimary: Boolean,
-    isPill: Boolean = false,
 ) {
-    val circleModifier = if (hasCircle) {
-        val fillColor = when {
-            isPrimary && isPill -> Color(0xFFB0BDE3).copy(alpha = 0.18f)
-            isPrimary -> Color(0xFF181A20).copy(alpha = 0.80f)
-            else -> Color(0xFF181A20).copy(alpha = 0.68f)
-        }
-        val borderColor = if (isPrimary && isPill) {
-            Color(0xFFB0BDE3).copy(alpha = 0.22f)
-        } else {
-            Color.White.copy(alpha = 0.15f)
-        }
-        Modifier
-            .clip(CircleShape)
-            .background(fillColor)
-            .border(1.dp, borderColor, CircleShape)
-    } else {
-        Modifier
-    }
     Box(
-        modifier = Modifier
-            .size(buttonSize)
-            .then(circleModifier),
+        modifier = Modifier.size(buttonSize),
         contentAlignment = Alignment.Center,
     ) {
         MiuixIcon(
