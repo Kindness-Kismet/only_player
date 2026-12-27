@@ -52,13 +52,12 @@ import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.CancelButton
+import one.only.player.core.ui.components.MediaMessageState
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.PreferenceSwitch
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.copy
 import one.only.player.core.ui.extensions.withBottomFallback
-import one.only.player.feature.videopicker.composables.MediaMessageActionButton
-import one.only.player.feature.videopicker.composables.MediaMessageState
 import one.only.player.feature.videopicker.composables.RequestLocalNetworkPermissionIfNeeded
 import one.only.player.feature.videopicker.composables.rememberLocalNetworkPermissionState
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -133,7 +132,7 @@ internal fun CloudHomeScreen(
                         modifier = Modifier.testTag("btn_cloud_add_server"),
                     ) {
                         Icon(
-                            imageVector = AppIcons.Add,
+                            imageVector = AppIcons.AddPlain,
                             contentDescription = stringResource(R.string.add_server),
                             tint = MiuixTheme.colorScheme.onBackground,
                         )
@@ -154,7 +153,6 @@ internal fun CloudHomeScreen(
             if (uiState.servers.isEmpty()) {
                 EmptyCloudHomeContent(
                     contentPadding = contentPadding,
-                    onAddServerClick = { shouldShowAddDialog = true },
                 )
             } else {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -230,21 +228,12 @@ internal fun CloudHomeScreen(
 @Composable
 private fun EmptyCloudHomeContent(
     contentPadding: PaddingValues,
-    onAddServerClick: () -> Unit,
 ) {
     MediaMessageState(
         icon = AppIcons.Cloud,
         title = stringResource(R.string.no_servers_configured),
         message = stringResource(R.string.empty_cloud_servers_hint),
         contentPadding = contentPadding,
-        action = {
-            MediaMessageActionButton(
-                text = stringResource(R.string.add_server),
-                icon = AppIcons.Add,
-                onClick = onAddServerClick,
-                testTag = "btn_cloud_empty_add_server",
-            )
-        },
     )
 }
 

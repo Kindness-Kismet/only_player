@@ -87,6 +87,7 @@ import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.CardItemGap
 import one.only.player.core.ui.components.CardListItem
 import one.only.player.core.ui.components.ListSectionTitle
+import one.only.player.core.ui.components.MediaMessageState
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.copy
@@ -100,8 +101,6 @@ import one.only.player.feature.videopicker.composables.FolderThumbnail
 import one.only.player.feature.videopicker.composables.LastPlayedPillBadge
 import one.only.player.feature.videopicker.composables.LocalNetworkPermissionMissingScreen
 import one.only.player.feature.videopicker.composables.MediaItemContentPadding
-import one.only.player.feature.videopicker.composables.MediaMessageActionButton
-import one.only.player.feature.videopicker.composables.MediaMessageState
 import one.only.player.feature.videopicker.composables.MediaMetaText
 import one.only.player.feature.videopicker.composables.MediaSectionTitleStartPadding
 import one.only.player.feature.videopicker.composables.MenuAction
@@ -475,8 +474,6 @@ internal fun CloudBrowseScreen(
                                     icon = AppIcons.Cloud,
                                     title = stringResource(R.string.connection_failed),
                                     message = uiState.errorMessage,
-                                    actionText = stringResource(R.string.retry),
-                                    onActionClick = { onEvent(CloudBrowseEvent.Retry) },
                                 )
                             }
 
@@ -709,24 +706,12 @@ private fun CloudBrowseMessageState(
     icon: ImageVector,
     title: String,
     message: String? = null,
-    actionText: String? = null,
-    onActionClick: (() -> Unit)? = null,
 ) {
     MediaMessageState(
         icon = icon,
         title = title,
         contentPadding = contentPadding,
         message = message,
-        action = if (!actionText.isNullOrBlank() && onActionClick != null) {
-            {
-                MediaMessageActionButton(
-                    text = actionText,
-                    onClick = onActionClick,
-                )
-            }
-        } else {
-            null
-        },
     )
 }
 

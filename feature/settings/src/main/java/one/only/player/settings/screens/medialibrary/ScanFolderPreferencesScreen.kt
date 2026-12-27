@@ -28,10 +28,9 @@ import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.CardItemGap
-import one.only.player.core.ui.components.ClickablePreferenceItem
+import one.only.player.core.ui.components.MediaMessageState
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.PreferenceItem
-import one.only.player.core.ui.components.SettingsGroupGap
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.plus
 import one.only.player.core.ui.extensions.withBottomFallback
@@ -89,10 +88,31 @@ private fun ScanFolderPreferencesContent(
                         )
                     }
                 },
+                actions = {
+                    MiuixIconButton(
+                        onClick = { directoryPickerLauncher.launch(null) },
+                        modifier = Modifier.testTag("btn_scan_folders_add"),
+                    ) {
+                        MiuixIcon(
+                            imageVector = AppIcons.AddPlain,
+                            contentDescription = stringResource(R.string.add_folder),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                },
             )
         },
     ) { innerPadding ->
         val contentPadding = innerPadding.withBottomFallback()
+        if (scanFolders.isEmpty()) {
+            MediaMessageState(
+                icon = AppIcons.Folder,
+                title = stringResource(R.string.no_scan_folders),
+                message = stringResource(R.string.scan_folders_empty_desc),
+                contentPadding = contentPadding + PaddingValues(top = PageContentTopPadding),
+            )
+            return@AppScaffold
+        }
         Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 state = listState,
@@ -123,18 +143,6 @@ private fun ScanFolderPreferencesContent(
                                 )
                             }
                         },
-                    )
-                }
-
-                item {
-                    ClickablePreferenceItem(
-                        modifier = Modifier
-                            .padding(top = if (scanFolders.isEmpty()) 0.dp else SettingsGroupGap)
-                            .testTag("item_settings_add_scan_folder"),
-                        title = stringResource(id = R.string.add_folder),
-                        description = stringResource(id = R.string.scan_folders_empty_desc).takeIf { scanFolders.isEmpty() },
-                        icon = AppIcons.Add,
-                        onClick = { directoryPickerLauncher.launch(null) },
                     )
                 }
             }

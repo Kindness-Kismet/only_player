@@ -26,6 +26,7 @@ USER_AGENT = "OnlyPlayerIconSync/1.0"
 SOLAR_ICON_MAP: dict[str, str] = {
     # 基础与导航
     "Add": "add-circle",
+    "AddPlain": "add",
     "Ambience": "lightbulb-bolt",
     "Appearance": "palette",
     "ArrowBack": "round-arrow-left",

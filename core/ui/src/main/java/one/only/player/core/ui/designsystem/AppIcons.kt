@@ -15,6 +15,16 @@ object AppIcons {
             scale = 0.9f,
         )
     }
+    val AddPlain: ImageVector by lazy {
+        vectorIcon(
+            name = "AppIcons.AddPlain",
+            paths = listOf(
+                strokePath("M4 11.9998L20 11.9998", width = 1.47f),
+                strokePath("M12.0204 3.99997L12.0205 20.0003", width = 1.47f, alpha = 0.5f),
+            ),
+            scale = 1.125f,
+        )
+    }
     val Ambience: ImageVector by lazy {
         vectorIcon(
             name = "AppIcons.Ambience",

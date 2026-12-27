@@ -600,11 +600,6 @@ internal fun MediaPickerScreen(
                                 NoVideosFound(
                                     contentPadding = updatedScaffoldPadding,
                                     message = if (isRecycleBinMode) null else stringResource(R.string.empty_videos_hint),
-                                    onRefresh = if (isRecycleBinMode) {
-                                        null
-                                    } else {
-                                        { onEvent(MediaPickerUiEvent.Refresh) }
-                                    },
                                 )
                             } else {
                                 val layoutDirectory = remember(layoutDirectoryPath) {
