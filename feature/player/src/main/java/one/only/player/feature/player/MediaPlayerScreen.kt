@@ -6,11 +6,11 @@ import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -27,6 +26,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -49,9 +49,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -87,6 +85,7 @@ import one.only.player.core.model.PlayerControl
 import one.only.player.core.model.PlayerControlSlot
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.Video
+import one.only.player.core.model.VolumeBrightnessBarStyle
 import one.only.player.core.model.controllerAutoHideTimeoutSecondsOrNull
 import one.only.player.core.model.isCentered
 import one.only.player.core.model.playerControls
@@ -116,6 +115,7 @@ import one.only.player.feature.player.input.PlayerKeyboardController
 import one.only.player.feature.player.model.VideoChapter
 import one.only.player.feature.player.service.previewVideoFilters
 import one.only.player.feature.player.service.showCustomPictureInPicture
+import one.only.player.feature.player.state.AbLoopFeedback
 import one.only.player.feature.player.state.ControlsVisibilityState
 import one.only.player.feature.player.state.rememberBrightnessState
 import one.only.player.feature.player.state.rememberChaptersState
@@ -142,6 +142,7 @@ import one.only.player.feature.player.ui.ChapterSwitchIndicator
 import one.only.player.feature.player.ui.ChaptersContent
 import one.only.player.feature.player.ui.DecoderPrioritySelectorContent
 import one.only.player.feature.player.ui.DoubleTapIndicator
+import one.only.player.feature.player.ui.GestureIndicatorMotion
 import one.only.player.feature.player.ui.LongPressSpeedOverlay
 import one.only.player.feature.player.ui.LoopModeSelectorContent
 import one.only.player.feature.player.ui.MenuMiniIslandContent
@@ -178,6 +179,7 @@ import one.only.player.feature.player.ui.controls.UnlockControlsButton
 import one.only.player.feature.player.ui.isStylePage
 import one.only.player.feature.player.ui.panel.LocalPlayerBackdrop
 import one.only.player.feature.player.ui.panel.canUseFrostedBackdrop
+import one.only.player.feature.player.ui.panel.playerFrostedPanelSurface
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
 import one.only.player.feature.player.ui.panelSizeTier
 import one.only.player.feature.player.ui.panelTitle
@@ -203,8 +205,30 @@ private const val NON_BLUR_MENU_SCRIM_ALPHA = 0.35f
 val LocalControlsVisibilityState = compositionLocalOf<ControlsVisibilityState?> { null }
 
 internal data class LongPressOverlayUiState(
+    val speed: Float,
     val speedText: String,
 )
+
+private sealed interface TopIndicatorState {
+    data class Seek(
+        val seekAmountMs: Long,
+        val targetPositionMs: Long,
+        val durationMs: Long,
+    ) : TopIndicatorState
+
+    data class Speed(
+        val speed: Float,
+        val speedText: String,
+    ) : TopIndicatorState
+
+    data class Chapter(
+        val chapter: VideoChapter,
+    ) : TopIndicatorState
+
+    data class AbLoop(
+        val feedback: AbLoopFeedback,
+    ) : TopIndicatorState
+}
 
 internal fun resolveLongPressOverlayUiState(
     isLongPressGestureInAction: Boolean,
@@ -216,6 +240,7 @@ internal fun resolveLongPressOverlayUiState(
     if (!isLongPressGestureInAction && !isDebugLongPressOverlayVisible) return null
 
     return LongPressOverlayUiState(
+        speed = longPressSpeed,
         speedText = String.format(Locale.US, "%.1fx", longPressSpeed),
     )
 }
@@ -728,7 +753,6 @@ internal fun MediaPlayerScreen(
         onToggleControlsLock = { setControlsLocked(!controlsVisibilityState.isControlsLocked) },
         onToggleAbLoop = ::toggleAbLoop,
     )
-    var longPressOverlayAnimationStep by remember { mutableIntStateOf(0) }
     val inputHintsState = remember { PlayerInputHintsState() }
     var isShortcutsOverlayVisible by remember { mutableStateOf(false) }
     var shouldRequestInitialControlFocus by remember { mutableStateOf(false) }
@@ -1001,11 +1025,21 @@ internal fun MediaPlayerScreen(
         abLoopState.feedback != null
     // 进度指示、长按倍速或非预览菜单/锁屏/画中画期间，立即触发退出动画并清空音量/亮度条状态。
     val isMenuPanelVisible = menuRouteStack.isNotEmpty() && !isSubtitlePreviewing
+    val isTopVolumeBrightnessActive = playerPreferences.volumeBrightnessBarStyle != VolumeBrightnessBarStyle.MECHANICAL_DIAL &&
+        volumeAndBrightnessGestureState.activeGesture != null
     val shouldHideVolumeBrightnessOverlay = hasSeekGestureIndicator ||
         (tapGestureState.isLongPressGestureInAction && longPressOverlayUiState != null) ||
         controlsVisibilityState.isControlsLocked ||
         pictureInPictureState.isInPictureInPictureMode ||
         isMenuPanelVisible
+
+    val shouldClearOneShotFeedback = hasSeekGestureIndicator || isLongPressIndicatorVisible || isTopVolumeBrightnessActive
+    LaunchedEffect(shouldClearOneShotFeedback) {
+        if (shouldClearOneShotFeedback) {
+            chapterSwitchFeedback = null
+            abLoopState.clearFeedback()
+        }
+    }
     val shouldShowControlsScrim = controlsVisibilityState.isControlsVisible &&
         playerPreferences.shouldDimVideoWhenControlsVisible
 
@@ -1033,23 +1067,6 @@ internal fun MediaPlayerScreen(
         shouldShowOverlay = true
         delay(3.seconds)
         shouldShowOverlay = false
-    }
-
-    LaunchedEffect(longPressOverlayUiState != null) {
-        if (longPressOverlayUiState == null) {
-            longPressOverlayAnimationStep = 0
-            return@LaunchedEffect
-        }
-        while (true) {
-            longPressOverlayAnimationStep = 0
-            delay(120)
-            longPressOverlayAnimationStep = 1
-            delay(120)
-            longPressOverlayAnimationStep = 2
-            delay(120)
-            longPressOverlayAnimationStep = 3
-            delay(320)
-        }
     }
 
     SideEffect {
@@ -1506,8 +1523,8 @@ internal fun MediaPlayerScreen(
 
                     AnimatedVisibility(
                         visible = shouldShowControlsScrim,
-                        enter = fadeIn(),
-                        exit = fadeOut(),
+                        enter = GestureIndicatorMotion.topEnter,
+                        exit = GestureIndicatorMotion.topExit,
                     ) {
                         Box(
                             modifier = Modifier
@@ -1521,8 +1538,8 @@ internal fun MediaPlayerScreen(
 
                 AnimatedVisibility(
                     visible = menuRouteStack.isEmpty(),
-                    enter = fadeIn(),
-                    exit = fadeOut(),
+                    enter = GestureIndicatorMotion.topEnter,
+                    exit = GestureIndicatorMotion.topExit,
                 ) {
                     CastStageOverlay(
                         castState = castState,
@@ -1540,81 +1557,97 @@ internal fun MediaPlayerScreen(
                     )
                 }
 
-                if (isBufferingVisible && !shouldShowCenteredControls && !shouldSuppressCenterOverlay) {
+                AnimatedVisibility(
+                    visible = isBufferingVisible && !shouldShowCenteredControls && !shouldSuppressCenterOverlay,
+                    enter = GestureIndicatorMotion.topEnter,
+                    exit = GestureIndicatorMotion.topExit,
+                    modifier = Modifier.align(Alignment.Center),
+                ) {
                     CircularProgressIndicator(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(72.dp),
+                        modifier = Modifier.size(72.dp),
                     )
                 }
                 DoubleTapIndicator(tapGestureState = tapGestureState)
 
-                AnimatedVisibility(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = gestureIndicatorTopPadding),
-                    visible = isChapterFeedbackVisible,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                ) {
-                    chapterSwitchFeedback?.let { chapter ->
-                        ChapterSwitchIndicator(chapter = chapter)
+                val activeTopIndicator: TopIndicatorState? = when {
+                    activeSeekAmountMs != null -> {
+                        val targetPositionMs = seekGestureState.pendingSeekPosition
+                            ?: ((seekGestureState.seekStartPosition ?: 0L) + activeSeekAmountMs)
+                        TopIndicatorState.Seek(
+                            seekAmountMs = activeSeekAmountMs,
+                            targetPositionMs = targetPositionMs,
+                            durationMs = mediaPresentationState.duration.coerceAtLeast(0L),
+                        )
                     }
-                }
-
-                AnimatedVisibility(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = gestureIndicatorTopPadding),
-                    visible = isAbLoopFeedbackVisible,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                ) {
-                    abLoopState.feedback?.let { feedback ->
-                        AbLoopFeedbackIndicator(feedback = feedback)
-                    }
-                }
-
-                if (speedOverlayUiState != null) {
-                    LongPressSpeedOverlay(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = gestureIndicatorTopPadding)
-                            .testTag("long_press_speed_overlay"),
+                    speedOverlayUiState != null -> TopIndicatorState.Speed(
+                        speed = speedOverlayUiState.speed,
                         speedText = speedOverlayUiState.speedText,
-                        animationStep = longPressOverlayAnimationStep,
                     )
+                    isChapterFeedbackVisible -> chapterSwitchFeedback?.let { TopIndicatorState.Chapter(it) }
+                    isAbLoopFeedbackVisible -> abLoopState.feedback?.let { TopIndicatorState.AbLoop(it) }
+                    else -> null
                 }
 
-                if (activeSeekAmountMs != null) {
-                    val targetPositionMs = seekGestureState.pendingSeekPosition
-                        ?: ((seekGestureState.seekStartPosition ?: 0L) + activeSeekAmountMs)
-                    SeekGestureIndicator(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = gestureIndicatorTopPadding),
-                        seekAmountMs = activeSeekAmountMs,
-                        targetPositionMs = targetPositionMs,
-                    )
+                // 抢占切换时旧指示条短时快退（70ms），避免同位置重影；自然消失仍用舒缓 220ms 淡出。
+                AnimatedContent(
+                    targetState = activeTopIndicator,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = gestureIndicatorTopPadding),
+                    contentAlignment = Alignment.TopCenter,
+                    contentKey = { it?.javaClass },
+                    transitionSpec = {
+                        val transition = when {
+                            initialState == null || targetState == null -> {
+                                GestureIndicatorMotion.topEnter togetherWith GestureIndicatorMotion.topExit
+                            }
+                            else -> {
+                                GestureIndicatorMotion.topPreemptedEnter togetherWith GestureIndicatorMotion.topPreemptedExit
+                            }
+                        }
+                        transition.using(SizeTransform(clip = false))
+                    },
+                    label = "top_gesture_indicator",
+                ) { indicator ->
+                    when (indicator) {
+                        is TopIndicatorState.Seek -> SeekGestureIndicator(
+                            seekAmountMs = indicator.seekAmountMs,
+                            targetPositionMs = indicator.targetPositionMs,
+                            durationMs = indicator.durationMs,
+                        )
+                        is TopIndicatorState.Speed -> LongPressSpeedOverlay(
+                            modifier = Modifier.testTag("long_press_speed_overlay"),
+                            speed = indicator.speed,
+                            speedText = indicator.speedText,
+                        )
+                        is TopIndicatorState.Chapter -> ChapterSwitchIndicator(chapter = indicator.chapter)
+                        is TopIndicatorState.AbLoop -> AbLoopFeedbackIndicator(feedback = indicator.feedback)
+                        null -> Unit
+                    }
                 }
 
-                if (controlsVisibilityState.isUnlockButtonVisible) {
+                val isLockControlInTopBar = playerPreferences.controlsArrangement
+                    .slotOf(PlayerControl.LOCK) == PlayerControlSlot.TOP_RIGHT
+                AnimatedVisibility(
+                    visible = controlsVisibilityState.isUnlockButtonVisible,
+                    enter = GestureIndicatorMotion.topEnter,
+                    exit = GestureIndicatorMotion.topExit,
+                    modifier = Modifier
+                        .align(if (isLockControlInTopBar) Alignment.TopEnd else Alignment.BottomEnd)
+                        .padding(unlockControlsButtonPadding(isLockControlInTopBar)),
+                ) {
                     // 解锁按钮跟随自定义锁定控件的位置：顶栏右上角，或在底栏控件上方
-                    val isLockControlInTopBar = playerPreferences.controlsArrangement
-                        .slotOf(PlayerControl.LOCK) == PlayerControlSlot.TOP_RIGHT
                     UnlockControlsButton(
-                        modifier = Modifier
-                            .align(if (isLockControlInTopBar) Alignment.TopEnd else Alignment.BottomEnd)
-                            .padding(unlockControlsButtonPadding(isLockControlInTopBar)),
                         onClick = { controlsVisibilityState.unlockControls() },
                     )
-                } else {
+                }
+                if (!controlsVisibilityState.isUnlockButtonVisible) {
                     PlayerControlsView(
                         topView = {
                             AnimatedVisibility(
                                 visible = controlsVisibilityState.isControlsVisible && !controlsVisibilityState.isControlsLocked,
-                                enter = fadeIn(),
-                                exit = fadeOut(),
+                                enter = GestureIndicatorMotion.topEnter,
+                                exit = GestureIndicatorMotion.topExit,
                             ) {
                                 ControlsTopModernView(
                                     title = (metadataState.title ?: "").takeIf { shouldShowPlayerTitle }.orEmpty(),
@@ -1633,8 +1666,8 @@ internal fun MediaPlayerScreen(
                         middleView = {
                             AnimatedVisibility(
                                 visible = shouldShowCenteredControls,
-                                enter = fadeIn(),
-                                exit = fadeOut(),
+                                enter = GestureIndicatorMotion.topEnter,
+                                exit = GestureIndicatorMotion.topExit,
                             ) {
                                 ControlsCenterModernView(
                                     layout = playerPreferences.controlsLayout,
@@ -1659,21 +1692,31 @@ internal fun MediaPlayerScreen(
                                     },
                                 )
                             }
-                            when {
-                                videoZoomAndContentScaleState.isZooming -> InfoView(info = "${(videoZoomAndContentScaleState.zoom * 100).toInt()}%")
-
-                                videoZoomAndContentScaleState.shouldShowContentScaleIndicator -> InfoView(info = stringResource(videoZoomAndContentScaleState.videoContentScale.nameRes()))
-
-                                keyboardFeedbackMessage != null -> InfoView(info = keyboardFeedbackMessage.orEmpty())
-
-                                else -> Unit
+                            val activeInfoText = when {
+                                videoZoomAndContentScaleState.isZooming -> "${(videoZoomAndContentScaleState.zoom * 100).toInt()}%"
+                                videoZoomAndContentScaleState.shouldShowContentScaleIndicator -> stringResource(videoZoomAndContentScaleState.videoContentScale.nameRes())
+                                keyboardFeedbackMessage != null -> keyboardFeedbackMessage.orEmpty()
+                                else -> null
+                            }
+                            var lastInfoText by remember { mutableStateOf<String?>(null) }
+                            if (activeInfoText != null) {
+                                lastInfoText = activeInfoText
+                            }
+                            AnimatedVisibility(
+                                visible = activeInfoText != null,
+                                enter = GestureIndicatorMotion.topEnter,
+                                exit = GestureIndicatorMotion.topExit,
+                            ) {
+                                lastInfoText?.let { info ->
+                                    InfoView(info = info)
+                                }
                             }
                         },
                         bottomView = {
                             AnimatedVisibility(
                                 visible = controlsVisibilityState.isControlsVisible && !controlsVisibilityState.isControlsLocked,
-                                enter = fadeIn(),
-                                exit = fadeOut(),
+                                enter = GestureIndicatorMotion.topEnter,
+                                exit = GestureIndicatorMotion.topExit,
                             ) {
                                 val isCasting = castState.isCastingActive
                                 val isDisplayedPlaying = if (isCasting) {
@@ -1758,8 +1801,8 @@ internal fun MediaPlayerScreen(
                 currentRoute !is MenuRoute.SubtitlePreferences
             AnimatedVisibility(
                 visible = shouldShowNonBlurMenuScrim,
-                enter = fadeIn(),
-                exit = fadeOut(),
+                enter = GestureIndicatorMotion.topEnter,
+                exit = GestureIndicatorMotion.topExit,
             ) {
                 Box(
                     modifier = Modifier
@@ -2133,7 +2176,11 @@ internal fun MediaPlayerScreen(
                     onClick = { isSubtitlePreviewing = false },
                 )
             }
-            if (isShortcutsOverlayVisible) {
+            AnimatedVisibility(
+                visible = isShortcutsOverlayVisible,
+                enter = GestureIndicatorMotion.topEnter,
+                exit = GestureIndicatorMotion.topExit,
+            ) {
                 KeyboardShortcutsOverlay(
                     onDismiss = { isShortcutsOverlayVisible = false },
                 )
@@ -2296,24 +2343,25 @@ private fun unlockControlsButtonPadding(isLockControlInTopBar: Boolean): Padding
 fun InfoView(
     modifier: Modifier = Modifier,
     info: String,
-    textStyle: TextStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+    textStyle: TextStyle = MaterialTheme.typography.titleMedium.copy(
+        fontWeight = FontWeight.SemiBold,
+        fontFeatureSettings = "tnum",
+    ),
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    val tokens = rememberPlayerPanelTokens()
+    Box(
+        modifier = modifier
+            .playerFrostedPanelSurface(tokens = tokens, shape = CircleShape)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = info,
-            style = textStyle.copy(
-                shadow = Shadow(
-                    color = Color.Black.copy(alpha = 0.85f),
-                    offset = Offset(0f, 2f),
-                    blurRadius = 4f,
-                ),
-            ),
-            color = Color.White,
+            style = textStyle,
+            color = tokens.contentColor,
             textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
