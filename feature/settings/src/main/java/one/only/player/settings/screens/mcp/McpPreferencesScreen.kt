@@ -1,9 +1,14 @@
 package one.only.player.settings.screens.mcp
 
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import one.only.player.core.model.LocalMcpServerConfig
@@ -110,6 +116,7 @@ private data class SplitFooterAction(
 @Composable
 fun McpPreferencesScreen(
     onNavigateUp: () -> Unit,
+    onToggleLocalServer: (Context, Boolean) -> Unit,
     viewModel: McpPreferencesViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -117,6 +124,24 @@ fun McpPreferencesScreen(
     var activeDialog by remember { mutableStateOf<McpDialog?>(null) }
     val scrollBehavior = MiuixScrollBehavior()
     val scrollState = rememberScrollState()
+
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            onToggleLocalServer(context, true)
+        } else {
+            Toast.makeText(context, R.string.mcp_notifications_required, Toast.LENGTH_LONG).show()
+        }
+    }
+    fun toggleLocalServer(enabled: Boolean) {
+        if (enabled &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            onToggleLocalServer(context, enabled)
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.refreshLocalEndpoints()
@@ -181,7 +206,7 @@ fun McpPreferencesScreen(
                 LocalMcpCard(
                     config = uiState.preferences.localServer,
                     serverState = uiState.localServerState,
-                    onToggleEnabled = viewModel::toggleLocalServer,
+                    onToggleEnabled = ::toggleLocalServer,
                     onEditPort = { activeDialog = McpDialog.LocalPort },
                     onToggleLanAccess = viewModel::toggleLocalLanAccess,
                     onEditToken = { activeDialog = McpDialog.LocalToken },
@@ -310,7 +335,8 @@ private fun LocalMcpCard(
     onSwitchAvailablePort: () -> Unit,
     onRetryStart: () -> Unit,
 ) {
-    val shouldShowLanAuthWarning = config.isEnabled &&
+    val isEnabled = serverState !is LocalMcpServerState.Stopped
+    val shouldShowLanAuthWarning = isEnabled &&
         config.shouldAllowLanAccess &&
         config.bearerToken.isBlank()
 
@@ -320,11 +346,11 @@ private fun LocalMcpCard(
             title = stringResource(R.string.mcp_local_enable),
             description = stringResource(R.string.mcp_local_enable_desc),
             icon = AppIcons.Server,
-            isChecked = config.isEnabled,
-            onClick = { onToggleEnabled(!config.isEnabled) },
+            isChecked = isEnabled,
+            onClick = { onToggleEnabled(!isEnabled) },
         )
 
-        if (config.isEnabled || serverState !is LocalMcpServerState.Stopped) {
+        if (isEnabled) {
             LocalServerStatusSection(
                 serverState = serverState,
                 shouldShowLanAuthWarning = shouldShowLanAuthWarning,

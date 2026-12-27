@@ -47,7 +47,7 @@ import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassPopup
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
-import top.yukonga.miuix.kmp.theme.LocalDismissState
+import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils
 import top.yukonga.miuix.kmp.window.WindowListPopup
 
@@ -103,6 +103,7 @@ fun AppPopupMenu(
         onDismissFinished = onDismissFinished,
         groups = visibleGroups,
         itemCount = itemCount,
+        useWindowHost = useWindowHost,
     )
 }
 
@@ -113,16 +114,10 @@ private fun StandardPopupMenu(
     onDismissFinished: (() -> Unit)?,
     groups: List<List<AppPopupMenuItem>>,
     itemCount: Int,
+    useWindowHost: Boolean,
 ) {
-    WindowListPopup(
-        show = expanded,
-        popupPositionProvider = DefaultMenuPositionProvider,
-        alignment = PopupPositionProvider.Align.End,
-        popupModifier = Modifier.semantics { testTagsAsResourceId = true },
-        onDismissRequest = onDismissRequest,
-        onDismissFinished = onDismissFinished,
-    ) {
-        val dismiss = LocalDismissState.current
+    val popupModifier = Modifier.semantics { testTagsAsResourceId = true }
+    val content: @Composable () -> Unit = {
         ListPopupColumn {
             var itemIndex = 0
             groups.forEachIndexed { groupIndex, group ->
@@ -158,7 +153,6 @@ private fun StandardPopupMenu(
                                 isFirst = currentIndex == 0,
                                 isLast = currentIndex == itemCount - 1,
                                 onSelectedIndexChange = {
-                                    dismiss?.invoke()
                                     onDismissRequest()
                                     item.onClick()
                                 },
@@ -168,6 +162,29 @@ private fun StandardPopupMenu(
                 }
             }
         }
+    }
+
+    // 普通页面复用根布局，避免创建独立窗口时消耗入场动画。对话框内仍需独立窗口。
+    if (useWindowHost) {
+        WindowListPopup(
+            show = expanded,
+            popupPositionProvider = DefaultMenuPositionProvider,
+            alignment = PopupPositionProvider.Align.End,
+            popupModifier = popupModifier,
+            onDismissRequest = onDismissRequest,
+            onDismissFinished = onDismissFinished,
+            content = content,
+        )
+    } else {
+        OverlayListPopup(
+            show = expanded,
+            popupPositionProvider = DefaultMenuPositionProvider,
+            alignment = PopupPositionProvider.Align.End,
+            popupModifier = popupModifier,
+            onDismissRequest = onDismissRequest,
+            onDismissFinished = onDismissFinished,
+            content = content,
+        )
     }
 }
 

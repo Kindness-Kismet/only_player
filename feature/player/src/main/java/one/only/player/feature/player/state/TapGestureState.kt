@@ -14,6 +14,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
+import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
@@ -73,6 +74,17 @@ class TapGestureState(
     val interactionSource: MutableInteractionSource = MutableInteractionSource(),
 ) {
     var seekMillis by mutableLongStateOf(0L)
+
+    // 连续双击起点在换向时重取，供指示器按播放进度绘制。
+    var seekStartPositionMs by mutableLongStateOf(0L)
+        private set
+
+    // 连续双击的累计目标限制在已知片长内。
+    val seekTargetPositionMs: Long
+        get() {
+            val durationMs = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: Long.MAX_VALUE
+            return (seekStartPositionMs + seekMillis).coerceIn(0L, durationMs)
+        }
     var isLongPressGestureInAction by mutableStateOf(false)
     var currentLongPressSpeed by mutableFloatStateOf(longPressSpeed)
         private set
@@ -116,6 +128,7 @@ class TapGestureState(
 
         when (action) {
             DoubleTapAction.SEEK_BACKWARD -> {
+                startSeekRunIfNeeded(isForward = false)
                 player.seekByRequestedOffset(-seekIncrementMillis)
                 if (seekMillis > 0L) {
                     seekMillis = 0L
@@ -125,6 +138,7 @@ class TapGestureState(
             }
 
             DoubleTapAction.SEEK_FORWARD -> {
+                startSeekRunIfNeeded(isForward = true)
                 player.seekByRequestedOffset(seekIncrementMillis)
                 if (seekMillis < 0L) {
                     seekMillis = 0L
@@ -195,6 +209,13 @@ class TapGestureState(
         }
     }
 
+    private fun startSeekRunIfNeeded(isForward: Boolean) {
+        val isRunInSameDirection = if (isForward) seekMillis > 0L else seekMillis < 0L
+        if (isRunInSameDirection) return
+
+        seekStartPositionMs = player.currentPosition.takeIf { it != C.TIME_UNSET } ?: 0L
+    }
+
     private fun resetDoubleTapSeekState() {
         resetJob?.cancel()
         resetJob = coroutineScope.launch {
@@ -204,7 +225,7 @@ class TapGestureState(
     }
 }
 
-private const val DOUBLE_TAP_SEEK_INDICATOR_HIDE_DELAY_MS = 300L
+private const val DOUBLE_TAP_SEEK_INDICATOR_HIDE_DELAY_MS = 900L
 
 internal fun resolveLongPressVariableSpeed(
     baseSpeed: Float,

@@ -15,7 +15,6 @@
 | `settings.set` | `appearance.theme` | 设置主题：`SYSTEM`/`OFF`/`ON` |
 | `settings.set` | `appearance.language` | 设置应用语言，空字符串为系统默认 |
 | `settings.set` | `appearance.dynamic_colors` | 设置动态取色开关 |
-| `settings.set` | `appearance.icon_style` | 设置全局图标风格：`SOLAR_LINE_DUOTONE`（Solar 双层线框）/`SOLAR_BOLD_DUOTONE`（Solar 双色实心） |
 | `settings.set` | `appearance.title_long_press_home` | 设置首页标题长按回根目录 |
 | `settings.set` | `appearance.top_bar_style` | 设置顶栏样式：`STANDARD`（标准）/`HYPER_OS_4`（HyperOS 4 玻璃） |
 | `settings.set` | `appearance.navigation_bar_style` | 设置底栏样式：`STANDARD`（标准）/`FLOATING`（自定义悬浮）/`MIUIX`（Miuix 原生悬浮，仅图标）/`HYPER_OS_4`（HyperOS 4 玻璃） |
@@ -36,7 +35,7 @@
 | `settings.set` | `player.controller_timeout` | 设置控制栏自动隐藏：`disabled`/`15s`/`1m`、`custom_<秒数>` 或 `value:i:<秒数>` |
 | `settings.set` | `player.controller_timeout_preset` | 设置控制栏自动隐藏预设：`DISABLED`/`FIFTEEN_SECONDS`/`ONE_MINUTE`/`CUSTOM` |
 | `settings.set` | `player.dim_video_controls` | 设置控制栏显示时是否压暗视频 |
-| `settings.set` | `player.controls_layout` | 设置控制栏样式：`CLASSIC`（经典底栏）/`CENTERED_MINIMAL`（居中极简通透）/`CENTERED_FOCAL_RING`（居中主次分离）/`CENTERED_FLOATING_PILL`（居中胶囊岛） |
+| `settings.set` | `player.controls_layout` | 设置控制栏样式：`CLASSIC`（经典底栏）/`CENTERED_MINIMAL`（居中极简通透） |
 | `settings.set` | `player.centered_bottom_time_style` | 设置居中模式底栏时间样式：`STACKED`（双行堆叠）/`INLINE`（单行并排）/`SEEKBAR_SIDES`（进度条两侧） |
 | `settings.set` | `player.centered_buffering_style` | 设置居中模式缓冲样式：`OUTER_RING`（外环包裹）/`REPLACE_ICON`（替换中心图标） |
 | `settings.set` | `player.hide_single_video_skip_controls` | 设置单视频时是否隐藏居中上一项/下一项 |

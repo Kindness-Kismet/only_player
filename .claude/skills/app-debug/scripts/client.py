@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import uuid
+from urllib.parse import quote
 
 from app_debug import PROJECT_ROOT
 from app_debug.commands import CommandFailure
@@ -97,6 +98,8 @@ def provider_command(args) -> dict:
     extras.append(("response_json", "b", True))
     for key, kind, value in extras:
         text = str(value).lower() if kind == "b" else str(value)
+        if args.command == "update.download" and key == "download_url":
+            text = quote(text, safe="")
         command += ["--extra", f"{key}:{kind}:{text}"]
     output = shell(args.device_id, *command)
     match = re.search(r"Result: Bundle\[\{response_json=(.*)\}\]\s*$", output, re.DOTALL)

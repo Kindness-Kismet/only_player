@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""从 Iconify 同步 Only Player 的 Solar 双色 Compose 图标包。"""
+"""从 Iconify 同步 Only Player 的 Solar Compose 图标。"""
 
 from __future__ import annotations
 
@@ -22,11 +22,11 @@ RETRY_DELAY_SECONDS = 1.0
 BATCH_DELAY_SECONDS = 0.5
 USER_AGENT = "OnlyPlayerIconSync/1.0"
 
-# 语义图标映射：AppIcons 属性名 -> Solar 基础名
-# 自动展开为 <base>-bold-duotone 与 <base>-line-duotone
+# 语义图标映射：AppIcons 属性名 -> Solar 基础名。
 SOLAR_ICON_MAP: dict[str, str] = {
     # 基础与导航
     "Add": "add-circle",
+    "AddPlain": "add",
     "Ambience": "lightbulb-bolt",
     "Appearance": "palette",
     "ArrowBack": "round-arrow-left",
@@ -58,7 +58,6 @@ SOLAR_ICON_MAP: dict[str, str] = {
     "Delete": "trash-bin-trash",
     "DeleteSweep": "trash-bin-minimalistic",
     "DeselectAll": "minus-square",
-    "DoubleTap": "cursor-square",
     "DriveFileMove": "folder-path-connect",
     "Drop": "waterdrops",
     "Edit": "pen-new-square",
@@ -69,7 +68,6 @@ SOLAR_ICON_MAP: dict[str, str] = {
     "FileOpen": "folder-open",
     "Focus": "scanner",
     "Folder": "folder-with-files",
-    "FolderFill": "folder-with-files",
     "FolderOff": "folder-error",
     "Font": "text-square",
     "FontSize": "text-field-focus",
@@ -93,11 +91,10 @@ SOLAR_ICON_MAP: dict[str, str] = {
     "MoreVert": "menu-dots",
     "Movie": "clapperboard-play",
     "OpenInNew": "square-top-down",
-    "Pan": "maximize-square-3",
-    "Pause": "pause",
     "Pinch": "full-screen",
     "Pip": "pip",
     "Play": "play",
+    "PlayCircle": "play-circle",
     "Player": "play-stream",
     "PlaylistPlay": "playlist-2",
     "Priority": "sort-by-time",
@@ -126,8 +123,6 @@ SOLAR_ICON_MAP: dict[str, str] = {
     "Subtitle": "subtitles",
     "Support": "heart",
     "SurroundSound": "volume-loud",
-    "SwipeHorizontal": "transfer-horizontal",
-    "Tap": "hand-stars",
     "TextColor": "palette-2",
     "Timer": "alarm",
     "Title": "text-field",
@@ -136,17 +131,12 @@ SOLAR_ICON_MAP: dict[str, str] = {
     "Update": "refresh-circle",
     "Video": "videocamera-record",
     "VolumeUp": "volume-loud",
-    # 底部导航双态
+    # 底部导航未选中态
     "HomeLine": "home-2",
-    "HomeFilled": "home-2",
     "CloudLine": "cloud",
-    "CloudFilled": "cloud",
     "FavoritesLine": "star",
-    "FavoritesFilled": "star",
     "SettingsLine": "settings",
-    "SettingsFilled": "settings",
-    # 全设置页精准语义槽位
-    "IconStyle": "widget-4",
+    # 设置页语义图标
     "HomeReturn": "home-angle-2",
     "TopBarStyle": "widget-2",
     "BottomBarStyle": "widget-3",
@@ -173,19 +163,66 @@ SOLAR_ICON_MAP: dict[str, str] = {
     "VideoProcessing": "magic-wand-3",
 }
 
-# 同源 Solar 双色语言的局部几何优化（例如将原版偏粗的 pause 改为与 play 同源的上下分层双柱）
-CUSTOM_SOLAR_BODIES: dict[str, tuple[str, str]] = {
+# 仅底部导航选中态使用实心图标。
+SOLAR_FILLED_ICON_MAP: dict[str, str] = {
+    "HomeFilled": "home-2",
+    "CloudFilled": "cloud",
+    "FavoritesFilled": "star",
+    "SettingsFilled": "settings",
+}
+
+# 保留退出箭头方向和分层暂停线条。
+CUSTOM_LINE_BODIES: dict[str, str] = {
+    "ExitApp": (
+        '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.83">'
+        '<path opacity=".5" d="M15 7V6Q15 2 11 2H6Q2 2 2 6V18Q2 22 6 22H11Q15 22 15 18V17"/>'
+        '<path d="M9 12H22M18.5 8.5L22 12L18.5 15.5"/>'
+        '</g>'
+    ),
     "Pause": (
         '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.6">'
         '<path d="M7.5 4V20" opacity=".5"/>'
         '<path d="M16.5 4V20" opacity=".5"/>'
         '<path d="M7.5 4V12"/>'
         '<path d="M16.5 4V12"/>'
-        "</g>",
-        '<path fill="currentColor" opacity=".5" d="M4.8 11.9H9.6V18.6A2.4 2.4 0 0 1 4.8 18.6Z"/>'
-        '<path fill="currentColor" opacity=".5" d="M14.4 11.9H19.2V18.6A2.4 2.4 0 0 1 14.4 18.6Z"/>'
-        '<path fill="currentColor" d="M4.8 5.4A2.4 2.4 0 0 1 9.6 5.4V12H4.8Z"/>'
-        '<path fill="currentColor" d="M14.4 5.4A2.4 2.4 0 0 1 19.2 5.4V12H14.4Z"/>',
+        '</g>'
+    ),
+}
+
+# 手势用触点与方向描边，统一保留原有光学缩放。
+GESTURE_BODIES: dict[str, str] = {
+    "DoubleTap": (
+        '<g fill="none" stroke="currentColor" stroke-width="1.65">'
+        '<path opacity=".5" d="M 9 7.5 A 3 3 0 1 0 15 7.5 A 3 3 0 1 0 9 7.5 Z"/>'
+        '<path opacity=".5" d="M 6.4 10.6 A 6.4 6.4 0 1 1 17.6 10.6"/>'
+        '<path d="M 10.7 17 V 9.4 A 1.45 1.45 0 0 1 13.6 9.4 V 13.4 L 16.7 14 C 17.8 14.2 18.5 15.2 18.3 16.3 L 17.7 19.6 C 17.4 21 16.2 22 14.8 22 H 10.6 C 9.5 22 8.5 21.5 7.9 20.6 L 6.1 17.9 C 5.6 17.2 5.8 16.3 6.5 15.8 C 7.2 15.3 8.1 15.5 8.6 16.2 L 9.7 17.7"/>'
+        '</g>'
+    ),
+    "Gesture": (
+        '<g fill="none" stroke="currentColor" stroke-width="1.75">'
+        '<path opacity=".5" d="M 6.8 9.2 A 4.8 4.8 0 0 1 15.2 9.2"/>'
+        '<path opacity=".5" d="M 4.6 7.4 A 7.6 7.6 0 0 1 17.4 7.4"/>'
+        '<path d="M 11 16.2 V 9.4 A 1.5 1.5 0 0 1 14 9.4 V 13.1 L 17.4 13.7 C 18.6 13.9 19.3 15 19.1 16.2 L 18.4 19.6 C 18.1 21 16.9 22 15.5 22 H 10.7 C 9.6 22 8.6 21.5 8 20.6 L 5.7 17.3 C 5.2 16.5 5.4 15.5 6.2 15 C 7 14.5 8 14.7 8.5 15.4 L 9.8 17.2"/>'
+        '</g>'
+    ),
+    "Pan": (
+        '<g fill="none" stroke="currentColor" stroke-width="1.75">'
+        '<path opacity=".5" d="M 12 2.8 V 7 M 9.6 5.2 L 12 2.8 L 14.4 5.2 M 12 21.2 V 17 M 9.6 18.8 L 12 21.2 L 14.4 18.8 M 2.8 12 H 7 M 5.2 9.6 L 2.8 12 L 5.2 14.4 M 21.2 12 H 17 M 18.8 9.6 L 21.2 12 L 18.8 14.4"/>'
+        '<path d="M 8.8 12 A 3.2 3.2 0 1 0 15.2 12 A 3.2 3.2 0 1 0 8.8 12 Z"/>'
+        '</g>'
+    ),
+    "SwipeHorizontal": (
+        '<g fill="none" stroke="currentColor" stroke-width="1.75">'
+        '<path opacity=".5" d="M 5.5 6.8 H 18.5 M 8.2 4.3 L 5.2 6.8 L 8.2 9.3 M 15.8 4.3 L 18.8 6.8 L 15.8 9.3"/>'
+        '<path d="M 10.5 16.8 V 11.2 A 1.5 1.5 0 0 1 13.5 11.2 V 14 L 16.8 14.6 C 17.9 14.8 18.6 15.9 18.4 17 L 17.8 19.8 C 17.5 21.1 16.4 22 15 22 H 10.4 C 9.4 22 8.5 21.5 7.9 20.7 L 6.1 18.1 C 5.6 17.4 5.8 16.4 6.5 15.9 C 7.2 15.5 8.1 15.6 8.6 16.3 L 9.6 17.6"/>'
+        '</g>'
+    ),
+    "Tap": (
+        '<g fill="none" stroke="currentColor">'
+        '<path stroke-width="1.8" opacity=".5" d="M 6.2 11.4 A 6.2 6.2 0 1 1 18.1 9.2"/>'
+        '<path stroke-width="2" d="M 12 3.2 A 6.2 6.2 0 0 1 18.1 9.2"/>'
+        '<path stroke-width="1.7" d="M 10.8 17.2 V 10 A 1.45 1.45 0 0 1 13.7 10 V 13.7 L 16.8 14.3 C 17.8 14.5 18.5 15.5 18.3 16.6 L 17.7 19.7 C 17.4 21 16.2 22 14.8 22 H 10.6 C 9.5 22 8.5 21.5 7.9 20.6 L 6.1 17.9 C 5.6 17.2 5.8 16.3 6.5 15.8 C 7.2 15.3 8.1 15.5 8.6 16.2 L 9.7 17.7"/>'
+        '</g>'
     ),
 }
 
@@ -226,7 +263,6 @@ SLOT_OPTICAL_SIZE: dict[str, float] = {
     "OpenInNew": 16.5,
     # 首页文件夹与底部导航略饱满以保持视觉重心
     "Folder": 18.6,
-    "FolderFill": 18.6,
     "HomeLine": 18.4,
     "HomeFilled": 18.4,
     "CloudLine": 18.4,
@@ -632,11 +668,7 @@ def format_path_call(spec: PathSpec) -> str:
     )
 
 
-def generate_pack_kt(
-    object_name: str,
-    header_comment: str,
-    icons_by_slot: dict[str, CalibratedIcon],
-) -> str:
+def generate_app_icons_kt(icons_by_slot: dict[str, CalibratedIcon]) -> str:
     has_custom_cap = any(
         spec.has_stroke and not spec.has_fill and spec.line_cap != "round"
         for icon in icons_by_slot.values()
@@ -648,7 +680,7 @@ def generate_pack_kt(
         for spec in icon.specs
     )
     lines = [
-        f"// {header_comment}",
+        "// Solar Icons Line Duotone 与底部导航选中态 Bold Duotone（CC BY 4.0，480 Design）。",
         "// 由 scripts/sync_icons.py 自动生成，请勿手工修改路径数据。",
         "package one.only.player.core.ui.designsystem",
         "",
@@ -659,11 +691,11 @@ def generate_pack_kt(
         lines.append("import androidx.compose.ui.graphics.StrokeJoin")
     lines.append("import androidx.compose.ui.graphics.vector.ImageVector")
     lines.append("")
-    lines.append(f"internal object {object_name} : AppIconPack {{")
+    lines.append("object AppIcons {")
     for slot, icon in icons_by_slot.items():
-        lines.append(f"    override val {slot}: ImageVector by lazy {{")
+        lines.append(f"    val {slot}: ImageVector by lazy {{")
         lines.append("        vectorIcon(")
-        lines.append(f'            name = "{object_name}.{slot}",')
+        lines.append(f'            name = "AppIcons.{slot}",')
         lines.append("            paths = listOf(")
         for spec in icon.specs:
             lines.append(f"                {format_path_call(spec)},")
@@ -682,83 +714,49 @@ def generate_pack_kt(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Sync Solar Compose icon packs from Iconify.")
-    parser.add_argument("--check-only", action="store_true", help="Verify all icon names exist without writing files.")
+    parser = argparse.ArgumentParser(description="Sync Solar Compose icons from Iconify.")
+    parser.add_argument("--check-only", action="store_true", help="Verify all icons without writing files.")
     args = parser.parse_args()
 
-    solar_bold_names = [f"{base}-bold-duotone" for base in SOLAR_ICON_MAP.values()]
-    solar_line_names = [f"{base}-line-duotone" for base in SOLAR_ICON_MAP.values()]
-
-    print(f"Fetching {len(set(solar_bold_names)) * 2} Solar icons...")
-    solar_raw = fetch_iconify_batch("solar", solar_bold_names + solar_line_names)
-
-    missing_sb = sorted({(slot, f"{base}-bold-duotone") for slot, base in SOLAR_ICON_MAP.items() if f"{base}-bold-duotone" not in solar_raw})
-    missing_sl = sorted({(slot, f"{base}-line-duotone") for slot, base in SOLAR_ICON_MAP.items() if f"{base}-line-duotone" not in solar_raw})
-
-    if missing_sb or missing_sl:
-        print("MISSING SOLAR BOLD:", missing_sb)
-        print("MISSING SOLAR LINE:", missing_sl)
+    line_names = {slot: f"{base}-line-duotone" for slot, base in SOLAR_ICON_MAP.items()}
+    filled_names = {slot: f"{base}-bold-duotone" for slot, base in SOLAR_FILLED_ICON_MAP.items()}
+    icon_names = line_names | filled_names
+    print(f"Fetching {len(set(icon_names.values()))} Solar icons...")
+    solar_raw = fetch_iconify_batch("solar", list(icon_names.values()))
+    missing = sorted(set(icon_names.values()) - solar_raw.keys())
+    if missing:
+        print(f"ERROR: missing Solar icons: {missing}")
         return 1
 
-    print(f"All {len(SOLAR_ICON_MAP)} semantic slots verified 100% across Solar Bold & Line Duotone!")
-    if args.check_only:
-        return 0
-
-    # 线框包中底部导航选中态使用 bold-duotone 以明确区分未选中态
-    filled_slots = {"HomeFilled", "CloudFilled", "FavoritesFilled", "SettingsFilled"}
-    solar_bold_icons = {
+    icons = {
         slot: calibrate_icon(
             slot,
-            parse_svg_body(
-                CUSTOM_SOLAR_BODIES[slot][1] if slot in CUSTOM_SOLAR_BODIES else solar_raw[f"{base}-bold-duotone"]["body"],
-                icon_name=f"{base}-bold-duotone",
-            ),
-            should_compensate_stroke=False,
+            parse_svg_body(solar_raw[name]["body"], stroke_scale=1.65 / 1.5, icon_name=name),
+            should_compensate_stroke=True,
         )
-        for slot, base in SOLAR_ICON_MAP.items()
+        for slot, name in line_names.items()
     }
-    solar_line_icons = {
-        slot: (
-            calibrate_icon(
-                slot,
-                parse_svg_body(
-                    CUSTOM_SOLAR_BODIES[slot][0],
-                    stroke_scale=1.0,
-                    icon_name=f"{base}-line-duotone",
-                ),
-                should_compensate_stroke=False,
-            )
-            if slot in CUSTOM_SOLAR_BODIES
-            else calibrate_icon(
-                slot,
-                parse_svg_body(solar_raw[f"{base}-bold-duotone"]["body"], icon_name=f"{base}-bold-duotone"),
-                should_compensate_stroke=False,
-            )
-            if slot in filled_slots
-            else calibrate_icon(
-                slot,
-                parse_svg_body(solar_raw[f"{base}-line-duotone"]["body"], stroke_scale=1.65 / 1.5, icon_name=f"{base}-line-duotone"),
-                should_compensate_stroke=True,
-            )
-        )
-        for slot, base in SOLAR_ICON_MAP.items()
-    }
-
-    for pack_name, icons_map in (("SolarBoldDuotonePack", solar_bold_icons), ("SolarLineDuotonePack", solar_line_icons)):
-        empty = [slot for slot, ic in icons_map.items() if not ic.specs]
-        if empty:
-            print(f"ERROR: empty parsed paths in {pack_name}: {empty}")
-            return 1
-
-    (DESIGN_SYSTEM_DIR / "SolarBoldDuotonePack.kt").write_text(
-        generate_pack_kt("SolarBoldDuotonePack", "Solar Icons Bold Duotone (CC BY 4.0, 480 Design)", solar_bold_icons),
-        encoding="utf-8",
+    icons.update(
+        (slot, calibrate_icon(slot, parse_svg_body(solar_raw[name]["body"], icon_name=name), should_compensate_stroke=False))
+        for slot, name in filled_names.items()
     )
-    (DESIGN_SYSTEM_DIR / "SolarLineDuotonePack.kt").write_text(
-        generate_pack_kt("SolarLineDuotonePack", "Solar Icons Line Duotone (CC BY 4.0, 480 Design)", solar_line_icons),
-        encoding="utf-8",
+    icons.update(
+        (slot, calibrate_icon(slot, parse_svg_body(body, icon_name=slot), should_compensate_stroke=False))
+        for slot, body in CUSTOM_LINE_BODIES.items()
     )
-    print("Generated SolarBoldDuotonePack.kt & SolarLineDuotonePack.kt!")
+    icons.update(
+        (slot, CalibratedIcon(specs=parse_svg_body(body, icon_name=slot), scale=0.94))
+        for slot, body in GESTURE_BODIES.items()
+    )
+    empty = [slot for slot, icon in icons.items() if not icon.specs]
+    if empty:
+        print(f"ERROR: empty parsed paths: {empty}")
+        return 1
+
+    print(f"Verified {len(icons)} semantic icons, including {len(filled_names)} filled navigation states.")
+    if not args.check_only:
+        (DESIGN_SYSTEM_DIR / "AppIcons.kt").write_text(generate_app_icons_kt(icons), encoding="utf-8")
+        print("Generated AppIcons.kt!")
     return 0
 
 

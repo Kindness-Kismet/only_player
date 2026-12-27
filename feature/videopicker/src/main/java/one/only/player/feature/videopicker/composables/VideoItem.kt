@@ -259,14 +259,12 @@ private fun VideoSingleColumnCardItem(
                     progressBarHeight = 3.dp,
                     progressTrackColor = Color.White.copy(alpha = 0.28f),
                 )
-                if (isSelected) {
-                    SelectionCheckIndicator(
-                        isSelected = true,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(10.dp),
-                    )
-                }
+                SelectionCheckIndicator(
+                    isSelected = isSelected,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp),
+                )
             }
 
             Row(

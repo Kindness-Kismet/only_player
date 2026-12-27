@@ -1,5 +1,6 @@
 package one.only.player.settings.navigation
 
+import android.content.Context
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptions
@@ -13,8 +14,11 @@ fun NavController.navigateToMcpPreferences(navOptions: NavOptions? = navOptions 
     this.navigate(mcpPreferencesNavigationRoute, navOptions)
 }
 
-fun NavGraphBuilder.mcpPreferencesScreen(onNavigateUp: () -> Unit) {
+fun NavGraphBuilder.mcpPreferencesScreen(
+    onNavigateUp: () -> Unit,
+    onToggleLocalServer: (Context, Boolean) -> Unit,
+) {
     miuixComposable(route = mcpPreferencesNavigationRoute) {
-        McpPreferencesScreen(onNavigateUp = onNavigateUp)
+        McpPreferencesScreen(onNavigateUp = onNavigateUp, onToggleLocalServer = onToggleLocalServer)
     }
 }

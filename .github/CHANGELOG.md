@@ -1,53 +1,27 @@
-- Redesign app icons with Solar duotone icon packs and add Line Duotone and Bold Duotone options in Appearance settings
-- Add three volume and brightness indicator styles (Default, MD3 Expressive Wave, and Edge Mechanical Dial) that adapt to light and dark themes
-- Add four floating window styles for Picture-in-Picture with live light and dark theme synchronization
-- Refine the centered playback controls with a darker, higher-contrast translucent look for better readability over video
-- Fix an issue where closing a video opened from another app could leave the player task behind or carry over the previous playlist queue
-- Support tapping and dragging directly on the volume and brightness bars, and round restored volume levels accurately
-- Keep system bars fully transparent in the player even when hiding the app in Recents, and deepen the controls dim scrim to 50%
-- Eliminate flicker when opening the player playlist panel
-- Refine the Pause icon to matching split bars and switch Video processing to a dedicated magic wand icon
-- Expand built-in 10-band sound equalizer presets from 3 to 12 options including Cinema, Night, Pop, Rock, Jazz, Classical, Electronic, Acoustic, and Treble boost
-- Add 8 built-in video filter presets (Original, Cinema, Vivid, Soft, Night boost, Crisp, Black & white, and Vintage) with matching layout and active preset labels
-- Redesign preset dialogs with split rounded cards, outside section titles, full-width row press feedback, and a dedicated circular delete button
-- Shift the landscape edge mechanical dial clear of display cutouts and close its back edge border when detached from the screen edge
-- Support adding and removing local external audio tracks in the player audio selector without changing playback position or video duration
-- Move the volume and brightness bar style setting from Gestures to Player settings
-- Redesign the file move picker with storage capacity rings and a floating action bar that keeps the target folder, remaining space, and the move button together
-- Allow opening the path panel while moving files to jump straight to a parent folder or the storage root
-- Keep the custom video filter presets card visible with an empty-state hint when no preset is saved yet
-- Flatten Subtitle settings onto a single page with standard option dialogs, matching scrolling behavior, and a split dark-and-bright subtitle preview
-- Replace gesture icons in settings with dedicated touch and swipe graphics
-- Add MCP settings with a built-in local Streamable HTTP server (custom port, LAN access, access token, tap-to-copy endpoint, and setup guide) and external MCP server management with connection testing
-- Improve TV remote and external keyboard playback with D-pad control focus rings, locked-screen remote unlock, and an on-demand shortcuts guide
-- Redesign the horizontal seek indicator as a frosted card showing direction, target time, and seek offset
-- Refine the mechanical dial volume indicator accent to follow the theme primary color
-- Fix an issue where exiting the player on phones took two back presses while the controls were visible
+- Download and install verified updates from within the app, with progress and cancellation in the update dialog and notification
+- Open Settings directly from the home menu and find Exit by its dedicated icon
+- Run the local MCP server only for the current app session and stop it from its notification
+- Simplify the seek gesture indicator and keep volume and brightness overlays from lingering over other gestures or dialogs
+- Standardize interface icons on an outlined style while keeping selected bottom navigation icons filled
+- Simplify empty screens and their hints, and move scan-folder creation to the top bar
+- Return straight to the home root when you long-press a folder title, without passing through intermediate screens
+- Show a playback-position clock during double-tap and slide seeking, with steadier time readouts
+- Refresh long-press speed feedback with moving arrows that follow playback speed, and smooth playback overlay transitions in light and dark themes
+- Show buffering with breathing dots and keep loading feedback visible alongside gesture hints
+- Simplify player control layouts to Classic and Centered Minimal, with theme-aware buffering feedback
+- Restore standard menu opening animations and smooth video and folder selection transitions, keeping menu actions visible as the menu closes
 
 ---
 
-- 全面换新应用图标为 Solar 双色体系，并在外观设置中支持切换线框双色与实心双色两种风格
-- 新增三套随浅深色主题自适应的音量与亮度调节条样式：默认、MD3 Expressive 波浪与边缘机械拨轮
-- 新增四种画中画悬浮窗外观样式，并实时同步浅色与深色主题
-- 优化播放器居中控制栏的深色半透质感与对比度，在视频画面上更清晰易读
-- 修复从外部应用打开视频并退出后播放器任务残留或沿用旧播放队列的问题
-- 支持直接点击和拖动播放器音量条与亮度条，并修正恢复已保存音量时的取整精度
-- 开启「最近任务隐藏」时保持播放器系统栏全透明，并将控制栏显示时的画面压暗强度调整为 50%
-- 修复在播放器中打开播放列表面板时的闪烁问题
-- 优化暂停图标为与播放同源的上下分层双柱，并将「画面处理」换用魔法棒画质增强图标
-- 将内置 10 段音效均衡器预设扩充至 12 套，新增高音增强、影院、夜间、流行、摇滚、爵士、古典、电子与民谣
-- 新增 8 套内置画面滤镜预设（原画、影院、鲜艳、柔和、暗场提亮、锐利清晰、黑白、复古），与均衡器预设保持一致的布局并显示当前预设名称
-- 优化预设弹窗为分组标题在卡片外的双卡片布局，自定义预设行支持整行满宽按压反馈与独立圆形删除按钮
-- 优化横屏边缘机械拨轮的显示位置，自动避让挖孔屏等异形屏区域并在脱离屏边时闭合背侧描边
-- 支持在播放器音轨面板中添加和移除本地外挂音轨，切换时保持播放进度与视频总时长不变
-- 将音量与亮度调节条样式设置从「手势」页迁移至「播放器」页
-- 重新设计移动文件的目标选择界面，存储位置以容量圆环展示占用情况，底部悬浮操作条集中显示目标文件夹、剩余空间与移动按钮
-- 移动文件时支持展开路径面板，直接跳转到上级文件夹或存储根目录
-- 画面滤镜的自定义预设卡片在未保存任何预设时也保持显示，并提供空状态提示
-- 将字幕目录、加载、搜索与样式整合到字幕设置主页，改用标准选项弹窗与一致的滚动折叠体验，并换用明暗分屏对比字幕预览
-- 为手势设置与各项触摸手势换用专属触控示意图标
-- 新增 MCP 设置页，支持开启本机 Streamable HTTP 服务（自定义端口、端口占用切换、局域网访问、访问令牌、点击地址复制与配置帮助）以及管理外部 MCP 服务并测试连接
-- 优化 TV 遥控器与外接键盘的播放操作，支持方向键焦点环导航、锁屏状态下遥控解锁，以及按需显示的按键提示与快捷键说明
-- 重新设计横滑进度指示器为磨砂卡片，显示快退快进方向、目标时间与偏移量
-- 优化边缘机械拨轮音量指示器，强调色跟随主题主色
-- 修复手机端控制栏显示时退出播放器需要按两次返回的问题
+- 支持在应用内下载并安装经过校验的更新，可在更新弹窗和通知中查看进度与取消下载
+- 支持从主页菜单直接打开设置，并为「退出」换用专属图标
+- 让本机 MCP 服务仅在本次应用会话内运行，并支持从通知中停止
+- 简化滑动进度指示器，避免音量和亮度调节条在其他手势或弹窗出现时残留
+- 统一界面为线框图标，底部导航选中项保留实心图标
+- 简化空页面与提示文案，并将添加扫描目录的入口移至顶栏
+- 让长按文件夹标题直接返回首页根目录，不再经过中间页面
+- 为双击和滑动快进快退加入随播放位置变化的时钟，并让时间读数更稳定
+- 为长按倍速加入随倍率流动的箭头，并让播放浮层在深浅色主题下平滑切换
+- 将缓冲提示改为呼吸圆点，让加载状态与手势提示同时可见
+- 将播放控制样式精简为经典布局与居中极简通透，并让缓冲提示跟随主题
+- 恢复默认菜单展开动画，让视频与目录多选切换更平滑，并在菜单收起时保留操作项

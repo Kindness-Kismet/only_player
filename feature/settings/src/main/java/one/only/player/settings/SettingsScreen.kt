@@ -274,7 +274,6 @@ internal enum class SettingRow(
             R.string.theme_mode,
             R.string.dark_theme,
             R.string.dynamic_theme,
-            R.string.app_icon_style,
             R.string.app_language,
             R.string.app_language_description,
             R.string.home_title_long_press_to_root,

@@ -12,20 +12,20 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.nio.charset.StandardCharsets
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -69,18 +69,19 @@ class LocalMcpServerManager @Inject constructor(
     @Volatile
     private var activeSocket: ServerSocket? = null
     private var serverJob: Job? = null
-    private var observeJob: Job? = null
+    private val clients = ConcurrentHashMap.newKeySet<Socket>()
+    private val isEnabled = MutableStateFlow(false)
 
-    fun observePreferences() {
-        if (observeJob != null) return
-        observeJob = applicationScope.launch(ioDispatcher) {
-            preferencesRepository.applicationPreferences
-                .map { it.mcpPreferences.localServer.normalized() }
-                .distinctUntilChanged()
-                .collect { config ->
-                    reconcileServer(config)
-                }
+    init {
+        applicationScope.launch(ioDispatcher) {
+            combine(isEnabled, preferencesRepository.applicationPreferences) { enabled, preferences ->
+                if (enabled) preferences.mcpPreferences.localServer.normalized() else null
+            }.distinctUntilChanged().collect { config -> reconcileServer(config) }
         }
+    }
+
+    fun setEnabled(enabled: Boolean) {
+        isEnabled.value = enabled
     }
 
     fun retryStart() {
@@ -135,11 +136,11 @@ class LocalMcpServerManager @Inject constructor(
         true
     }.getOrDefault(false)
 
-    private suspend fun reconcileServer(config: LocalMcpServerConfig) {
+    private suspend fun reconcileServer(config: LocalMcpServerConfig?) {
         serverMutex.withLock {
             val hadPreviousSocket = activeSocket != null
             stopServerLocked()
-            if (!config.isEnabled) {
+            if (config == null || !isEnabled.value) {
                 internalState.value = LocalMcpServerState.Stopped
                 return
             }
@@ -175,10 +176,16 @@ class LocalMcpServerManager @Inject constructor(
                             }
                             break
                         }
+                        clients.add(client)
                         launch(ioDispatcher) {
-                            clientSemaphore.withPermit {
-                                handleClient(client, config)
+                            try {
+                                clientSemaphore.withPermit { handleClient(client, config) }
+                            } catch (exception: IOException) {
+                                if (isActive) Logger.error(TAG, "Local MCP client failed", exception)
                             }
+                        }.invokeOnCompletion {
+                            clients.remove(client)
+                            runCatching { client.close() }
                         }
                     }
                 }
@@ -235,7 +242,10 @@ class LocalMcpServerManager @Inject constructor(
         }
         val job = serverJob
         serverJob = null
-        job?.cancelAndJoin()
+        job?.cancel()
+        // 取消协程不会中断阻塞中的套接字读取。
+        clients.forEach { client -> runCatching { client.close() } }
+        job?.join()
     }
 
     private suspend fun handleClient(
@@ -491,7 +501,6 @@ class LocalMcpServerManager @Inject constructor(
         val player = preferencesRepository.playerPreferences.value
         return buildJsonObject {
             put("theme", app.themeConfig.name)
-            put("iconStyle", app.appIconStyle.name)
             put("mediaViewMode", app.mediaViewMode.name)
             put("controlsLayout", player.controlsLayout.name)
             put("defaultPlaybackSpeed", player.defaultPlaybackSpeed)

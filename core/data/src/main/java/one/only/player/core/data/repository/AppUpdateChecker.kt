@@ -1,5 +1,6 @@
 package one.only.player.core.data.repository
 
+import android.os.Build
 import java.net.HttpURLConnection
 import java.net.URL
 import javax.inject.Inject
@@ -10,6 +11,7 @@ import kotlinx.coroutines.withContext
 import one.only.player.core.common.Dispatcher
 import one.only.player.core.common.DispatcherType
 import one.only.player.core.common.Logger
+import one.only.player.core.model.AppUpdateAsset
 import one.only.player.core.model.AppUpdateInfo
 import one.only.player.core.model.UpdateChannel
 import org.json.JSONArray
@@ -44,7 +46,7 @@ class AppUpdateChecker @Inject constructor(
         runCatching {
             val installedVersion = requireNotNull(parseVersion(currentVersion))
             // 正式版单独查询，发布列表首页保持正式版可见。
-            val stable = requireNotNull(JSONObject(fetchReleaseJson("$RELEASES_URL/latest")).toRemoteRelease())
+            val stable = requireNotNull(JSONObject(fetchReleaseJson("$RELEASES_URL/latest")).toRemoteRelease(Build.SUPPORTED_ABIS.toList()))
             val candidate = when (channel) {
                 UpdateChannel.STABLE -> stable
                 UpdateChannel.TEST -> (fetchReleases() + stable).maxBy { it.version }
@@ -64,7 +66,7 @@ class AppUpdateChecker @Inject constructor(
 
     private fun fetchReleases(): List<RemoteRelease> {
         val array = JSONArray(fetchReleaseJson("$RELEASES_URL?per_page=100"))
-        return (0 until array.length()).mapNotNull { array.getJSONObject(it).toRemoteRelease() }
+        return (0 until array.length()).mapNotNull { array.getJSONObject(it).toRemoteRelease(Build.SUPPORTED_ABIS.toList()) }
     }
 
     private fun fetchReleaseJson(url: String): String {
@@ -87,7 +89,7 @@ class AppUpdateChecker @Inject constructor(
     }
 }
 
-private fun JSONObject.toRemoteRelease(): RemoteRelease? {
+private fun JSONObject.toRemoteRelease(supportedAbis: List<String>): RemoteRelease? {
     if (getBoolean("draft")) return null
     val tagName = getString("tag_name").removePrefix("v")
     val version = parseVersion(tagName) ?: return null
@@ -97,8 +99,33 @@ private fun JSONObject.toRemoteRelease(): RemoteRelease? {
             latestVersion = tagName,
             releaseUrl = getString("html_url"),
             releaseNotes = if (isNull("body")) "" else getString("body"),
+            downloadAsset = findDownloadAsset(tagName, supportedAbis),
         ),
     )
+}
+
+private fun JSONObject.findDownloadAsset(version: String, supportedAbis: List<String>): AppUpdateAsset? {
+    val assets = optJSONArray("assets") ?: return null
+    for (abi in supportedAbis) {
+        val expectedName = "Only-Player_${version}_$abi.apk"
+        for (index in 0 until assets.length()) {
+            val asset = assets.getJSONObject(index)
+            if (asset.optString("name") != expectedName || asset.optString("state") != "uploaded") continue
+            val digest = asset.optString("digest").removePrefix("sha256:").lowercase()
+            if (!digest.matches(Regex("[a-f0-9]{64}")) || asset.optLong("size") <= 0L) continue
+            val downloadUrl = asset.getString("browser_download_url")
+            if (!downloadUrl.startsWith("https://github.com/Kindness-Kismet/only_player/releases/download/")) continue
+            return AppUpdateAsset(
+                id = asset.getLong("id"),
+                name = expectedName,
+                downloadUrl = downloadUrl,
+                sizeBytes = asset.getLong("size"),
+                sha256 = digest,
+                abi = abi,
+            )
+        }
+    }
+    return null
 }
 
 private data class ParsedVersion(

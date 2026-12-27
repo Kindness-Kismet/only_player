@@ -6,8 +6,6 @@ import kotlinx.serialization.Serializable
 enum class PlayerControlsLayout {
     CLASSIC,
     CENTERED_MINIMAL,
-    CENTERED_FOCAL_RING,
-    CENTERED_FLOATING_PILL,
 }
 
 val PlayerControlsLayout.isCentered: Boolean

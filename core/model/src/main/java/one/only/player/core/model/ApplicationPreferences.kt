@@ -11,7 +11,6 @@ data class ApplicationPreferences(
     val sortOrder: Sort.Order = Sort.Order.ASCENDING,
     val themeConfig: ThemeConfig = ThemeConfig.SYSTEM,
     val shouldUseDynamicColors: Boolean = true,
-    val appIconStyle: AppIconStyle = AppIconStyle.SOLAR_LINE_DUOTONE,
     val shouldNavigateHomeOnTitleLongPress: Boolean = false,
     val topBarStyle: TopBarStyle = TopBarStyle.STANDARD,
     val navigationBarStyle: NavigationBarStyle = NavigationBarStyle.STANDARD,
@@ -62,6 +61,7 @@ data class ApplicationPreferences(
     // 应用更新
     val shouldCheckForUpdatesOnStartup: Boolean = false,
     val updateChannel: UpdateChannel = UpdateChannel.STABLE,
+    val ignoredUpdateVersion: String? = null,
     val manualVideoPaths: List<StoragePath> = emptyList(),
     val pendingExternalVideoPaths: List<StoragePath> = emptyList(),
 ) {

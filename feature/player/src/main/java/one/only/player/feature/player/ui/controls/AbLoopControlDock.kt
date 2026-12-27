@@ -42,6 +42,7 @@ import one.only.player.feature.player.extensions.formatAbLoopTimestamp
 import one.only.player.feature.player.state.AbLoopEndpoint
 import one.only.player.feature.player.state.AbLoopFeedback
 import one.only.player.feature.player.state.AbLoopState
+import one.only.player.feature.player.ui.GestureIndicatorMetrics
 import one.only.player.feature.player.ui.panel.PlayerPanelTokens
 import one.only.player.feature.player.ui.panel.playerFrostedPanelSurface
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
@@ -690,22 +691,22 @@ internal fun AbLoopFeedbackIndicator(
         modifier = modifier
             .testTag("ab_loop_feedback")
             .playerFrostedPanelSurface(tokens = tokens, shape = CircleShape)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .padding(GestureIndicatorMetrics.TextPillPadding),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MiuixIcon(
             imageVector = AppIcons.Loop,
             contentDescription = null,
-            tint = tokens.accentColor,
-            modifier = Modifier.size(14.dp),
+            tint = tokens.contentColor,
+            modifier = Modifier.size(GestureIndicatorMetrics.StaticIconSize),
         )
         MiuixText(
             text = text,
-            style = MiuixTheme.textStyles.footnote1.copy(fontFeatureSettings = "tnum"),
-            fontWeight = FontWeight.SemiBold,
+            style = GestureIndicatorMetrics.primaryTextStyle,
             color = tokens.contentColor,
             maxLines = 1,
+            softWrap = false,
         )
     }
 }

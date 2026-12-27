@@ -47,6 +47,7 @@ import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.CardItemGap
+import one.only.player.core.ui.components.MediaMessageState
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.RadioTextButton
 import one.only.player.core.ui.components.SearchTopAppBar
@@ -60,8 +61,6 @@ import one.only.player.feature.videopicker.composables.FolderThumbnail
 import one.only.player.feature.videopicker.composables.LibraryEntryItem
 import one.only.player.feature.videopicker.composables.LibraryIconThumb
 import one.only.player.feature.videopicker.composables.MediaItemContentPadding
-import one.only.player.feature.videopicker.composables.MediaMessageActionButton
-import one.only.player.feature.videopicker.composables.MediaMessageState
 import one.only.player.feature.videopicker.composables.MenuAction
 import one.only.player.feature.videopicker.composables.RemoteServerConnectingDialog
 import one.only.player.feature.videopicker.composables.VideoName
@@ -203,7 +202,7 @@ internal fun FavoritesScreen(
                                 modifier = Modifier.testTag("btn_favorites_add_folder"),
                             ) {
                                 MiuixIcon(
-                                    imageVector = AppIcons.Add,
+                                    imageVector = AppIcons.AddPlain,
                                     contentDescription = stringResource(R.string.add_favorite_folder),
                                     tint = MiuixTheme.colorScheme.onSurface,
                                 )
@@ -226,7 +225,6 @@ internal fun FavoritesScreen(
                 EmptyFavoritesContent(
                     isSearching = uiState.searchQuery.isNotBlank(),
                     contentPadding = innerPadding.copy(top = PageContentTopPadding, start = 0.dp).withBottomFallback(),
-                    onAddFolderClick = { shouldShowAddFolderDialog = true },
                 )
             } else {
                 val idleVisibleKeys by rememberIdleVisibleItemKeys(listState)
@@ -312,7 +310,6 @@ internal fun FavoritesScreen(
 private fun EmptyFavoritesContent(
     isSearching: Boolean,
     contentPadding: PaddingValues,
-    onAddFolderClick: () -> Unit,
 ) {
     if (isSearching) {
         MediaMessageState(
@@ -327,14 +324,6 @@ private fun EmptyFavoritesContent(
         title = stringResource(R.string.no_favorites),
         message = stringResource(R.string.empty_favorites_hint),
         contentPadding = contentPadding,
-        action = {
-            MediaMessageActionButton(
-                text = stringResource(R.string.add_favorite_folder),
-                icon = AppIcons.Add,
-                onClick = onAddFolderClick,
-                testTag = "btn_favorites_empty_add_folder",
-            )
-        },
     )
 }
 

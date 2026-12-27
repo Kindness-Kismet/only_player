@@ -31,7 +31,6 @@ data class McpServerConfig(
 
 @Serializable
 data class LocalMcpServerConfig(
-    val isEnabled: Boolean = false,
     val port: Int = DEFAULT_PORT,
     val shouldAllowLanAccess: Boolean = false,
     val bearerToken: String = "",

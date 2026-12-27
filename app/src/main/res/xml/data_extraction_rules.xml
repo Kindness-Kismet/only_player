@@ -17,6 +17,10 @@
         <exclude domain="device_file" path="online_subtitles" />
         <exclude domain="device_file" path="subtitle-fonts" />
         <exclude domain="device_file" path="thumbnails" />
+        <exclude domain="file" path="updates" />
+        <exclude domain="file" path="datastore/app_update_download.json" />
+        <exclude domain="external" path="updates" />
+        <exclude domain="sharedpref" path="app_update_notification_permission.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="database" path="." />
@@ -35,5 +39,9 @@
         <exclude domain="device_file" path="online_subtitles" />
         <exclude domain="device_file" path="subtitle-fonts" />
         <exclude domain="device_file" path="thumbnails" />
+        <exclude domain="file" path="updates" />
+        <exclude domain="file" path="datastore/app_update_download.json" />
+        <exclude domain="external" path="updates" />
+        <exclude domain="sharedpref" path="app_update_notification_permission.xml" />
     </device-transfer>
 </data-extraction-rules>

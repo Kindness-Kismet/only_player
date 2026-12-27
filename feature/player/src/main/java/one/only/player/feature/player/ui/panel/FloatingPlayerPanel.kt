@@ -68,6 +68,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.feature.player.ui.GestureIndicatorMotion
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
@@ -100,16 +101,12 @@ internal object FloatingPlayerPanelDefaults {
     val TwinOrbPortraitHeight = 42.dp
     val Elevation = 16.dp
     val HeaderTopPadding = 10.dp
-    val EnterSlideOffset = 16.dp
     const val PortraitLargeHeightFraction = 0.82f
 }
 
-private const val PANEL_ENTER_DURATION_MS = 200
-private const val PANEL_EXIT_DURATION_MS = 140
 private const val PANEL_MORPH_DURATION_MS = 220
 private const val PANEL_CONTENT_FADE_OUT_MS = 55
 private const val PANEL_SAME_SIZE_FADE_IN_MS = 140
-private const val ENTER_CONTENT_REVEAL_START = 0.20f
 private const val MORPH_CONTENT_REVEAL_START = 0.15f
 private const val LAYOUT_SETTLE_EPSILON_PX = 1f
 private const val CORNER_SETTLE_EPSILON_DP = 0.5f
@@ -780,9 +777,9 @@ fun <T> BoxScope.FloatingPlayerPanel(
     val panelEnterProgress by panelTransition.animateFloat(
         transitionSpec = {
             if (targetState) {
-                tween(PANEL_ENTER_DURATION_MS, easing = PanelMotionEasing)
+                tween(GestureIndicatorMotion.TOP_ENTER_DURATION_MS, easing = GestureIndicatorMotion.enterEasing)
             } else {
-                tween(PANEL_EXIT_DURATION_MS, easing = PanelExitEasing)
+                tween(GestureIndicatorMotion.TOP_EXIT_DURATION_MS, easing = GestureIndicatorMotion.exitEasing)
             }
         },
         label = "panel_enter_progress",
@@ -793,16 +790,11 @@ fun <T> BoxScope.FloatingPlayerPanel(
     } else {
         contentAlpha.value
     }
-    // 首次展开过程按进场进度渐显内部控件，外壳落位时正好 100% 显示；退场随外壳整体淡出。
-    val enterContentMultiplier = if (shouldShow) {
-        revealAlphaForProgress(panelEnterProgress, ENTER_CONTENT_REVEAL_START)
-    } else {
-        1f
-    }
+    // 内容跟随面板淡入淡出，首次进入前保持隐藏。
     val effectiveContentAlpha = if (shouldShow && !hasEntered) {
         0f
     } else {
-        baseContentAlpha * enterContentMultiplier
+        baseContentAlpha
     }
 
     // 分段双岛副岛：横屏悬浮在主岛外侧，竖屏居中悬浮在主岛上方；展开子面板时自动融合退场。
@@ -836,33 +828,13 @@ fun <T> BoxScope.FloatingPlayerPanel(
         val twinOrbAlpha by twinOrbTransition.animateFloat(
             transitionSpec = {
                 if (targetState) {
-                    tween(PANEL_ENTER_DURATION_MS, easing = PanelMotionEasing)
+                    tween(GestureIndicatorMotion.TOP_ENTER_DURATION_MS, easing = GestureIndicatorMotion.enterEasing)
                 } else {
-                    tween(PANEL_EXIT_DURATION_MS, easing = PanelExitEasing)
+                    tween(GestureIndicatorMotion.TOP_EXIT_DURATION_MS, easing = GestureIndicatorMotion.exitEasing)
                 }
             },
             label = "twin_orb_alpha",
         ) { visible -> if (visible) 1f else 0f }
-        val twinOrbScale by twinOrbTransition.animateFloat(
-            transitionSpec = {
-                if (targetState) {
-                    tween(PANEL_ENTER_DURATION_MS, easing = PanelMotionEasing)
-                } else {
-                    tween(PANEL_EXIT_DURATION_MS, easing = PanelExitEasing)
-                }
-            },
-            label = "twin_orb_scale",
-        ) { visible -> if (visible) 1f else 0.92f }
-        val twinOrbSlideFraction by twinOrbTransition.animateFloat(
-            transitionSpec = {
-                if (targetState) {
-                    tween(PANEL_ENTER_DURATION_MS, easing = PanelMotionEasing)
-                } else {
-                    tween(PANEL_EXIT_DURATION_MS, easing = PanelExitEasing)
-                }
-            },
-            label = "twin_orb_slide",
-        ) { visible -> if (visible) 0f else 0.35f }
         val activeTwinOrbActions = miniIslandActions ?: lastMiniIslandActions
         val twinOrbContentAlpha = if (isTwinOrbVisible) {
             if (committedIsMiniIsland) effectiveContentAlpha else 0f
@@ -876,15 +848,8 @@ fun <T> BoxScope.FloatingPlayerPanel(
                 .testTag("panel_mini_twin_orb")
                 .requiredSize(twinOrbWidthDp, twinOrbHeightDp)
                 .graphicsLayer {
-                    // 进出场变换与阴影合在同一 RenderNode，随透明度同步更新阴影高度以刷新 Outline 透明度，离屏裁切由此省去。
+                    // 进出场仅做纯粹淡入淡出，阴影随透明度同步更新以避免离屏裁切。
                     alpha = twinOrbAlpha
-                    scaleX = twinOrbScale
-                    scaleY = twinOrbScale
-                    if (isPortrait) {
-                        translationY = twinOrbSlideFraction * size.height
-                    } else {
-                        translationX = twinOrbSlideFraction * size.width * if (isRtl) 1f else -1f
-                    }
                     shadowElevation = FloatingPlayerPanelDefaults.Elevation.toPx() * twinOrbAlpha
                     shape = CircleShape
                     clip = false
@@ -919,8 +884,6 @@ fun <T> BoxScope.FloatingPlayerPanel(
 
     if (panelTransition.currentState || panelTransition.targetState) {
         val panelAlpha = panelEnterProgress
-        val panelScale = lerpFloat(0.96f, 1f, panelEnterProgress)
-        val panelSlideProgress = 1f - panelEnterProgress
         Box(
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -937,11 +900,8 @@ fun <T> BoxScope.FloatingPlayerPanel(
                 )
                 .requiredSize(panelWidth, panelHeight)
                 .graphicsLayer {
-                    // 进出场变换与阴影合在同一 RenderNode，随透明度同步更新阴影高度以刷新 Outline 透明度，离屏裁切由此省去。
+                    // 面板首次出现与关闭仅做纯粹淡入淡出，大面板展开变形仍由 morphProgress 驱动。
                     alpha = panelAlpha
-                    scaleX = panelScale
-                    scaleY = panelScale
-                    translationY = panelSlideProgress * FloatingPlayerPanelDefaults.EnterSlideOffset.toPx()
                     shadowElevation = FloatingPlayerPanelDefaults.Elevation.toPx() * panelAlpha
                     shape = panelShape
                     clip = false

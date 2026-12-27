@@ -81,7 +81,6 @@ enum class RootDestination(
     SETTINGS(UiR.string.tab_settings, "root_tab_settings"),
     ;
 
-    @Composable
     fun icon(isSelected: Boolean): ImageVector = when (this) {
         HOME -> if (isSelected) AppIcons.HomeFilled else AppIcons.HomeLine
         CLOUD -> if (isSelected) AppIcons.CloudFilled else AppIcons.CloudLine

@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,9 +18,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import one.only.player.core.common.Dispatcher
 import one.only.player.core.common.DispatcherType
+import one.only.player.core.common.di.ApplicationScope
 import one.only.player.core.data.repository.AppUpdateChecker
+import one.only.player.core.data.repository.AppUpdateDownloadRepository
 import one.only.player.core.data.repository.AppUpdateResult
 import one.only.player.core.data.repository.PreferencesRepository
+import one.only.player.core.model.AppUpdateDownloadState
 import one.only.player.core.model.AppUpdateInfo
 import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.UpdateChannel
@@ -29,6 +33,8 @@ class AppUpdateViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val preferencesRepository: PreferencesRepository,
     private val appUpdateChecker: AppUpdateChecker,
+    private val downloadRepository: AppUpdateDownloadRepository,
+    @ApplicationScope private val applicationScope: CoroutineScope,
     @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
@@ -50,11 +56,16 @@ class AppUpdateViewModel @Inject constructor(
         viewModelScope.launch {
             preferences.collect(::syncPreferences)
         }
+        viewModelScope.launch {
+            downloadRepository.state.collect { download ->
+                _uiState.update { it.copy(downloadState = download) }
+            }
+        }
         if (_uiState.value.shouldCheckForUpdatesOnStartup) {
             startupCheckJob = viewModelScope.launch {
                 // 首屏绘制后再检查，给冷启动留出资源。
                 delay(STARTUP_CHECK_DELAY_MS)
-                if (_uiState.value.shouldCheckForUpdatesOnStartup) checkForUpdates()
+                if (_uiState.value.shouldCheckForUpdatesOnStartup) checkForUpdates(isStartupCheck = true)
             }
         }
     }
@@ -65,6 +76,10 @@ class AppUpdateViewModel @Inject constructor(
                 startupCheckJob?.cancel()
                 checkForUpdates()
             }
+            AppUpdateUiEvent.ShowDownloadedUpdate -> showDownloadedUpdate()
+            AppUpdateUiEvent.DownloadUpdate -> downloadUpdate()
+            is AppUpdateUiEvent.CancelDownload -> applicationScope.launch { downloadRepository.cancelDownload(event.downloadId) }
+            AppUpdateUiEvent.IgnoreUpdate -> ignoreUpdate()
             AppUpdateUiEvent.ToggleCheckOnStartup -> toggleCheckOnStartup()
             is AppUpdateUiEvent.SetUpdateChannel -> setUpdateChannel(event.channel)
         }
@@ -72,6 +87,45 @@ class AppUpdateViewModel @Inject constructor(
 
     fun dismissUpdate() {
         _uiState.update { it.copy(updateDialogInfo = null) }
+    }
+
+    suspend fun refreshDownload() = downloadRepository.refresh()
+
+    fun showDownloadedUpdate() {
+        downloadRepository.state.value.info?.let { info ->
+            _uiState.update { it.copy(updateDialogInfo = info) }
+        }
+    }
+
+    private fun downloadUpdate() {
+        val state = _uiState.value
+        val download = downloadRepository.state.value
+        if (state.isStartingDownload || download.isBusy) return
+        val info = state.updateDialogInfo ?: return
+        val ready = download.takeIf { it.isReadyToInstall }
+        if (ready?.matchesPackage(info) == true) return
+        _uiState.update { it.copy(isStartingDownload = true, updateState = UpdateState.Idle) }
+        applicationScope.launch {
+            try {
+                preferencesRepository.updateApplicationPreferences {
+                    if (it.ignoredUpdateVersion == info.latestVersion) it.copy(ignoredUpdateVersion = null) else it
+                }
+                downloadRepository.startDownload(info, replaceReady = ready?.info)
+            } finally {
+                _uiState.update { it.copy(isStartingDownload = false) }
+            }
+        }
+    }
+
+    private fun ignoreUpdate() {
+        val version = _uiState.value.updateDialogInfo?.latestVersion ?: return
+        dismissUpdate()
+        applicationScope.launch {
+            if (downloadRepository.state.value.info?.latestVersion == version) {
+                downloadRepository.acknowledgeInstallationRequest()
+            }
+            preferencesRepository.updateApplicationPreferences { it.copy(ignoredUpdateVersion = version) }
+        }
     }
 
     private fun syncPreferences(preferences: ApplicationPreferences) {
@@ -87,31 +141,36 @@ class AppUpdateViewModel @Inject constructor(
         }
     }
 
-    private fun checkForUpdates() {
-        val state = _uiState.value
-        when (val result = state.updateState) {
-            UpdateState.Checking -> return
-            is UpdateState.UpdateAvailable -> {
-                _uiState.update { it.copy(updateDialogInfo = result.info) }
-                return
-            }
-            UpdateState.Idle, UpdateState.UpToDate, UpdateState.Error -> Unit
+    private fun checkForUpdates(isStartupCheck: Boolean = false) {
+        if (updateCheckJob?.isActive == true || _uiState.value.isStartingDownload) return
+        val channel = _uiState.value.updateChannel
+        val download = downloadRepository.state.value
+        if (download.isBusy) {
+            if (!isStartupCheck) showDownloadedUpdate()
+            return
         }
-        _uiState.update { it.copy(updateState = UpdateState.Checking) }
+        _uiState.update { it.copy(updateState = UpdateState.Checking, updateDialogInfo = if (isStartupCheck) it.updateDialogInfo else null) }
 
         updateCheckJob = viewModelScope.launch {
+            downloadRepository.refresh(shouldClearFailure = !isStartupCheck)
             val versionName = withContext(ioDispatcher) {
                 context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
             }
-            val result = when (val checkResult = appUpdateChecker.checkForUpdate(versionName, state.updateChannel)) {
+            val result = when (val checkResult = appUpdateChecker.checkForUpdate(versionName, channel)) {
                 is AppUpdateResult.Available -> UpdateState.UpdateAvailable(checkResult.info)
                 AppUpdateResult.UpToDate -> UpdateState.UpToDate
                 AppUpdateResult.Failed -> UpdateState.Error
             }
-            _uiState.update {
-                it.copy(
+            _uiState.update { state ->
+                val ready = state.downloadState.takeIf { it.isReadyToInstall }
+                val candidate = (result as? UpdateState.UpdateAvailable)?.info
+                val shouldShow = candidate != null &&
+                    !state.downloadState.isBusy &&
+                    !state.isStartingDownload &&
+                    (!isStartupCheck || (preferences.value.ignoredUpdateVersion != candidate.latestVersion && ready?.matchesPackage(candidate) != true))
+                state.copy(
                     updateState = result,
-                    updateDialogInfo = (result as? UpdateState.UpdateAvailable)?.info,
+                    updateDialogInfo = state.updateDialogInfo ?: candidate.takeIf { shouldShow },
                 )
             }
         }
@@ -144,6 +203,8 @@ data class AppUpdateUiState(
     val shouldCheckForUpdatesOnStartup: Boolean = false,
     val updateChannel: UpdateChannel = UpdateChannel.STABLE,
     val updateDialogInfo: AppUpdateInfo? = null,
+    val downloadState: AppUpdateDownloadState = AppUpdateDownloadState(),
+    val isStartingDownload: Boolean = false,
 )
 
 sealed interface UpdateState {
@@ -156,6 +217,10 @@ sealed interface UpdateState {
 
 sealed interface AppUpdateUiEvent {
     data object CheckForUpdates : AppUpdateUiEvent
+    data object ShowDownloadedUpdate : AppUpdateUiEvent
+    data object DownloadUpdate : AppUpdateUiEvent
+    data class CancelDownload(val downloadId: Long) : AppUpdateUiEvent
+    data object IgnoreUpdate : AppUpdateUiEvent
     data object ToggleCheckOnStartup : AppUpdateUiEvent
     data class SetUpdateChannel(val channel: UpdateChannel) : AppUpdateUiEvent
 }

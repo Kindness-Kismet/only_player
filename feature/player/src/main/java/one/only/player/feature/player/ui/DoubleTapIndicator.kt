@@ -1,193 +1,261 @@
 package one.only.player.feature.player.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.indication
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
-import one.only.player.core.model.DoubleTapGesture
-import one.only.player.core.ui.R
 import one.only.player.core.ui.theme.OnlyPlayerTheme
 import one.only.player.feature.player.state.TapGestureState
+import one.only.player.feature.player.ui.panel.playerFrostedPanelSurface
+import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
+
+private data class DoubleTapDisplaySnapshot(
+    val seekMillis: Long,
+    val anchorPositionMs: Long,
+    val targetPositionMs: Long,
+)
 
 @Composable
 fun DoubleTapIndicator(modifier: Modifier = Modifier, tapGestureState: TapGestureState) {
-    if (tapGestureState.seekMillis == 0L) return
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = if (tapGestureState.seekMillis > 0) Alignment.CenterEnd else Alignment.CenterStart,
-    ) {
-        Box(
+    val seekMillis = tapGestureState.seekMillis
+    val isForwardVisible = seekMillis > 0L
+    val isRewindVisible = seekMillis < 0L
+
+    // 各侧缓存最后一次有效快照，退场淡出时保持原数值与指针位置，避免归零闪跳
+    var lastForwardSnapshot by remember { mutableStateOf<DoubleTapDisplaySnapshot?>(null) }
+    var lastRewindSnapshot by remember { mutableStateOf<DoubleTapDisplaySnapshot?>(null) }
+
+    if (isForwardVisible) {
+        lastForwardSnapshot = DoubleTapDisplaySnapshot(
+            seekMillis = seekMillis,
+            anchorPositionMs = tapGestureState.seekStartPositionMs,
+            targetPositionMs = tapGestureState.seekTargetPositionMs,
+        )
+    }
+    if (isRewindVisible) {
+        lastRewindSnapshot = DoubleTapDisplaySnapshot(
+            seekMillis = seekMillis,
+            anchorPositionMs = tapGestureState.seekStartPositionMs,
+            targetPositionMs = tapGestureState.seekTargetPositionMs,
+        )
+    }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val horizontalMargin = (maxWidth * DOUBLE_TAP_MARGIN_FRACTION)
+            .coerceIn(DOUBLE_TAP_MIN_MARGIN, DOUBLE_TAP_MAX_MARGIN)
+
+        AnimatedVisibility(
+            visible = isRewindVisible,
+            enter = doubleTapEnterTransition(),
+            exit = doubleTapExitTransition(),
             modifier = Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(
-                    fraction = when (tapGestureState.doubleTapGesture) {
-                        DoubleTapGesture.PLAY_PAUSE -> 0f
-                        DoubleTapGesture.FAST_FORWARD_AND_REWIND -> 0.5f
-                        DoubleTapGesture.BOTH -> 0.35f
-                        DoubleTapGesture.NONE -> 0f
-                    },
-                )
-                .clip(if (tapGestureState.seekMillis > 0) RightSideOvalShape() else LeftSideOvalShape())
-                .background(Color.White.copy(0.2f))
-                .indication(tapGestureState.interactionSource, ripple()),
-            contentAlignment = Alignment.Center,
+                .align(Alignment.CenterStart)
+                .padding(start = horizontalMargin),
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                DoubleTapSeekTriangles(isForward = tapGestureState.seekMillis > 0)
-                Text(
-                    text = "%+ds".format(tapGestureState.seekMillis.milliseconds.inWholeSeconds),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White,
-                )
+            lastRewindSnapshot?.let { snapshot ->
+                DoubleTapSeekPill(snapshot = snapshot, isForward = false)
+            }
+        }
+
+        AnimatedVisibility(
+            visible = isForwardVisible,
+            enter = doubleTapEnterTransition(),
+            exit = doubleTapExitTransition(),
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = horizontalMargin),
+        ) {
+            lastForwardSnapshot?.let { snapshot ->
+                DoubleTapSeekPill(snapshot = snapshot, isForward = true)
             }
         }
     }
 }
 
+private fun doubleTapEnterTransition() = fadeIn(
+    animationSpec = tween(durationMillis = DOUBLE_TAP_ENTER_DURATION_MS, easing = LinearOutSlowInEasing),
+) + scaleIn(
+    initialScale = DOUBLE_TAP_ENTER_SCALE,
+    animationSpec = tween(durationMillis = DOUBLE_TAP_ENTER_DURATION_MS, easing = LinearOutSlowInEasing),
+)
+
+private fun doubleTapExitTransition() = fadeOut(
+    animationSpec = tween(durationMillis = DOUBLE_TAP_EXIT_DURATION_MS, easing = FastOutLinearInEasing),
+) + scaleOut(
+    targetScale = DOUBLE_TAP_EXIT_SCALE,
+    animationSpec = tween(durationMillis = DOUBLE_TAP_EXIT_DURATION_MS, easing = FastOutLinearInEasing),
+)
+
 @Composable
-private fun DoubleTapSeekTriangles(
+private fun DoubleTapSeekPill(
+    snapshot: DoubleTapDisplaySnapshot,
     isForward: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val animationStepDuration = 50
-
-    val alpha1 = remember { Animatable(0f) }
-    val alpha2 = remember { Animatable(0f) }
-    val alpha3 = remember { Animatable(0f) }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            alpha1.animateTo(1f, animationSpec = tween(animationStepDuration))
-            alpha2.animateTo(1f, animationSpec = tween(animationStepDuration))
-            alpha3.animateTo(1f, animationSpec = tween(animationStepDuration))
-            alpha1.animateTo(0f, animationSpec = tween(animationStepDuration))
-            alpha2.animateTo(0f, animationSpec = tween(animationStepDuration))
-            alpha3.animateTo(0f, animationSpec = tween(animationStepDuration))
+    val contentPadding = if (isForward) ForwardPillPadding else RewindPillPadding
+    val seconds = snapshot.seekMillis.milliseconds.inWholeSeconds
+    val absSeconds = abs(seconds)
+    val labelText = "%+ds".format(seconds)
+    val textStyle = MaterialTheme.typography.titleMedium.copy(
+        fontSize = 17.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.Bold,
+        fontFeatureSettings = "tnum",
+    )
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val template = if (absSeconds >= 100L) "+888s" else "+88s"
+    val minLabelWidth = remember(textStyle, template, density) {
+        with(density) {
+            textMeasurer.measure(AnnotatedString(template), style = textStyle).size.width.toDp() + 2.dp
         }
     }
 
-    val rotation = if (isForward) 0f else 180f
+    val tokens = rememberPlayerPanelTokens()
     Row(
+        modifier = modifier
+            .playerFrostedPanelSurface(tokens = tokens, shape = CircleShape)
+            .padding(contentPadding)
+            .testTag("double_tap_indicator"),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.rotate(rotation),
     ) {
-        DoubleTapArrow(alpha1.value)
-        DoubleTapArrow(alpha2.value)
-        DoubleTapArrow(alpha3.value)
-    }
-}
-
-private class RightSideOvalShape : Shape {
-    override fun createOutline(
-        size: Size,
-        layoutDirection: LayoutDirection,
-        density: Density,
-    ): Outline {
-        val path = Path().apply {
-            moveTo(size.width, size.height)
-            lineTo(size.width, 0f)
-            lineTo(size.width * 0.1f, 0f)
-            cubicTo(
-                size.width * 0.1f,
-                0f,
-                -size.width * 0.1f,
-                size.height / 2,
-                size.width * 0.1f,
-                size.height,
+        if (isForward) {
+            DoubleTapSeekClock(
+                snapshot = snapshot,
+                isForward = true,
+                faceColor = tokens.contentColor,
+                secondHandColor = tokens.seekSecondHandColor(),
             )
-            close()
-        }
-        return Outline.Generic(path)
-    }
-}
-
-private class LeftSideOvalShape : Shape {
-    override fun createOutline(
-        size: Size,
-        layoutDirection: LayoutDirection,
-        density: Density,
-    ): Outline {
-        val path = Path().apply {
-            moveTo(0f, 0f)
-            lineTo(size.width * 0.9f, 0f)
-            cubicTo(
-                size.width * 0.9f,
-                0f,
-                size.width * 1.1f,
-                size.height / 2,
-                size.width * 0.9f,
-                size.height,
+            Text(
+                text = labelText,
+                modifier = Modifier
+                    .widthIn(min = minLabelWidth)
+                    .testTag("double_tap_seek_text"),
+                style = textStyle,
+                color = tokens.contentColor,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
             )
-            lineTo(0f, size.height)
-            close()
+        } else {
+            Text(
+                text = labelText,
+                modifier = Modifier
+                    .widthIn(min = minLabelWidth)
+                    .testTag("double_tap_seek_text"),
+                style = textStyle,
+                color = tokens.contentColor,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+            )
+            DoubleTapSeekClock(
+                snapshot = snapshot,
+                isForward = false,
+                faceColor = tokens.contentColor,
+                secondHandColor = tokens.seekSecondHandColor(),
+            )
         }
-        return Outline.Generic(path)
     }
 }
 
 @Composable
-private fun DoubleTapArrow(alpha: Float) {
-    Icon(
-        painter = painterResource(R.drawable.ic_play),
-        contentDescription = null,
-        modifier = Modifier
-            .size(20.dp)
-            .graphicsLayer { this.alpha = alpha },
-        tint = Color.White,
+private fun DoubleTapSeekClock(
+    snapshot: DoubleTapDisplaySnapshot,
+    isForward: Boolean,
+    faceColor: Color,
+    secondHandColor: Color,
+) {
+    // 以本轮连点起点作为锚点，重新进入时从 0 偏移弹性扫向目标秒数
+    val anchorPositionMs = snapshot.anchorPositionMs
+    val animatedOffsetMs = remember(anchorPositionMs, isForward) { Animatable(0f) }
+    val targetOffsetMs = (snapshot.targetPositionMs - anchorPositionMs).toFloat()
+
+    LaunchedEffect(anchorPositionMs, isForward, targetOffsetMs) {
+        animatedOffsetMs.animateTo(
+            targetValue = targetOffsetMs,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioLowBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            ),
+        )
+    }
+
+    SeekClock(
+        positionMs = anchorPositionMs.toDouble() + animatedOffsetMs.value,
+        direction = if (isForward) 1 else -1,
+        size = DOUBLE_TAP_CLOCK_SIZE,
+        style = SeekClockStyle.Trail,
+        trailStrength = resolveTrailStrength(animatedOffsetMs.value.toDouble()),
+        faceColor = faceColor,
+        secondHandColor = secondHandColor,
+        modifier = Modifier.testTag("double_tap_seek_clock"),
     )
 }
 
+private val DOUBLE_TAP_CLOCK_SIZE = 46.dp
+private val DOUBLE_TAP_MIN_MARGIN = 20.dp
+private val DOUBLE_TAP_MAX_MARGIN = 56.dp
+private val ForwardPillPadding = PaddingValues(start = 10.dp, top = 8.dp, end = 16.dp, bottom = 8.dp)
+private val RewindPillPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 10.dp, bottom = 8.dp)
+private const val DOUBLE_TAP_MARGIN_FRACTION = 0.07f
+private const val DOUBLE_TAP_ENTER_DURATION_MS = 200
+private const val DOUBLE_TAP_EXIT_DURATION_MS = 320
+private const val DOUBLE_TAP_ENTER_SCALE = 0.90f
+private const val DOUBLE_TAP_EXIT_SCALE = 0.95f
+
 @Preview
 @Composable
-private fun OvalShapePreview() {
+private fun DoubleTapSeekPillPreview() {
     OnlyPlayerTheme {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .weight(1f)
-                    .clip(LeftSideOvalShape())
-                    .background(Color.Blue),
-            ) {}
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .weight(1f)
-                    .clip(RightSideOvalShape())
-                    .background(Color.Blue),
-            ) {}
+        Box(modifier = Modifier.padding(16.dp)) {
+            DoubleTapSeekPill(
+                snapshot = DoubleTapDisplaySnapshot(
+                    seekMillis = 10_000L,
+                    anchorPositionMs = 5_430_000L,
+                    targetPositionMs = 5_440_000L,
+                ),
+                isForward = true,
+            )
         }
     }
 }

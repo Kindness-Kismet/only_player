@@ -1,15 +1,6 @@
 package one.only.player.feature.player.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -115,12 +106,8 @@ private fun TopCenteredVolumeBrightnessOverlay(
     ) {
         AnimatedVisibility(
             visible = activeGesture != null,
-            enter = fadeIn(tween(170)) +
-                slideInVertically(tween(200)) { -it / 3 } +
-                scaleIn(tween(200), initialScale = 0.94f),
-            exit = fadeOut(tween(160)) +
-                slideOutVertically(tween(160)) { -it / 3 } +
-                scaleOut(tween(160), targetScale = 0.95f),
+            enter = GestureIndicatorMotion.topEnter,
+            exit = GestureIndicatorMotion.topExit,
         ) {
             VolumeBrightnessIndicator(
                 style = style,
@@ -164,8 +151,8 @@ private fun EdgeDialVolumeBrightnessOverlay(
         AnimatedVisibility(
             modifier = Modifier.align(Alignment.CenterStart),
             visible = activeGesture == VerticalGesture.VOLUME,
-            enter = fadeIn(tween(160)) + slideInHorizontally(tween(200)) { -it / 2 },
-            exit = fadeOut(tween(150)) + slideOutHorizontally(tween(160)) { -it / 2 },
+            enter = GestureIndicatorMotion.topEnter,
+            exit = GestureIndicatorMotion.topExit,
         ) {
             VolumeBrightnessIndicator(
                 style = VolumeBrightnessBarStyle.MECHANICAL_DIAL,
@@ -183,8 +170,8 @@ private fun EdgeDialVolumeBrightnessOverlay(
         AnimatedVisibility(
             modifier = Modifier.align(Alignment.CenterEnd),
             visible = activeGesture == VerticalGesture.BRIGHTNESS,
-            enter = fadeIn(tween(160)) + slideInHorizontally(tween(200)) { it / 2 },
-            exit = fadeOut(tween(150)) + slideOutHorizontally(tween(160)) { it / 2 },
+            enter = GestureIndicatorMotion.topEnter,
+            exit = GestureIndicatorMotion.topExit,
         ) {
             VolumeBrightnessIndicator(
                 style = VolumeBrightnessBarStyle.MECHANICAL_DIAL,

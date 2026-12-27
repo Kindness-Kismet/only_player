@@ -23,6 +23,7 @@ description: 调试、测试或验证 Only Player 应用功能、页面和代码
 |---|---|
 | 设备选择、调用格式、唤醒、锁屏、截图、应用生命周期与调试现场恢复 | [运行与截图](guides/runtime.md) |
 | 页面跳转 | [页面指令](guides/pages.md) |
+| 应用更新、系统下载、校验与安装 | [更新指令](guides/updates.md) |
 | 播放器控制、状态、播放标记、章节 | [播放器指令](guides/player.md) |
 | 本地媒体列表、打开、移动、回收站、扫描 | [媒体库指令](guides/media.md) |
 | 云服务器和云端媒体列表、打开 | [云端指令](guides/cloud.md) |
