@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -135,6 +134,7 @@ import one.only.player.feature.player.state.rememberVolumeAndBrightnessGestureSt
 import one.only.player.feature.player.state.rememberVolumeState
 import one.only.player.feature.player.ui.AddSubtitleContent
 import one.only.player.feature.player.ui.AudioTrackSelectorContent
+import one.only.player.feature.player.ui.BufferingDotsIndicator
 import one.only.player.feature.player.ui.CastPanelContent
 import one.only.player.feature.player.ui.CastStageOverlay
 import one.only.player.feature.player.ui.ChapterSwipeDirection
@@ -1557,15 +1557,14 @@ internal fun MediaPlayerScreen(
                     )
                 }
 
+                val isStandaloneBufferingVisible = isBufferingVisible && !shouldShowCenteredControls
                 AnimatedVisibility(
-                    visible = isBufferingVisible && !shouldShowCenteredControls && !shouldSuppressCenterOverlay,
+                    visible = isStandaloneBufferingVisible,
                     enter = GestureIndicatorMotion.topEnter,
                     exit = GestureIndicatorMotion.topExit,
                     modifier = Modifier.align(Alignment.Center),
                 ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(72.dp),
-                    )
+                    BufferingDotsIndicator()
                 }
                 DoubleTapIndicator(tapGestureState = tapGestureState)
 
@@ -1706,6 +1705,7 @@ internal fun MediaPlayerScreen(
                                 visible = activeInfoText != null,
                                 enter = GestureIndicatorMotion.topEnter,
                                 exit = GestureIndicatorMotion.topExit,
+                                modifier = Modifier.padding(top = if (isStandaloneBufferingVisible) 84.dp else 0.dp),
                             ) {
                                 lastInfoText?.let { info ->
                                     InfoView(info = info)

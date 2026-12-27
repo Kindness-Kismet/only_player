@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -37,6 +36,7 @@ import one.only.player.core.model.CenteredBufferingStyle
 import one.only.player.core.model.PlayerControlsLayout
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.feature.player.ui.BufferingDotsGlyph
 import one.only.player.feature.player.ui.panel.controlBlurRadiusGlass
 import one.only.player.feature.player.ui.panel.controlBlurRadiusPill
 import one.only.player.feature.player.ui.panel.controlBlurRadiusPrimary
@@ -154,7 +154,6 @@ private fun CenterPlayPauseButton(
     shouldUseFrostedBlur: Boolean,
     onClick: () -> Unit,
 ) {
-    val accentColor = MaterialTheme.colorScheme.primary
     val glyphState = when {
         isBuffering && bufferingStyle == CenteredBufferingStyle.REPLACE_ICON -> CenterPlayGlyphState.BUFFERING
         isPlaying -> CenterPlayGlyphState.PAUSE
@@ -174,8 +173,8 @@ private fun CenterPlayPauseButton(
                 modifier = Modifier
                     .requiredSize(metrics.outerRingSize)
                     .testTag("indicator_buffering_center_ring"),
-                color = accentColor,
-                trackColor = Color.White.copy(alpha = 0.2f),
+                color = Color.White,
+                trackColor = Color.White.copy(alpha = 0.22f),
                 strokeWidth = metrics.outerRingStrokeWidth,
             )
         }
@@ -259,13 +258,11 @@ private fun CenterPlayPauseButton(
                     contentAlignment = Alignment.Center,
                 ) {
                     when (state) {
-                        CenterPlayGlyphState.BUFFERING -> CircularProgressIndicator(
-                            modifier = Modifier
-                                .size(metrics.playIconSize)
-                                .testTag("indicator_buffering_center_replace"),
+                        CenterPlayGlyphState.BUFFERING -> BufferingDotsGlyph(
                             color = Color.White,
-                            trackColor = Color.White.copy(alpha = 0.24f),
-                            strokeWidth = 3.dp,
+                            dotSize = 5.dp,
+                            dotSpacing = 6.dp,
+                            modifier = Modifier.testTag("indicator_buffering_center_replace"),
                         )
 
                         CenterPlayGlyphState.PLAY -> MiuixIcon(
