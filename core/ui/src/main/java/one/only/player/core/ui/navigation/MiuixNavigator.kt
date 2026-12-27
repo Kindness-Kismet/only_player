@@ -1,6 +1,9 @@
 package one.only.player.core.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
 import androidx.navigation.NavOptions
@@ -14,6 +17,9 @@ internal class MiuixNavigator : Navigator<MiuixNavigator.Destination>() {
 
     val transitionsInProgress: StateFlow<Set<NavBackStackEntry>>
         get() = state.transitionsInProgress
+
+    var displayRevision by mutableIntStateOf(0)
+        private set
 
     override fun createDestination(): Destination = Destination(this) {}
 
@@ -34,6 +40,13 @@ internal class MiuixNavigator : Navigator<MiuixNavigator.Destination>() {
 
     override fun onLaunchSingleTop(backStackEntry: NavBackStackEntry) {
         state.onLaunchSingleTopWithTransition(backStackEntry)
+    }
+
+    fun popImmediately(pop: () -> Boolean) {
+        if (pop()) {
+            completeTransitions()
+            displayRevision++
+        }
     }
 
     fun prepareForBackGesture() {

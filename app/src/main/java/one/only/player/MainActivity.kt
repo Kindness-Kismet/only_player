@@ -75,6 +75,7 @@ import one.only.player.core.ui.composables.rememberRuntimePermissionState
 import one.only.player.core.ui.extensions.scaledAppContext
 import one.only.player.core.ui.navigation.MiuixNavHost
 import one.only.player.core.ui.navigation.miuixComposable
+import one.only.player.core.ui.navigation.popBackStackImmediately
 import one.only.player.core.ui.navigation.rememberMiuixNavController
 import one.only.player.core.ui.theme.OnlyPlayerTheme
 import one.only.player.crash.StartupRecovery
@@ -561,7 +562,11 @@ class MainActivity : AppCompatActivity() {
                     navController = mainNavController,
                     onRootSelected = { destination ->
                         rootNavigationState.jumpTo(destination)
-                        mainNavController.popBackStack(RootPagerRoute, inclusive = false)
+                        if (destination == RootDestination.HOME) {
+                            mainNavController.popBackStackImmediately(RootPagerRoute)
+                        } else {
+                            mainNavController.popBackStack(RootPagerRoute, inclusive = false)
+                        }
                     },
                 )
                 cloudDetailNavGraph(

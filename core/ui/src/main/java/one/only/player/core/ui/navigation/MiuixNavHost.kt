@@ -9,6 +9,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -50,6 +51,12 @@ fun rememberMiuixNavController(): NavHostController {
     return rememberNavController(navigator)
 }
 
+fun NavHostController.popBackStackImmediately(route: Any) {
+    navigatorProvider.getNavigator<MiuixNavigator>("miuix").popImmediately {
+        popBackStack(route, inclusive = false)
+    }
+}
+
 @Composable
 fun MiuixNavHost(
     navController: NavHostController,
@@ -80,7 +87,9 @@ fun MiuixNavHost(
     navController.graph = graph
 
     val navigator = navController.navigatorProvider.getNavigator<MiuixNavigator>("miuix")
-    val entries by navigator.backStack.collectAsState()
+    val displayRevision = navigator.displayRevision
+    // 即时出栈后重订阅，从当前栈深度开始绘制。
+    val entries by key(displayRevision) { navigator.backStack.collectAsState() }
     val saveableStateHolder = rememberSaveableStateHolder()
     val gestureGate = remember { MiuixNavigationGestureGate() }
 
@@ -106,27 +115,29 @@ fun MiuixNavHost(
         NavSwipeDirection.None
     }
 
-    NavDisplay(
-        backStack = displayBackStack,
-        modifier = modifier.clipToBounds(),
-        onBack = { navController.popBackStack() },
-        transition = NavTransitions.MiuixDefault,
-        effects = NavDisplayEffects(
-            cornerClipRadius = rememberNavSystemCornerRadius(),
-            dimAmount = 0.5f,
-            backdropColor = MiuixTheme.colorScheme.background,
-        ),
-    ) {
-        entry<MiuixBackStackKey>(contentKey = { it.entry.id }, swipeDismiss = swipeDismiss) { key ->
-            MiuixEntryContent(
-                entry = key.entry,
-                navigator = navigator,
-                saveableStateHolder = saveableStateHolder,
-                gestureGate = gestureGate,
-                shouldEnablePredictiveBack = shouldEnablePredictiveBack,
-                canNavigateBack = entries.size > 1,
-                onNavigateBack = { navController.popBackStack() },
-            )
+    key(displayRevision) {
+        NavDisplay(
+            backStack = displayBackStack,
+            modifier = modifier.clipToBounds(),
+            onBack = { navController.popBackStack() },
+            transition = NavTransitions.MiuixDefault,
+            effects = NavDisplayEffects(
+                cornerClipRadius = rememberNavSystemCornerRadius(),
+                dimAmount = 0.5f,
+                backdropColor = MiuixTheme.colorScheme.background,
+            ),
+        ) {
+            entry<MiuixBackStackKey>(contentKey = { it.entry.id }, swipeDismiss = swipeDismiss) { key ->
+                MiuixEntryContent(
+                    entry = key.entry,
+                    navigator = navigator,
+                    saveableStateHolder = saveableStateHolder,
+                    gestureGate = gestureGate,
+                    shouldEnablePredictiveBack = shouldEnablePredictiveBack,
+                    canNavigateBack = entries.size > 1,
+                    onNavigateBack = { navController.popBackStack() },
+                )
+            }
         }
     }
 }
