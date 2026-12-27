@@ -45,6 +45,7 @@ internal interface AppIconPack {
     val Drop: ImageVector
     val Edit: ImageVector
     val Equalizer: ImageVector
+    val ExitApp: ImageVector
     val ExpandMore: ImageVector
     val Exposure: ImageVector
     val ExtraSettings: ImageVector
@@ -199,6 +200,7 @@ object AppIcons {
     val Drop: ImageVector @Composable get() = currentPack.Drop
     val Edit: ImageVector @Composable get() = currentPack.Edit
     val Equalizer: ImageVector @Composable get() = currentPack.Equalizer
+    val ExitApp: ImageVector @Composable get() = currentPack.ExitApp
     val ExpandMore: ImageVector @Composable get() = currentPack.ExpandMore
     val Exposure: ImageVector @Composable get() = currentPack.Exposure
     val ExtraSettings: ImageVector @Composable get() = currentPack.ExtraSettings

@@ -63,6 +63,7 @@ SOLAR_ICON_MAP: dict[str, str] = {
     "Drop": "waterdrops",
     "Edit": "pen-new-square",
     "Equalizer": "soundwave",
+    "ExitApp": "logout-2",
     "ExpandMore": "alt-arrow-down",
     "Exposure": "contrast",
     "ExtraSettings": "tuning-2",
@@ -175,6 +176,16 @@ SOLAR_ICON_MAP: dict[str, str] = {
 
 # 同源 Solar 双色语言的局部几何优化（例如将原版偏粗的 pause 改为与 play 同源的上下分层双柱）
 CUSTOM_SOLAR_BODIES: dict[str, tuple[str, str]] = {
+    # 镜像 Solar Logout 2，让箭头从门框向右指出。
+    "ExitApp": (
+        '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.83">'
+        '<path opacity=".5" d="M15 7V6Q15 2 11 2H6Q2 2 2 6V18Q2 22 6 22H11Q15 22 15 18V17"/>'
+        '<path d="M9 12H22M18.5 8.5L22 12L18.5 15.5"/>'
+        '</g>',
+        '<path fill="currentColor" opacity=".5" d="M15 6Q15 2 11 2H6Q2 2 2 6V18Q2 22 6 22H11Q15 22 15 18Z"/>'
+        '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" '
+        'd="M9 12H22M18.5 8.5L22 12L18.5 15.5"/>',
+    ),
     "Pause": (
         '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.6">'
         '<path d="M7.5 4V20" opacity=".5"/>'

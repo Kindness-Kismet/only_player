@@ -1355,7 +1355,7 @@ private fun mainMenuActionGroups(
         ),
         MenuAction(
             text = stringResource(id = R.string.exit),
-            icon = AppIcons.Close,
+            icon = AppIcons.ExitApp,
             testTag = "item_main_menu_exit_app",
             onClick = onExit,
         ),

@@ -425,6 +425,16 @@ internal object SolarLineDuotonePack : AppIconPack {
             scale = 1.125f,
         )
     }
+    override val ExitApp: ImageVector by lazy {
+        vectorIcon(
+            name = "SolarLineDuotonePack.ExitApp",
+            paths = listOf(
+                strokePath("M15 7V6Q15 2 11 2H6Q2 2 2 6V18Q2 22 6 22H11Q15 22 15 18V17", width = 1.83f, alpha = 0.5f),
+                strokePath("M9 12H22M18.5 8.5L22 12L18.5 15.5", width = 1.83f),
+            ),
+            scale = 0.9f,
+        )
+    }
     override val ExpandMore: ImageVector by lazy {
         vectorIcon(
             name = "SolarLineDuotonePack.ExpandMore",
