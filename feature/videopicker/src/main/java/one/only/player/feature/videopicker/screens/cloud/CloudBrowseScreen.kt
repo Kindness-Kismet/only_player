@@ -920,14 +920,12 @@ private fun RemoteFileSingleColumnCardItem(
                     shape = RectangleShape,
                     aspectRatio = SINGLE_COLUMN_THUMBNAIL_ASPECT_RATIO,
                 )
-                if (isSelected) {
-                    SelectionCheckIndicator(
-                        isSelected = true,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(10.dp),
-                    )
-                }
+                SelectionCheckIndicator(
+                    isSelected = isSelected,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp),
+                )
             }
 
             Row(

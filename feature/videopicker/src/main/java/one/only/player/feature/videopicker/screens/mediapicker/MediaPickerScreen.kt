@@ -4,6 +4,8 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.gestures.detectTapGestures as detectGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -301,31 +303,32 @@ internal fun MediaPickerScreen(
         canMoveToTargetFolder
     val moveProgress = uiState.moveProgress
 
-    val selectedCountTitle = stringResource(R.string.m_n_selected, selectedItemsSize, totalItemsSize)
     val topBarTitle = when {
-        selectionManager.isInSelectionMode -> selectedCountTitle
         isMoveMode -> stringResource(R.string.move)
         else -> uiState.folderPath?.let(storageRootLabels::storageRootLabelOf)
             ?: uiState.folderName
             ?: stringResource(if (isRecycleBinMode) R.string.recycle_bin else R.string.app_name)
     }
-    val isLibraryHome = !selectionManager.isInSelectionMode &&
-        !isMoveMode &&
-        isLibraryMode &&
-        uiState.folderName == null
+    val isLibraryHome = !isMoveMode && isLibraryMode && uiState.folderName == null
     val homeScrollBehavior = MiuixScrollBehavior().takeIf { isLibraryHome }
+    val isSelecting = selectionManager.isInSelectionMode
+    val pageTopPadding by animateDpAsState(
+        targetValue = if (isLibraryHome && !isSelecting) PageContentTopPadding else 0.dp,
+        label = "media_picker_top_padding",
+    )
 
     AppScaffold(
         topBar = {
             MediaPickerTopAppBar(
                 title = topBarTitle,
+                selectionTitle = if (isSelecting) stringResource(R.string.m_n_selected, selectedItemsSize, totalItemsSize) else null,
                 homeScrollBehavior = homeScrollBehavior,
                 isTitleLongPressHomeNavigationEnabled = isTitleLongPressHomeNavigationEnabled,
                 onTitleLongPress = onNavigateHome,
                 canOpenPathPanel = canOpenPathPanel,
                 onTitleClick = { shouldShowPathPanel = !shouldShowPathPanel },
-                navigationIcon = {
-                    if (selectionManager.isInSelectionMode) {
+                navigationIcon = { isSelectionBar ->
+                    if (isSelectionBar) {
                         IconButton(
                             onClick = { selectionManager.exitSelectionMode() },
                             modifier = Modifier.testTag("btn_selection_exit"),
@@ -372,7 +375,7 @@ internal fun MediaPickerScreen(
                             )
                         }
                     }
-                    if (shouldShowRecycleBinEntry && !isMoveMode && !selectionManager.isInSelectionMode) {
+                    if (shouldShowRecycleBinEntry && !isMoveMode && !isSelectionBar) {
                         IconButton(
                             onClick = onRecycleBinClick,
                             modifier = Modifier.testTag("btn_media_picker_recycle_bin"),
@@ -385,7 +388,7 @@ internal fun MediaPickerScreen(
                         }
                     }
                 },
-                actions = {
+                actions = { isSelectionBar ->
                     if (isMoveMode) {
                         IconButton(
                             onClick = {
@@ -401,7 +404,7 @@ internal fun MediaPickerScreen(
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
-                    } else if (selectionManager.isInSelectionMode) {
+                    } else if (isSelectionBar) {
                         IconButton(
                             onClick = {
                                 if (selectedItemsSize != totalItemsSize) {
@@ -428,38 +431,34 @@ internal fun MediaPickerScreen(
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         }
-                        val selectionMenuGroups = if (shouldShowSelectionMenu) {
+                        val selectionMenuGroups = listOf(
+                            selectionPrimaryActions(
+                                isLibraryMode = isLibraryMode,
+                                isRecycleBinMode = isRecycleBinMode,
+                                selectionManager = selectionManager,
+                                uiState = uiState,
+                                onEvent = onEvent,
+                                onMoveSelectionStarted = onMoveSelectionStarted,
+                                onAddToPlaylist = { videos, folders ->
+                                    pendingPlaylistSelection = videos to folders
+                                },
+                            ),
+                            selectionOverflowActions(
+                                isLibraryMode = isLibraryMode,
+                                isRecycleBinMode = isRecycleBinMode,
+                                selectionManager = selectionManager,
+                                uiState = uiState,
+                                onEvent = onEvent,
+                                onRenameRequest = { video -> showRenameActionFor = video },
+                            ),
                             listOf(
-                                selectionPrimaryActions(
-                                    isLibraryMode = isLibraryMode,
+                                selectionDeleteAction(
                                     isRecycleBinMode = isRecycleBinMode,
-                                    selectionManager = selectionManager,
-                                    uiState = uiState,
-                                    onEvent = onEvent,
-                                    onMoveSelectionStarted = onMoveSelectionStarted,
-                                    onAddToPlaylist = { videos, folders ->
-                                        pendingPlaylistSelection = videos to folders
-                                    },
+                                    deleteAction = deleteAction,
+                                    onDeleteRequest = { shouldShowDeleteVideosConfirmation = true },
                                 ),
-                                selectionOverflowActions(
-                                    isLibraryMode = isLibraryMode,
-                                    isRecycleBinMode = isRecycleBinMode,
-                                    selectionManager = selectionManager,
-                                    uiState = uiState,
-                                    onEvent = onEvent,
-                                    onRenameRequest = { video -> showRenameActionFor = video },
-                                ),
-                                listOf(
-                                    selectionDeleteAction(
-                                        isRecycleBinMode = isRecycleBinMode,
-                                        deleteAction = deleteAction,
-                                        onDeleteRequest = { shouldShowDeleteVideosConfirmation = true },
-                                    ),
-                                ),
-                            )
-                        } else {
-                            emptyList()
-                        }
+                            ),
+                        )
                         // 弹窗的定位节点留在按钮容器内，展开时操作栏间距保持不变。
                         Box {
                             IconButton(
@@ -544,7 +543,7 @@ internal fun MediaPickerScreen(
                     shouldShowRefreshIndicator = false
                 }
                 val updatedScaffoldPadding = scaffoldPadding.copy(
-                    top = if (isLibraryHome) PageContentTopPadding else 0.dp,
+                    top = pageTopPadding,
                     start = 0.dp,
                 ).withBottomFallback()
                 val refreshTexts = rememberPullToRefreshTexts()
@@ -554,7 +553,7 @@ internal fun MediaPickerScreen(
                         .testTag("media_picker_pull_refresh"),
                     isRefreshing = shouldShowRefreshIndicator,
                     onRefresh = { onEvent(MediaPickerUiEvent.Refresh) },
-                    topAppBarScrollBehavior = homeScrollBehavior,
+                    topAppBarScrollBehavior = homeScrollBehavior.takeUnless { isSelecting },
                     refreshTexts = if (uiState.isRefreshing) {
                         refreshTexts.dropLast(1) + refreshTexts[2]
                     } else {
@@ -854,25 +853,15 @@ private fun MediaPickerSearchButton(onClick: () -> Unit) {
 @Composable
 private fun MediaPickerTopAppBar(
     title: String,
+    selectionTitle: String?,
     homeScrollBehavior: ScrollBehavior?,
     isTitleLongPressHomeNavigationEnabled: Boolean,
     onTitleLongPress: () -> Unit,
     canOpenPathPanel: Boolean,
     onTitleClick: () -> Unit,
-    navigationIcon: @Composable () -> Unit,
-    actions: @Composable RowScope.() -> Unit,
+    navigationIcon: @Composable (Boolean) -> Unit,
+    actions: @Composable RowScope.(Boolean) -> Unit,
 ) {
-    if (homeScrollBehavior != null) {
-        AppTopAppBar(
-            title = title,
-            modifier = Modifier.testTag("top_bar_media_picker_home"),
-            navigationIcon = navigationIcon,
-            actions = actions,
-            scrollBehavior = homeScrollBehavior,
-        )
-        return
-    }
-
     val titleGestureModifier = if (isTitleLongPressHomeNavigationEnabled || canOpenPathPanel) {
         Modifier.pointerInput(
             isTitleLongPressHomeNavigationEnabled,
@@ -889,13 +878,31 @@ private fun MediaPickerTopAppBar(
         Modifier
     }
 
-    AppSmallTopAppBar(
-        title = title,
-        titleModifier = titleGestureModifier.testTag("title_media_picker"),
-        isTitleStartAligned = true,
-        navigationIcon = navigationIcon,
-        actions = actions,
-    )
+    // 只在进入、退出多选时切换顶栏，增减选中数量时原位更新标题。
+    AnimatedContent(
+        targetState = selectionTitle,
+        contentKey = { it != null },
+        label = "media_picker_top_bar",
+    ) { selectedTitle ->
+        val isSelectionBar = selectedTitle != null
+        if (homeScrollBehavior != null && !isSelectionBar) {
+            AppTopAppBar(
+                title = title,
+                modifier = Modifier.testTag("top_bar_media_picker_home"),
+                navigationIcon = { navigationIcon(false) },
+                actions = { actions(false) },
+                scrollBehavior = homeScrollBehavior,
+            )
+        } else {
+            AppSmallTopAppBar(
+                title = selectedTitle ?: title,
+                titleModifier = titleGestureModifier.testTag("title_media_picker"),
+                isTitleStartAligned = true,
+                navigationIcon = { navigationIcon(isSelectionBar) },
+                actions = { actions(isSelectionBar) },
+            )
+        }
+    }
 }
 
 @Composable
