@@ -67,12 +67,8 @@ class McpPreferencesViewModel @Inject constructor(
                 preferredPort = current.port,
                 shouldAllowLanAccess = current.shouldAllowLanAccess,
             ) ?: return@launch
-            updateLocalConfig { it.copy(port = available, isEnabled = true) }
+            updateLocalConfig { it.copy(port = available) }
         }
-    }
-
-    fun toggleLocalServer(isEnabled: Boolean) {
-        updateLocalConfig { it.copy(isEnabled = isEnabled) }
     }
 
     fun updateLocalPort(port: Int) {

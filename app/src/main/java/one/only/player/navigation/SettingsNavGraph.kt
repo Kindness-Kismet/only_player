@@ -3,6 +3,7 @@ package one.only.player.navigation
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
+import one.only.player.LocalMcpService
 import one.only.player.settings.Setting
 import one.only.player.settings.SettingsScreen
 import one.only.player.settings.navigation.aboutPreferencesScreen
@@ -92,6 +93,7 @@ fun NavGraphBuilder.settingsDetailNavGraph(
     )
     mcpPreferencesScreen(
         onNavigateUp = navController::navigateUp,
+        onToggleLocalServer = LocalMcpService.Companion::setEnabled,
     )
     generalPreferencesScreen(
         onNavigateUp = navController::navigateUp,

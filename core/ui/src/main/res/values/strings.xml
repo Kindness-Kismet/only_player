@@ -912,7 +912,10 @@
     <string name="mcp_description">Local MCP server and external MCP endpoints</string>
     <string name="mcp_local_section">Local MCP server</string>
     <string name="mcp_local_enable">Enable local MCP server</string>
-    <string name="mcp_local_enable_desc">Expose Streamable HTTP MCP tools for local or LAN AI clients</string>
+    <string name="mcp_local_enable_desc">Share player tools with local or LAN clients until you exit the app</string>
+    <string name="mcp_status_starting">Starting…</string>
+    <string name="mcp_stop">Stop MCP</string>
+    <string name="mcp_notifications_required">Allow local MCP server notifications in system settings so you can stop the server from the notification.</string>
     <string name="mcp_local_port">Listening port</string>
     <string name="mcp_local_port_hint">1024–65535</string>
     <string name="mcp_local_port_invalid">Enter a valid port between 1024 and 65535</string>

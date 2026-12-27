@@ -896,7 +896,10 @@
     <string name="mcp_description">本機 MCP 服務與外部 MCP 端點設定</string>
     <string name="mcp_local_section">本機 MCP 服務</string>
     <string name="mcp_local_enable">啟用本機 MCP 服務</string>
-    <string name="mcp_local_enable_desc">透過 Streamable HTTP 向本機或區網 AI 客戶端提供播放器工具</string>
+    <string name="mcp_local_enable_desc">為本機或區網用戶端提供播放器工具，結束應用程式時自動關閉</string>
+    <string name="mcp_status_starting">啟動中…</string>
+    <string name="mcp_stop">關閉 MCP</string>
+    <string name="mcp_notifications_required">請在系統設定中允許本機 MCP 服務通知，以便從通知欄關閉服務</string>
     <string name="mcp_local_port">監聽埠號</string>
     <string name="mcp_local_port_hint">1024–65535</string>
     <string name="mcp_local_port_invalid">請輸入 1024 到 65535 之間的有效埠號</string>

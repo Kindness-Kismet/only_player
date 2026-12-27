@@ -907,7 +907,10 @@
     <string name="mcp_description">本机 MCP 服务与外部 MCP 端点配置</string>
     <string name="mcp_local_section">本机 MCP 服务</string>
     <string name="mcp_local_enable">启用本机 MCP 服务</string>
-    <string name="mcp_local_enable_desc">通过 Streamable HTTP 向本机或局域网 AI 客户端暴露播放器工具</string>
+    <string name="mcp_local_enable_desc">为本机或局域网客户端提供播放器工具，退出应用时自动关闭</string>
+    <string name="mcp_status_starting">启动中…</string>
+    <string name="mcp_stop">关闭 MCP</string>
+    <string name="mcp_notifications_required">请在系统设置中允许本机 MCP 服务通知，以便从通知栏关闭服务</string>
     <string name="mcp_local_port">监听端口</string>
     <string name="mcp_local_port_hint">1024–65535</string>
     <string name="mcp_local_port_invalid">请输入 1024 到 65535 之间的有效端口</string>

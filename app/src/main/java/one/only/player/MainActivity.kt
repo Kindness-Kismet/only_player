@@ -159,6 +159,11 @@ class MainActivity : AppCompatActivity() {
     private var pendingDebugPageRoute by mutableStateOf<DebugPageRoute?>(null)
     private var pendingDebugPlayerIntent by mutableStateOf<Intent?>(null)
 
+    override fun onDestroy() {
+        if (isFinishing && isTaskRoot) LocalMcpService.setEnabled(this, false)
+        super.onDestroy()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
