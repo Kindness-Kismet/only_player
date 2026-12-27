@@ -2,6 +2,14 @@
 - Open Settings directly from the home menu and find Exit by its dedicated icon
 - Run the local MCP server only for the current app session and stop it from its notification
 - Simplify the seek gesture indicator and keep volume and brightness overlays from lingering over other gestures or dialogs
+- Standardize interface icons on an outlined style while keeping selected bottom navigation icons filled
+- Simplify empty screens and their hints, and move scan-folder creation to the top bar
+- Return straight to the home root when you long-press a folder title, without passing through intermediate screens
+- Show a playback-position clock during double-tap and slide seeking, with steadier time readouts
+- Refresh long-press speed feedback with moving arrows that follow playback speed, and smooth playback overlay transitions in light and dark themes
+- Show buffering with breathing dots and keep loading feedback visible alongside gesture hints
+- Simplify player control layouts to Classic and Centered Minimal, with theme-aware buffering feedback
+- Restore standard menu opening animations and smooth video and folder selection transitions, keeping menu actions visible as the menu closes
 
 ---
 
@@ -9,3 +17,11 @@
 - 支持从主页菜单直接打开设置，并为「退出」换用专属图标
 - 让本机 MCP 服务仅在本次应用会话内运行，并支持从通知中停止
 - 简化滑动进度指示器，避免音量和亮度调节条在其他手势或弹窗出现时残留
+- 统一界面为线框图标，底部导航选中项保留实心图标
+- 简化空页面与提示文案，并将添加扫描目录的入口移至顶栏
+- 让长按文件夹标题直接返回首页根目录，不再经过中间页面
+- 为双击和滑动快进快退加入随播放位置变化的时钟，并让时间读数更稳定
+- 为长按倍速加入随倍率流动的箭头，并让播放浮层在深浅色主题下平滑切换
+- 将缓冲提示改为呼吸圆点，让加载状态与手势提示同时可见
+- 将播放控制样式精简为经典布局与居中极简通透，并让缓冲提示跟随主题
+- 恢复默认菜单展开动画，让视频与目录多选切换更平滑，并在菜单收起时保留操作项
