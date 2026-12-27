@@ -501,7 +501,6 @@ class LocalMcpServerManager @Inject constructor(
         val player = preferencesRepository.playerPreferences.value
         return buildJsonObject {
             put("theme", app.themeConfig.name)
-            put("iconStyle", app.appIconStyle.name)
             put("mediaViewMode", app.mediaViewMode.name)
             put("controlsLayout", player.controlsLayout.name)
             put("defaultPlaybackSpeed", player.defaultPlaybackSpeed)

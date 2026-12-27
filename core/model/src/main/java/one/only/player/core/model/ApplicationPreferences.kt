@@ -11,7 +11,6 @@ data class ApplicationPreferences(
     val sortOrder: Sort.Order = Sort.Order.ASCENDING,
     val themeConfig: ThemeConfig = ThemeConfig.SYSTEM,
     val shouldUseDynamicColors: Boolean = true,
-    val appIconStyle: AppIconStyle = AppIconStyle.SOLAR_LINE_DUOTONE,
     val shouldNavigateHomeOnTitleLongPress: Boolean = false,
     val topBarStyle: TopBarStyle = TopBarStyle.STANDARD,
     val navigationBarStyle: NavigationBarStyle = NavigationBarStyle.STANDARD,

@@ -65,7 +65,7 @@ private fun FolderPlate(
             .background(primary.copy(alpha = PLATE_ALPHA)),
     ) {
         Icon(
-            imageVector = AppIcons.FolderFill,
+            imageVector = AppIcons.Folder,
             contentDescription = null,
             tint = primary,
             modifier = Modifier

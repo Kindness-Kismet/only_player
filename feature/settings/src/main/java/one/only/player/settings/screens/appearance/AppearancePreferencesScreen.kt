@@ -27,7 +27,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.roundToInt
 import one.only.player.core.common.PredictiveBackSupport
-import one.only.player.core.model.AppIconStyle
 import one.only.player.core.model.HyperOsBottomBarDefaults
 import one.only.player.core.model.NavigationBarStyle
 import one.only.player.core.model.PopupMenuStyle
@@ -175,15 +174,6 @@ private fun AppearancePreferencesContent(
                             onCheckedChange = { onEvent(AppearancePreferencesEvent.ToggleUseDynamicColors) },
                         )
                     }
-                    ArrowPreference(
-                        modifier = Modifier.testTag("item_settings_appearance_icon_style"),
-                        title = stringResource(id = R.string.app_icon_style),
-                        summary = preferences.appIconStyle.name(),
-                        startAction = { PrefIcon(AppIcons.IconStyle) },
-                        onClick = {
-                            onEvent(AppearancePreferencesEvent.ShowDialog(AppearancePreferenceDialog.AppIconStyle))
-                        },
-                    )
                 }
 
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -373,25 +363,6 @@ private fun AppearancePreferencesContent(
                                 isSelected = index == languageIndex,
                                 onClick = {
                                     onEvent(AppearancePreferencesEvent.UpdateAppLanguage(languageTags[index]))
-                                    onEvent(AppearancePreferencesEvent.ShowDialog(null))
-                                },
-                            )
-                        }
-                    }
-                }
-
-                AppearancePreferenceDialog.AppIconStyle -> {
-                    OptionsDialog(
-                        text = stringResource(id = R.string.app_icon_style),
-                        onDismissClick = { onEvent(AppearancePreferencesEvent.ShowDialog(null)) },
-                    ) {
-                        items(AppIconStyle.entries) { style ->
-                            RadioTextButton(
-                                modifier = Modifier.testTag("option_settings_appearance_icon_style_${style.name.lowercase()}"),
-                                text = style.name(),
-                                isSelected = style == preferences.appIconStyle,
-                                onClick = {
-                                    onEvent(AppearancePreferencesEvent.UpdateAppIconStyle(style))
                                     onEvent(AppearancePreferencesEvent.ShowDialog(null))
                                 },
                             )

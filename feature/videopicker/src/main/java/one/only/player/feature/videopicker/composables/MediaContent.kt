@@ -288,7 +288,7 @@ fun NoVideosFound(
     onRefresh: (() -> Unit)? = null,
 ) {
     MediaMessageState(
-        icon = AppIcons.Video,
+        icon = AppIcons.PlayCircle,
         title = stringResource(id = R.string.no_videos_found),
         contentPadding = contentPadding,
         message = message,

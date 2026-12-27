@@ -16,7 +16,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import one.only.player.core.ui.components.surfaceBlur
-import one.only.player.core.ui.designsystem.LocalAppIconStyle
 import one.only.player.navigation.RootDestination
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -47,8 +46,7 @@ fun HyperOsBottomBar(
     val unselectedColor = MiuixTheme.colorScheme.onBackground
     val selectedColor = if (MiuixTheme.isDynamicColor) MiuixTheme.colorScheme.primary else unselectedColor
     val labels = destinations.map { stringResource(it.labelRes) }
-    val iconStyle = LocalAppIconStyle.current
-    val items = remember(destinations, currentRoot, labels, selectedColor, unselectedColor, iconStyle) {
+    val items = remember(destinations, currentRoot, labels, selectedColor, unselectedColor) {
         destinations.mapIndexed { index, target ->
             val isSelected = currentRoot == target
             GlassNavigationItem(
