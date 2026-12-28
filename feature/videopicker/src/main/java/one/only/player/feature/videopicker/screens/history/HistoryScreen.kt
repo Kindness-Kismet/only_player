@@ -3,19 +3,27 @@ package one.only.player.feature.videopicker.screens.history
 import android.net.Uri
 import android.text.format.DateUtils
 import android.widget.Toast
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,14 +34,28 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import one.only.player.core.common.Utils
 import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.PlayerPreferences
@@ -48,7 +70,6 @@ import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.CardItemGap
 import one.only.player.core.ui.components.MediaMessageState
 import one.only.player.core.ui.components.PageContentTopPadding
-import one.only.player.core.ui.components.SearchTopAppBar
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.copy
 import one.only.player.core.ui.extensions.subtractBottomPadding
@@ -63,8 +84,9 @@ import one.only.player.feature.videopicker.composables.VideoName
 import one.only.player.feature.videopicker.composables.VideoThumbnail
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
+import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.TabRowWithContour
+import top.yukonga.miuix.kmp.basic.SearchBarDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -95,23 +117,39 @@ internal fun HistoryScreen(
     onEvent: (HistoryUiEvent) -> Unit = {},
 ) {
     val context = LocalContext.current
-    var isSearchActive by rememberSaveable { mutableStateOf(uiState.searchQuery.isNotEmpty()) }
     var shouldShowClearDialog by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
-
-    LaunchedEffect(uiState.searchQuery) {
-        if (uiState.searchQuery.isNotEmpty()) {
-            isSearchActive = true
-        }
+    val locale = LocalConfiguration.current.locales[0]
+    val zoneId = ZoneId.systemDefault()
+    val dateFormatter = remember(locale) {
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)
+    }
+    // 按设备时区归并日期，保留当天记录已有的倒序。
+    val dateGroups = remember(uiState.videos, zoneId) {
+        uiState.videos.groupBy { video ->
+            video.lastPlayedAt?.toInstant()?.atZone(zoneId)?.toLocalDate()
+        }.entries.sortedByDescending { it.key }
+    }
+    val duplicatedServerNames = remember(uiState.videos) {
+        uiState.videos
+            .mapNotNull { it.remoteInfo }
+            .distinctBy { it.serverId }
+            .mapNotNull { it.displayServerName?.lowercase() }
+            .groupingBy { it }
+            .eachCount()
+            .filterValues { it > 1 }
+            .keys
     }
 
+    LaunchedEffect(uiState.searchQuery) {
+        listState.scrollToItem(0)
+    }
     LaunchedEffect(uiState.openTarget) {
         val target = uiState.openTarget ?: return@LaunchedEffect
         onPlayRemoteVideo(target.uri, target.headers)
         onEvent(HistoryUiEvent.ConsumeOpenTarget)
     }
-
     LaunchedEffect(uiState.openMessage) {
         val message = uiState.openMessage ?: return@LaunchedEffect
         val messageText = when (message) {
@@ -124,164 +162,133 @@ internal fun HistoryScreen(
 
     AppScaffold(
         topBar = {
-            AnimatedContent(
-                targetState = isSearchActive,
-                label = "history_top_bar",
-            ) { isSearching ->
-                if (isSearching) {
-                    SearchTopAppBar(
-                        query = uiState.searchQuery,
-                        placeholder = stringResource(R.string.search_watch_history),
-                        searchFieldTestTag = "input_history_search",
-                        clearButtonTestTag = "btn_history_search_clear",
-                        isActive = isSearchActive,
-                        onQueryChange = { onEvent(HistoryUiEvent.UpdateSearchQuery(it)) },
-                        onClose = {
-                            isSearchActive = false
-                            onEvent(HistoryUiEvent.UpdateSearchQuery(""))
-                        },
-                    )
-                } else {
-                    AppTopAppBar(
-                        title = stringResource(R.string.watch_history),
-                        scrollBehavior = scrollBehavior,
-                        navigationIcon = {
-                            MiuixIconButton(
-                                onClick = onNavigateUp,
-                                modifier = Modifier
-                                    .padding(start = 12.dp)
-                                    .testTag("btn_history_back"),
-                            ) {
-                                MiuixIcon(
-                                    imageVector = AppIcons.ArrowBack,
-                                    contentDescription = stringResource(id = R.string.navigate_up),
-                                    tint = MiuixTheme.colorScheme.onSurface,
-                                )
-                            }
-                        },
-                        actions = {
-                            MiuixIconButton(
-                                onClick = { isSearchActive = true },
-                                modifier = Modifier.testTag("btn_history_search"),
-                            ) {
-                                MiuixIcon(
-                                    imageVector = AppIcons.Search,
-                                    contentDescription = stringResource(R.string.search),
-                                    tint = MiuixTheme.colorScheme.onSurface,
-                                )
-                            }
-                            if (uiState.totalCount > 0) {
-                                MiuixIconButton(
-                                    onClick = { shouldShowClearDialog = true },
-                                    modifier = Modifier.testTag("btn_history_clear"),
-                                ) {
-                                    MiuixIcon(
-                                        imageVector = AppIcons.DeleteSweep,
-                                        contentDescription = stringResource(R.string.clear_watch_history),
-                                        tint = MiuixTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            }
-                        },
-                    )
-                }
-            }
+            AppTopAppBar(
+                title = stringResource(R.string.watch_history),
+                scrollBehavior = scrollBehavior,
+                navigationIcon = {
+                    MiuixIconButton(
+                        onClick = onNavigateUp,
+                        modifier = Modifier.padding(start = 12.dp).testTag("btn_history_back"),
+                    ) {
+                        MiuixIcon(
+                            imageVector = AppIcons.ArrowBack,
+                            contentDescription = stringResource(R.string.navigate_up),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                },
+                actions = {
+                    if (uiState.totalCount > 0) {
+                        MiuixIconButton(
+                            onClick = { shouldShowClearDialog = true },
+                            modifier = Modifier.testTag("btn_history_clear"),
+                        ) {
+                            MiuixIcon(
+                                imageVector = AppIcons.DeleteSweep,
+                                contentDescription = stringResource(R.string.clear_watch_history),
+                                tint = MiuixTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                },
+            )
         },
         contentWindowInsets = WindowInsets.displayCutout,
     ) { innerPadding ->
-        val shouldShowFilterBar = uiState.totalCount > 0 && (uiState.hasMixedSources || uiState.selectedFilter != HistorySourceFilter.ALL)
-        val duplicatedServerNames = remember(uiState.videos) {
-            uiState.videos
-                .mapNotNull { it.remoteInfo }
-                .distinctBy { it.serverId }
-                .mapNotNull { it.displayServerName?.lowercase() }
-                .groupingBy { it }
-                .eachCount()
-                .filterValues { it > 1 }
-                .keys
-        }
+        val layoutDirection = LocalLayoutDirection.current
+        val contentPadding = innerPadding.copy(
+            top = PageContentTopPadding,
+            start = 0.dp,
+            end = 0.dp,
+        ).withBottomFallback()
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .padding(top = innerPadding.calculateTopPadding())
-                .padding(start = innerPadding.calculateStartPadding(LocalLayoutDirection.current)),
+                .padding(
+                    top = innerPadding.calculateTopPadding(),
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    end = innerPadding.calculateEndPadding(layoutDirection),
+                )
+                .imePadding(),
         ) {
-            if (shouldShowFilterBar) {
-                HistorySourceFilterRow(
-                    selectedFilter = uiState.selectedFilter,
-                    onSelectFilter = { filter -> onEvent(HistoryUiEvent.SelectFilter(filter)) },
-                )
-            }
-
-            if (uiState.videos.isEmpty()) {
-                HistoryEmptyState(
-                    totalCount = uiState.totalCount,
-                    isSearching = uiState.searchQuery.isNotBlank(),
-                    selectedFilter = uiState.selectedFilter,
-                    contentPadding = innerPadding.copy(
-                        top = if (shouldShowFilterBar) 8.dp else PageContentTopPadding,
-                        start = 0.dp,
-                    ).withBottomFallback(),
-                )
-            } else {
-                val listContentPadding = innerPadding.copy(
-                    top = if (shouldShowFilterBar) 8.dp else PageContentTopPadding,
-                    start = 0.dp,
-                ).withBottomFallback()
-                Box(modifier = Modifier.fillMaxSize()) {
+            HistorySearchField(
+                query = uiState.searchQuery,
+                onQueryChange = { onEvent(HistoryUiEvent.UpdateSearchQuery(it)) },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                if (uiState.videos.isEmpty()) {
+                    HistoryEmptyState(
+                        isSearching = uiState.searchQuery.isNotBlank(),
+                        contentPadding = contentPadding,
+                    )
+                } else {
                     LazyColumn(
                         state = listState,
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 16.dp),
-                        contentPadding = listContentPadding.subtractBottomPadding(MediaItemContentPadding),
+                            .padding(horizontal = 16.dp)
+                            .testTag("list_history"),
+                        contentPadding = contentPadding.subtractBottomPadding(MediaItemContentPadding),
                         verticalArrangement = Arrangement.spacedBy(CardItemGap),
                     ) {
-                        items(
-                            uiState.videos,
-                            key = Video::uriString,
-                        ) { video ->
-                            val shouldShowServerAddress = video.remoteInfo?.displayServerName?.lowercase() in duplicatedServerNames
-                            HistoryVideoItem(
-                                video = video,
-                                preferences = uiState.preferences,
-                                isConnecting = video.uriString == uiState.connectingState?.videoUri,
-                                shouldShowServerAddress = shouldShowServerAddress,
-                                onClick = {
-                                    if (video.remoteInfo != null) {
-                                        onEvent(HistoryUiEvent.OpenRemoteVideo(video))
-                                    } else {
-                                        onPlayVideo(video, uiState.playerPreferences)
+                        dateGroups.forEachIndexed { groupIndex, (date, videos) ->
+                            if (date != null) {
+                                item(key = "date:$date", contentType = "date") {
+                                    HistoryTimelineRow(isDateHeader = true, isFirstGroup = groupIndex == 0) {
+                                        Text(
+                                            text = date.format(dateFormatter),
+                                            modifier = Modifier
+                                                .padding(vertical = 8.dp)
+                                                .testTag("history_date_$date")
+                                                .semantics { heading() },
+                                            style = MiuixTheme.textStyles.body2,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MiuixTheme.colorScheme.onSurface,
+                                        )
                                     }
-                                },
-                                onRemove = { onEvent(HistoryUiEvent.Remove(video)) },
-                            )
+                                }
+                            }
+                            itemsIndexed(
+                                items = videos,
+                                key = { _, video -> video.uriString },
+                                contentType = { _, _ -> "video" },
+                            ) { index, video ->
+                                val shouldShowServerAddress = video.remoteInfo?.displayServerName?.lowercase() in duplicatedServerNames
+                                HistoryTimelineRow(isLastItem = groupIndex == dateGroups.lastIndex && index == videos.lastIndex) {
+                                    HistoryVideoItem(
+                                        video = video,
+                                        preferences = uiState.preferences,
+                                        isConnecting = video.uriString == uiState.connectingState?.videoUri,
+                                        shouldShowServerAddress = shouldShowServerAddress,
+                                        onClick = {
+                                            if (video.remoteInfo != null) {
+                                                onEvent(HistoryUiEvent.OpenRemoteVideo(video))
+                                            } else {
+                                                onPlayVideo(video, uiState.playerPreferences)
+                                            }
+                                        },
+                                        onRemove = { onEvent(HistoryUiEvent.Remove(video)) },
+                                    )
+                                }
+                            }
                         }
                     }
-                    AppVerticalScrollbar(
-                        state = listState,
-                        contentPadding = listContentPadding,
-                    )
+                    AppVerticalScrollbar(state = listState, contentPadding = contentPadding)
                 }
             }
         }
     }
 
     uiState.connectingState?.let { connecting ->
-        RemoteServerConnectingDialog(
-            serverLabel = connecting.serverLabel,
-            onCancel = { onEvent(HistoryUiEvent.CancelConnecting) },
-        )
+        RemoteServerConnectingDialog(serverLabel = connecting.serverLabel, onCancel = { onEvent(HistoryUiEvent.CancelConnecting) })
     }
-
     if (shouldShowClearDialog) {
         AppDialog(
             onDismissRequest = { shouldShowClearDialog = false },
             title = stringResource(R.string.clear_watch_history),
-            content = {
-                Text(text = stringResource(R.string.clear_watch_history_description))
-            },
+            content = { Text(text = stringResource(R.string.clear_watch_history_description)) },
             confirmButton = {
                 TextButton(
                     modifier = Modifier.testTag("btn_history_clear_confirm"),
@@ -299,64 +306,99 @@ internal fun HistoryScreen(
 }
 
 @Composable
-private fun HistorySourceFilterRow(
-    selectedFilter: HistorySourceFilter,
-    onSelectFilter: (HistorySourceFilter) -> Unit,
+private fun HistorySearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val filters = HistorySourceFilter.entries
-    val tabs = listOf(
-        stringResource(R.string.history_filter_all),
-        stringResource(R.string.history_filter_local),
-        stringResource(R.string.history_filter_cloud),
-    )
-    TabRowWithContour(
-        tabs = tabs,
-        selectedTabIndex = filters.indexOf(selectedFilter).coerceAtLeast(0),
-        onTabSelected = { index -> onSelectFilter(filters[index]) },
-        modifier = Modifier
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val searchLabel = stringResource(R.string.search_watch_history)
+    var isFocused by remember { mutableStateOf(false) }
+    InputField(
+        query = query,
+        onQueryChange = onQueryChange,
+        onSearch = {
+            keyboardController?.hide()
+            focusManager.clearFocus()
+        },
+        expanded = isFocused || query.isNotEmpty(),
+        onExpandedChange = { isFocused = it },
+        label = searchLabel,
+        modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .testTag("tabs_history_source_filter"),
+            .testTag("input_history_search")
+            .semantics { contentDescription = searchLabel }
+            .onFocusChanged { isFocused = it.isFocused },
+        leadingIcon = {
+            MiuixIcon(
+                imageVector = AppIcons.Search,
+                contentDescription = null,
+                modifier = Modifier
+                    .padding(start = SearchBarDefaults.LeadingIconStartPadding, end = SearchBarDefaults.LeadingIconEndPadding)
+                    .size(24.dp),
+            )
+        },
+        trailingIcon = {
+            AnimatedVisibility(visible = query.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
+                MiuixIconButton(
+                    onClick = { onQueryChange("") },
+                    modifier = Modifier.testTag("btn_history_search_clear"),
+                ) {
+                    MiuixIcon(
+                        painter = painterResource(R.drawable.ic_search_cleanup),
+                        contentDescription = stringResource(R.string.clear_search),
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+        },
     )
 }
 
 @Composable
+private fun HistoryTimelineRow(
+    isDateHeader: Boolean = false,
+    isFirstGroup: Boolean = false,
+    isLastItem: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val lineColor = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.24f)
+    val dotColor = MiuixTheme.colorScheme.primary
+    Row(
+        modifier = Modifier.fillMaxWidth().drawBehind {
+            val x = 12.dp.toPx()
+            val centerY = size.height / 2f
+            drawLine(
+                color = lineColor,
+                start = Offset(x, if (isDateHeader && isFirstGroup) centerY else 0f),
+                end = Offset(x, size.height + if (isLastItem) 0f else CardItemGap.toPx()),
+                strokeWidth = 1.dp.toPx(),
+            )
+            if (isDateHeader) drawCircle(color = dotColor, radius = 3.dp.toPx(), center = Offset(x, centerY))
+        },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Spacer(modifier = Modifier.width(24.dp))
+        Box(modifier = Modifier.weight(1f)) { content() }
+    }
+}
+
+@Composable
 private fun HistoryEmptyState(
-    totalCount: Int,
     isSearching: Boolean,
-    selectedFilter: HistorySourceFilter,
     contentPadding: PaddingValues,
 ) {
     if (isSearching) {
-        MediaMessageState(
-            icon = AppIcons.Search,
-            title = stringResource(R.string.no_results_found),
-            contentPadding = contentPadding,
-        )
-        return
-    }
-    if (totalCount > 0 && selectedFilter == HistorySourceFilter.LOCAL) {
+        MediaMessageState(icon = AppIcons.Search, title = stringResource(R.string.no_results_found), contentPadding = contentPadding)
+    } else {
         MediaMessageState(
             icon = AppIcons.History,
-            title = stringResource(R.string.history_empty_filter_local),
+            title = stringResource(R.string.no_watch_history),
+            message = stringResource(R.string.empty_watch_history_hint),
             contentPadding = contentPadding,
         )
-        return
     }
-    if (totalCount > 0 && selectedFilter == HistorySourceFilter.CLOUD) {
-        MediaMessageState(
-            icon = AppIcons.Cloud,
-            title = stringResource(R.string.history_empty_filter_cloud),
-            contentPadding = contentPadding,
-        )
-        return
-    }
-    MediaMessageState(
-        icon = AppIcons.History,
-        title = stringResource(R.string.no_watch_history),
-        message = stringResource(R.string.empty_watch_history_hint),
-        contentPadding = contentPadding,
-    )
 }
 
 @Composable
@@ -368,34 +410,23 @@ private fun HistoryVideoItem(
     onClick: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    val playedAtMs = video.lastPlayedAt?.time
-    val relativeTime = remember(playedAtMs) {
-        playedAtMs?.let { playedAt ->
-            DateUtils.getRelativeTimeSpanString(
-                playedAt,
-                System.currentTimeMillis(),
-                DateUtils.MINUTE_IN_MILLIS,
-            ).toString()
-        }
-    }
+    val context = LocalContext.current
+    val playedTime = video.lastPlayedAt?.time?.let { DateUtils.formatDateTime(context, it, DateUtils.FORMAT_SHOW_TIME) }
     val remoteInfo = video.remoteInfo
     val chips = if (isConnecting) {
         listOf(stringResource(R.string.history_connecting_server))
     } else {
+        // 窄屏优先显示时刻，来源与播放进度按剩余空间展示。
         buildList {
+            playedTime?.let(::add)
             if (remoteInfo != null) {
-                add(
-                    remoteInfo.formatServerSourceLabel(includeAddress = shouldShowServerAddress)
-                        ?: stringResource(R.string.remote_server_removed),
-                )
+                add(remoteInfo.formatServerSourceLabel(includeAddress = shouldShowServerAddress) ?: stringResource(R.string.remote_server_removed))
                 val playedPosition = video.playbackPosition
                 if (playedPosition > 0) {
                     add(stringResource(R.string.history_played_position, Utils.formatDurationMillis(playedPosition)))
                 }
-                relativeTime?.let(::add)
             } else {
                 add(stringResource(R.string.history_source_local))
-                relativeTime?.let(::add)
                 if (preferences.shouldShowSizeField) {
                     add(video.formattedFileSize)
                 }
@@ -405,11 +436,8 @@ private fun HistoryVideoItem(
             }
         }
     }
-
     LibraryEntryItem(
-        title = {
-            VideoName(text = if (preferences.shouldShowExtensionField) video.nameWithExtension else video.displayName)
-        },
+        title = { VideoName(text = if (preferences.shouldShowExtensionField) video.nameWithExtension else video.displayName) },
         chips = chips,
         testTag = "history_item_${video.displayName}",
         onClick = onClick,
@@ -417,18 +445,10 @@ private fun HistoryVideoItem(
             if (remoteInfo != null) {
                 Box {
                     LibraryIconThumb(icon = AppIcons.Cloud)
-                    ThumbnailBadge(
-                        text = remoteInfo.protocol.displayLabel(),
-                        modifier = Modifier
-                            .padding(6.dp)
-                            .align(Alignment.BottomEnd),
-                    )
+                    ThumbnailBadge(text = remoteInfo.protocol.displayLabel(), modifier = Modifier.padding(6.dp).align(Alignment.BottomEnd))
                 }
             } else {
-                VideoThumbnail(
-                    video = video,
-                    preferences = preferences,
-                )
+                VideoThumbnail(video = video, preferences = preferences)
             }
         },
         overflowActions = listOf(
