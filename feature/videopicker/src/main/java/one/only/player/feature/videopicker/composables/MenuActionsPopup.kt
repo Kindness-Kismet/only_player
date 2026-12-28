@@ -20,10 +20,12 @@ fun MenuActionsPopup(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     groups: List<List<MenuAction>>,
+    onDismissFinished: (() -> Unit)? = null,
 ) {
     AppPopupMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
+        onDismissFinished = onDismissFinished,
         groups = groups.map { group ->
             group.map { action ->
                 AppPopupMenuItem(
