@@ -50,6 +50,7 @@ import one.only.player.core.model.Video
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AppIconButton as IconButton
+import one.only.player.core.ui.components.AppLoadingState
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppSmallTopAppBar
 import one.only.player.core.ui.components.AppVerticalScrollbar
@@ -57,8 +58,10 @@ import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.CardListItem
 import one.only.player.core.ui.components.DoneButton
 import one.only.player.core.ui.components.ListSectionTitle
+import one.only.player.core.ui.components.LoadingDisplayState
 import one.only.player.core.ui.components.MediaMessageState
 import one.only.player.core.ui.components.SearchTopAppBar
+import one.only.player.core.ui.components.rememberDelayedLoadingState
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.copy
 import one.only.player.core.ui.extensions.plus
@@ -78,7 +81,6 @@ import one.only.player.feature.videopicker.composables.rememberIdleVisibleItemKe
 import one.only.player.feature.videopicker.state.SelectedVideo
 import one.only.player.feature.videopicker.state.SelectionManager
 import one.only.player.feature.videopicker.state.rememberSelectionManager
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -522,21 +524,24 @@ private fun SearchResultsContent(
     onVideoLoaded: (Uri) -> Unit,
     selectionManager: one.only.player.feature.videopicker.state.SelectionManager,
 ) {
+    val loadingDisplayState = rememberDelayedLoadingState(isLoading = isSearching)
+    val shouldShowLoading = loadingDisplayState == LoadingDisplayState.LOADING
+
     AnimatedVisibility(
-        visible = isSearching,
+        visible = shouldShowLoading,
         enter = fadeIn(),
         exit = fadeOut(),
     ) {
-        Box(
-            modifier = Modifier.fillMaxSize().padding(top = 100.dp),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            CircularProgressIndicator()
-        }
+        // 搜索页软键盘可能抬起底部，圆环保持偏上对齐。
+        AppLoadingState(
+            verticalArrangement = Arrangement.Top,
+            bottomVisualBalancePadding = 24.dp,
+            modifier = Modifier.padding(top = 76.dp),
+        )
     }
 
     AnimatedVisibility(
-        visible = !isSearching,
+        visible = !shouldShowLoading,
         enter = fadeIn(),
         exit = fadeOut(),
     ) {

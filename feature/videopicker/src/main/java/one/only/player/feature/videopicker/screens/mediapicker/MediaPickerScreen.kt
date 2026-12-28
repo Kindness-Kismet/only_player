@@ -6,6 +6,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectTapGestures as detectGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,12 +69,15 @@ import one.only.player.core.ui.R
 import one.only.player.core.ui.base.DataState
 import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AppIconButton as IconButton
+import one.only.player.core.ui.components.AppLoadingState
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppSmallTopAppBar
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.DoneButton
+import one.only.player.core.ui.components.LoadingDisplayState
 import one.only.player.core.ui.components.PageContentTopPadding
+import one.only.player.core.ui.components.rememberDelayedLoadingState
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.copy
 import one.only.player.core.ui.extensions.withBottomFallback
@@ -563,64 +570,77 @@ internal fun MediaPickerScreen(
                         refreshTexts
                     },
                 ) {
-                    when (activeDataState) {
-                        DataState.Loading -> Box(modifier = Modifier.fillMaxSize()) {
-                            CircularProgressIndicator(
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .testTag("media_picker_loading"),
-                            )
-                        }
-                        is DataState.Error -> Box(
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            Text(
-                                text = stringResource(id = R.string.unknown_error),
-                                modifier = Modifier.padding(16.dp),
-                            )
-                        }
-                        is DataState.Success -> if (isMoveMode) {
-                            val moveTargetContent = (uiState.moveTargetDataState as DataState.Success).value
-                            MoveTargetView(
-                                content = moveTargetContent,
-                                spaceCheck = uiState.moveSpaceCheck,
-                                canMoveHere = canMoveToCurrentFolder,
-                                isMoving = uiState.isMovingSelection,
+                    val loadingDisplayState = rememberDelayedLoadingState(
+                        isLoading = activeDataState is DataState.Loading,
+                    )
+                    AnimatedContent(
+                        targetState = loadingDisplayState,
+                        transitionSpec = {
+                            fadeIn(animationSpec = tween(durationMillis = 200)) togetherWith
+                                fadeOut(animationSpec = tween(durationMillis = 150))
+                        },
+                        label = "media_picker_loading_transition",
+                    ) { displayState ->
+                        when (displayState) {
+                            LoadingDisplayState.HOLD -> Box(modifier = Modifier.fillMaxSize())
+                            LoadingDisplayState.LOADING -> AppLoadingState(
                                 contentPadding = updatedScaffoldPadding,
-                                onDirectoryClick = { directory ->
-                                    onFolderClick(directory.path, MediaPickerScreenMode.LIBRARY)
-                                },
-                                onMoveHere = {
-                                    uiState.folderPath?.let { folderPath ->
-                                        onEvent(MediaPickerUiEvent.MoveSelectionToFolder(folderPath))
-                                    }
-                                },
+                                modifier = Modifier.testTag("media_picker_loading"),
                             )
-                        } else {
-                            val rootFolder = (uiState.mediaDataState as DataState.Success).value
-                            if (rootFolder == null || rootFolder.folderList.isEmpty() && rootFolder.mediaList.isEmpty()) {
-                                NoVideosFound(
-                                    contentPadding = updatedScaffoldPadding,
-                                    message = if (isRecycleBinMode) null else stringResource(R.string.empty_videos_hint),
-                                )
-                            } else {
-                                val layoutDirectory = remember(layoutDirectoryPath) {
-                                    layoutDirectoryPath?.let(StoragePath::of)
+                            LoadingDisplayState.CONTENT -> when (activeDataState) {
+                                DataState.Loading -> Box(modifier = Modifier.fillMaxSize())
+                                is DataState.Error -> Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                ) {
+                                    Text(
+                                        text = stringResource(id = R.string.unknown_error),
+                                        modifier = Modifier.padding(16.dp),
+                                    )
                                 }
-                                MediaView(
-                                    rootFolder = rootFolder,
-                                    preferences = uiState.preferences,
-                                    layoutDirectory = layoutDirectory,
-                                    onFolderClick = {
-                                        onEvent(MediaPickerUiEvent.CacheFolderSnapshot(it))
-                                        onFolderClick(it.path, uiState.screenMode)
-                                    },
-                                    onVideoClick = { video -> onPlayVideo(video, uiState.playerPreferences) },
-                                    selectionManager = selectionManager,
-                                    lazyGridState = lazyGridState,
-                                    contentPadding = updatedScaffoldPadding,
-                                    onVideoLoaded = { onEvent(MediaPickerUiEvent.AddToSync(it)) },
-                                )
+                                is DataState.Success -> if (isMoveMode) {
+                                    val moveTargetContent = (uiState.moveTargetDataState as DataState.Success).value
+                                    MoveTargetView(
+                                        content = moveTargetContent,
+                                        spaceCheck = uiState.moveSpaceCheck,
+                                        canMoveHere = canMoveToCurrentFolder,
+                                        isMoving = uiState.isMovingSelection,
+                                        contentPadding = updatedScaffoldPadding,
+                                        onDirectoryClick = { directory ->
+                                            onFolderClick(directory.path, MediaPickerScreenMode.LIBRARY)
+                                        },
+                                        onMoveHere = {
+                                            uiState.folderPath?.let { folderPath ->
+                                                onEvent(MediaPickerUiEvent.MoveSelectionToFolder(folderPath))
+                                            }
+                                        },
+                                    )
+                                } else {
+                                    val rootFolder = (uiState.mediaDataState as DataState.Success).value
+                                    if (rootFolder == null || rootFolder.folderList.isEmpty() && rootFolder.mediaList.isEmpty()) {
+                                        NoVideosFound(
+                                            contentPadding = updatedScaffoldPadding,
+                                            message = if (isRecycleBinMode) null else stringResource(R.string.empty_videos_hint),
+                                        )
+                                    } else {
+                                        val layoutDirectory = remember(layoutDirectoryPath) {
+                                            layoutDirectoryPath?.let(StoragePath::of)
+                                        }
+                                        MediaView(
+                                            rootFolder = rootFolder,
+                                            preferences = uiState.preferences,
+                                            layoutDirectory = layoutDirectory,
+                                            onFolderClick = {
+                                                onEvent(MediaPickerUiEvent.CacheFolderSnapshot(it))
+                                                onFolderClick(it.path, uiState.screenMode)
+                                            },
+                                            onVideoClick = { video -> onPlayVideo(video, uiState.playerPreferences) },
+                                            selectionManager = selectionManager,
+                                            lazyGridState = lazyGridState,
+                                            contentPadding = updatedScaffoldPadding,
+                                            onVideoLoaded = { onEvent(MediaPickerUiEvent.AddToSync(it)) },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
