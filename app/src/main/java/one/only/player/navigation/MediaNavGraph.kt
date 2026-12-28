@@ -136,7 +136,6 @@ fun NavGraphBuilder.mediaDetailNavGraph(
     )
 
     historyScreen(
-        onNavigateUp = navController::navigateUp,
         onPlayVideo = { video, playerPreferences ->
             context.startPlayerActivity(
                 uri = video.uriString.toUri(),
@@ -159,7 +158,6 @@ fun NavGraphBuilder.mediaDetailNavGraph(
     )
 
     playlistsScreen(
-        onNavigateUp = navController::navigateUp,
         onPlayVideos = { video, playerPreferences, playlist ->
             context.startPlayerActivity(
                 uri = video.uriString.toUri(),

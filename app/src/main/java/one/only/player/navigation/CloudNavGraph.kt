@@ -15,10 +15,7 @@ import one.only.player.feature.videopicker.screens.cloud.CloudHomeRoute
 fun CloudRootPage(
     navController: NavHostController,
 ) {
-    CloudHomeRoute(
-        onNavigateUp = navController::navigateUp,
-        onServerClick = navController::navigateToCloudBrowse,
-    )
+    CloudHomeRoute(onServerClick = navController::navigateToCloudBrowse)
 }
 
 fun NavGraphBuilder.cloudDetailNavGraph(

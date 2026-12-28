@@ -79,7 +79,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun FavoritesRoute(
     viewModel: FavoritesViewModel = hiltViewModel(),
-    onNavigateUp: () -> Unit,
     onPlayLocalVideo: (Uri) -> Unit,
     onOpenLocalFolder: (String) -> Unit,
     onOpenRemoteDirectory: (Long, String) -> Unit,
@@ -119,7 +118,6 @@ fun FavoritesRoute(
 
     FavoritesScreen(
         uiState = uiState,
-        onNavigateUp = onNavigateUp,
         onEvent = viewModel::onEvent,
     )
 }
@@ -127,7 +125,6 @@ fun FavoritesRoute(
 @Composable
 internal fun FavoritesScreen(
     uiState: FavoritesUiState,
-    onNavigateUp: () -> Unit = {},
     onEvent: (FavoritesUiEvent) -> Unit = {},
 ) {
     var movingItem by remember { mutableStateOf<FavoriteItem?>(null) }
@@ -171,21 +168,6 @@ internal fun FavoritesScreen(
                     AppTopAppBar(
                         title = title,
                         scrollBehavior = scrollBehavior,
-                        navigationIcon = {
-                            // 根目录作为底栏 Tab，隐藏返回键；子目录显示返回键回到父目录
-                            if (uiState.currentParentId != null) {
-                                MiuixIconButton(
-                                    onClick = { onEvent(FavoritesUiEvent.NavigateParent) },
-                                    modifier = Modifier.padding(start = 12.dp),
-                                ) {
-                                    MiuixIcon(
-                                        imageVector = AppIcons.ArrowBack,
-                                        contentDescription = stringResource(id = R.string.navigate_up),
-                                        tint = MiuixTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            }
-                        },
                         actions = {
                             MiuixIconButton(
                                 onClick = { isSearchActive = true },

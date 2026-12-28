@@ -16,7 +16,6 @@ fun NavController.navigateToFavorites(navOptions: NavOptions? = null) {
 }
 
 fun NavGraphBuilder.favoritesScreen(
-    onNavigateUp: () -> Unit,
     onPlayLocalVideo: (Uri) -> Unit,
     onOpenLocalFolder: (String) -> Unit,
     onOpenRemoteDirectory: (Long, String) -> Unit,
@@ -24,7 +23,6 @@ fun NavGraphBuilder.favoritesScreen(
 ) {
     miuixComposable<FavoritesRoute> {
         FavoritesScreenRoute(
-            onNavigateUp = onNavigateUp,
             onPlayLocalVideo = onPlayLocalVideo,
             onOpenLocalFolder = onOpenLocalFolder,
             onOpenRemoteDirectory = onOpenRemoteDirectory,

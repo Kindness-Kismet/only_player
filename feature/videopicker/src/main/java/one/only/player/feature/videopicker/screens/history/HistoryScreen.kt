@@ -115,14 +115,12 @@ private val HistoryContentGap = 10.dp
 @Composable
 fun HistoryRoute(
     viewModel: HistoryViewModel = hiltViewModel(),
-    onNavigateUp: () -> Unit,
     onPlayVideo: (Video, PlayerPreferences) -> Unit,
     onPlayRemoteVideo: (uri: Uri, headers: Map<String, String>) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     HistoryScreen(
         uiState = uiState,
-        onNavigateUp = onNavigateUp,
         onPlayVideo = onPlayVideo,
         onPlayRemoteVideo = onPlayRemoteVideo,
         onEvent = viewModel::onEvent,
@@ -132,7 +130,6 @@ fun HistoryRoute(
 @Composable
 internal fun HistoryScreen(
     uiState: HistoryUiState,
-    onNavigateUp: () -> Unit = {},
     onPlayVideo: (Video, PlayerPreferences) -> Unit = { _, _ -> },
     onPlayRemoteVideo: (uri: Uri, headers: Map<String, String>) -> Unit = { _, _ -> },
     onEvent: (HistoryUiEvent) -> Unit = {},
@@ -190,18 +187,6 @@ internal fun HistoryScreen(
             AppTopAppBar(
                 title = stringResource(R.string.watch_history),
                 scrollBehavior = scrollBehavior,
-                navigationIcon = {
-                    MiuixIconButton(
-                        onClick = onNavigateUp,
-                        modifier = Modifier.padding(start = 12.dp).testTag("btn_history_back"),
-                    ) {
-                        MiuixIcon(
-                            imageVector = AppIcons.ArrowBack,
-                            contentDescription = stringResource(R.string.navigate_up),
-                            tint = MiuixTheme.colorScheme.onSurface,
-                        )
-                    }
-                },
                 actions = {
                     if (uiState.totalCount > 0) {
                         MiuixIconButton(

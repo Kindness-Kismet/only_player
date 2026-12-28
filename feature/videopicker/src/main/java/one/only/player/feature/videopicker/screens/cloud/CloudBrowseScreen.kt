@@ -161,7 +161,6 @@ fun CloudBrowseRoute(
         LocalNetworkPermissionMissingScreen(
             shouldShowRationale = localNetworkPermissionState.shouldShowRationale,
             onGrantClick = localNetworkPermissionState::launchPermissionRequest,
-            onNavigateUp = onNavigateUp,
         )
         return
     }
@@ -367,18 +366,6 @@ internal fun CloudBrowseScreen(
                 AppTopAppBar(
                     title = serverName,
                     scrollBehavior = scrollBehavior,
-                    navigationIcon = {
-                        MiuixIconButton(
-                            onClick = onNavigateUp,
-                            modifier = Modifier.padding(start = 12.dp),
-                        ) {
-                            MiuixIcon(
-                                imageVector = AppIcons.ArrowBack,
-                                contentDescription = stringResource(R.string.navigate_up),
-                                tint = MiuixTheme.colorScheme.onBackground,
-                            )
-                        }
-                    },
                     actions = {
                         MiuixIconButton(
                             onClick = { shouldShowQuickSettingsDialog = true },

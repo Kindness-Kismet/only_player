@@ -35,14 +35,10 @@ fun NavController.navigateToCloudBrowse(
 }
 
 fun NavGraphBuilder.cloudHomeScreen(
-    onNavigateUp: () -> Unit,
     onServerClick: (Long) -> Unit,
 ) {
     miuixComposable<CloudHomeRoute> {
-        CloudHomeScreenRoute(
-            onNavigateUp = onNavigateUp,
-            onServerClick = onServerClick,
-        )
+        CloudHomeScreenRoute(onServerClick = onServerClick)
     }
 }
 

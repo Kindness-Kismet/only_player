@@ -49,7 +49,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun SettingsScreen(
-    onNavigateUp: (() -> Unit)? = null,
     onItemClick: (Setting) -> Unit,
 ) {
     var isSearchActive by rememberSaveable { mutableStateOf(false) }
@@ -125,24 +124,6 @@ fun SettingsScreen(
                     AppTopAppBar(
                         title = stringResource(id = R.string.settings),
                         scrollBehavior = scrollBehavior,
-                        navigationIcon = if (onNavigateUp != null) {
-                            {
-                                MiuixIconButton(
-                                    onClick = onNavigateUp,
-                                    modifier = Modifier
-                                        .padding(start = 12.dp)
-                                        .testTag("button_settings_back"),
-                                ) {
-                                    MiuixIcon(
-                                        imageVector = AppIcons.ArrowBack,
-                                        contentDescription = stringResource(id = R.string.navigate_up),
-                                        tint = MiuixTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            }
-                        } else {
-                            {}
-                        },
                         actions = {
                             MiuixIconButton(
                                 onClick = { isSearchActive = true },

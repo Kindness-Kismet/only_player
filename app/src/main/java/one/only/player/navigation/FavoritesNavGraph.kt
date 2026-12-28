@@ -17,7 +17,6 @@ fun FavoritesRootPage(
     navController: NavHostController,
 ) {
     FavoritesRoute(
-        onNavigateUp = navController::navigateUp,
         onPlayLocalVideo = { uri ->
             val intent = Intent(context, PlayerActivity::class.java).apply {
                 action = Intent.ACTION_VIEW

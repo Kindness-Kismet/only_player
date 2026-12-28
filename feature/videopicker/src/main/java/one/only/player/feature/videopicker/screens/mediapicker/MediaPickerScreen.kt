@@ -367,7 +367,7 @@ internal fun MediaPickerScreen(
                                 )
                             }
                         }
-                    } else if (uiState.folderName != null || isRecycleBinMode) {
+                    } else if (isLibraryMode && uiState.folderPath != null) {
                         IconButton(
                             onClick = {
                                 if (isMoveMode && uiState.isMovingSelection) {

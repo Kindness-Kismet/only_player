@@ -18,12 +18,10 @@ fun NavController.navigateToPlaylists(navOptions: NavOptions? = null) {
 }
 
 fun NavGraphBuilder.playlistsScreen(
-    onNavigateUp: () -> Unit,
     onPlayVideos: (video: Video, playerPreferences: PlayerPreferences, playlist: List<Uri>) -> Unit,
 ) {
     miuixComposable<PlaylistsRoute> {
         PlaylistsScreenRoute(
-            onNavigateUp = onNavigateUp,
             onPlayVideos = onPlayVideos,
         )
     }

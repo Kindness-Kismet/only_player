@@ -75,7 +75,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun CloudHomeRoute(
     viewModel: CloudHomeViewModel = hiltViewModel(),
-    onNavigateUp: () -> Unit,
     onServerClick: (Long) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -95,7 +94,6 @@ fun CloudHomeRoute(
 
     CloudHomeScreen(
         uiState = uiState,
-        onNavigateUp = onNavigateUp,
         onServerClick = { serverId ->
             if (needsLocalNetworkPermission() && !localNetworkPermissionState.isGranted) {
                 pendingServerId = serverId
@@ -111,7 +109,6 @@ fun CloudHomeRoute(
 @Composable
 internal fun CloudHomeScreen(
     uiState: CloudHomeUiState,
-    onNavigateUp: () -> Unit = {},
     onServerClick: (Long) -> Unit = {},
     onEvent: (CloudHomeEvent) -> Unit = {},
 ) {

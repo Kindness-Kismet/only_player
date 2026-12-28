@@ -69,7 +69,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun PlaylistsRoute(
     viewModel: PlaylistsViewModel = hiltViewModel(),
-    onNavigateUp: () -> Unit,
     onPlayVideos: (Video, PlayerPreferences, List<Uri>) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -82,7 +81,6 @@ fun PlaylistsRoute(
 
     PlaylistsScreen(
         uiState = uiState,
-        onNavigateUp = onNavigateUp,
         onEvent = viewModel::onEvent,
     )
 }
@@ -90,7 +88,6 @@ fun PlaylistsRoute(
 @Composable
 internal fun PlaylistsScreen(
     uiState: PlaylistsUiState,
-    onNavigateUp: () -> Unit = {},
     onEvent: (PlaylistsUiEvent) -> Unit = {},
 ) {
     var isSearchActive by rememberSaveable { mutableStateOf(uiState.searchQuery.isNotEmpty()) }
@@ -137,26 +134,6 @@ internal fun PlaylistsScreen(
                     AppTopAppBar(
                         title = title,
                         scrollBehavior = scrollBehavior,
-                        navigationIcon = {
-                            MiuixIconButton(
-                                onClick = {
-                                    if (isDetail) {
-                                        onEvent(PlaylistsUiEvent.NavigateParent)
-                                    } else {
-                                        onNavigateUp()
-                                    }
-                                },
-                                modifier = Modifier
-                                    .padding(start = 12.dp)
-                                    .testTag("btn_playlists_back"),
-                            ) {
-                                MiuixIcon(
-                                    imageVector = AppIcons.ArrowBack,
-                                    contentDescription = stringResource(id = R.string.navigate_up),
-                                    tint = MiuixTheme.colorScheme.onSurface,
-                                )
-                            }
-                        },
                         actions = {
                             MiuixIconButton(
                                 onClick = { isSearchActive = true },

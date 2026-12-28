@@ -45,7 +45,6 @@ fun SettingsRootPage(
     navController: NavHostController,
 ) {
     SettingsScreen(
-        onNavigateUp = null,
         onItemClick = { setting -> navController.navigateToSetting(setting) },
     )
 }
