@@ -1,7 +1,10 @@
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+
 package one.only.player.navigation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +29,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +40,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -50,9 +57,12 @@ import kotlinx.serialization.Serializable
 import one.only.player.core.model.HyperOsBottomBarDefaults
 import one.only.player.core.model.NavigationBarStyle
 import one.only.player.core.ui.R as UiR
+import one.only.player.core.ui.components.isTvDevice
 import one.only.player.core.ui.components.surfaceBlur
+import one.only.player.core.ui.components.tvFocusRing
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.LocalRootBottomBarPadding
+import one.only.player.core.ui.navigation.LocalIsNavEntryCovered
 import one.only.player.ui.component.FloatingBottomBar
 import one.only.player.ui.component.FloatingBottomBarItem
 import one.only.player.ui.component.HyperOsBottomBar
@@ -124,6 +134,11 @@ fun RootScaffold(
         navigationBarStyle = navigationBarStyle,
         shouldBlurNavigationBar = shouldBlurNavigationBar,
     )
+    val isTv = isTvDevice()
+    // 底栏 UP 的落点：底栏与分页是兄弟节点，需显式指向当前页内容容器。
+    val pageContentFocusRequester = remember { FocusRequester() }
+    // 内容容器为 Focusability.Always，被上层页面覆盖时须退出焦点搜索。
+    val isCovered = LocalIsNavEntryCovered.current
 
     Box(modifier = modifier.fillMaxSize()) {
         HorizontalPager(
@@ -136,7 +151,18 @@ fun RootScaffold(
             key = { page -> destinations[page] },
         ) { page ->
             CompositionLocalProvider(LocalRootBottomBarPadding provides bottomBarPadding) {
-                content(destinations[page])
+                if (isTv) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .focusRequester(pageContentFocusRequester)
+                            .focusable(enabled = !isCovered),
+                    ) {
+                        content(destinations[page])
+                    }
+                } else {
+                    content(destinations[page])
+                }
             }
         }
         RootBottomBar(
@@ -148,6 +174,7 @@ fun RootScaffold(
             hyperOsMinimumHeight = hyperOsMinimumHeight,
             onHyperOsHeightChange = { hyperOsMeasuredHeight = it },
             onTabSelected = rootNavigationState::animateTo,
+            contentFocusRequester = if (isTv) pageContentFocusRequester else null,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
     }
@@ -207,6 +234,7 @@ fun RootBottomBar(
     hyperOsBottomBarWidthPercent: Int = HyperOsBottomBarDefaults.DEFAULT_WIDTH_PERCENT,
     hyperOsMinimumHeight: Dp = HyperOsBottomBarDefaults.DEFAULT_HEIGHT_DP.dp,
     onHyperOsHeightChange: (Dp) -> Unit = {},
+    contentFocusRequester: FocusRequester? = null,
     onTabSelected: (RootDestination) -> Unit,
 ) {
     if (navigationBarStyle == NavigationBarStyle.HYPER_OS_4) {
@@ -238,6 +266,7 @@ fun RootBottomBar(
             destinations = destinations,
             blurBackdrop = floatingBlurBackdrop,
             modifier = modifier,
+            contentFocusRequester = contentFocusRequester,
             onTabSelected = onTabSelected,
         )
         return
@@ -254,6 +283,11 @@ fun RootBottomBar(
     }
 
     val barColor = if (floatingBlurBackdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface
+    val isTv = isTvDevice()
+    val bottomBarFocusRequester = remember { FocusRequester() }
+    if (isTv) {
+        LaunchedEffect(Unit) { bottomBarFocusRequester.requestFocus() }
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -272,6 +306,8 @@ fun RootBottomBar(
                 RootNavigationBarItem(
                     destination = target,
                     isSelected = currentRoot == target,
+                    focusRequester = if (currentRoot == target) bottomBarFocusRequester else null,
+                    upFocusRequester = contentFocusRequester,
                     onClick = { onTabSelected(target) },
                 )
             }
@@ -315,12 +351,18 @@ private fun FloatingRootBottomBar(
     destinations: List<RootDestination>,
     blurBackdrop: Backdrop?,
     modifier: Modifier = Modifier,
+    contentFocusRequester: FocusRequester? = null,
     onTabSelected: (RootDestination) -> Unit,
 ) {
     val navigationBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // 仅在模糊关闭时创建空 backdrop，模糊开启时省去一层 GraphicsLayer。
     val backdrop = blurBackdrop ?: rememberLayerBackdrop()
     val selectedIndex = destinations.indexOf(currentRoot).coerceAtLeast(0)
+    val isTv = isTvDevice()
+    val bottomBarFocusRequester = remember { FocusRequester() }
+    if (isTv) {
+        LaunchedEffect(Unit) { bottomBarFocusRequester.requestFocus() }
+    }
 
     FloatingBottomBar(
         modifier = modifier.padding(bottom = navigationBarsBottom + 12.dp),
@@ -332,11 +374,20 @@ private fun FloatingRootBottomBar(
     ) {
         destinations.forEach { target ->
             val label = stringResource(target.labelRes)
+            val tvFocusModifier = if (isTv) {
+                Modifier
+                    .then(if (currentRoot == target) Modifier.focusRequester(bottomBarFocusRequester) else Modifier)
+                    .focusProperties { up = contentFocusRequester ?: FocusRequester.Default }
+                    .tvFocusRing(shape = RoundedCornerShape(16.dp))
+            } else {
+                Modifier
+            }
             FloatingBottomBarItem(
                 onClick = { onTabSelected(target) },
                 modifier = Modifier
                     .defaultMinSize(minWidth = 76.dp)
-                    .testTag(target.tag),
+                    .testTag(target.tag)
+                    .then(tvFocusModifier),
             ) {
                 // 图标恒用 onSurface，选中态由上层 tint 采样药丸表现
                 Icon(
@@ -363,6 +414,8 @@ private fun RowScope.RootNavigationBarItem(
     destination: RootDestination,
     isSelected: Boolean,
     itemHeight: androidx.compose.ui.unit.Dp = NAV_BAR_CONTENT_HEIGHT,
+    focusRequester: FocusRequester? = null,
+    upFocusRequester: FocusRequester? = null,
     onClick: () -> Unit,
 ) {
     val tint = if (isSelected) {
@@ -371,12 +424,21 @@ private fun RowScope.RootNavigationBarItem(
         MiuixTheme.colorScheme.onSurfaceContainer.copy(alpha = 0.45f)
     }
     val label = stringResource(destination.labelRes)
+    val tvFocusModifier = if (isTvDevice()) {
+        Modifier
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .focusProperties { up = upFocusRequester ?: FocusRequester.Default }
+            .tvFocusRing(shape = RoundedCornerShape(12.dp))
+    } else {
+        Modifier
+    }
 
     Column(
         modifier = Modifier
             .height(itemHeight)
             .weight(1f)
             .testTag(destination.tag)
+            .then(tvFocusModifier)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,

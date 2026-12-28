@@ -68,6 +68,7 @@ import one.only.player.core.ui.components.PreferenceGroup
 import one.only.player.core.ui.components.PreferenceItem
 import one.only.player.core.ui.components.PreferenceSwitch
 import one.only.player.core.ui.components.RadioTextButton
+import one.only.player.core.ui.components.TvInitialFocusColumn
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.statusText
 import one.only.player.core.ui.extensions.withBottomFallback
@@ -114,7 +115,7 @@ fun AboutPreferencesScreen(
         isDarkTheme = isDarkTheme,
         backgroundModifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier,
     ) {
-        Column(
+        TvInitialFocusColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)

@@ -100,7 +100,7 @@ fun MiuixNavHost(
     val saveableStateHolder = rememberSaveableStateHolder()
     val gestureGate = remember { MiuixNavigationGestureGate() }
     val entryContents = remember(navController, navigator) {
-        mutableMapOf<String, @Composable (NavBackStackEntry, CompositionLocalContext) -> Unit>()
+        mutableMapOf<String, @Composable (NavBackStackEntry, CompositionLocalContext, Boolean) -> Unit>()
     }
     val canNavigateBack by rememberUpdatedState(entries.size > 1)
     val isPredictiveBackEnabled by rememberUpdatedState(shouldEnablePredictiveBack)
@@ -164,10 +164,11 @@ fun MiuixNavHost(
                 // 展示层重建时迁移同一份页面内容，避免重复注册保存状态。
                 // 迁移后使用当前展示层的上下文，保持转场与主题同步。
                 val content = entryContents.getOrPut(key.entry.id) {
-                    movableContentOf { entry: NavBackStackEntry, locals: CompositionLocalContext ->
+                    movableContentOf { entry: NavBackStackEntry, locals: CompositionLocalContext, isCovered: Boolean ->
                         CompositionLocalProvider(locals) {
                             MiuixEntryContent(
                                 entry = entry,
+                                isCovered = isCovered,
                                 navigator = navigator,
                                 saveableStateHolder = saveableStateHolder,
                                 gestureGate = gestureGate,
@@ -178,7 +179,7 @@ fun MiuixNavHost(
                         }
                     }
                 }
-                content(key.entry, currentCompositionLocalContext)
+                content(key.entry, currentCompositionLocalContext, entries.lastOrNull() !== key.entry)
             }
         }
     }
@@ -187,6 +188,7 @@ fun MiuixNavHost(
 @Composable
 private fun MiuixEntryContent(
     entry: NavBackStackEntry,
+    isCovered: Boolean,
     navigator: MiuixNavigator,
     saveableStateHolder: SaveableStateHolder,
     gestureGate: MiuixNavigationGestureGate,
@@ -240,7 +242,9 @@ private fun MiuixEntryContent(
                 MiuixEntryGestureGate(gestureGate, entry.id)
             },
         ) {
-            (entry.destination as MiuixNavigator.Destination).content(entry)
+            NavEntryFocusShield(isCovered = isCovered) {
+                (entry.destination as MiuixNavigator.Destination).content(entry)
+            }
         }
     }
 }

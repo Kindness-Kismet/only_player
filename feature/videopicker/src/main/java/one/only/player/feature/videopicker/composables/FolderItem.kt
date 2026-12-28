@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -43,6 +44,7 @@ fun FolderItem(
     isEnabled: Boolean = true,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
 ) {
     when {
         layoutMode == MediaLayoutMode.LIST -> FolderListItem(
@@ -55,6 +57,7 @@ fun FolderItem(
             isEnabled = isEnabled,
             onClick = onClick,
             onLongClick = onLongClick,
+            focusRequester = focusRequester,
         )
         isSingleColumn -> FolderSingleColumnCardItem(
             folder = folder,
@@ -66,6 +69,7 @@ fun FolderItem(
             isEnabled = isEnabled,
             onClick = onClick,
             onLongClick = onLongClick,
+            focusRequester = focusRequester,
         )
         else -> FolderGridItem(
             folder = folder,
@@ -77,6 +81,7 @@ fun FolderItem(
             isEnabled = isEnabled,
             onClick = onClick,
             onLongClick = onLongClick,
+            focusRequester = focusRequester,
         )
     }
 }
@@ -92,6 +97,7 @@ private fun FolderListItem(
     isEnabled: Boolean = true,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
 ) {
     CardListItem(
         modifier = modifier.testTag("item_folder_${folder.name}"),
@@ -101,6 +107,7 @@ private fun FolderListItem(
         contentPadding = PaddingValues(MediaItemContentPadding),
         onClick = onClick,
         onLongClick = onLongClick,
+        focusRequester = focusRequester,
         leadingContent = {
             FolderThumbnail()
         },
@@ -144,6 +151,7 @@ private fun FolderSingleColumnCardItem(
     isEnabled: Boolean = true,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
 ) {
     val borderStroke = if (isSelected) {
         BorderStroke(1.5.dp, MiuixTheme.colorScheme.primary)
@@ -165,6 +173,7 @@ private fun FolderSingleColumnCardItem(
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
         onClick = onClick,
         onLongClick = onLongClick,
+        focusRequester = focusRequester,
         leadingContent = {
             FolderThumbnail()
         },
@@ -208,6 +217,7 @@ private fun FolderGridItem(
     isEnabled: Boolean = true,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
 ) {
     CardListItem(
         modifier = modifier
@@ -219,6 +229,7 @@ private fun FolderGridItem(
         contentPadding = PaddingValues(MediaItemContentPadding),
         onClick = onClick,
         onLongClick = onLongClick,
+        focusRequester = focusRequester,
         trailingContent = {
             SelectionCheckIndicator(isSelected = isSelected)
         },
