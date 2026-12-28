@@ -80,6 +80,7 @@ import one.only.player.core.model.withQuickSettings
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
+import one.only.player.core.ui.components.AppLoadingState
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppSmallTopAppBar
 import one.only.player.core.ui.components.AppTopAppBar
@@ -87,8 +88,10 @@ import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.CardItemGap
 import one.only.player.core.ui.components.CardListItem
 import one.only.player.core.ui.components.ListSectionTitle
+import one.only.player.core.ui.components.LoadingDisplayState
 import one.only.player.core.ui.components.MediaMessageState
 import one.only.player.core.ui.components.PageContentTopPadding
+import one.only.player.core.ui.components.rememberDelayedLoadingState
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.copy
 import one.only.player.core.ui.extensions.plus
@@ -443,9 +446,11 @@ internal fun CloudBrowseScreen(
                     topAppBarScrollBehavior = scrollBehavior.takeIf { !isInSelectionMode },
                     refreshTexts = refreshTexts,
                 ) {
+                    val isDirectoryLoading = (uiState.isLoading || !uiState.hasLoadedDirectory) && !uiState.isError && uiState.files.isEmpty()
+                    val loadingDisplayState = rememberDelayedLoadingState(isLoading = isDirectoryLoading)
                     val contentState = when {
-                        (uiState.isLoading || !uiState.hasLoadedDirectory) && !uiState.isError && uiState.files.isEmpty() ->
-                            CloudBrowseContentState.LOADING
+                        loadingDisplayState == LoadingDisplayState.HOLD -> CloudBrowseContentState.HOLD
+                        loadingDisplayState == LoadingDisplayState.LOADING -> CloudBrowseContentState.LOADING
                         uiState.isError -> CloudBrowseContentState.ERROR
                         uiState.files.isEmpty() -> CloudBrowseContentState.EMPTY
                         else -> CloudBrowseContentState.CONTENT
@@ -459,12 +464,20 @@ internal fun CloudBrowseScreen(
                         label = "cloud_browse_content",
                     ) { targetState ->
                         when (targetState) {
+                            CloudBrowseContentState.HOLD -> Box(modifier = Modifier.fillMaxSize())
+
                             CloudBrowseContentState.LOADING -> {
-                                CloudBrowseLoadingState(
+                                val serverName = uiState.server?.let { server ->
+                                    server.name.takeIf { it.isNotBlank() } ?: server.host
+                                }
+                                AppLoadingState(
                                     contentPadding = contentPadding,
-                                    serverName = uiState.server?.let { server ->
-                                        server.name.takeIf { it.isNotBlank() } ?: server.host
+                                    message = if (serverName.isNullOrBlank()) {
+                                        stringResource(R.string.history_connecting_server)
+                                    } else {
+                                        stringResource(R.string.history_connecting_server_detail, serverName)
                                     },
+                                    modifier = Modifier.testTag("cloud_browse_loading"),
                                 )
                             }
 
@@ -1202,43 +1215,11 @@ private fun RemoteFileInfoLoadingDialog(
 }
 
 private enum class CloudBrowseContentState {
+    HOLD,
     LOADING,
     ERROR,
     EMPTY,
     CONTENT,
-}
-
-@Composable
-private fun CloudBrowseLoadingState(
-    contentPadding: PaddingValues,
-    serverName: String?,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(contentPadding)
-            // 与 MediaMessageState 保持相同的底部留白重心，加载切到星轨空态/失败态时底部稳定。
-            .padding(
-                start = 28.dp,
-                top = 24.dp,
-                end = 28.dp,
-                bottom = 56.dp,
-            )
-            .testTag("cloud_browse_loading"),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        CircularProgressIndicator()
-        Text(
-            text = if (serverName.isNullOrBlank()) {
-                stringResource(R.string.history_connecting_server)
-            } else {
-                stringResource(R.string.history_connecting_server_detail, serverName)
-            },
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
-    }
 }
 
 private fun RemoteFile.displayName(settings: CloudQuickSettings): String {

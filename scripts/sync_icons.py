@@ -163,7 +163,12 @@ SOLAR_ICON_MAP: dict[str, str] = {
     "VideoProcessing": "magic-wand-3",
 }
 
-# 仅底部导航选中态使用实心图标。
+# 三点菜单使用单色实心图标，其余普通图标保持线框双色。
+SOLAR_ICON_STYLE_OVERRIDES: dict[str, str] = {
+    "MoreVert": "bold",
+}
+
+# 底部导航选中态使用实心双色图标。
 SOLAR_FILLED_ICON_MAP: dict[str, str] = {
     "HomeFilled": "home-2",
     "CloudFilled": "cloud",
@@ -680,7 +685,7 @@ def generate_app_icons_kt(icons_by_slot: dict[str, CalibratedIcon]) -> str:
         for spec in icon.specs
     )
     lines = [
-        "// Solar Icons Line Duotone 与底部导航选中态 Bold Duotone（CC BY 4.0，480 Design）。",
+        "// Solar Icons Line Duotone、Bold 与底部导航选中态 Bold Duotone（CC BY 4.0，480 Design）。",
         "// 由 scripts/sync_icons.py 自动生成，请勿手工修改路径数据。",
         "package one.only.player.core.ui.designsystem",
         "",
@@ -718,9 +723,12 @@ def main() -> int:
     parser.add_argument("--check-only", action="store_true", help="Verify all icons without writing files.")
     args = parser.parse_args()
 
-    line_names = {slot: f"{base}-line-duotone" for slot, base in SOLAR_ICON_MAP.items()}
+    standard_names = {
+        slot: f"{base}-{SOLAR_ICON_STYLE_OVERRIDES.get(slot, 'line-duotone')}"
+        for slot, base in SOLAR_ICON_MAP.items()
+    }
     filled_names = {slot: f"{base}-bold-duotone" for slot, base in SOLAR_FILLED_ICON_MAP.items()}
-    icon_names = line_names | filled_names
+    icon_names = standard_names | filled_names
     print(f"Fetching {len(set(icon_names.values()))} Solar icons...")
     solar_raw = fetch_iconify_batch("solar", list(icon_names.values()))
     missing = sorted(set(icon_names.values()) - solar_raw.keys())
@@ -734,7 +742,7 @@ def main() -> int:
             parse_svg_body(solar_raw[name]["body"], stroke_scale=1.65 / 1.5, icon_name=name),
             should_compensate_stroke=True,
         )
-        for slot, name in line_names.items()
+        for slot, name in standard_names.items()
     }
     icons.update(
         (slot, calibrate_icon(slot, parse_svg_body(solar_raw[name]["body"], icon_name=name), should_compensate_stroke=False))

@@ -1,27 +1,19 @@
-- Download and install verified updates from within the app, with progress and cancellation in the update dialog and notification
-- Open Settings directly from the home menu and find Exit by its dedicated icon
-- Run the local MCP server only for the current app session and stop it from its notification
-- Simplify the seek gesture indicator and keep volume and brightness overlays from lingering over other gestures or dialogs
-- Standardize interface icons on an outlined style while keeping selected bottom navigation icons filled
-- Simplify empty screens and their hints, and move scan-folder creation to the top bar
-- Return straight to the home root when you long-press a folder title, without passing through intermediate screens
-- Show a playback-position clock during double-tap and slide seeking, with steadier time readouts
-- Refresh long-press speed feedback with moving arrows that follow playback speed, and smooth playback overlay transitions in light and dark themes
-- Show buffering with breathing dots and keep loading feedback visible alongside gesture hints
-- Simplify player control layouts to Classic and Centered Minimal, with theme-aware buffering feedback
-- Restore standard menu opening animations and smooth video and folder selection transitions, keeping menu actions visible as the menu closes
+- Rework the history page into a searchable timeline that mixes local and remote records by date
+- Show larger thumbnails and play times on history entries, with Today and Yesterday headings and a highlighted latest record
+- Move Remove from history into each entry's more menu
+- Keep quick loads from flashing a loading spinner, and let shown spinners settle briefly before fading out
+- Open Manage folders instantly from a cached folder list that refreshes with the library
+- Keep the return transition smooth when jumping straight back to home from deeper pages
+- Draw gesture indicators above the playback controls instead of behind them
+- Expose the folder title's tap and long-press actions to accessibility services
 
 ---
 
-- 支持在应用内下载并安装经过校验的更新，可在更新弹窗和通知中查看进度与取消下载
-- 支持从主页菜单直接打开设置，并为「退出」换用专属图标
-- 让本机 MCP 服务仅在本次应用会话内运行，并支持从通知中停止
-- 简化滑动进度指示器，避免音量和亮度调节条在其他手势或弹窗出现时残留
-- 统一界面为线框图标，底部导航选中项保留实心图标
-- 简化空页面与提示文案，并将添加扫描目录的入口移至顶栏
-- 让长按文件夹标题直接返回首页根目录，不再经过中间页面
-- 为双击和滑动快进快退加入随播放位置变化的时钟，并让时间读数更稳定
-- 为长按倍速加入随倍率流动的箭头，并让播放浮层在深浅色主题下平滑切换
-- 将缓冲提示改为呼吸圆点，让加载状态与手势提示同时可见
-- 将播放控制样式精简为经典布局与居中极简通透，并让缓冲提示跟随主题
-- 恢复默认菜单展开动画，让视频与目录多选切换更平滑，并在菜单收起时保留操作项
+- 将观看历史页重构为按日期混合本地与远程记录的可搜索时间轴
+- 历史条目使用更大的缩略图并直接显示播放时间，日期分组带「今天」「昨天」标题，最新记录高亮显示
+- 将「从历史中移除」移入每个条目自己的更多菜单
+- 快速加载不再闪过加载圆环，出现的圆环会稍作停留再淡出
+- 「管理文件夹」页从缓存的目录列表即时打开，并随媒体库自动刷新
+- 从深层页面直接跳回主页时，返回转场保持平滑完整
+- 手势指示现在绘制在播放控制之上，不再被控制栏遮挡
+- 文件夹标题的点击与长按操作现在可被无障碍服务使用

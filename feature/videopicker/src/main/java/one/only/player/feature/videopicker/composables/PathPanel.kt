@@ -36,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
@@ -476,9 +475,7 @@ private fun CollapsedLevelsRow(
                 imageVector = AppIcons.MoreVert,
                 contentDescription = null,
                 tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                modifier = Modifier
-                    .size(IconSize)
-                    .rotate(90f),
+                modifier = Modifier.size(IconSize),
             )
             Spacer(modifier = Modifier.width(IconSpacing))
             Text(

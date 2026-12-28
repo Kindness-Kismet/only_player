@@ -9,6 +9,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import one.only.player.core.common.Dispatcher
@@ -51,6 +52,7 @@ class LocalMediaRepository @Inject constructor(
     private val remoteServerDao: RemoteServerDao,
     private val subtitleCalibrationDao: SubtitleCalibrationDao,
     private val directoryDao: DirectoryDao,
+    private val folderDirectoryCache: FolderDirectoryCache,
     private val mediaService: MediaService,
     private val mediaSynchronizer: MediaSynchronizer,
     private val favoriteRepository: FavoriteRepository,
@@ -137,6 +139,10 @@ class LocalMediaRepository @Inject constructor(
             )
         }
     }.flowOn(defaultDispatcher)
+
+    override fun getFolderDirectoriesFlow(): Flow<List<Folder>> = folderDirectoryCache.directoriesFlow.filterNotNull()
+
+    override fun getCachedFolderDirectories(): List<Folder>? = folderDirectoryCache.directoriesFlow.value
 
     override suspend fun getVideoByUri(uri: String): Video? = findMediumWithInfo(uri)?.toVideo()
 

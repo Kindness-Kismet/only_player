@@ -24,6 +24,10 @@ class FolderPreferencesViewModel @Inject constructor(
 
     private val uiStateInternal = MutableStateFlow(
         FolderPreferencesUiState(
+            // 命中进程级目录缓存时首帧直接呈现，避免每次进入闪加载态。
+            foldersDataState = mediaRepository.getCachedFolderDirectories()
+                ?.let { DataState.Success(it) }
+                ?: DataState.Loading,
             preferences = preferencesRepository.applicationPreferences.value,
         ),
     )
@@ -31,9 +35,9 @@ class FolderPreferencesViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            mediaRepository.getFoldersFlow().collect {
+            mediaRepository.getFolderDirectoriesFlow().collect { directories ->
                 uiStateInternal.update { currentState ->
-                    currentState.copy(foldersDataState = DataState.Success(it))
+                    currentState.copy(foldersDataState = DataState.Success(directories))
                 }
             }
         }

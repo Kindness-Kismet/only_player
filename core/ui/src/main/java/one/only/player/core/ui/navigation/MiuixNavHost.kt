@@ -4,17 +4,24 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalContext
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.currentCompositionLocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.toMutableStateList
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.lifecycle.Lifecycle
@@ -51,8 +58,8 @@ fun rememberMiuixNavController(): NavHostController {
     return rememberNavController(navigator)
 }
 
-fun NavHostController.popBackStackImmediately(route: Any) {
-    navigatorProvider.getNavigator<MiuixNavigator>("miuix").popImmediately {
+fun NavHostController.popBackStackWithTransition(route: Any) {
+    navigatorProvider.getNavigator<MiuixNavigator>("miuix").popToWithTransition {
         popBackStack(route, inclusive = false)
     }
 }
@@ -88,10 +95,20 @@ fun MiuixNavHost(
 
     val navigator = navController.navigatorProvider.getNavigator<MiuixNavigator>("miuix")
     val displayRevision = navigator.displayRevision
-    // 即时出栈后重订阅，从当前栈深度开始绘制。
+    // 重建展示栈后从当前导航状态订阅，保留单步返回转场。
     val entries by key(displayRevision) { navigator.backStack.collectAsState() }
     val saveableStateHolder = rememberSaveableStateHolder()
     val gestureGate = remember { MiuixNavigationGestureGate() }
+    val entryContents = remember(navController, navigator) {
+        mutableMapOf<String, @Composable (NavBackStackEntry, CompositionLocalContext) -> Unit>()
+    }
+    val canNavigateBack by rememberUpdatedState(entries.size > 1)
+    val isPredictiveBackEnabled by rememberUpdatedState(shouldEnablePredictiveBack)
+    val transitions by navigator.transitionsInProgress.collectAsState()
+    LaunchedEffect(entries, transitions) {
+        val activeIds = (entries + transitions).mapTo(mutableSetOf()) { it.id }
+        entryContents.keys.retainAll(activeIds)
+    }
 
     DisposableEffect(navController, lifecycleOwner) {
         navController.setLifecycleOwner(lifecycleOwner)
@@ -103,9 +120,25 @@ fun MiuixNavHost(
 
     if (entries.isEmpty()) return
 
-    // 路由和进程恢复由 NavController 管理，Miuix 只持有用于展示的返回栈。
-    val displayBackStack = remember(entries) {
-        entries.map<NavBackStackEntry, NavKey>(::MiuixBackStackKey).toMutableStateList()
+    // 多层返回只展示目标页和当前页，中间路由不参与动画。
+    val displayEntries = navigator.transitionBackStack ?: entries
+    // 展示栈身份保持稳定，让离栈页面的渲染资源持续到退出完成。
+    val displayBackStack = remember(displayRevision) {
+        displayEntries.map<NavBackStackEntry, NavKey>(::MiuixBackStackKey).toMutableStateList()
+    }
+    SideEffect {
+        val target = displayEntries.map<NavBackStackEntry, NavKey>(::MiuixBackStackKey)
+        if (displayBackStack != target) {
+            Snapshot.withMutableSnapshot {
+                displayBackStack.clear()
+                displayBackStack.addAll(target)
+            }
+        }
+    }
+    LaunchedEffect(navigator, displayRevision) {
+        if (navigator.transitionBackStack == null) return@LaunchedEffect
+        withFrameNanos {}
+        navigator.completePopPreparation(displayRevision)
     }
     val swipeDismiss = if (
         shouldEnablePredictiveBack && !WindowInsets.isImeVisible && !gestureGate.isBlocked(entries.last().id)
@@ -128,15 +161,24 @@ fun MiuixNavHost(
             ),
         ) {
             entry<MiuixBackStackKey>(contentKey = { it.entry.id }, swipeDismiss = swipeDismiss) { key ->
-                MiuixEntryContent(
-                    entry = key.entry,
-                    navigator = navigator,
-                    saveableStateHolder = saveableStateHolder,
-                    gestureGate = gestureGate,
-                    shouldEnablePredictiveBack = shouldEnablePredictiveBack,
-                    canNavigateBack = entries.size > 1,
-                    onNavigateBack = { navController.popBackStack() },
-                )
+                // 展示层重建时迁移同一份页面内容，避免重复注册保存状态。
+                // 迁移后使用当前展示层的上下文，保持转场与主题同步。
+                val content = entryContents.getOrPut(key.entry.id) {
+                    movableContentOf { entry: NavBackStackEntry, locals: CompositionLocalContext ->
+                        CompositionLocalProvider(locals) {
+                            MiuixEntryContent(
+                                entry = entry,
+                                navigator = navigator,
+                                saveableStateHolder = saveableStateHolder,
+                                gestureGate = gestureGate,
+                                shouldEnablePredictiveBack = isPredictiveBackEnabled,
+                                canNavigateBack = canNavigateBack,
+                                onNavigateBack = { navController.popBackStack() },
+                            )
+                        }
+                    }
+                }
+                content(key.entry, currentCompositionLocalContext)
             }
         }
     }
@@ -172,6 +214,8 @@ private fun MiuixEntryContent(
             .collect { canComplete ->
                 if (
                     canComplete &&
+                    navigator.transitionBackStack == null &&
+                    !navigator.hasExitingEntries &&
                     !transitionScope.isRunning &&
                     transitionScope.relativeDepth == 0f &&
                     navigator.backStack.value.lastOrNull() == entry

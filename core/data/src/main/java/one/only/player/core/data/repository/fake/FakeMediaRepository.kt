@@ -56,6 +56,14 @@ class FakeMediaRepository : MediaRepository {
         },
     )
 
+    override fun getFolderDirectoriesFlow(): Flow<List<Folder>> = flowOf(
+        directories.map { folder -> folder.copy(mediaList = emptyList()) },
+    )
+
+    override fun getCachedFolderDirectories(): List<Folder> = directories.map { folder ->
+        folder.copy(mediaList = emptyList())
+    }
+
     override suspend fun getVideoByUri(uri: String): Video? = videos.find { video ->
         video.uriString == uri || video.path == uri
     }

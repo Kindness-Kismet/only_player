@@ -15,6 +15,8 @@ interface MediaRepository {
     fun getWatchHistoryVideosFlow(): Flow<List<Video>>
     fun getRemoteWatchHistoryVideosFlow(): Flow<List<Video>>
     fun getFoldersFlow(): Flow<List<Folder>>
+    fun getFolderDirectoriesFlow(): Flow<List<Folder>> = getFoldersFlow()
+    fun getCachedFolderDirectories(): List<Folder>? = null
 
     suspend fun getVideoByUri(uri: String): Video?
     suspend fun getVideoState(uri: String): VideoState?
