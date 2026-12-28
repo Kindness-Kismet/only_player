@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -87,6 +88,10 @@ import top.yukonga.miuix.kmp.basic.SearchBarDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+private val HistoryTimeColumnWidth = 48.dp
+private val HistoryTimelineWidth = 16.dp
+private val HistoryThumbnailWidth = 64.dp
 
 @Composable
 fun HistoryRoute(
@@ -233,18 +238,11 @@ internal fun HistoryScreen(
                         dateGroups.forEachIndexed { groupIndex, (date, videos) ->
                             if (date != null) {
                                 item(key = "date:$date", contentType = "date") {
-                                    HistoryTimelineRow(isDateHeader = true, isFirstGroup = groupIndex == 0) {
-                                        Text(
-                                            text = date.format(dateFormatter),
-                                            modifier = Modifier
-                                                .padding(vertical = 8.dp)
-                                                .testTag("history_date_$date")
-                                                .semantics { heading() },
-                                            style = MiuixTheme.textStyles.body2,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MiuixTheme.colorScheme.onSurface,
-                                        )
-                                    }
+                                    HistoryDateHeader(
+                                        dateLabel = date.format(dateFormatter),
+                                        isFirstGroup = groupIndex == 0,
+                                        modifier = Modifier.testTag("history_date_$date"),
+                                    )
                                 }
                             }
                             itemsIndexed(
@@ -253,7 +251,7 @@ internal fun HistoryScreen(
                                 contentType = { _, _ -> "video" },
                             ) { index, video ->
                                 val shouldShowServerAddress = video.remoteInfo?.displayServerName?.lowercase() in duplicatedServerNames
-                                HistoryTimelineRow(isLastItem = groupIndex == dateGroups.lastIndex && index == videos.lastIndex) {
+                                HistoryTimelineRow(video = video, isLastItem = index == videos.lastIndex) {
                                     HistoryVideoItem(
                                         video = video,
                                         preferences = uiState.preferences,
@@ -347,29 +345,67 @@ private fun HistorySearchField(
 }
 
 @Composable
+private fun HistoryDateHeader(
+    dateLabel: String,
+    isFirstGroup: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val lineColor = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.16f)
+    Text(
+        text = dateLabel,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = if (isFirstGroup) 0.dp else 8.dp)
+            .drawBehind {
+                val y = size.height - 0.5.dp.toPx()
+                drawLine(color = lineColor, start = Offset(0f, y), end = Offset(size.width, y), strokeWidth = 1.dp.toPx())
+            }
+            .padding(vertical = 8.dp)
+            .semantics { heading() },
+        style = MiuixTheme.textStyles.body2,
+        fontWeight = FontWeight.SemiBold,
+        color = MiuixTheme.colorScheme.onSurface,
+    )
+}
+
+@Composable
 private fun HistoryTimelineRow(
-    isDateHeader: Boolean = false,
-    isFirstGroup: Boolean = false,
-    isLastItem: Boolean = false,
+    video: Video,
+    isLastItem: Boolean,
     content: @Composable () -> Unit,
 ) {
+    val context = LocalContext.current
+    val layoutDirection = LocalLayoutDirection.current
     val lineColor = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.24f)
     val dotColor = MiuixTheme.colorScheme.primary
+    val playedTime = video.lastPlayedAt?.time?.let { DateUtils.formatDateTime(context, it, DateUtils.FORMAT_SHOW_TIME) }.orEmpty()
     Row(
         modifier = Modifier.fillMaxWidth().drawBehind {
-            val x = 12.dp.toPx()
-            val centerY = size.height / 2f
+            val startX = (HistoryTimeColumnWidth + HistoryTimelineWidth / 2).toPx()
+            val x = if (layoutDirection == LayoutDirection.Ltr) startX else size.width - startX
+            val dotY = 18.dp.toPx()
+            // 每个日期组独立收尾，行间细线延伸到下一条记录。
             drawLine(
                 color = lineColor,
-                start = Offset(x, if (isDateHeader && isFirstGroup) centerY else 0f),
-                end = Offset(x, size.height + if (isLastItem) 0f else CardItemGap.toPx()),
+                start = Offset(x, 0f),
+                end = Offset(x, if (isLastItem) size.height - 8.dp.toPx() else size.height + CardItemGap.toPx()),
                 strokeWidth = 1.dp.toPx(),
             )
-            if (isDateHeader) drawCircle(color = dotColor, radius = 3.dp.toPx(), center = Offset(x, centerY))
+            drawCircle(color = dotColor, radius = 3.dp.toPx(), center = Offset(x, dotY))
         },
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
     ) {
-        Spacer(modifier = Modifier.width(24.dp))
+        Text(
+            text = playedTime,
+            modifier = Modifier
+                .width(HistoryTimeColumnWidth)
+                .padding(top = 10.dp)
+                .testTag("history_time_${video.displayName}"),
+            style = MiuixTheme.textStyles.footnote2.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.Medium,
+            color = dotColor,
+        )
+        Spacer(modifier = Modifier.width(HistoryTimelineWidth))
         Box(modifier = Modifier.weight(1f)) { content() }
     }
 }
@@ -400,15 +436,11 @@ private fun HistoryVideoItem(
     onClick: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val playedTime = video.lastPlayedAt?.time?.let { DateUtils.formatDateTime(context, it, DateUtils.FORMAT_SHOW_TIME) }
     val remoteInfo = video.remoteInfo
     val chips = if (isConnecting) {
         listOf(stringResource(R.string.history_connecting_server))
     } else {
-        // 窄屏优先显示时刻，来源与播放进度按剩余空间展示。
         buildList {
-            playedTime?.let(::add)
             if (remoteInfo != null) {
                 add(remoteInfo.formatServerSourceLabel(includeAddress = shouldShowServerAddress) ?: stringResource(R.string.remote_server_removed))
                 val playedPosition = video.playbackPosition
@@ -434,11 +466,11 @@ private fun HistoryVideoItem(
         leadingContent = {
             if (remoteInfo != null) {
                 Box {
-                    LibraryIconThumb(icon = AppIcons.Cloud)
+                    LibraryIconThumb(icon = AppIcons.Cloud, modifier = Modifier.width(HistoryThumbnailWidth))
                     ThumbnailBadge(text = remoteInfo.protocol.displayLabel(), modifier = Modifier.padding(6.dp).align(Alignment.BottomEnd))
                 }
             } else {
-                VideoThumbnail(video = video, preferences = preferences)
+                VideoThumbnail(video = video, preferences = preferences, modifier = Modifier.width(HistoryThumbnailWidth))
             }
         },
         overflowActions = listOf(
