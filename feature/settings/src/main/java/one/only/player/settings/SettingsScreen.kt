@@ -268,7 +268,7 @@ internal enum class SettingRow(
     APPEARANCE(
         titleResId = R.string.appearance_name,
         descriptionResId = R.string.appearance_description,
-        icon = { AppIcons.Appearance },
+        icon = { AppIcons.PaintBucket },
         setting = Setting.APPEARANCE,
         subSettingResIds = listOf(
             R.string.theme_mode,

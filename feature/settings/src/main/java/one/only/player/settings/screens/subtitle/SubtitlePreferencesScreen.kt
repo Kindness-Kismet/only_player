@@ -563,7 +563,7 @@ private fun SubtitleStyleSectionContent(
                     modifier = Modifier.testTag("item_settings_subtitle_color"),
                     title = stringResource(R.string.subtitle_text_color),
                     description = preferences.subtitleColor.displayLabel(),
-                    icon = AppIcons.TextColor,
+                    icon = AppIcons.PaintBucket,
                     onClick = onOpenColorDialog,
                 )
             }

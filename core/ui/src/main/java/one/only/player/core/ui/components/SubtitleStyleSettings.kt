@@ -86,7 +86,7 @@ private fun SubtitleStyleOverview(
                 ClickablePreferenceItem(
                     modifier = Modifier.testTag("btn_subtitle_colors"),
                     title = stringResource(R.string.subtitle_color_background),
-                    icon = AppIcons.TextColor,
+                    icon = AppIcons.PaintBucket,
                     onClick = { onNavigate(SubtitleSettingsPage.COLOR) },
                 )
                 ClickablePreferenceItem(

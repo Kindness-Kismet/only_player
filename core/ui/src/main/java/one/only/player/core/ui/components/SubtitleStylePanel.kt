@@ -86,7 +86,7 @@ fun SubtitleStylePanel(
                     modifier = Modifier.testTag("item_settings_subtitle_color"),
                     title = stringResource(id = R.string.subtitle_text_color),
                     description = preferences.subtitleColor.displayName(),
-                    icon = AppIcons.TextColor,
+                    icon = AppIcons.PaintBucket,
                     isEnabled = isEnabled,
                     onClick = { onPreferencesChange(preferences.copy(subtitleColor = preferences.subtitleColor.next())) },
                 )
