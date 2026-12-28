@@ -3,9 +3,6 @@ package one.only.player.feature.videopicker.screens.history
 import android.net.Uri
 import android.text.format.DateUtils
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,7 +41,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -70,6 +66,7 @@ import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.CardItemGap
 import one.only.player.core.ui.components.MediaMessageState
 import one.only.player.core.ui.components.PageContentTopPadding
+import one.only.player.core.ui.components.SearchClearButton
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.copy
 import one.only.player.core.ui.extensions.subtractBottomPadding
@@ -340,18 +337,11 @@ private fun HistorySearchField(
             )
         },
         trailingIcon = {
-            AnimatedVisibility(visible = query.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
-                MiuixIconButton(
-                    onClick = { onQueryChange("") },
-                    modifier = Modifier.testTag("btn_history_search_clear"),
-                ) {
-                    MiuixIcon(
-                        painter = painterResource(R.drawable.ic_search_cleanup),
-                        contentDescription = stringResource(R.string.clear_search),
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
+            SearchClearButton(
+                query = query,
+                testTag = "btn_history_search_clear",
+                onClear = { onQueryChange("") },
+            )
         },
     )
 }
