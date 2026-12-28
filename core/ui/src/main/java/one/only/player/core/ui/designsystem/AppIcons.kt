@@ -1,4 +1,4 @@
-// Solar Icons Line Duotone 与底部导航选中态 Bold Duotone（CC BY 4.0，480 Design）。
+// Solar Icons Line Duotone、Bold 与底部导航选中态 Bold Duotone（CC BY 4.0，480 Design）。
 // 由 scripts/sync_icons.py 自动生成，请勿手工修改路径数据。
 package one.only.player.core.ui.designsystem
 
@@ -718,9 +718,9 @@ object AppIcons {
         vectorIcon(
             name = "AppIcons.MoreVert",
             paths = listOf(
-                strokePath("M3,12a2,2 0 1,0 4,0a2,2 0 1,0 -4,0Z", width = 1.9f),
-                strokePath("M10,12a2,2 0 1,0 4,0a2,2 0 1,0 -4,0Z", width = 1.9f, alpha = 0.5f),
-                strokePath("M17,12a2,2 0 1,0 4,0a2,2 0 1,0 -4,0Z", width = 1.9f),
+                fillPath("M7 12C7 13.1046 6.10457 14 5 14C3.89543 14 3 13.1046 3 12C3 10.8954 3.89543 10 5 10C6.10457 10 7 10.8954 7 12Z"),
+                fillPath("M14 12C14 13.1046 13.1046 14 12 14C10.8954 14 10 13.1046 10 12C10 10.8954 10.8954 10 12 10C13.1046 10 14 10.8954 14 12Z"),
+                fillPath("M21 12C21 13.1046 20.1046 14 19 14C17.8954 14 17 13.1046 17 12C17 10.8954 17.8954 10 19 10C20.1046 10 21 10.8954 21 12Z"),
             ),
             scale = 0.867f,
         )
