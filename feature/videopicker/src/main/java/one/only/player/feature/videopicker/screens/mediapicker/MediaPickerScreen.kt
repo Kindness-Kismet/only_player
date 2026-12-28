@@ -37,6 +37,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -863,17 +866,32 @@ private fun MediaPickerTopAppBar(
     actions: @Composable RowScope.(Boolean) -> Unit,
 ) {
     val titleGestureModifier = if (isTitleLongPressHomeNavigationEnabled || canOpenPathPanel) {
-        Modifier.pointerInput(
-            isTitleLongPressHomeNavigationEnabled,
-            canOpenPathPanel,
-            onTitleLongPress,
-            onTitleClick,
-        ) {
-            detectGestures(
-                onTap = { if (canOpenPathPanel) onTitleClick() },
-                onLongPress = { if (isTitleLongPressHomeNavigationEnabled) onTitleLongPress() },
-            )
-        }
+        Modifier
+            .semantics {
+                if (canOpenPathPanel) {
+                    onClick {
+                        onTitleClick()
+                        true
+                    }
+                }
+                if (isTitleLongPressHomeNavigationEnabled) {
+                    onLongClick {
+                        onTitleLongPress()
+                        true
+                    }
+                }
+            }
+            .pointerInput(
+                isTitleLongPressHomeNavigationEnabled,
+                canOpenPathPanel,
+                onTitleLongPress,
+                onTitleClick,
+            ) {
+                detectGestures(
+                    onTap = { if (canOpenPathPanel) onTitleClick() },
+                    onLongPress = { if (isTitleLongPressHomeNavigationEnabled) onTitleLongPress() },
+                )
+            }
     } else {
         Modifier
     }
