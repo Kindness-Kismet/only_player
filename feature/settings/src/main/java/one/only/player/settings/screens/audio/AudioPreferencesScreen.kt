@@ -41,6 +41,7 @@ import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.theme.OnlyPlayerTheme
 import one.only.player.settings.composables.OptionsDialog
+import one.only.player.settings.composables.SettingsSectionTitle
 import one.only.player.settings.utils.LocalesHelper
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -108,6 +109,7 @@ private fun AudioPreferencesContent(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
             ) {
+                SettingsSectionTitle(stringResource(R.string.audio_track_settings))
                 PreferenceGroup {
                     ClickablePreferenceItem(
                         modifier = Modifier.testTag("item_settings_audio_language"),
@@ -126,6 +128,7 @@ private fun AudioPreferencesContent(
                     )
                 }
 
+                SettingsSectionTitle(stringResource(R.string.settings_section_audio_interruptions))
                 PreferenceGroup {
                     PreferenceSwitch(
                         modifier = Modifier.testTag("switch_settings_audio_require_focus"),
@@ -145,6 +148,7 @@ private fun AudioPreferencesContent(
                     )
                 }
 
+                SettingsSectionTitle(stringResource(R.string.settings_section_volume))
                 PreferenceGroup {
                     PreferenceSwitch(
                         modifier = Modifier.testTag("switch_settings_audio_system_volume_panel"),
@@ -188,6 +192,7 @@ private fun AudioPreferencesContent(
                     )
                 }
 
+                SettingsSectionTitle(stringResource(R.string.settings_section_audio_effects))
                 PreferenceGroup {
                     PreferenceSwitch(
                         modifier = Modifier.testTag("switch_settings_audio_spatial"),
@@ -214,6 +219,7 @@ private fun AudioPreferencesContent(
                     )
                 }
 
+                SettingsSectionTitle(stringResource(R.string.audio_equalizer))
                 AudioEqualizerSettings(
                     preferences = uiState.preferences,
                     onEvent = onEvent,

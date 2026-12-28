@@ -46,6 +46,7 @@ import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.preview.DayNightPreview
 import one.only.player.core.ui.theme.OnlyPlayerTheme
 import one.only.player.settings.composables.OptionsDialog
+import one.only.player.settings.composables.SettingsSectionTitle
 import one.only.player.settings.extensions.name
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -110,6 +111,7 @@ private fun GesturePreferencesContent(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
             ) {
+                SettingsSectionTitle(stringResource(R.string.settings_section_seeking))
                 PreferenceGroup {
                     PreferenceSwitch(
                         modifier = Modifier.testTag("switch_settings_gesture_seek"),
@@ -163,6 +165,7 @@ private fun GesturePreferencesContent(
                     )
                 }
 
+                SettingsSectionTitle(stringResource(R.string.video_brightness))
                 PreferenceGroup {
                     PreferenceSwitch(
                         modifier = Modifier.testTag("switch_settings_gesture_brightness"),
@@ -192,6 +195,7 @@ private fun GesturePreferencesContent(
                     )
                 }
 
+                SettingsSectionTitle(stringResource(R.string.settings_section_volume))
                 PreferenceGroup {
                     PreferenceSwitch(
                         modifier = Modifier.testTag("switch_settings_gesture_volume"),
@@ -221,6 +225,7 @@ private fun GesturePreferencesContent(
                     )
                 }
 
+                SettingsSectionTitle(stringResource(R.string.settings_section_tap_hold))
                 PreferenceGroup {
                     PreferenceSwitchWithDivider(
                         modifier = Modifier.testTag("item_settings_gesture_double_tap"),
@@ -253,6 +258,7 @@ private fun GesturePreferencesContent(
                     )
                 }
 
+                SettingsSectionTitle(stringResource(R.string.settings_section_zoom_pan))
                 PreferenceGroup {
                     PreferenceSwitch(
                         modifier = Modifier.testTag("switch_settings_gesture_zoom"),

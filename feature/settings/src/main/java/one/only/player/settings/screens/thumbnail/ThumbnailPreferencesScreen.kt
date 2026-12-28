@@ -43,6 +43,7 @@ import one.only.player.core.ui.components.SingleSelectablePreference
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.theme.OnlyPlayerTheme
+import one.only.player.settings.composables.SettingsSectionTitle
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -117,6 +118,7 @@ private fun ThumbnailPreferencesContent(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
             ) {
+                SettingsSectionTitle(stringResource(R.string.settings_section_frame_selection))
                 PreferenceGroup(
                     modifier = Modifier.selectableGroup(),
                 ) {

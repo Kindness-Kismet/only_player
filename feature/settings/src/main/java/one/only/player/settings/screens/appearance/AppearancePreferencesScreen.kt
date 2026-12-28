@@ -46,6 +46,7 @@ import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.theme.supportsDynamicTheming
 import one.only.player.settings.composables.OptionsDialog
+import one.only.player.settings.composables.SettingsSectionTitle
 import one.only.player.settings.extensions.name
 import one.only.player.settings.utils.LocalesHelper
 import top.yukonga.miuix.kmp.basic.Card
@@ -146,6 +147,7 @@ private fun AppearancePreferencesContent(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
             ) {
+                SettingsSectionTitle(stringResource(R.string.settings_section_language_theme))
                 Card(modifier = Modifier.fillMaxWidth()) {
                     ArrowPreference(
                         modifier = Modifier.testTag("item_settings_appearance_language"),
@@ -176,6 +178,7 @@ private fun AppearancePreferencesContent(
                     }
                 }
 
+                SettingsSectionTitle(stringResource(R.string.settings_section_navigation))
                 Card(modifier = Modifier.fillMaxWidth()) {
                     SwitchPreference(
                         modifier = Modifier.testTag("switch_settings_appearance_show_cloud_tab"),
@@ -279,6 +282,7 @@ private fun AppearancePreferencesContent(
                         )
                     }
                 }
+                SettingsSectionTitle(stringResource(R.string.settings_section_display_size))
                 Card(modifier = Modifier.fillMaxWidth()) {
                     AppScalePreference(
                         scale = preferences.appScale,

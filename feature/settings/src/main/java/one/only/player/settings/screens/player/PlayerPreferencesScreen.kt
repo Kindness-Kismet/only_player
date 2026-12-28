@@ -65,6 +65,7 @@ import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.preview.DayNightPreview
 import one.only.player.core.ui.theme.OnlyPlayerTheme
 import one.only.player.settings.composables.OptionsDialog
+import one.only.player.settings.composables.SettingsSectionTitle
 import one.only.player.settings.extensions.isEnabled
 import one.only.player.settings.extensions.name
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -137,6 +138,7 @@ private fun PlayerPreferencesContent(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
             ) {
+                SettingsSectionTitle(stringResource(R.string.settings_section_player_controls))
                 PreferenceGroup {
                     ClickablePreferenceItem(
                         modifier = Modifier.testTag("item_settings_player_controller_timeout"),
@@ -222,6 +224,7 @@ private fun PlayerPreferencesContent(
                     )
                 }
 
+                SettingsSectionTitle(stringResource(R.string.settings_section_screen))
                 PreferenceGroup {
                     ClickablePreferenceItem(
                         modifier = Modifier.testTag("item_settings_player_screen_orientation"),
@@ -263,6 +266,7 @@ private fun PlayerPreferencesContent(
                     )
                 }
 
+                SettingsSectionTitle(stringResource(R.string.settings_section_playback))
                 PreferenceGroup {
                     PreferenceSwitch(
                         modifier = Modifier.testTag("switch_settings_player_resume"),
@@ -308,6 +312,7 @@ private fun PlayerPreferencesContent(
                     )
                 }
 
+                SettingsSectionTitle(stringResource(if (isPipFeatureSupported) R.string.settings_section_pip_background else R.string.background_play))
                 PreferenceGroup {
                     if (isPipFeatureSupported) {
                         ClickablePreferenceItem(

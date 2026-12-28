@@ -122,9 +122,9 @@ private fun ControlsPreviewLayout.previewWidth(): Dp = when (this) {
 
 @Composable
 internal fun ControlsPreviewLayout.label(): String = when (this) {
-    ControlsPreviewLayout.PORTRAIT -> stringResource(R.string.customize_controls_layout_portrait)
+    ControlsPreviewLayout.PORTRAIT -> stringResource(R.string.portrait)
     ControlsPreviewLayout.LANDSCAPE -> stringResource(R.string.customize_controls_layout_landscape)
-    ControlsPreviewLayout.MENU -> stringResource(R.string.customize_controls_layout_menu)
+    ControlsPreviewLayout.MENU -> stringResource(R.string.customize_controls_menu)
 }
 
 @Composable

@@ -35,10 +35,12 @@ import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.PageContentTopPadding
+import one.only.player.core.ui.components.SettingsGroupGap
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.plus
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.feature.settings.R as SettingsR
+import one.only.player.settings.composables.SettingsSectionTitle
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
@@ -101,6 +103,7 @@ fun LibrariesScreen(
         Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 state = listState,
+                verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
                 modifier = Modifier
                     .fillMaxSize()
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -108,6 +111,9 @@ fun LibrariesScreen(
                     PaddingValues(top = PageContentTopPadding) +
                     PaddingValues(horizontal = 16.dp),
             ) {
+                item(key = "libraries_title") {
+                    SettingsSectionTitle(stringResource(R.string.settings_section_open_source))
+                }
                 item(key = "libraries_card") {
                     Card(
                         modifier = Modifier.fillMaxWidth(),

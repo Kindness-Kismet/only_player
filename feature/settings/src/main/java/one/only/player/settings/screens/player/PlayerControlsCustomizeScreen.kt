@@ -36,7 +36,6 @@ import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.CancelButton
-import one.only.player.core.ui.components.ClickablePreferenceItem
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.PreferenceGroup
 import one.only.player.core.ui.components.PreferenceItem
@@ -48,9 +47,13 @@ import one.only.player.core.ui.extensions.id
 import one.only.player.core.ui.extensions.label
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.settings.composables.OptionsDialog
+import one.only.player.settings.composables.SettingsPreviewButton
+import one.only.player.settings.composables.SettingsResetButton
+import one.only.player.settings.composables.SettingsSectionTitle
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -59,8 +62,6 @@ private const val DISABLED_ICON_ALPHA = 0.3f
 
 private sealed interface CustomizeDialog {
     data class SlotPicker(val control: PlayerControl) : CustomizeDialog
-
-    data object PreviewPicker : CustomizeDialog
 
     data object ResetConfirm : CustomizeDialog
 }
@@ -97,6 +98,32 @@ fun PlayerControlsCustomizeScreen(
                         )
                     }
                 },
+                actions = {
+                    SettingsPreviewButton(
+                        description = stringResource(R.string.customize_controls_preview_layout),
+                        testTag = "item_settings_customize_preview_layout",
+                    ) {
+                        TabRowWithContour(
+                            tabs = ControlsPreviewLayout.entries.map { it.label() },
+                            selectedTabIndex = previewLayout.ordinal,
+                            onTabSelected = { previewLayout = ControlsPreviewLayout.entries[it] },
+                            modifier = Modifier.testTag("tabs_settings_customize_preview"),
+                        )
+                        PlayerControlsPreviewCard(
+                            layout = previewLayout,
+                            topRightControls = arrangement.controlsIn(PlayerControlSlot.TOP_RIGHT),
+                            bottomRightControls = arrangement.controlsIn(PlayerControlSlot.BOTTOM_RIGHT),
+                            menuControls = arrangement.controlsIn(PlayerControlSlot.MENU),
+                            controlsLayout = uiState.preferences.controlsLayout,
+                            centeredBottomTimeStyle = uiState.preferences.centeredBottomTimeStyle,
+                        )
+                    }
+                    SettingsResetButton(
+                        description = stringResource(R.string.customize_controls_reset),
+                        testTag = "item_settings_customize_reset",
+                        onClick = { activeDialog = CustomizeDialog.ResetConfirm },
+                    )
+                },
             )
         },
     ) { innerPadding ->
@@ -113,30 +140,6 @@ fun PlayerControlsCustomizeScreen(
                     .testTag("panel_customize_controls"),
                 verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
             ) {
-                PreferenceGroup {
-                    ClickablePreferenceItem(
-                        modifier = Modifier.testTag("item_settings_customize_preview_layout"),
-                        title = stringResource(R.string.customize_controls_preview_layout),
-                        description = previewLayout.label(),
-                        icon = AppIcons.Player,
-                        onClick = { activeDialog = CustomizeDialog.PreviewPicker },
-                    )
-                    ClickablePreferenceItem(
-                        modifier = Modifier.testTag("item_settings_customize_reset"),
-                        title = stringResource(R.string.customize_controls_reset),
-                        description = stringResource(R.string.customize_controls_reset_description),
-                        icon = AppIcons.History,
-                        onClick = { activeDialog = CustomizeDialog.ResetConfirm },
-                    )
-                }
-                PlayerControlsPreviewCard(
-                    layout = previewLayout,
-                    topRightControls = arrangement.controlsIn(PlayerControlSlot.TOP_RIGHT),
-                    bottomRightControls = arrangement.controlsIn(PlayerControlSlot.BOTTOM_RIGHT),
-                    menuControls = arrangement.controlsIn(PlayerControlSlot.MENU),
-                    controlsLayout = uiState.preferences.controlsLayout,
-                    centeredBottomTimeStyle = uiState.preferences.centeredBottomTimeStyle,
-                )
                 PlayerControlSlot.entries.forEach { slot ->
                     ArrangementSection(
                         slot = slot,
@@ -180,23 +183,6 @@ fun PlayerControlsCustomizeScreen(
                 }
             }
 
-            CustomizeDialog.PreviewPicker -> OptionsDialog(
-                text = stringResource(R.string.customize_controls_preview_layout),
-                onDismissClick = { activeDialog = null },
-            ) {
-                items(ControlsPreviewLayout.entries) { layout ->
-                    RadioTextButton(
-                        modifier = Modifier.testTag("option_settings_customize_preview_${layout.name.lowercase()}"),
-                        text = layout.label(),
-                        isSelected = layout == previewLayout,
-                        onClick = {
-                            previewLayout = layout
-                            activeDialog = null
-                        },
-                    )
-                }
-            }
-
             CustomizeDialog.ResetConfirm -> AppDialog(
                 onDismissRequest = { activeDialog = null },
                 title = stringResource(R.string.customize_controls_reset),
@@ -230,6 +216,7 @@ private fun ArrangementSection(
     onSlotClick: (PlayerControl) -> Unit,
     onShift: (PlayerControl, Int) -> Unit,
 ) {
+    SettingsSectionTitle(slot.label())
     PreferenceGroup(
         modifier = Modifier.testTag("group_settings_customize_${slot.name.lowercase()}"),
     ) {

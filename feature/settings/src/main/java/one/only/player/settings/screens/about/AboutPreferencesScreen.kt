@@ -72,6 +72,7 @@ import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.statusText
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.settings.composables.OptionsDialog
+import one.only.player.settings.composables.SettingsSectionTitle
 import one.only.player.settings.extensions.name
 import one.only.player.settings.screens.about.effect.FlowLightBackground
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -130,6 +131,8 @@ fun AboutPreferencesScreen(
                 backdrop = backdrop,
             )
             Spacer(Modifier.height(AboutLayoutDefaults.InformationSectionSpacing))
+            SettingsSectionTitle(stringResource(R.string.settings_section_device_diagnostics))
+            Spacer(Modifier.height(AboutLayoutDefaults.CardSpacing))
             AboutPanel(
                 backdrop = backdrop,
                 isDarkTheme = isDarkTheme,
@@ -154,6 +157,8 @@ fun AboutPreferencesScreen(
                     onClick = onLogsClick,
                 )
             }
+            Spacer(Modifier.height(AboutLayoutDefaults.CardSpacing))
+            SettingsSectionTitle(stringResource(R.string.update_notification_channel))
             Spacer(Modifier.height(AboutLayoutDefaults.CardSpacing))
             UpdateSection(
                 uiState = uiState,

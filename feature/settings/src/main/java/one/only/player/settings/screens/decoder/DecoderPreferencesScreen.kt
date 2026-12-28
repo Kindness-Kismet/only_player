@@ -52,6 +52,7 @@ import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.theme.OnlyPlayerTheme
 import one.only.player.settings.composables.OptionsDialog
+import one.only.player.settings.composables.SettingsSectionTitle
 import one.only.player.settings.extensions.name
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -116,6 +117,7 @@ private fun DecoderPreferencesContent(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
             ) {
+                SettingsSectionTitle(stringResource(R.string.settings_section_video_decoding))
                 PreferenceGroup {
                     ClickablePreferenceItem(
                         modifier = Modifier.testTag("item_settings_decoder_priority"),
@@ -126,6 +128,7 @@ private fun DecoderPreferencesContent(
                     )
                 }
 
+                SettingsSectionTitle(stringResource(R.string.video_filters))
                 VideoFiltersSettings(
                     preferences = preferences,
                     onEvent = onEvent,

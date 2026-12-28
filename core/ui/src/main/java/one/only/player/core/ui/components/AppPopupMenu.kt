@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +28,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -47,6 +51,7 @@ import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassPopup
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
+import top.yukonga.miuix.kmp.glass.GlassPopupSizing
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils
 import top.yukonga.miuix.kmp.window.WindowListPopup
@@ -91,9 +96,10 @@ fun AppPopupMenu(
             expanded = expanded && itemCount > 0,
             onDismissRequest = onDismissRequest,
             onDismissFinished = onDismissFinished,
-            groups = visibleGroups,
             useWindowHost = useWindowHost,
-        )
+        ) {
+            HyperOsPopupItems(visibleGroups, onDismissRequest)
+        }
         return
     }
 
@@ -105,6 +111,40 @@ fun AppPopupMenu(
         itemCount = itemCount,
         useWindowHost = useWindowHost,
     )
+}
+
+// 预览等自定义内容沿用普通菜单的锚点与样式，交互时不自动关闭。
+@Composable
+fun AppPopupPanel(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    width: Dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (LocalPopupMenuStyle.current == PopupMenuStyle.HYPER_OS_4) {
+        HyperOsPopupMenu(
+            expanded = expanded,
+            onDismissRequest = onDismissRequest,
+            onDismissFinished = null,
+            useWindowHost = false,
+            sizing = GlassPopupSizing(maxWidth = width),
+        ) {
+            Column(modifier = Modifier.width(width), content = content)
+        }
+    } else {
+        OverlayListPopup(
+            show = expanded,
+            popupPositionProvider = DefaultMenuPositionProvider,
+            alignment = PopupPositionProvider.Align.End,
+            popupModifier = Modifier.semantics { testTagsAsResourceId = true },
+            onDismissRequest = onDismissRequest,
+        ) {
+            Column(
+                modifier = Modifier.width(width).verticalScroll(rememberScrollState()),
+                content = content,
+            )
+        }
+    }
 }
 
 @Composable
@@ -193,8 +233,9 @@ private fun HyperOsPopupMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     onDismissFinished: (() -> Unit)?,
-    groups: List<List<AppPopupMenuItem>>,
     useWindowHost: Boolean,
+    sizing: GlassPopupSizing = GlassPopupSizing(),
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     var anchorBounds by remember { mutableStateOf(Rect.Zero) }
     val popupVisibleState = remember { mutableStateOf(false) }
@@ -235,7 +276,8 @@ private fun HyperOsPopupMenu(
                     onDismissRequest = onDismissRequest,
                     anchorBounds = anchorBounds,
                     backdrop = null,
-                    groups = groups,
+                    sizing = sizing,
+                    content = content,
                 )
             }
         }
@@ -256,7 +298,8 @@ private fun HyperOsPopupMenu(
             onDismissRequest = onDismissRequest,
             anchorBounds = anchorBounds,
             backdrop = backdrop,
-            groups = groups,
+            sizing = sizing,
+            content = content,
         )
     }
 }
@@ -267,7 +310,8 @@ private fun HyperOsPopupHostContent(
     onDismissRequest: () -> Unit,
     anchorBounds: Rect,
     backdrop: Backdrop?,
-    groups: List<List<AppPopupMenuItem>>,
+    sizing: GlassPopupSizing,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     // GlassPopup 内部使用 animateFloatAsState(if (show) 1f else 0f)；
     // 宿主挂载首帧必须先以 false 组合，下一帧再置 true 才能触发入场展开动效。
@@ -295,12 +339,9 @@ private fun HyperOsPopupHostContent(
             anchorBounds = anchorBounds,
             backdrop = backdrop,
             horizontalAlignment = Alignment.End,
-        ) {
-            HyperOsPopupItems(
-                groups = groups,
-                onDismissRequest = onDismissRequest,
-            )
-        }
+            sizing = sizing,
+            content = content,
+        )
     }
 }
 

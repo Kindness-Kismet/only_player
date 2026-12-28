@@ -87,6 +87,9 @@ import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.label
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.settings.composables.OptionsDialog
+import one.only.player.settings.composables.SettingsPreviewButton
+import one.only.player.settings.composables.SettingsResetButton
+import one.only.player.settings.composables.SettingsSectionTitle
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -180,6 +183,21 @@ fun SubtitlePreferencesScreen(
                             )
                         }
                     },
+                    actions = {
+                        if (!isAddingSource) {
+                            SettingsPreviewButton(
+                                description = stringResource(R.string.subtitle_sample_preview),
+                                testTag = "btn_preview_subtitle_style",
+                            ) {
+                                SubtitleSplitContrastPreview(state.preferences, state.typeface)
+                            }
+                            SettingsResetButton(
+                                description = stringResource(R.string.subtitle_reset_style),
+                                testTag = "btn_reset_subtitle_style",
+                                onClick = { activeDialog = SubtitlePreferenceDialog.ConfirmResetStyle },
+                            )
+                        }
+                    },
                 )
             },
         ) { innerPadding ->
@@ -196,6 +214,7 @@ fun SubtitlePreferencesScreen(
                     verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
                 ) {
                     if (isAddingSource) {
+                        SettingsSectionTitle(stringResource(R.string.subtitle_search_custom))
                         SubtitleSearchSettings(
                             page = SubtitleSettingsPage.SOURCE_ADD,
                             preferences = state.preferences.onlineSubtitleSearchPreferences,
@@ -206,6 +225,7 @@ fun SubtitlePreferencesScreen(
                             onSourceAdded = ::back,
                         )
                     } else {
+                        SettingsSectionTitle(stringResource(R.string.settings_section_subtitle_files))
                         SubtitleDirectorySection(
                             preferences = state.preferences,
                             status = state.directoryStatus,
@@ -215,12 +235,14 @@ fun SubtitlePreferencesScreen(
                                 subtitleDirectoryPicker.launch(rootUri)
                             },
                         )
+                        SettingsSectionTitle(stringResource(R.string.subtitle_loading))
                         SubtitleLoadingSection(
                             preferences = state.preferences,
                             onPreferencesChange = viewModel::updateLoading,
                             onOpenLanguageDialog = { activeDialog = SubtitlePreferenceDialog.PreferredLanguage },
                             onOpenEncodingDialog = { activeDialog = SubtitlePreferenceDialog.TextEncoding },
                         )
+                        SettingsSectionTitle(stringResource(R.string.settings_section_subtitle_search))
                         SubtitleSearchSection(
                             preferences = state.preferences,
                             onOpenSearchLanguageDialog = { activeDialog = SubtitlePreferenceDialog.SearchLanguage },
@@ -239,7 +261,6 @@ fun SubtitlePreferencesScreen(
                             onOpenSystemCaptionSettings = {
                                 context.startActivity(Intent(Settings.ACTION_CAPTIONING_SETTINGS))
                             },
-                            onRequestResetStyle = { activeDialog = SubtitlePreferenceDialog.ConfirmResetStyle },
                         )
                     }
                 }
@@ -448,7 +469,6 @@ private fun SubtitleStyleSectionContent(
     onOpenColorDialog: () -> Unit,
     onOpenEdgeStyleDialog: () -> Unit,
     onOpenSystemCaptionSettings: () -> Unit,
-    onRequestResetStyle: () -> Unit,
 ) {
     val preferences = state.preferences
     val bottomPaddingFraction = preferences.subtitleBottomPaddingFraction
@@ -456,11 +476,11 @@ private fun SubtitleStyleSectionContent(
         .roundToStep(PlayerPreferences.SUBTITLE_BOTTOM_PADDING_FRACTION_STEP)
 
     Column(verticalArrangement = Arrangement.spacedBy(SettingsGroupGap)) {
-        SubtitleSplitContrastPreview(preferences, state.typeface)
-
+        SettingsSectionTitle(stringResource(R.string.subtitle_style_source))
         SubtitleStylePolicy(preferences, onStyleChange)
 
         if (preferences.shouldUseSystemCaptionStyle) {
+            SettingsSectionTitle(stringResource(R.string.system_caption_style))
             PreferenceGroup {
                 ClickablePreferenceItem(
                     modifier = Modifier.testTag("btn_open_system_caption_settings"),
@@ -470,6 +490,7 @@ private fun SubtitleStyleSectionContent(
                 )
             }
         } else {
+            SettingsSectionTitle(stringResource(R.string.settings_section_font_size))
             PreferenceGroup {
                 ClickablePreferenceItem(
                     modifier = Modifier.testTag("btn_subtitle_fonts"),
@@ -526,6 +547,7 @@ private fun SubtitleStyleSectionContent(
                 )
             }
 
+            SettingsSectionTitle(stringResource(R.string.subtitle_color_background))
             PreferenceGroup {
                 PreferenceSwitch(
                     modifier = Modifier.testTag("switch_settings_subtitle_background"),
@@ -546,6 +568,7 @@ private fun SubtitleStyleSectionContent(
                 )
             }
 
+            SettingsSectionTitle(stringResource(R.string.subtitle_position_scale))
             PreferenceGroup {
                 PreferenceSlider(
                     modifier = Modifier.testTag("item_settings_subtitle_bottom_padding"),
@@ -599,6 +622,7 @@ private fun SubtitleStyleSectionContent(
                 )
             }
 
+            SettingsSectionTitle(stringResource(R.string.settings_section_outline_shadow))
             PreferenceGroup {
                 ClickablePreferenceItem(
                     modifier = Modifier.testTag("item_settings_subtitle_edge_style"),
@@ -652,15 +676,6 @@ private fun SubtitleStyleSectionContent(
                     },
                 )
             }
-        }
-
-        PreferenceGroup {
-            ClickablePreferenceItem(
-                modifier = Modifier.testTag("btn_reset_subtitle_style"),
-                title = stringResource(R.string.subtitle_reset_style),
-                icon = AppIcons.History,
-                onClick = onRequestResetStyle,
-            )
         }
     }
 }

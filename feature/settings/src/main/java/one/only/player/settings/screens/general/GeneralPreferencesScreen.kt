@@ -38,6 +38,8 @@ import one.only.player.core.ui.components.PreferenceSwitch
 import one.only.player.core.ui.components.SettingsGroupGap
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.withBottomFallback
+import one.only.player.settings.composables.SettingsResetButton
+import one.only.player.settings.composables.SettingsSectionTitle
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -129,6 +131,13 @@ private fun GeneralPreferencesContent(
                         )
                     }
                 },
+                actions = {
+                    SettingsResetButton(
+                        description = stringResource(R.string.reset_settings_description),
+                        testTag = "item_settings_general_reset_settings",
+                        onClick = { onEvent(GeneralPreferencesUiEvent.ShowDialog(GeneralPreferencesDialog.ResetSettingsDialog)) },
+                    )
+                },
             )
         },
     ) { innerPadding ->
@@ -146,6 +155,7 @@ private fun GeneralPreferencesContent(
             ) {
                 val isHideInRecentsAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
+                SettingsSectionTitle(stringResource(R.string.settings_section_privacy))
                 PreferenceGroup {
                     PreferenceSwitch(
                         modifier = Modifier.testTag("switch_settings_privacy_prevent_screenshots"),
@@ -166,6 +176,7 @@ private fun GeneralPreferencesContent(
                         )
                     }
                 }
+                SettingsSectionTitle(stringResource(R.string.settings_section_backup_restore))
                 PreferenceGroup {
                     ClickablePreferenceItem(
                         modifier = Modifier.testTag("item_settings_general_backup_settings"),
@@ -182,6 +193,7 @@ private fun GeneralPreferencesContent(
                         onClick = { onEvent(GeneralPreferencesUiEvent.RestoreSettings) },
                     )
                 }
+                SettingsSectionTitle(stringResource(R.string.settings_section_cache))
                 PreferenceGroup {
                     ClickablePreferenceItem(
                         modifier = Modifier.testTag("item_settings_general_clear_video_cache"),
@@ -189,13 +201,6 @@ private fun GeneralPreferencesContent(
                         description = stringResource(R.string.delete_video_cache_description),
                         icon = AppIcons.DeleteSweep,
                         onClick = { onEvent(GeneralPreferencesUiEvent.ShowDialog(GeneralPreferencesDialog.ClearVideoCacheDialog)) },
-                    )
-                    ClickablePreferenceItem(
-                        modifier = Modifier.testTag("item_settings_general_reset_settings"),
-                        title = stringResource(R.string.reset_settings),
-                        description = stringResource(R.string.reset_settings_description),
-                        icon = AppIcons.Delete,
-                        onClick = { onEvent(GeneralPreferencesUiEvent.ShowDialog(GeneralPreferencesDialog.ResetSettingsDialog)) },
                     )
                 }
             }
