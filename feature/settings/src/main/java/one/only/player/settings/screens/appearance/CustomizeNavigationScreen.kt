@@ -1,7 +1,6 @@
 package one.only.player.settings.screens.appearance
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,11 +8,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -25,6 +26,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -226,29 +233,138 @@ private fun NavigationBarPreview(
         }
     }
     val colors = MiuixTheme.colorScheme
-    val containerPadding = if (navigationBarStyle == NavigationBarStyle.MIUIX) 12.dp else 0.dp
-    // 复用实际底栏组件并关闭系统导航栏留白，保证预览样式与真实底栏完全一致。
+    val isStandard = navigationBarStyle == NavigationBarStyle.STANDARD
+    val frameShape = RoundedCornerShape(bottomStart = PREVIEW_FRAME_RADIUS, bottomEnd = PREVIEW_FRAME_RADIUS)
+    val frameStrokeColor = colors.onSurface.copy(alpha = 0.16f)
+    val surfaceColor = colors.surface
+    val canvasColor = colors.onSurface.copy(alpha = 0.04f)
+    val bottomAreaModifier = if (isStandard) {
+        Modifier.fillMaxWidth().background(surfaceColor)
+    } else {
+        Modifier
+            .fillMaxWidth()
+            .padding(top = if (navigationBarStyle == NavigationBarStyle.MIUIX) 6.dp else 0.dp)
+    }
+
+    // 模拟手机底部取景窗并复用实际底栏，使标准贴底与悬浮留白都符合真实观感。
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(colors.onSurface.copy(alpha = 0.04f))
-            .border(0.5.dp, colors.onSurface.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
-            .padding(vertical = containerPadding)
+            .clip(frameShape)
+            .background(canvasColor)
+            .drawWithContent {
+                drawContent()
+                val strokePx = PREVIEW_FRAME_STROKE.toPx()
+                val halfStroke = strokePx / 2f
+                val cornerPx = PREVIEW_FRAME_RADIUS.toPx() - halfStroke
+                val path = Path().apply {
+                    moveTo(halfStroke, 0f)
+                    lineTo(halfStroke, size.height - cornerPx)
+                    quadraticTo(halfStroke, size.height - halfStroke, cornerPx, size.height - halfStroke)
+                    lineTo(size.width - cornerPx, size.height - halfStroke)
+                    quadraticTo(size.width - halfStroke, size.height - halfStroke, size.width - halfStroke, size.height - cornerPx)
+                    lineTo(size.width - halfStroke, 0f)
+                }
+                drawPath(
+                    path = path,
+                    brush = Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.32f to frameStrokeColor,
+                        1f to frameStrokeColor,
+                    ),
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                )
+            }
             .testTag("preview_navigation_bar"),
-        contentAlignment = Alignment.Center,
     ) {
-        AppBottomBar(
-            currentEntry = previewSelected,
-            entries = navigation.tabs,
-            navigationBarStyle = navigationBarStyle,
-            blurBackdrop = null,
-            applyWindowInsets = false,
-            barTagPrefix = "preview",
-            itemTestTag = { "preview_navigation_tab_${it.name.lowercase()}" },
-            hyperOsBottomBarWidthPercent = hyperOsBottomBarWidthPercent,
-            hyperOsMinimumHeight = hyperOsBottomBarHeightDp.coerceIn(HyperOsBottomBarDefaults.heightDpRange).dp,
-            onEntrySelected = { previewSelected = it },
+        Column(modifier = Modifier.fillMaxWidth()) {
+            PreviewSkeletonList(
+                surfaceColor = surfaceColor,
+                barColor = colors.onSurface.copy(alpha = 0.09f),
+                subBarColor = colors.onSurface.copy(alpha = 0.055f),
+            )
+            Column(modifier = bottomAreaModifier) {
+                AppBottomBar(
+                    currentEntry = previewSelected,
+                    entries = navigation.tabs,
+                    navigationBarStyle = navigationBarStyle,
+                    blurBackdrop = null,
+                    applyWindowInsets = false,
+                    barTagPrefix = "preview",
+                    itemTestTag = { "preview_navigation_tab_${it.name.lowercase()}" },
+                    hyperOsBottomBarWidthPercent = hyperOsBottomBarWidthPercent,
+                    hyperOsMinimumHeight = hyperOsBottomBarHeightDp.coerceIn(HyperOsBottomBarDefaults.heightDpRange).dp,
+                    onEntrySelected = { previewSelected = it },
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp, bottom = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 92.dp, height = 4.dp)
+                            .background(colors.onSurface.copy(alpha = 0.28f), CircleShape),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewSkeletonList(
+    surfaceColor: Color,
+    barColor: Color,
+    subBarColor: Color,
+) {
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(top = 14.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            repeat(2) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 34.dp, height = 28.dp)
+                            .background(barColor, RoundedCornerShape(8.dp)),
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.54f)
+                                .height(8.dp)
+                                .background(barColor, CircleShape),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.36f)
+                                .height(6.dp)
+                                .background(subBarColor, CircleShape),
+                        )
+                    }
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(36.dp)
+                .background(Brush.verticalGradient(listOf(surfaceColor, Color.Transparent))),
         )
     }
 }
+
+private val PREVIEW_FRAME_RADIUS = 28.dp
+private val PREVIEW_FRAME_STROKE = 1.25.dp
