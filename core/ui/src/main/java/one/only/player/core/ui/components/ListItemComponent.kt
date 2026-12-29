@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -42,14 +44,18 @@ fun CardListItem(
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
     interactionSource: MutableInteractionSource? = null,
+    focusRequester: FocusRequester? = null,
 ) {
     @Suppress("UNUSED_VARIABLE")
     val ignoredMaterialCompatibility = colors to shapes
     val itemInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
     val itemShape = preferenceCardShape()
+    // `tvFocusRing` 须置于 `.clip()` 之后、`combinedClickable` 之前，与焦点目标同节点，否则反显不亮。
     val clickableModifier = if (isEnabled) {
         Modifier
             .clip(itemShape)
+            .tvFocusRing(shape = itemShape)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .combinedClickable(
                 interactionSource = itemInteractionSource,
                 indication = LocalIndication.current,

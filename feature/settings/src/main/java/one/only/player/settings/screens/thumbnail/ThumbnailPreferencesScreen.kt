@@ -2,7 +2,6 @@ package one.only.player.settings.screens.thumbnail
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -40,6 +39,7 @@ import one.only.player.core.ui.components.PreferenceSlider
 import one.only.player.core.ui.components.ResetIconButton
 import one.only.player.core.ui.components.SettingsGroupGap
 import one.only.player.core.ui.components.SingleSelectablePreference
+import one.only.player.core.ui.components.TvInitialFocusColumn
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.theme.OnlyPlayerTheme
@@ -107,7 +107,7 @@ private fun ThumbnailPreferencesContent(
     ) { innerPadding ->
         val contentPadding = innerPadding.withBottomFallback()
         Box(modifier = Modifier.fillMaxSize()) {
-            Column(
+            TvInitialFocusColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .nestedScroll(scrollBehavior.nestedScrollConnection)

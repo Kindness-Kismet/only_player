@@ -4,7 +4,6 @@ import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -42,6 +41,8 @@ import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.RadioTextButton
 import one.only.player.core.ui.components.SettingsGroupGap
+import one.only.player.core.ui.components.TvInitialFocusColumn
+import one.only.player.core.ui.components.tvSliderFocus
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.theme.supportsDynamicTheming
@@ -136,7 +137,7 @@ private fun AppearancePreferencesContent(
     ) { innerPadding ->
         val contentPadding = innerPadding.withBottomFallback()
         Box(modifier = Modifier.fillMaxSize()) {
-            Column(
+            TvInitialFocusColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
@@ -216,23 +217,47 @@ private fun AppearancePreferencesContent(
                     if (preferences.navigationBarStyle == NavigationBarStyle.HYPER_OS_4) {
                         val widthRange = HyperOsBottomBarDefaults.widthPercentRange
                         val heightRange = HyperOsBottomBarDefaults.heightDpRange
+                        val widthValue = preferences.hyperOsBottomBarWidthPercent.coerceIn(widthRange).toFloat()
+                        val widthFloatRange = widthRange.first.toFloat()..widthRange.last.toFloat()
+                        val onWidthChange: (Float) -> Unit = {
+                            onEvent(AppearancePreferencesEvent.UpdateHyperOsBottomBarWidth(it.roundToInt()))
+                        }
                         SliderPreference(
-                            modifier = Modifier.testTag("slider_settings_hyperos_bottom_bar_width"),
+                            modifier = Modifier
+                                .testTag("slider_settings_hyperos_bottom_bar_width")
+                                .tvSliderFocus(
+                                    value = widthValue,
+                                    valueRange = widthFloatRange,
+                                    steps = widthRange.last - widthRange.first - 1,
+                                    onValueChange = onWidthChange,
+                                ),
                             title = stringResource(R.string.hyperos_bottom_bar_width),
-                            value = preferences.hyperOsBottomBarWidthPercent.coerceIn(widthRange).toFloat(),
+                            value = widthValue,
                             valueText = stringResource(R.string.bottom_bar_width_value, preferences.hyperOsBottomBarWidthPercent),
-                            valueRange = widthRange.first.toFloat()..widthRange.last.toFloat(),
+                            valueRange = widthFloatRange,
                             steps = widthRange.last - widthRange.first - 1,
-                            onValueChange = { onEvent(AppearancePreferencesEvent.UpdateHyperOsBottomBarWidth(it.roundToInt())) },
+                            onValueChange = onWidthChange,
                         )
+                        val heightValue = preferences.hyperOsBottomBarHeightDp.coerceIn(heightRange).toFloat()
+                        val heightFloatRange = heightRange.first.toFloat()..heightRange.last.toFloat()
+                        val onHeightChange: (Float) -> Unit = {
+                            onEvent(AppearancePreferencesEvent.UpdateHyperOsBottomBarHeight(it.roundToInt()))
+                        }
                         SliderPreference(
-                            modifier = Modifier.testTag("slider_settings_hyperos_bottom_bar_height"),
+                            modifier = Modifier
+                                .testTag("slider_settings_hyperos_bottom_bar_height")
+                                .tvSliderFocus(
+                                    value = heightValue,
+                                    valueRange = heightFloatRange,
+                                    steps = heightRange.last - heightRange.first - 1,
+                                    onValueChange = onHeightChange,
+                                ),
                             title = stringResource(R.string.hyperos_bottom_bar_height),
-                            value = preferences.hyperOsBottomBarHeightDp.coerceIn(heightRange).toFloat(),
+                            value = heightValue,
                             valueText = stringResource(R.string.bottom_bar_height_value, preferences.hyperOsBottomBarHeightDp),
-                            valueRange = heightRange.first.toFloat()..heightRange.last.toFloat(),
+                            valueRange = heightFloatRange,
                             steps = heightRange.last - heightRange.first - 1,
-                            onValueChange = { onEvent(AppearancePreferencesEvent.UpdateHyperOsBottomBarHeight(it.roundToInt())) },
+                            onValueChange = onHeightChange,
                         )
                     }
                     ArrowPreference(

@@ -13,7 +13,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -45,6 +44,7 @@ import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.LoadingDisplayState
 import one.only.player.core.ui.components.PageContentTopPadding
+import one.only.player.core.ui.components.TvInitialFocusColumn
 import one.only.player.core.ui.components.rememberDelayedLoadingState
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.withBottomFallback
@@ -174,7 +174,7 @@ fun LogsScreen(
                     message = stringResource(R.string.logs_loading),
                 )
                 LoadingDisplayState.CONTENT -> Box(modifier = Modifier.fillMaxSize()) {
-                    Column(
+                    TvInitialFocusColumn(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(state = scrollState)
@@ -197,11 +197,11 @@ fun LogsScreen(
                                 }
                             }
                         }
+                        AppVerticalScrollbar(
+                            state = scrollState,
+                            contentPadding = contentPadding,
+                        )
                     }
-                    AppVerticalScrollbar(
-                        state = scrollState,
-                        contentPadding = contentPadding,
-                    )
                 }
             }
         }

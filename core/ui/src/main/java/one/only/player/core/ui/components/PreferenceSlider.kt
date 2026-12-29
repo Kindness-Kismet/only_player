@@ -21,6 +21,14 @@ fun PreferenceSlider(
 ) {
     PreferenceContainer(modifier = modifier) {
         SliderPreference(
+            modifier = Modifier.tvSliderFocus(
+                value = value,
+                valueRange = valueRange,
+                enabled = isEnabled,
+                steps = steps,
+                onValueChange = onValueChange,
+                onValueChangeFinished = onValueChangeFinished,
+            ),
             value = value,
             onValueChange = onValueChange,
             title = title,
