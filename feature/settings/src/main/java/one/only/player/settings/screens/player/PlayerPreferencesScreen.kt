@@ -47,6 +47,7 @@ import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AppDialogDefaults
 import one.only.player.core.ui.components.AppDialogHost
 import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
+import one.only.player.core.ui.components.AppPopupMenuItem
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.AppVerticalScrollbar
@@ -54,17 +55,19 @@ import one.only.player.core.ui.components.CancelButton
 import one.only.player.core.ui.components.ClickablePreferenceItem
 import one.only.player.core.ui.components.DoneButton
 import one.only.player.core.ui.components.PageContentTopPadding
+import one.only.player.core.ui.components.PopupMenuPreferenceItem
 import one.only.player.core.ui.components.PreferenceGroup
 import one.only.player.core.ui.components.PreferenceSlider
 import one.only.player.core.ui.components.PreferenceSwitch
 import one.only.player.core.ui.components.RadioTextButton
 import one.only.player.core.ui.components.ResetIconButton
 import one.only.player.core.ui.components.SettingsGroupGap
+import one.only.player.core.ui.components.TvInitialFocusColumn
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.preview.DayNightPreview
 import one.only.player.core.ui.theme.OnlyPlayerTheme
-import one.only.player.settings.composables.OptionsDialog
+import one.only.player.settings.composables.SettingsSectionTitle
 import one.only.player.settings.extensions.isEnabled
 import one.only.player.settings.extensions.name
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -127,7 +130,7 @@ private fun PlayerPreferencesContent(
     ) { innerPadding ->
         val contentPadding = innerPadding.withBottomFallback()
         Box(modifier = Modifier.fillMaxSize()) {
-            Column(
+            TvInitialFocusColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
@@ -137,11 +140,12 @@ private fun PlayerPreferencesContent(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
             ) {
+                SettingsSectionTitle(stringResource(R.string.settings_section_player_controls))
                 PreferenceGroup {
                     ClickablePreferenceItem(
                         modifier = Modifier.testTag("item_settings_player_controller_timeout"),
                         title = stringResource(R.string.controller_timeout),
-                        description = uiState.preferences.controllerAutoHideDescription(),
+                        value = uiState.preferences.controllerAutoHideDescription(),
                         icon = AppIcons.Timer,
                         onClick = {
                             onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.ControllerAutoHideDialog))
@@ -155,39 +159,46 @@ private fun PlayerPreferencesContent(
                         isChecked = uiState.preferences.shouldDimVideoWhenControlsVisible,
                         onClick = { onEvent(PlayerPreferencesUiEvent.ToggleDimVideoWhenControlsVisible) },
                     )
-                    ClickablePreferenceItem(
+                    PopupMenuPreferenceItem(
                         modifier = Modifier.testTag("item_settings_player_controls_layout"),
                         title = stringResource(id = R.string.player_controls_layout),
-                        description = uiState.preferences.controlsLayout.displayName(),
+                        value = uiState.preferences.controlsLayout.displayName(),
                         icon = AppIcons.DashBoard,
-                        onClick = {
-                            onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.PlayerControlsLayoutDialog))
+                        menuItems = PlayerControlsLayout.entries.map { layout ->
+                            AppPopupMenuItem(
+                                text = layout.displayName(),
+                                testTag = "option_settings_player_controls_layout_${layout.name.lowercase()}",
+                                isSelected = layout == uiState.preferences.controlsLayout,
+                                onClick = { onEvent(PlayerPreferencesUiEvent.UpdateControlsLayout(layout)) },
+                            )
                         },
                     )
                     if (uiState.preferences.controlsLayout.isCentered) {
-                        ClickablePreferenceItem(
+                        PopupMenuPreferenceItem(
                             modifier = Modifier.testTag("item_settings_player_centered_bottom_time_style"),
                             title = stringResource(id = R.string.player_centered_bottom_time_style),
-                            description = uiState.preferences.centeredBottomTimeStyle.displayName(),
+                            value = uiState.preferences.centeredBottomTimeStyle.displayName(),
                             icon = AppIcons.ClockStyle,
-                            onClick = {
-                                onEvent(
-                                    PlayerPreferencesUiEvent.ShowDialog(
-                                        PlayerPreferenceDialog.CenteredBottomTimeStyleDialog,
-                                    ),
+                            menuItems = CenteredBottomTimeStyle.entries.map { timeStyle ->
+                                AppPopupMenuItem(
+                                    text = timeStyle.displayName(),
+                                    testTag = "option_settings_player_centered_bottom_time_style_${timeStyle.name.lowercase()}",
+                                    isSelected = timeStyle == uiState.preferences.centeredBottomTimeStyle,
+                                    onClick = { onEvent(PlayerPreferencesUiEvent.UpdateCenteredBottomTimeStyle(timeStyle)) },
                                 )
                             },
                         )
-                        ClickablePreferenceItem(
+                        PopupMenuPreferenceItem(
                             modifier = Modifier.testTag("item_settings_player_centered_buffering_style"),
                             title = stringResource(id = R.string.player_centered_buffering_style),
-                            description = uiState.preferences.centeredBufferingStyle.displayName(),
+                            value = uiState.preferences.centeredBufferingStyle.displayName(),
                             icon = AppIcons.BufferingStyle,
-                            onClick = {
-                                onEvent(
-                                    PlayerPreferencesUiEvent.ShowDialog(
-                                        PlayerPreferenceDialog.CenteredBufferingStyleDialog,
-                                    ),
+                            menuItems = CenteredBufferingStyle.entries.map { bufferingStyle ->
+                                AppPopupMenuItem(
+                                    text = bufferingStyle.displayName(),
+                                    testTag = "option_settings_player_centered_buffering_style_${bufferingStyle.name.lowercase()}",
+                                    isSelected = bufferingStyle == uiState.preferences.centeredBufferingStyle,
+                                    onClick = { onEvent(PlayerPreferencesUiEvent.UpdateCenteredBufferingStyle(bufferingStyle)) },
                                 )
                             },
                         )
@@ -207,39 +218,51 @@ private fun PlayerPreferencesContent(
                         icon = AppIcons.Edit,
                         onClick = onCustomizeControlsClick,
                     )
-                    ClickablePreferenceItem(
+                    PopupMenuPreferenceItem(
                         modifier = Modifier.testTag("item_settings_player_volume_brightness_bar_style"),
                         title = stringResource(id = R.string.volume_brightness_bar_style),
-                        description = uiState.preferences.volumeBrightnessBarStyle.displayName(),
+                        value = uiState.preferences.volumeBrightnessBarStyle.displayName(),
                         icon = AppIcons.Style,
-                        onClick = {
-                            onEvent(
-                                PlayerPreferencesUiEvent.ShowDialog(
-                                    PlayerPreferenceDialog.VolumeBrightnessBarStyleDialog,
-                                ),
+                        menuItems = VolumeBrightnessBarStyle.entries.map { style ->
+                            AppPopupMenuItem(
+                                text = style.displayName(),
+                                testTag = "option_settings_player_bar_style_dialog_${style.name.lowercase()}",
+                                isSelected = style == uiState.preferences.volumeBrightnessBarStyle,
+                                onClick = { onEvent(PlayerPreferencesUiEvent.UpdateVolumeBrightnessBarStyle(style)) },
                             )
                         },
                     )
                 }
 
+                SettingsSectionTitle(stringResource(R.string.settings_section_screen))
                 PreferenceGroup {
-                    ClickablePreferenceItem(
+                    PopupMenuPreferenceItem(
                         modifier = Modifier.testTag("item_settings_player_screen_orientation"),
                         title = stringResource(id = R.string.player_screen_orientation),
-                        description = uiState.preferences.playerScreenOrientation.name(),
+                        value = uiState.preferences.playerScreenOrientation.name(),
                         icon = AppIcons.Rotation,
-                        onClick = {
-                            onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.PlayerScreenOrientationDialog))
+                        menuItems = ScreenOrientation.entries.map { orientation ->
+                            AppPopupMenuItem(
+                                text = orientation.name(),
+                                testTag = "option_settings_player_screen_orientation_${orientation.name.lowercase()}",
+                                isSelected = orientation == uiState.preferences.playerScreenOrientation,
+                                onClick = { onEvent(PlayerPreferencesUiEvent.UpdatePreferredPlayerOrientation(orientation)) },
+                            )
                         },
                     )
                     if (uiState.preferences.playerScreenOrientation == ScreenOrientation.VIDEO_ORIENTATION) {
-                        ClickablePreferenceItem(
+                        PopupMenuPreferenceItem(
                             modifier = Modifier.testTag("item_settings_player_video_landscape_orientation"),
                             title = stringResource(R.string.video_landscape_orientation),
-                            description = uiState.preferences.videoLandscapeOrientation.displayName(),
+                            value = uiState.preferences.videoLandscapeOrientation.displayName(),
                             icon = AppIcons.LandscapeOrientation,
-                            onClick = {
-                                onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.VideoLandscapeOrientationDialog))
+                            menuItems = VideoLandscapeOrientation.entries.map { orientation ->
+                                AppPopupMenuItem(
+                                    text = orientation.displayName(),
+                                    testTag = "option_settings_player_video_landscape_orientation_${orientation.name.lowercase()}",
+                                    isSelected = orientation == uiState.preferences.videoLandscapeOrientation,
+                                    onClick = { onEvent(PlayerPreferencesUiEvent.UpdateVideoLandscapeOrientation(orientation)) },
+                                )
                             },
                         )
                     }
@@ -263,6 +286,7 @@ private fun PlayerPreferencesContent(
                     )
                 }
 
+                SettingsSectionTitle(stringResource(R.string.settings_section_playback))
                 PreferenceGroup {
                     PreferenceSwitch(
                         modifier = Modifier.testTag("switch_settings_player_resume"),
@@ -308,28 +332,35 @@ private fun PlayerPreferencesContent(
                     )
                 }
 
+                SettingsSectionTitle(stringResource(if (isPipFeatureSupported) R.string.settings_section_pip_background else R.string.background_play))
                 PreferenceGroup {
                     if (isPipFeatureSupported) {
-                        ClickablePreferenceItem(
+                        PopupMenuPreferenceItem(
                             modifier = Modifier.testTag("item_settings_player_pip_mode"),
                             title = stringResource(id = R.string.pip_mode),
-                            description = uiState.preferences.pictureInPictureMode.displayName(),
+                            value = uiState.preferences.pictureInPictureMode.displayName(),
                             icon = AppIcons.Pip,
-                            onClick = {
-                                onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.PictureInPictureModeDialog))
+                            menuItems = PictureInPictureMode.entries.map { mode ->
+                                AppPopupMenuItem(
+                                    text = mode.displayName(),
+                                    testTag = "option_settings_player_pip_mode_${mode.name.lowercase()}",
+                                    isSelected = mode == uiState.preferences.pictureInPictureMode,
+                                    onClick = { onEvent(PlayerPreferencesUiEvent.UpdatePictureInPictureMode(mode)) },
+                                )
                             },
                         )
                         if (uiState.preferences.pictureInPictureMode == PictureInPictureMode.CUSTOM) {
-                            ClickablePreferenceItem(
+                            PopupMenuPreferenceItem(
                                 modifier = Modifier.testTag("item_settings_player_custom_pip_style"),
                                 title = stringResource(id = R.string.custom_pip_style),
-                                description = uiState.preferences.customPictureInPictureStyle.displayName(),
+                                value = uiState.preferences.customPictureInPictureStyle.displayName(),
                                 icon = AppIcons.FloatingWindowStyle,
-                                onClick = {
-                                    onEvent(
-                                        PlayerPreferencesUiEvent.ShowDialog(
-                                            PlayerPreferenceDialog.CustomPictureInPictureStyleDialog,
-                                        ),
+                                menuItems = CustomPictureInPictureStyle.entries.map { style ->
+                                    AppPopupMenuItem(
+                                        text = style.displayName(),
+                                        testTag = "option_settings_player_custom_pip_style_${style.name.lowercase()}",
+                                        isSelected = style == uiState.preferences.customPictureInPictureStyle,
+                                        onClick = { onEvent(PlayerPreferencesUiEvent.UpdateCustomPictureInPictureStyle(style)) },
                                     )
                                 },
                             )
@@ -378,157 +409,6 @@ private fun PlayerPreferencesContent(
                             onEvent(PlayerPreferencesUiEvent.ShowDialog(null))
                         },
                     )
-                }
-
-                PlayerPreferenceDialog.PlayerControlsLayoutDialog -> {
-                    OptionsDialog(
-                        text = stringResource(id = R.string.player_controls_layout),
-                        onDismissClick = { onEvent(PlayerPreferencesUiEvent.ShowDialog(null)) },
-                    ) {
-                        items(PlayerControlsLayout.entries) { layout ->
-                            RadioTextButton(
-                                modifier = Modifier.testTag("option_settings_player_controls_layout_${layout.name.lowercase()}"),
-                                text = layout.displayName(),
-                                isSelected = layout == uiState.preferences.controlsLayout,
-                                onClick = {
-                                    onEvent(PlayerPreferencesUiEvent.UpdateControlsLayout(layout))
-                                    onEvent(PlayerPreferencesUiEvent.ShowDialog(null))
-                                },
-                            )
-                        }
-                    }
-                }
-
-                PlayerPreferenceDialog.CenteredBottomTimeStyleDialog -> {
-                    OptionsDialog(
-                        text = stringResource(id = R.string.player_centered_bottom_time_style),
-                        onDismissClick = { onEvent(PlayerPreferencesUiEvent.ShowDialog(null)) },
-                    ) {
-                        items(CenteredBottomTimeStyle.entries) { timeStyle ->
-                            RadioTextButton(
-                                modifier = Modifier.testTag("option_settings_player_centered_bottom_time_style_${timeStyle.name.lowercase()}"),
-                                text = timeStyle.displayName(),
-                                isSelected = timeStyle == uiState.preferences.centeredBottomTimeStyle,
-                                onClick = {
-                                    onEvent(PlayerPreferencesUiEvent.UpdateCenteredBottomTimeStyle(timeStyle))
-                                    onEvent(PlayerPreferencesUiEvent.ShowDialog(null))
-                                },
-                            )
-                        }
-                    }
-                }
-
-                PlayerPreferenceDialog.CenteredBufferingStyleDialog -> {
-                    OptionsDialog(
-                        text = stringResource(id = R.string.player_centered_buffering_style),
-                        onDismissClick = { onEvent(PlayerPreferencesUiEvent.ShowDialog(null)) },
-                    ) {
-                        items(CenteredBufferingStyle.entries) { bufferingStyle ->
-                            RadioTextButton(
-                                modifier = Modifier.testTag("option_settings_player_centered_buffering_style_${bufferingStyle.name.lowercase()}"),
-                                text = bufferingStyle.displayName(),
-                                isSelected = bufferingStyle == uiState.preferences.centeredBufferingStyle,
-                                onClick = {
-                                    onEvent(PlayerPreferencesUiEvent.UpdateCenteredBufferingStyle(bufferingStyle))
-                                    onEvent(PlayerPreferencesUiEvent.ShowDialog(null))
-                                },
-                            )
-                        }
-                    }
-                }
-
-                PlayerPreferenceDialog.PlayerScreenOrientationDialog -> {
-                    OptionsDialog(
-                        text = stringResource(id = R.string.player_screen_orientation),
-                        onDismissClick = { onEvent(PlayerPreferencesUiEvent.ShowDialog(null)) },
-                    ) {
-                        items(ScreenOrientation.entries.toTypedArray()) {
-                            RadioTextButton(
-                                modifier = Modifier.testTag("option_settings_player_screen_orientation_${it.name.lowercase()}"),
-                                text = it.name(),
-                                isSelected = it == uiState.preferences.playerScreenOrientation,
-                                onClick = {
-                                    onEvent(PlayerPreferencesUiEvent.UpdatePreferredPlayerOrientation(it))
-                                    onEvent(PlayerPreferencesUiEvent.ShowDialog(null))
-                                },
-                            )
-                        }
-                    }
-                }
-
-                PlayerPreferenceDialog.VideoLandscapeOrientationDialog -> {
-                    OptionsDialog(
-                        text = stringResource(R.string.video_landscape_orientation),
-                        onDismissClick = { onEvent(PlayerPreferencesUiEvent.ShowDialog(null)) },
-                    ) {
-                        items(VideoLandscapeOrientation.entries) { orientation ->
-                            RadioTextButton(
-                                modifier = Modifier.testTag("option_settings_player_video_landscape_orientation_${orientation.name.lowercase()}"),
-                                text = orientation.displayName(),
-                                isSelected = orientation == uiState.preferences.videoLandscapeOrientation,
-                                onClick = {
-                                    onEvent(PlayerPreferencesUiEvent.UpdateVideoLandscapeOrientation(orientation))
-                                    onEvent(PlayerPreferencesUiEvent.ShowDialog(null))
-                                },
-                            )
-                        }
-                    }
-                }
-
-                PlayerPreferenceDialog.PictureInPictureModeDialog -> {
-                    OptionsDialog(
-                        text = stringResource(id = R.string.pip_mode),
-                        onDismissClick = { onEvent(PlayerPreferencesUiEvent.ShowDialog(null)) },
-                    ) {
-                        items(PictureInPictureMode.entries.toTypedArray()) {
-                            RadioTextButton(
-                                modifier = Modifier.testTag("option_settings_player_pip_mode_${it.name.lowercase()}"),
-                                text = it.displayName(),
-                                isSelected = it == uiState.preferences.pictureInPictureMode,
-                                onClick = {
-                                    onEvent(PlayerPreferencesUiEvent.UpdatePictureInPictureMode(it))
-                                    onEvent(PlayerPreferencesUiEvent.ShowDialog(null))
-                                },
-                            )
-                        }
-                    }
-                }
-
-                PlayerPreferenceDialog.CustomPictureInPictureStyleDialog -> {
-                    OptionsDialog(
-                        text = stringResource(id = R.string.custom_pip_style),
-                        onDismissClick = { onEvent(PlayerPreferencesUiEvent.ShowDialog(null)) },
-                    ) {
-                        items(CustomPictureInPictureStyle.entries) { style ->
-                            RadioTextButton(
-                                modifier = Modifier.testTag("option_settings_player_custom_pip_style_${style.name.lowercase()}"),
-                                text = style.displayName(),
-                                isSelected = style == uiState.preferences.customPictureInPictureStyle,
-                                onClick = {
-                                    onEvent(PlayerPreferencesUiEvent.UpdateCustomPictureInPictureStyle(style))
-                                    onEvent(PlayerPreferencesUiEvent.ShowDialog(null))
-                                },
-                            )
-                        }
-                    }
-                }
-                PlayerPreferenceDialog.VolumeBrightnessBarStyleDialog -> {
-                    OptionsDialog(
-                        text = stringResource(id = R.string.volume_brightness_bar_style),
-                        onDismissClick = { onEvent(PlayerPreferencesUiEvent.ShowDialog(null)) },
-                    ) {
-                        items(VolumeBrightnessBarStyle.entries) { style ->
-                            RadioTextButton(
-                                modifier = Modifier.testTag("option_settings_player_bar_style_dialog_${style.name.lowercase()}"),
-                                text = style.displayName(),
-                                isSelected = style == uiState.preferences.volumeBrightnessBarStyle,
-                                onClick = {
-                                    onEvent(PlayerPreferencesUiEvent.UpdateVolumeBrightnessBarStyle(style))
-                                    onEvent(PlayerPreferencesUiEvent.ShowDialog(null))
-                                },
-                            )
-                        }
-                    }
                 }
             }
         }

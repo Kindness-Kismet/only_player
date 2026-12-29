@@ -18,13 +18,11 @@ fun NavController.navigateToHistory(navOptions: NavOptions? = null) {
 }
 
 fun NavGraphBuilder.historyScreen(
-    onNavigateUp: () -> Unit,
     onPlayVideo: (video: Video, playerPreferences: PlayerPreferences) -> Unit,
     onPlayRemoteVideo: (uri: Uri, headers: Map<String, String>) -> Unit,
 ) {
     miuixComposable<HistoryRoute> {
         HistoryScreenRoute(
-            onNavigateUp = onNavigateUp,
             onPlayVideo = onPlayVideo,
             onPlayRemoteVideo = onPlayRemoteVideo,
         )

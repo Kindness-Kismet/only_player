@@ -7,6 +7,7 @@ data class Playlist(
     val updatedAt: Long = 0,
     val sortOrder: Long = 0,
     val itemCount: Int = 0,
+    val coverUri: String? = null,
 )
 
 data class PlaylistItem(

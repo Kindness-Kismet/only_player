@@ -13,6 +13,7 @@ fun ClickablePreferenceItem(
     title: String,
     modifier: Modifier = Modifier,
     description: String? = null,
+    value: String? = null,
     isEnabled: Boolean = true,
     icon: ImageVector? = null,
     onClick: () -> Unit = {},
@@ -21,6 +22,7 @@ fun ClickablePreferenceItem(
     PreferenceItem(
         title = title,
         description = description,
+        value = value,
         icon = icon,
         modifier = modifier,
         isEnabled = isEnabled,

@@ -12,7 +12,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -39,6 +38,7 @@ import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.SearchTopAppBar
+import one.only.player.core.ui.components.TvInitialFocusColumn
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.withBottomFallback
 import top.yukonga.miuix.kmp.basic.Card
@@ -49,7 +49,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun SettingsScreen(
-    onNavigateUp: (() -> Unit)? = null,
+    onNavigateUp: () -> Unit,
     onItemClick: (Setting) -> Unit,
 ) {
     var isSearchActive by rememberSaveable { mutableStateOf(false) }
@@ -124,25 +124,15 @@ fun SettingsScreen(
                 } else {
                     AppTopAppBar(
                         title = stringResource(id = R.string.settings),
-                        scrollBehavior = scrollBehavior,
-                        navigationIcon = if (onNavigateUp != null) {
-                            {
-                                MiuixIconButton(
-                                    onClick = onNavigateUp,
-                                    modifier = Modifier
-                                        .padding(start = 12.dp)
-                                        .testTag("button_settings_back"),
-                                ) {
-                                    MiuixIcon(
-                                        imageVector = AppIcons.ArrowBack,
-                                        contentDescription = stringResource(id = R.string.navigate_up),
-                                        tint = MiuixTheme.colorScheme.onSurface,
-                                    )
-                                }
+                        navigationIcon = {
+                            MiuixIconButton(
+                                onClick = onNavigateUp,
+                                modifier = Modifier.padding(start = 12.dp).testTag("button_settings_back"),
+                            ) {
+                                MiuixIcon(AppIcons.ArrowBack, stringResource(R.string.navigate_up), tint = MiuixTheme.colorScheme.onSurface)
                             }
-                        } else {
-                            {}
                         },
+                        scrollBehavior = scrollBehavior,
                         actions = {
                             MiuixIconButton(
                                 onClick = { isSearchActive = true },
@@ -162,7 +152,7 @@ fun SettingsScreen(
     ) { innerPadding ->
         val contentPadding = innerPadding.withBottomFallback()
         Box(modifier = Modifier.fillMaxSize()) {
-            Column(
+            TvInitialFocusColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
@@ -268,7 +258,7 @@ internal enum class SettingRow(
     APPEARANCE(
         titleResId = R.string.appearance_name,
         descriptionResId = R.string.appearance_description,
-        icon = { AppIcons.Appearance },
+        icon = { AppIcons.PaintBucket },
         setting = Setting.APPEARANCE,
         subSettingResIds = listOf(
             R.string.theme_mode,
@@ -280,7 +270,6 @@ internal enum class SettingRow(
             R.string.home_title_long_press_to_root_description,
             R.string.navigation_bar_style,
             R.string.navigation_bar_style_standard,
-            R.string.navigation_bar_style_floating,
             R.string.navigation_bar_style_miuix,
             R.string.top_bar_style,
             R.string.popup_menu_style,
@@ -290,8 +279,12 @@ internal enum class SettingRow(
             R.string.top_bar_blur_description,
             R.string.floating_navigation_bar_blur,
             R.string.floating_navigation_bar_blur_description,
-            R.string.show_cloud_tab,
-            R.string.show_cloud_tab_description,
+            R.string.customize_navigation,
+            R.string.customize_navigation_description,
+            R.string.navigation_start_page,
+            R.string.watch_history,
+            R.string.playlists,
+            R.string.tab_cloud,
             R.string.predictive_back_gesture,
             R.string.app_scale,
         ),

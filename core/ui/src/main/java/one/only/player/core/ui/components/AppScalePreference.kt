@@ -50,17 +50,28 @@ fun AppScalePreference(
     } else {
         String.format(Locale.ROOT, "%.2f", draft).trimEnd('0').trimEnd('.') + "x"
     }
+    val applyDraft: (Float) -> Unit = { raw ->
+        draft = AppScale.quantize(raw)
+        if (!hasPointerGesture) commit()
+    }
     SliderPreference(
         title = stringResource(R.string.app_scale),
         value = draft,
         valueText = valueText,
         valueRange = AppScale.MIN..AppScale.MAX,
         steps = AppScale.STEPS,
-        modifier = modifier.squircleClip(16.dp).then(pointerObserver).testTag("app_scale"),
-        onValueChange = {
-            draft = AppScale.quantize(it)
-            if (!hasPointerGesture) commit()
-        },
+        modifier = modifier
+            .squircleClip(16.dp)
+            .then(pointerObserver)
+            .testTag("app_scale")
+            .tvSliderFocus(
+                value = draft,
+                valueRange = AppScale.MIN..AppScale.MAX,
+                steps = AppScale.STEPS,
+                onValueChange = applyDraft,
+                onValueChangeFinished = { commit() },
+            ),
+        onValueChange = applyDraft,
         onValueChangeFinished = { commit() },
     )
 }

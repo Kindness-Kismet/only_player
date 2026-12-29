@@ -11,19 +11,19 @@ import one.only.player.core.ui.navigation.miuixComposable
 import one.only.player.feature.videopicker.screens.playlists.PlaylistsRoute as PlaylistsScreenRoute
 
 @Serializable
-data object PlaylistsRoute
+data class PlaylistsRoute(val playlistId: Long? = null)
 
-fun NavController.navigateToPlaylists(navOptions: NavOptions? = null) {
-    this.navigate(PlaylistsRoute, navOptions)
+fun NavController.navigateToPlaylists(navOptions: NavOptions? = null, playlistId: Long? = null) {
+    this.navigate(PlaylistsRoute(playlistId), navOptions)
 }
 
 fun NavGraphBuilder.playlistsScreen(
-    onNavigateUp: () -> Unit,
+    onOpenPlaylist: (Long) -> Unit,
     onPlayVideos: (video: Video, playerPreferences: PlayerPreferences, playlist: List<Uri>) -> Unit,
 ) {
     miuixComposable<PlaylistsRoute> {
         PlaylistsScreenRoute(
-            onNavigateUp = onNavigateUp,
+            onOpenPlaylist = onOpenPlaylist,
             onPlayVideos = onPlayVideos,
         )
     }

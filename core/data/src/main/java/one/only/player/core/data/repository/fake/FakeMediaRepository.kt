@@ -5,11 +5,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import one.only.player.core.data.models.RemotePlaybackInfo
 import one.only.player.core.data.models.VideoState
+import one.only.player.core.data.repository.FolderSummary
 import one.only.player.core.data.repository.MediaMoveProgress
 import one.only.player.core.data.repository.MediaMoveSummary
 import one.only.player.core.data.repository.MediaRepository
 import one.only.player.core.data.repository.isRemotePlaybackStateKey
 import one.only.player.core.model.Folder
+import one.only.player.core.model.StoragePath
 import one.only.player.core.model.SubtitleCalibration
 import one.only.player.core.model.Video
 
@@ -44,6 +46,19 @@ class FakeMediaRepository : MediaRepository {
 
     override fun getRemoteWatchHistoryVideosFlow(): Flow<List<Video>> = flowOf(
         videos.filter { video -> video.uriString.isRemotePlaybackStateKey() && (video.lastPlayedAt?.time ?: 0L) > 0L },
+    )
+
+    override fun observeFolderSummaries(): Flow<List<FolderSummary>> = flowOf(
+        directories.sortedByDescending { it.dateModified }.map { folder ->
+            FolderSummary(
+                path = StoragePath.of(folder.path),
+                modified = folder.dateModified,
+                total = folder.mediaList.size,
+                recycled = folder.mediaList.count { it.uriString in recycleBinUris },
+                totalBytes = folder.mediaList.sumOf { it.size },
+                recycledBytes = folder.mediaList.filter { it.uriString in recycleBinUris }.sumOf { it.size },
+            )
+        },
     )
 
     override fun getFoldersFlow(): Flow<List<Folder>> = flowOf(

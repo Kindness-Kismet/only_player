@@ -15,16 +15,17 @@
 | `settings.set` | `appearance.theme` | 设置主题：`SYSTEM`/`OFF`/`ON` |
 | `settings.set` | `appearance.language` | 设置应用语言，空字符串为系统默认 |
 | `settings.set` | `appearance.dynamic_colors` | 设置动态取色开关 |
-| `settings.set` | `appearance.title_long_press_home` | 设置首页标题长按回根目录 |
+| `settings.set` | `appearance.title_long_press_home` | 设置长按本地或云端文件夹标题返回存储根目录；云端以当前服务器配置的根目录为准。单击标题展开路径树，不受此开关影响 |
 | `settings.set` | `appearance.top_bar_style` | 设置顶栏样式：`STANDARD`（标准）/`HYPER_OS_4`（HyperOS 4 玻璃） |
-| `settings.set` | `appearance.navigation_bar_style` | 设置底栏样式：`STANDARD`（标准）/`FLOATING`（自定义悬浮）/`MIUIX`（Miuix 原生悬浮，仅图标）/`HYPER_OS_4`（HyperOS 4 玻璃） |
+| `settings.set` | `appearance.navigation_bar_style` | 设置底栏样式：`STANDARD`（标准）/`MIUIX`（Miuix 原生悬浮，仅图标）/`HYPER_OS_4`（HyperOS 4 玻璃） |
 | `settings.set` | `appearance.hyperos_bottom_bar_width` | 设置 HyperOS 4 底栏宽度比例：`70..100`，默认 `100`；切换其他样式时保留数值 |
 | `settings.set` | `appearance.hyperos_bottom_bar_height` | 设置 HyperOS 4 底栏最小高度：`54..88` dp，默认 `54`；字体放大时按内容增加实际高度 |
 | `settings.set` | `appearance.top_bar_blur` | 设置顶部标题栏模糊开关 |
 | `settings.set` | `appearance.navigation_bar_blur` | 设置底栏模糊开关；标准、悬浮和 HyperOS 4 样式生效，需 Android 13 及以上；切换到原生样式时保留设置 |
 | `settings.set` | `appearance.predictive_back` | 设置预测性返回手势开关，重启应用后生效 |
 | `settings.set` | `appearance.app_scale` | 设置全应用缩放：`0.8..1.2`，步进 `0.05`；保存后自动重建当前页面，`1.0` 恢复默认，保留系统字体倍率 |
-| `settings.set` | `appearance.show_cloud_tab` | 设置底部导航是否显示云端入口；关闭后云端入口隐藏，`page.open cloud` 返回失败 |
+| `settings.set` | `appearance.navigation_tabs` | `--value LOCAL,CLOUD,FAVORITES,PROFILE`；`PROFILE` 固定显示（默认末位、不可隐藏），其余从 `LOCAL,CLOUD,FAVORITES,HISTORY,PLAYLISTS` 选取，合计 2～5 项，不重复。移除启动页时优先回到 `LOCAL` 或首个可见页 |
+| `settings.set` | `appearance.start_page` | `--value LOCAL`；只接受当前底栏中的页面，下次正常启动生效 |
 | `settings.set` | `media.mark_last_played` | 设置标记最近播放媒体 |
 | `settings.set` | `media.restore_last_played_in_folders` | 设置文件夹恢复最近播放 |
 | `settings.set` | `media.ignore_nomedia` | 设置忽略 `.nomedia` |

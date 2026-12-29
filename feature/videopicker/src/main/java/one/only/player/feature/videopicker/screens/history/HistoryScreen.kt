@@ -115,14 +115,12 @@ private val HistoryContentGap = 10.dp
 @Composable
 fun HistoryRoute(
     viewModel: HistoryViewModel = hiltViewModel(),
-    onNavigateUp: () -> Unit,
     onPlayVideo: (Video, PlayerPreferences) -> Unit,
     onPlayRemoteVideo: (uri: Uri, headers: Map<String, String>) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     HistoryScreen(
         uiState = uiState,
-        onNavigateUp = onNavigateUp,
         onPlayVideo = onPlayVideo,
         onPlayRemoteVideo = onPlayRemoteVideo,
         onEvent = viewModel::onEvent,
@@ -132,7 +130,6 @@ fun HistoryRoute(
 @Composable
 internal fun HistoryScreen(
     uiState: HistoryUiState,
-    onNavigateUp: () -> Unit = {},
     onPlayVideo: (Video, PlayerPreferences) -> Unit = { _, _ -> },
     onPlayRemoteVideo: (uri: Uri, headers: Map<String, String>) -> Unit = { _, _ -> },
     onEvent: (HistoryUiEvent) -> Unit = {},
@@ -170,38 +167,13 @@ internal fun HistoryScreen(
     LaunchedEffect(uiState.searchQuery) {
         listState.scrollToItem(0)
     }
-    LaunchedEffect(uiState.openTarget) {
-        val target = uiState.openTarget ?: return@LaunchedEffect
-        onPlayRemoteVideo(target.uri, target.headers)
-        onEvent(HistoryUiEvent.ConsumeOpenTarget)
-    }
-    LaunchedEffect(uiState.openMessage) {
-        val message = uiState.openMessage ?: return@LaunchedEffect
-        val messageText = when (message) {
-            HistoryOpenMessage.ServerRemoved -> context.getString(R.string.remote_server_removed)
-            is HistoryOpenMessage.ServerUnreachable -> context.getString(R.string.remote_server_unreachable, message.serverName)
-        }
-        Toast.makeText(context, messageText, Toast.LENGTH_SHORT).show()
-        onEvent(HistoryUiEvent.ConsumeOpenMessage)
-    }
+    HistoryPlaybackEffects(uiState, onEvent, onPlayRemoteVideo)
 
     AppScaffold(
         topBar = {
             AppTopAppBar(
                 title = stringResource(R.string.watch_history),
                 scrollBehavior = scrollBehavior,
-                navigationIcon = {
-                    MiuixIconButton(
-                        onClick = onNavigateUp,
-                        modifier = Modifier.padding(start = 12.dp).testTag("btn_history_back"),
-                    ) {
-                        MiuixIcon(
-                            imageVector = AppIcons.ArrowBack,
-                            contentDescription = stringResource(R.string.navigate_up),
-                            tint = MiuixTheme.colorScheme.onSurface,
-                        )
-                    }
-                },
                 actions = {
                     if (uiState.totalCount > 0) {
                         MiuixIconButton(
@@ -320,9 +292,6 @@ internal fun HistoryScreen(
         }
     }
 
-    uiState.connectingState?.let { connecting ->
-        RemoteServerConnectingDialog(serverLabel = connecting.serverLabel, onCancel = { onEvent(HistoryUiEvent.CancelConnecting) })
-    }
     if (shouldShowClearDialog) {
         AppDialog(
             onDismissRequest = { shouldShowClearDialog = false },
@@ -341,6 +310,32 @@ internal fun HistoryScreen(
             },
             dismissButton = { CancelButton(onClick = { shouldShowClearDialog = false }) },
         )
+    }
+}
+
+@Composable
+internal fun HistoryPlaybackEffects(
+    uiState: HistoryUiState,
+    onEvent: (HistoryUiEvent) -> Unit,
+    onPlayRemoteVideo: (Uri, Map<String, String>) -> Unit,
+) {
+    val context = LocalContext.current
+    LaunchedEffect(uiState.openTarget) {
+        val target = uiState.openTarget ?: return@LaunchedEffect
+        onPlayRemoteVideo(target.uri, target.headers)
+        onEvent(HistoryUiEvent.ConsumeOpenTarget)
+    }
+    LaunchedEffect(uiState.openMessage) {
+        val message = uiState.openMessage ?: return@LaunchedEffect
+        val messageText = when (message) {
+            HistoryOpenMessage.ServerRemoved -> context.getString(R.string.remote_server_removed)
+            is HistoryOpenMessage.ServerUnreachable -> context.getString(R.string.remote_server_unreachable, message.serverName)
+        }
+        Toast.makeText(context, messageText, Toast.LENGTH_SHORT).show()
+        onEvent(HistoryUiEvent.ConsumeOpenMessage)
+    }
+    uiState.connectingState?.let { connecting ->
+        RemoteServerConnectingDialog(serverLabel = connecting.serverLabel, onCancel = { onEvent(HistoryUiEvent.CancelConnecting) })
     }
 }
 

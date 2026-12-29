@@ -6,7 +6,7 @@
 
 | 资源键或语境 | 简体中文 | 英文 |
 |---|---|---|
-| `tab_home` | 主页 | Home |
+| `tab_profile` | 资料 | Profile |
 | `tab_cloud` | 云端 | Cloud |
 | `tab_favorites` | 收藏 | Favorites |
 | `tab_settings` | 设置 | Settings |
@@ -15,7 +15,6 @@
 | `top_bar_style` | 顶栏样式 | Top bar style |
 | `navigation_bar_style` | 底栏样式 | Navigation bar style |
 | `navigation_bar_style_standard` | 标准 | Standard |
-| `navigation_bar_style_floating` | 悬浮 | Floating |
 | `navigation_bar_style_miuix` | Miuix 原生（悬浮） | Miuix native (floating) |
 
 协议和产品名沿用 `Only Player`、`HyperOS 4`、`Miuix`、`FTP`、`WebDAV`、`SMB`、`Media3` 的正式写法；资源既有显示文本变更时同步核对同义引用。

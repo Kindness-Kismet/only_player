@@ -47,6 +47,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -540,6 +542,7 @@ fun BoxScope.FloatingPlayerPanel(
     trailingActions: @Composable (() -> Unit)? = null,
     miniIslandActions: (@Composable RowScope.() -> Unit)? = null,
     onDismiss: (() -> Unit)? = LocalFloatingPlayerPanelOnDismiss.current,
+    focusRequester: FocusRequester? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     FloatingPlayerPanel(
@@ -555,6 +558,7 @@ fun BoxScope.FloatingPlayerPanel(
         trailingActions = trailingActions?.let { actions -> { actions() } },
         miniIslandActions = miniIslandActions,
         onDismiss = onDismiss,
+        focusRequester = focusRequester,
         content = { content() },
     )
 }
@@ -573,6 +577,7 @@ fun <T> BoxScope.FloatingPlayerPanel(
     trailingActions: (@Composable (T) -> Unit)? = null,
     miniIslandActions: (@Composable RowScope.() -> Unit)? = null,
     onDismiss: (() -> Unit)? = LocalFloatingPlayerPanelOnDismiss.current,
+    focusRequester: FocusRequester? = null,
     content: @Composable ColumnScope.(T) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -948,7 +953,8 @@ fun <T> BoxScope.FloatingPlayerPanel(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth()
-                                    .padding(contentPadding),
+                                    .padding(contentPadding)
+                                    .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
                             ) {
                                 content(renderedKey)
                             }

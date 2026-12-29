@@ -4,15 +4,17 @@
 
 | method | arg | 作用 |
 |---|---|---|
-| `page.open` | `home` | 打开媒体库首页 |
+| `page.open` | `local` | 打开本地视频根页，浏览媒体库（默认首位与启动页） |
+| `page.open` | `profile` | 打开资料页，查看存储细条、快捷入口、工具与右上角设置入口 |
 | `page.open` | `search` | 打开媒体搜索页 |
 | `page.open` | `recycle_bin` | 打开回收站页面 |
 | `page.open` | `favorites` | 打开收藏夹页面 |
 | `page.open` | `playlists` | 打开播放列表页面 |
 | `page.open` | `history` | 打开观看历史页面 |
-| `page.open` | `cloud` | 打开云端服务器首页；需先用 `settings.set appearance.show_cloud_tab --extra enabled:b:true` 打开云端入口 |
-| `page.open` | `settings` | 打开设置首页 |
+| `page.open` | `cloud` | 打开云端服务器首页；与本地、收藏、观看历史和播放列表相同，可见时选中对应标签，隐藏时打开独立页面 |
+| `page.open` | `settings` | 打开独立设置页，返回来源页 |
 | `page.open` | `settings.appearance` | 打开外观设置页 |
+| `page.open` | `settings.navigation` | 打开外观下的自定义导航栏页面 |
 | `page.open` | `settings.media_library` | 打开媒体库设置页 |
 | `page.open` | `settings.folders` | 打开媒体文件夹管理页 |
 | `page.open` | `settings.thumbnails` | 打开缩略图设置页 |

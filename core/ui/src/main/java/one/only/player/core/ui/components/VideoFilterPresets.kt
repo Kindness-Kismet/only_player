@@ -12,6 +12,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -31,7 +35,15 @@ fun VideoFilterPresetListContent(
     onApplyPreset: (VideoFilterPreset) -> Unit,
     onDeletePreset: (VideoFilterPreset) -> Unit,
     modifier: Modifier = Modifier,
+    searchQuery: String = "",
 ) {
+    val builtInItems = VideoFilterBuiltInPreset.entries.map { it to stringResource(it.labelRes()) }
+    val filteredBuiltIn = builtInItems.filter { (_, label) -> matchesOptionSearch(searchQuery, label) }
+    val filteredCustom = preferences.videoFilterPresets.filter { preset ->
+        matchesOptionSearch(searchQuery, preset.name)
+    }
+    val hasSearch = searchQuery.isNotBlank()
+
     // 分组标题置于圆角卡片外侧，与音效均衡器预设保持一致的双卡片与空状态提示。
     Column(
         modifier = modifier
@@ -39,53 +51,64 @@ fun VideoFilterPresetListContent(
             .selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterPresetSectionTitle(
-                text = stringResource(R.string.audio_equalizer_built_in_presets),
-                testTag = "text_video_filter_built_in_presets",
-            )
+        if (hasSearch && filteredBuiltIn.isEmpty() && filteredCustom.isEmpty()) {
             Card(modifier = Modifier.fillMaxWidth()) {
-                VideoFilterBuiltInPreset.entries.forEach { preset ->
-                    RadioTextButton(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("option_filter_built_in_${preset.name.lowercase()}"),
-                        text = stringResource(preset.labelRes()),
-                        isSelected = preferences.isVideoFilterPresetSelected(preset),
-                        onClick = { onApplyBuiltInPreset(preset) },
-                    )
+                OptionsDialogEmptyState()
+            }
+            return@Column
+        }
+
+        if (!hasSearch || filteredBuiltIn.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterPresetSectionTitle(
+                    text = stringResource(R.string.audio_equalizer_built_in_presets),
+                    testTag = "text_video_filter_built_in_presets",
+                )
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    filteredBuiltIn.forEach { (preset, label) ->
+                        RadioTextButton(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("option_filter_built_in_${preset.name.lowercase()}"),
+                            text = label,
+                            isSelected = preferences.isVideoFilterPresetSelected(preset),
+                            onClick = { onApplyBuiltInPreset(preset) },
+                        )
+                    }
                 }
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterPresetSectionTitle(
-                text = stringResource(R.string.audio_equalizer_custom_presets),
-                testTag = "text_video_filter_presets",
-            )
-            Card(modifier = Modifier.fillMaxWidth()) {
-                if (preferences.videoFilterPresets.isEmpty()) {
-                    Text(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
-                            .testTag("text_video_filter_presets_empty"),
-                        text = stringResource(R.string.video_filter_presets_empty),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                } else {
-                    val deleteDescription = stringResource(R.string.delete_video_filter_preset)
-                    preferences.videoFilterPresets.forEach { preset ->
-                        PresetDeleteOptionRow(
-                            modifier = Modifier.testTag("option_filter_preset_${preset.id}"),
-                            text = preset.name,
-                            isSelected = preferences.isVideoFilterPresetSelected(preset),
-                            deleteContentDescription = deleteDescription,
-                            deleteButtonTestTag = "btn_delete_filter_preset_${preset.id}",
-                            onClick = { onApplyPreset(preset) },
-                            onDelete = { onDeletePreset(preset) },
+        if (!hasSearch || filteredCustom.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterPresetSectionTitle(
+                    text = stringResource(R.string.audio_equalizer_custom_presets),
+                    testTag = "text_video_filter_presets",
+                )
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    if (filteredCustom.isEmpty()) {
+                        Text(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                                .testTag("text_video_filter_presets_empty"),
+                            text = stringResource(R.string.video_filter_presets_empty),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
+                    } else {
+                        val deleteDescription = stringResource(R.string.delete_video_filter_preset)
+                        filteredCustom.forEach { preset ->
+                            PresetDeleteOptionRow(
+                                modifier = Modifier.testTag("option_filter_preset_${preset.id}"),
+                                text = preset.name,
+                                isSelected = preferences.isVideoFilterPresetSelected(preset),
+                                deleteContentDescription = deleteDescription,
+                                deleteButtonTestTag = "btn_delete_filter_preset_${preset.id}",
+                                onClick = { onApplyPreset(preset) },
+                                onDelete = { onDeletePreset(preset) },
+                            )
+                        }
                     }
                 }
             }
@@ -102,23 +125,36 @@ fun VideoFilterPresetPickerDialog(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val totalCount = VideoFilterBuiltInPreset.entries.size + preferences.videoFilterPresets.size
+    val showSearch = shouldShowOptionsSearch(totalCount)
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+
     AppDialog(
         modifier = modifier.testTag("dialog_video_filter_presets"),
         title = stringResource(R.string.video_filter_presets),
         onDismissRequest = onDismissRequest,
         content = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = AppDialogDefaults.contentMaxHeight)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                VideoFilterPresetListContent(
-                    preferences = preferences,
-                    onApplyBuiltInPreset = onApplyBuiltInPreset,
-                    onApplyPreset = onApplyPreset,
-                    onDeletePreset = onDeletePreset,
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (showSearch) {
+                    OptionsDialogSearchField(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = AppDialogDefaults.contentMaxHeight)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    VideoFilterPresetListContent(
+                        preferences = preferences,
+                        onApplyBuiltInPreset = onApplyBuiltInPreset,
+                        onApplyPreset = onApplyPreset,
+                        onDeletePreset = onDeletePreset,
+                        searchQuery = if (showSearch) searchQuery else "",
+                    )
+                }
             }
         },
         confirmButton = { DoneButton(onClick = onDismissRequest) },

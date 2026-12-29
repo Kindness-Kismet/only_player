@@ -3,16 +3,15 @@ package one.only.player.feature.videopicker.screens.playlists
 import android.net.Uri
 import androidx.compose.runtime.Stable
 import androidx.core.net.toUri
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
@@ -26,11 +25,12 @@ import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.Playlist
 import one.only.player.core.model.PlaylistItem
+import one.only.player.core.model.StoragePath
 import one.only.player.core.model.Video
 
-@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class PlaylistsViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
     private val playlistRepository: PlaylistRepository,
     mediaRepository: MediaRepository,
     preferencesRepository: PreferencesRepository,
@@ -38,40 +38,30 @@ class PlaylistsViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
-    private val currentPlaylistId = MutableStateFlow<Long?>(null)
+    private val currentPlaylistId = savedStateHandle.get<Long>("playlistId")
     private val openTarget = MutableStateFlow<PlaylistOpenTarget?>(null)
     private val initialPreferences = preferencesRepository.applicationPreferences.value
     private val initialPlayerPreferences = preferencesRepository.playerPreferences.value
 
     val uiState = combine(
         playlistRepository.observePlaylists(),
-        currentPlaylistId.flatMapLatest { playlistId ->
-            if (playlistId == null) {
-                flowOf(emptyList())
-            } else {
-                combine(
-                    playlistRepository.observeItems(playlistId),
-                    mediaRepository.getVideosFlow(),
-                ) { items, videos ->
-                    val videoByUri = videos.associateBy(Video::uriString)
-                    val videoByPath = videos.associateBy(Video::path)
-                    items.map { item ->
-                        val video = videoByUri[item.mediaUri]
-                            ?: item.mediaPath.takeIf { item.mediaUri.isBlank() }?.let(videoByPath::get)
-                        item.copy(video = video)
-                    }
-                }
-            }
+        if (currentPlaylistId == null) {
+            flowOf(emptyList())
+        } else {
+            combine(
+                playlistRepository.observeItems(currentPlaylistId),
+                mediaRepository.getVideosFlow(),
+                ::resolvePlaylistItems,
+            )
         },
         searchQuery,
-        currentPlaylistId,
         combine(
             openTarget,
             preferencesRepository.applicationPreferences,
             preferencesRepository.playerPreferences,
             ::Triple,
         ),
-    ) { playlists, items, query, playlistId, extras ->
+    ) { playlists, items, query, extras ->
         val (target, preferences, playerPreferences) = extras
         val normalizedQuery = query.trim()
         val visiblePlaylists = if (normalizedQuery.isBlank()) {
@@ -92,8 +82,8 @@ class PlaylistsViewModel @Inject constructor(
             items = visibleItems,
             allItems = items,
             searchQuery = query,
-            currentPlaylistId = playlistId,
-            currentTitle = playlists.firstOrNull { it.id == playlistId }?.title,
+            currentPlaylistId = currentPlaylistId,
+            currentTitle = playlists.firstOrNull { it.id == currentPlaylistId }?.title,
             openTarget = target,
             preferences = preferences,
             playerPreferences = playerPreferences,
@@ -102,6 +92,7 @@ class PlaylistsViewModel @Inject constructor(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = PlaylistsUiState(
+            currentPlaylistId = currentPlaylistId,
             preferences = initialPreferences,
             playerPreferences = initialPlayerPreferences,
         ),
@@ -110,8 +101,6 @@ class PlaylistsViewModel @Inject constructor(
     fun onEvent(event: PlaylistsUiEvent) {
         when (event) {
             is PlaylistsUiEvent.UpdateSearchQuery -> searchQuery.value = event.value
-            is PlaylistsUiEvent.OpenPlaylist -> currentPlaylistId.value = event.id
-            PlaylistsUiEvent.NavigateParent -> currentPlaylistId.value = null
             is PlaylistsUiEvent.Create -> create(event.title)
             is PlaylistsUiEvent.Rename -> rename(event.id, event.title)
             is PlaylistsUiEvent.Delete -> delete(event.id)
@@ -139,9 +128,6 @@ class PlaylistsViewModel @Inject constructor(
     private fun delete(id: Long) {
         viewModelScope.launch {
             playlistRepository.delete(id)
-            if (currentPlaylistId.value == id) {
-                currentPlaylistId.value = null
-            }
         }
     }
 
@@ -166,6 +152,23 @@ class PlaylistsViewModel @Inject constructor(
     }
 }
 
+private fun resolvePlaylistItems(
+    items: List<PlaylistItem>,
+    videos: List<Video>,
+): List<PlaylistItem> {
+    val videosByUri = videos.associateBy(Video::uriString)
+    // 只有未记录 URI 的条目需要按外部存储路径匹配。
+    val videosByPath by lazy(LazyThreadSafetyMode.NONE) { videos.associateBy { StoragePath.of(it.path) } }
+    return items.map { item ->
+        val video = when {
+            item.mediaUri.isNotBlank() -> videosByUri[item.mediaUri]
+            item.mediaPath.isNotBlank() -> videosByPath[StoragePath.of(item.mediaPath)]
+            else -> null
+        }
+        item.copy(video = video)
+    }
+}
+
 @Stable
 data class PlaylistsUiState(
     val playlists: List<Playlist> = emptyList(),
@@ -181,8 +184,6 @@ data class PlaylistsUiState(
 
 sealed interface PlaylistsUiEvent {
     data class UpdateSearchQuery(val value: String) : PlaylistsUiEvent
-    data class OpenPlaylist(val id: Long) : PlaylistsUiEvent
-    data object NavigateParent : PlaylistsUiEvent
     data class Create(val title: String) : PlaylistsUiEvent
     data class Rename(
         val id: Long,

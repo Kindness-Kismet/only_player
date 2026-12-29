@@ -4,7 +4,6 @@ import android.net.Uri
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.net.URLDecoder
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -195,9 +194,24 @@ class RemoteMediaResolver @Inject constructor(
             return current.equals(root, ignoreCase = true)
         }
 
-        val decodedCurrent = URLDecoder.decode(currentPath.removeSuffix("/"), "UTF-8")
-        val decodedRoot = URLDecoder.decode(normalizeDirectoryPath(server, server.path).removeSuffix("/"), "UTF-8")
-        return decodedCurrent == decodedRoot
+        val current = currentPath.removeSuffix("/")
+        val root = normalizeDirectoryPath(server, server.path).removeSuffix("/")
+        return if (server.protocol == ServerProtocol.WEBDAV) Uri.decode(current) == Uri.decode(root) else current == root
+    }
+
+    // 逐级匹配配置的根目录。收藏直达的旧路径若已不在该根下，不展示其上级目录。
+    fun directoryTrail(
+        server: RemoteServer,
+        currentPath: String,
+    ): List<String> {
+        val trail = mutableListOf<String>()
+        var path = normalizeDirectoryPath(server, currentPath)
+        while (!isAtServerRoot(path, server)) {
+            if (path == "/") return listOf(currentPath)
+            trail += path
+            path = path.trimEnd('/').substringBeforeLast('/') + "/"
+        }
+        return trail.asReversed()
     }
 
     fun protocolKey(protocol: ServerProtocol): String = when (protocol) {

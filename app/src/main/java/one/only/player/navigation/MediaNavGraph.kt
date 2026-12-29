@@ -9,14 +9,19 @@ import androidx.compose.runtime.Composable
 import androidx.core.net.toUri
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
+import kotlinx.serialization.Serializable
 import one.only.player.MainActivity
+import one.only.player.core.model.AppEntry
 import one.only.player.core.model.PlayerPreferences
+import one.only.player.core.ui.navigation.miuixComposable
 import one.only.player.feature.player.LandscapePlayerActivity
 import one.only.player.feature.player.PlayerActivity
 import one.only.player.feature.player.PortraitPlayerActivity
 import one.only.player.feature.player.extensions.rememberedActivityOrientation
 import one.only.player.feature.player.extensions.toActivityOrientation
 import one.only.player.feature.player.service.PlayerService
+import one.only.player.feature.videopicker.navigation.CloudHomeRoute
+import one.only.player.feature.videopicker.navigation.FavoritesRoute
 import one.only.player.feature.videopicker.navigation.MediaPickerRoute
 import one.only.player.feature.videopicker.navigation.MediaPickerScreenMode
 import one.only.player.feature.videopicker.navigation.historyScreen
@@ -29,18 +34,67 @@ import one.only.player.feature.videopicker.navigation.navigateToRecycleBinScreen
 import one.only.player.feature.videopicker.navigation.navigateToSearch
 import one.only.player.feature.videopicker.navigation.playlistsScreen
 import one.only.player.feature.videopicker.navigation.searchScreen
+import one.only.player.feature.videopicker.screens.history.HistoryRoute
 import one.only.player.feature.videopicker.screens.mediapicker.MediaPickerRoute as MediaPickerScreenRoute
+import one.only.player.feature.videopicker.screens.playlists.PlaylistsRoute
+import one.only.player.feature.videopicker.screens.profile.ProfileRoute
+import one.only.player.settings.navigation.navigateToCustomizeNavigation
+import one.only.player.settings.navigation.navigateToEqualizer
+import one.only.player.settings.navigation.navigateToSettings
+
+@Serializable
+internal data object LocalLibraryRoute
+
+// 仅从根容器发起的导航允许切换分页。二级页始终压栈，保留来路。
+internal fun NavHostController.openLibraryPage(
+    target: RootDestination,
+    roots: RootNavigationState? = null,
+    shouldAnimate: Boolean = true,
+) {
+    if (roots != null && target in roots.destinations) {
+        if (shouldAnimate) roots.animateTo(target) else roots.jumpTo(target)
+        return
+    }
+    when (target) {
+        RootDestination.LOCAL -> navigate(LocalLibraryRoute)
+        RootDestination.CLOUD -> navigate(CloudHomeRoute)
+        RootDestination.FAVORITES -> navigate(FavoritesRoute)
+        RootDestination.HISTORY -> navigateToHistory()
+        RootDestination.PLAYLISTS -> navigateToPlaylists()
+        RootDestination.PROFILE -> error("Profile requires the root pager")
+    }
+}
+
+@Composable
+fun ProfileRootPage(
+    context: Context,
+    navController: NavHostController,
+    onRootSelected: (RootDestination) -> Unit,
+) {
+    ProfileRoute(
+        onNavigate = { entry ->
+            when (entry) {
+                AppEntry.SETTINGS -> navController.navigateToSettings()
+                AppEntry.NAVIGATION -> navController.navigateToCustomizeNavigation()
+                AppEntry.RECYCLE_BIN -> navController.navigateToRecycleBinScreen()
+                AppEntry.EQUALIZER -> navController.navigateToEqualizer()
+                AppEntry.SEARCH -> navController.navigateToSearch()
+                else -> onRootSelected(RootDestination.forEntry(entry))
+            }
+        },
+        onPlayUri = context::startPlayerActivity,
+    )
+}
 
 @Composable
 fun MediaRootPage(
     context: Context,
     navController: NavHostController,
-    onRootSelected: (RootDestination) -> Unit,
 ) {
     MediaPickerScreenRoute(
         onNavigateUp = navController::navigateUp,
         onNavigateHome = {},
-        onSettingsClick = { onRootSelected(RootDestination.SETTINGS) },
+        onSettingsClick = navController::navigateToSettings,
         onPlayVideo = { video, playerPreferences ->
             context.startPlayerActivity(
                 uri = video.uriString.toUri(),
@@ -57,25 +111,47 @@ fun MediaRootPage(
         onAncestorFolderClick = { _, _ -> },
         onRecycleBinClick = navController::navigateToRecycleBinScreen,
         onSearchClick = navController::navigateToSearch,
-        onHistoryClick = navController::navigateToHistory,
-        onPlaylistsClick = navController::navigateToPlaylists,
-        onCloudClick = { onRootSelected(RootDestination.CLOUD) },
-        onFavoritesClick = { onRootSelected(RootDestination.FAVORITES) },
         onExitAppClick = { context.exitApp() },
         onMoveSelectionStarted = navController::openMoveTarget,
         onMoveSelectionClosed = navController::closeMoveTarget,
     )
 }
 
+@Composable
+fun HistoryRootPage(context: Context) {
+    HistoryRoute(
+        onPlayVideo = { video, preferences ->
+            context.startPlayerActivity(video.uriString.toUri(), resolveLaunchOrientation(preferences))
+        },
+        onPlayRemoteVideo = context::startRemoteVideo,
+    )
+}
+
+@Composable
+fun PlaylistsRootPage(
+    context: Context,
+    navController: NavHostController,
+) {
+    PlaylistsRoute(
+        onOpenPlaylist = { navController.navigateToPlaylists(playlistId = it) },
+        onPlayVideos = { video, preferences, playlist ->
+            context.startPlayerActivity(video.uriString.toUri(), resolveLaunchOrientation(preferences), playlist)
+        },
+    )
+}
+
 fun NavGraphBuilder.mediaDetailNavGraph(
     context: Context,
     navController: NavHostController,
-    onRootSelected: (RootDestination) -> Unit,
+    onLocalRoot: () -> Unit,
 ) {
+    miuixComposable<LocalLibraryRoute> { MediaRootPage(context, navController) }
+    miuixComposable<CloudHomeRoute> { CloudRootPage(navController) }
+    miuixComposable<FavoritesRoute> { FavoritesRootPage(context, navController) }
     mediaPickerScreen(
         onNavigateUp = navController::navigateUp,
-        onNavigateHome = { onRootSelected(RootDestination.HOME) },
-        onSettingsClick = { onRootSelected(RootDestination.SETTINGS) },
+        onNavigateHome = onLocalRoot,
+        onSettingsClick = navController::navigateToSettings,
         onPlayVideo = { video, playerPreferences ->
             context.startPlayerActivity(
                 uri = video.uriString.toUri(),
@@ -90,7 +166,9 @@ fun NavGraphBuilder.mediaDetailNavGraph(
             )
         },
         onAncestorFolderClick = { folderPath, screenMode ->
-            navController.popBackStack(RootPagerRoute, inclusive = false)
+            if (!navController.popBackStack(LocalLibraryRoute, inclusive = false)) {
+                navController.popBackStack(RootPagerRoute, inclusive = false)
+            }
             navController.navigateToMediaPickerScreen(
                 folderId = folderPath,
                 screenMode = screenMode,
@@ -108,10 +186,6 @@ fun NavGraphBuilder.mediaDetailNavGraph(
         },
         onRecycleBinClick = navController::navigateToRecycleBinScreen,
         onSearchClick = navController::navigateToSearch,
-        onHistoryClick = navController::navigateToHistory,
-        onPlaylistsClick = navController::navigateToPlaylists,
-        onCloudClick = { onRootSelected(RootDestination.CLOUD) },
-        onFavoritesClick = { onRootSelected(RootDestination.FAVORITES) },
         onExitAppClick = { context.exitApp() },
         onMoveSelectionStarted = navController::openMoveTarget,
         onMoveSelectionClosed = navController::closeMoveTarget,
@@ -136,30 +210,17 @@ fun NavGraphBuilder.mediaDetailNavGraph(
     )
 
     historyScreen(
-        onNavigateUp = navController::navigateUp,
         onPlayVideo = { video, playerPreferences ->
             context.startPlayerActivity(
                 uri = video.uriString.toUri(),
                 launchOrientation = resolveLaunchOrientation(playerPreferences),
             )
         },
-        onPlayRemoteVideo = { uri, headers ->
-            val intent = Intent(context, PlayerActivity::class.java).apply {
-                action = Intent.ACTION_VIEW
-                data = uri
-                if (headers.isNotEmpty()) {
-                    val headerBundle = Bundle().apply {
-                        headers.forEach { (key, value) -> putString(key, value) }
-                    }
-                    putExtra("headers", headerBundle)
-                }
-            }
-            context.startActivity(intent)
-        },
+        onPlayRemoteVideo = context::startRemoteVideo,
     )
 
     playlistsScreen(
-        onNavigateUp = navController::navigateUp,
+        onOpenPlaylist = { navController.navigateToPlaylists(playlistId = it) },
         onPlayVideos = { video, playerPreferences, playlist ->
             context.startPlayerActivity(
                 uri = video.uriString.toUri(),
@@ -168,6 +229,23 @@ fun NavGraphBuilder.mediaDetailNavGraph(
             )
         },
     )
+}
+
+private fun Context.startRemoteVideo(
+    uri: Uri,
+    headers: Map<String, String>,
+) {
+    val intent = Intent(this, PlayerActivity::class.java).apply {
+        action = Intent.ACTION_VIEW
+        data = uri
+        if (headers.isNotEmpty()) {
+            val headerBundle = Bundle().apply {
+                headers.forEach { (key, value) -> putString(key, value) }
+            }
+            putExtra("headers", headerBundle)
+        }
+    }
+    startActivity(intent)
 }
 
 private fun NavHostController.openMoveTarget() {

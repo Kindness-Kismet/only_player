@@ -26,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -46,6 +48,7 @@ import one.only.player.core.model.MediaLayoutMode
 import one.only.player.core.model.Video
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.CardListItem
+import one.only.player.core.ui.components.tvFocusRing
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.theme.OnlyPlayerTheme
 import top.yukonga.miuix.kmp.basic.Icon
@@ -71,6 +74,7 @@ fun VideoItem(
     isEnabled: Boolean = true,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
 ) {
     when {
         layoutMode == MediaLayoutMode.LIST -> VideoListItem(
@@ -82,6 +86,7 @@ fun VideoItem(
             isEnabled = isEnabled,
             onClick = onClick,
             onLongClick = onLongClick,
+            focusRequester = focusRequester,
         )
         isSingleColumn -> VideoSingleColumnCardItem(
             video = video,
@@ -92,6 +97,7 @@ fun VideoItem(
             isEnabled = isEnabled,
             onClick = onClick,
             onLongClick = onLongClick,
+            focusRequester = focusRequester,
         )
         else -> VideoGridItem(
             video = video,
@@ -102,6 +108,7 @@ fun VideoItem(
             isEnabled = isEnabled,
             onClick = onClick,
             onLongClick = onLongClick,
+            focusRequester = focusRequester,
         )
     }
 }
@@ -116,6 +123,7 @@ private fun VideoListItem(
     isEnabled: Boolean = true,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
 ) {
     CardListItem(
         modifier = modifier.testTag("item_video_${video.displayName}"),
@@ -125,6 +133,7 @@ private fun VideoListItem(
         contentPadding = PaddingValues(MediaItemContentPadding),
         onClick = onClick,
         onLongClick = onLongClick,
+        focusRequester = focusRequester,
         leadingContent = {
             VideoThumbnail(
                 video = video,
@@ -156,6 +165,7 @@ private fun VideoGridItem(
     isEnabled: Boolean = true,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
 ) {
     CardListItem(
         modifier = modifier
@@ -167,6 +177,7 @@ private fun VideoGridItem(
         contentPadding = PaddingValues(MediaItemContentPadding),
         onClick = onClick,
         onLongClick = onLongClick,
+        focusRequester = focusRequester,
         trailingContent = {
             SelectionCheckIndicator(isSelected = isSelected)
         },
@@ -212,6 +223,7 @@ private fun VideoSingleColumnCardItem(
     isEnabled: Boolean = true,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val shouldHighlightRecent = isRecentlyPlayedVideo && preferences.shouldMarkLastPlayedMedia
@@ -223,6 +235,8 @@ private fun VideoSingleColumnCardItem(
     val clickableModifier = if (isEnabled) {
         Modifier
             .clip(SingleColumnCardShape)
+            .tvFocusRing(shape = SingleColumnCardShape)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,

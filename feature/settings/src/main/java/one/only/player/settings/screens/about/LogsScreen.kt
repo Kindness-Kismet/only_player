@@ -43,11 +43,15 @@ import one.only.player.core.ui.components.AppLoadingState
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.AppVerticalScrollbar
+import one.only.player.core.ui.components.CardItemGap
 import one.only.player.core.ui.components.LoadingDisplayState
 import one.only.player.core.ui.components.PageContentTopPadding
+import one.only.player.core.ui.components.SettingsGroupGap
+import one.only.player.core.ui.components.TvInitialFocusColumn
 import one.only.player.core.ui.components.rememberDelayedLoadingState
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.withBottomFallback
+import one.only.player.settings.composables.SettingsSectionTitle
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -174,26 +178,29 @@ fun LogsScreen(
                     message = stringResource(R.string.logs_loading),
                 )
                 LoadingDisplayState.CONTENT -> Box(modifier = Modifier.fillMaxSize()) {
-                    Column(
+                    TvInitialFocusColumn(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(state = scrollState)
                             .padding(contentPadding)
                             .padding(top = PageContentTopPadding)
                             .padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
                     ) {
                         if (!hasLogs) {
                             Text(text = stringResource(R.string.no_logs))
                         } else {
-                            logPreview.toLogEntries().forEach { entry ->
-                                Card(modifier = Modifier.fillMaxWidth()) {
-                                    Text(
-                                        text = entry,
-                                        fontFamily = FontFamily.Monospace,
-                                        style = MiuixTheme.textStyles.footnote1,
-                                        modifier = Modifier.padding(12.dp),
-                                    )
+                            SettingsSectionTitle(stringResource(R.string.settings_section_recent_logs))
+                            Column(verticalArrangement = Arrangement.spacedBy(CardItemGap)) {
+                                logPreview.toLogEntries().forEach { entry ->
+                                    Card(modifier = Modifier.fillMaxWidth()) {
+                                        Text(
+                                            text = entry,
+                                            fontFamily = FontFamily.Monospace,
+                                            style = MiuixTheme.textStyles.footnote1,
+                                            modifier = Modifier.padding(12.dp),
+                                        )
+                                    }
                                 }
                             }
                         }

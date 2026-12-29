@@ -84,6 +84,7 @@ import one.only.player.core.ui.components.PreferenceSwitch
 import one.only.player.core.ui.components.SettingsGroupGap
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.withBottomFallback
+import one.only.player.settings.composables.SettingsSectionTitle
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -203,6 +204,7 @@ fun McpPreferencesScreen(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
             ) {
+                SettingsSectionTitle(stringResource(R.string.mcp_local_section))
                 LocalMcpCard(
                     config = uiState.preferences.localServer,
                     serverState = uiState.localServerState,
@@ -215,6 +217,7 @@ fun McpPreferencesScreen(
                     onRetryStart = viewModel::retryLocalServer,
                 )
 
+                SettingsSectionTitle(stringResource(R.string.mcp_external_section))
                 PreferenceGroup {
                     ClickablePreferenceItem(
                         modifier = Modifier.testTag("btn_mcp_add_server"),

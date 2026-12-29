@@ -1,6 +1,8 @@
 package one.only.player.settings.screens.player
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -43,10 +48,18 @@ import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private val PreviewBackground = Color(0xFF161616)
-private val PreviewGlyphTint = Color.White.copy(alpha = 0.78f)
-private val PreviewTileBackground = Color.White.copy(alpha = 0.08f)
+private val PreviewSkyColors = listOf(
+    Color(0xFF2C3E68),
+    Color(0xFF53466F),
+    Color(0xFF2B2439),
+)
+private val PreviewOrbColor = Color(0xFFD9A8FF)
+private val PreviewRidgeFar = Color(0xFF181B2A)
+private val PreviewRidgeNear = Color(0xFF0E1018)
+private val PreviewGlyphTint = Color.White.copy(alpha = 0.88f)
+private val PreviewTileBackground = Color.White.copy(alpha = 0.12f)
 private const val PREVIEW_MENU_COLUMNS = 4
+private const val PREVIEW_PROGRESS_FRACTION = 0.36f
 
 // 预览的三种视角，横竖屏只影响控制栏宽度
 internal enum class ControlsPreviewLayout {
@@ -64,52 +77,134 @@ internal fun PlayerControlsPreviewCard(
     controlsLayout: PlayerControlsLayout = PlayerControlsLayout.CLASSIC,
     centeredBottomTimeStyle: CenteredBottomTimeStyle = CenteredBottomTimeStyle.STACKED,
 ) {
+    val frameShape = RoundedCornerShape(20.dp)
     Box(
         modifier = Modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .widthIn(max = layout.previewWidth())
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(PreviewBackground)
+                .clip(frameShape)
+                .background(Brush.linearGradient(PreviewSkyColors))
+                .border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.14f), frameShape)
                 .testTag("preview_customize_controls")
-                .semantics { contentDescription = "preview_customize_controls" }
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .semantics { contentDescription = "preview_customize_controls" },
         ) {
-            when (layout) {
-                ControlsPreviewLayout.PORTRAIT,
-                ControlsPreviewLayout.LANDSCAPE,
-                -> {
-                    val isPortrait = layout == ControlsPreviewLayout.PORTRAIT
-                    val capacity = playerCornerControlsCapacity(
-                        isPortrait = isPortrait,
-                        controlsLayout = controlsLayout,
-                    )
-                    CustomizePreviewTopBar(
-                        topRightControls = topRightControls,
-                        maxVisibleControls = capacity.topRight,
-                    )
-                    CustomizePreviewCenterArea(
-                        isPortrait = isPortrait,
-                        controlsLayout = controlsLayout,
-                    )
-                    CustomizePreviewSeekbar(
-                        isSeekbarSides = controlsLayout.isCentered &&
-                            centeredBottomTimeStyle == CenteredBottomTimeStyle.SEEKBAR_SIDES,
-                    )
-                    CustomizePreviewBottomBar(
-                        controlsLayout = controlsLayout,
-                        centeredBottomTimeStyle = centeredBottomTimeStyle,
-                        bottomRightControls = bottomRightControls,
-                        maxVisibleControls = capacity.bottomRight,
-                    )
-                }
+            CinemaPreviewBackdrop(
+                isDimmed = layout == ControlsPreviewLayout.MENU,
+                modifier = Modifier.matchParentSize(),
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                when (layout) {
+                    ControlsPreviewLayout.PORTRAIT,
+                    ControlsPreviewLayout.LANDSCAPE,
+                    -> {
+                        val isPortrait = layout == ControlsPreviewLayout.PORTRAIT
+                        val capacity = playerCornerControlsCapacity(
+                            isPortrait = isPortrait,
+                            controlsLayout = controlsLayout,
+                        )
+                        CustomizePreviewTopBar(
+                            topRightControls = topRightControls,
+                            maxVisibleControls = capacity.topRight,
+                        )
+                        CustomizePreviewCenterArea(
+                            isPortrait = isPortrait,
+                            controlsLayout = controlsLayout,
+                        )
+                        CustomizePreviewSeekbar(
+                            isSeekbarSides = controlsLayout.isCentered &&
+                                centeredBottomTimeStyle == CenteredBottomTimeStyle.SEEKBAR_SIDES,
+                        )
+                        CustomizePreviewBottomBar(
+                            controlsLayout = controlsLayout,
+                            centeredBottomTimeStyle = centeredBottomTimeStyle,
+                            bottomRightControls = bottomRightControls,
+                            maxVisibleControls = capacity.bottomRight,
+                        )
+                    }
 
-                ControlsPreviewLayout.MENU -> CustomizePreviewMenu(menuControls = menuControls)
+                    ControlsPreviewLayout.MENU -> CustomizePreviewMenu(menuControls = menuControls)
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun CinemaPreviewBackdrop(
+    isDimmed: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    // 绘制抽象日落山影与上下压暗遮罩，直观检验控件叠在视频画面上的对比度。
+    Box(modifier = modifier) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val w = size.width
+            val h = size.height
+            val layerAlpha = if (isDimmed) 0.42f else 0.72f
+            val orbCenter = Offset(w * 0.72f, h * 0.34f)
+            val orbRadius = minOf(w, h) * 0.16f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(PreviewOrbColor.copy(alpha = 0.42f * layerAlpha), Color.Transparent),
+                    center = orbCenter,
+                    radius = orbRadius * 2.1f,
+                ),
+                radius = orbRadius * 2.1f,
+                center = orbCenter,
+            )
+            drawCircle(
+                color = PreviewOrbColor.copy(alpha = 0.36f * layerAlpha),
+                radius = orbRadius * 0.8f,
+                center = orbCenter,
+            )
+            val farRidge = Path().apply {
+                moveTo(0f, h * 0.78f)
+                quadraticTo(w * 0.24f, h * 0.50f, w * 0.48f, h * 0.71f)
+                quadraticTo(w * 0.74f, h * 0.90f, w, h * 0.62f)
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            }
+            drawPath(farRidge, PreviewRidgeFar.copy(alpha = 0.82f * layerAlpha))
+            val nearRidge = Path().apply {
+                moveTo(0f, h * 0.86f)
+                quadraticTo(w * 0.34f, h * 0.66f, w * 0.64f, h * 0.82f)
+                quadraticTo(w * 0.84f, h * 0.92f, w, h * 0.74f)
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            }
+            drawPath(nearRidge, PreviewRidgeNear.copy(alpha = 0.92f * layerAlpha))
+        }
+        if (isDimmed) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = 0.36f)),
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .align(Alignment.TopCenter)
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent))),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(68.dp)
+                    .align(Alignment.BottomCenter)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.58f)))),
+            )
         }
     }
 }
@@ -122,9 +217,9 @@ private fun ControlsPreviewLayout.previewWidth(): Dp = when (this) {
 
 @Composable
 internal fun ControlsPreviewLayout.label(): String = when (this) {
-    ControlsPreviewLayout.PORTRAIT -> stringResource(R.string.customize_controls_layout_portrait)
+    ControlsPreviewLayout.PORTRAIT -> stringResource(R.string.portrait)
     ControlsPreviewLayout.LANDSCAPE -> stringResource(R.string.customize_controls_layout_landscape)
-    ControlsPreviewLayout.MENU -> stringResource(R.string.customize_controls_layout_menu)
+    ControlsPreviewLayout.MENU -> stringResource(R.string.customize_controls_menu)
 }
 
 @Composable
@@ -222,13 +317,7 @@ private fun PreviewCenterButton(
 @Composable
 private fun CustomizePreviewSeekbar(isSeekbarSides: Boolean) {
     if (!isSeekbarSides) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(3.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.18f)),
-        )
+        PreviewProgressTrack(modifier = Modifier.fillMaxWidth())
         return
     }
     Row(
@@ -242,18 +331,42 @@ private fun CustomizePreviewSeekbar(isSeekbarSides: Boolean) {
             style = MiuixTheme.textStyles.footnote2,
             maxLines = 1,
         )
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(3.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.18f)),
-        )
+        PreviewProgressTrack(modifier = Modifier.weight(1f))
         MiuixText(
             text = "45:00",
-            color = PreviewGlyphTint.copy(alpha = 0.65f),
+            color = PreviewGlyphTint.copy(alpha = 0.7f),
             style = MiuixTheme.textStyles.footnote2,
             maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun PreviewProgressTrack(modifier: Modifier = Modifier) {
+    Canvas(
+        modifier = modifier.height(10.dp),
+    ) {
+        val centerY = size.height / 2f
+        val trackHeight = 3.5.dp.toPx()
+        val activeX = size.width * PREVIEW_PROGRESS_FRACTION
+        drawLine(
+            color = Color.White.copy(alpha = 0.26f),
+            start = Offset(0f, centerY),
+            end = Offset(size.width, centerY),
+            strokeWidth = trackHeight,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        )
+        drawLine(
+            color = Color.White.copy(alpha = 0.94f),
+            start = Offset(0f, centerY),
+            end = Offset(activeX, centerY),
+            strokeWidth = trackHeight,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        )
+        drawCircle(
+            color = Color.White,
+            radius = 4.5.dp.toPx(),
+            center = Offset(activeX, centerY),
         )
     }
 }

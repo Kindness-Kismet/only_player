@@ -2,7 +2,6 @@ package one.only.player.settings.screens.medialibrary
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -36,9 +35,11 @@ import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.PreferenceGroup
 import one.only.player.core.ui.components.PreferenceSwitch
 import one.only.player.core.ui.components.SettingsGroupGap
+import one.only.player.core.ui.components.TvInitialFocusColumn
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.theme.OnlyPlayerTheme
+import one.only.player.settings.composables.SettingsSectionTitle
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -129,7 +130,7 @@ private fun MediaLibraryPreferencesContent(
     ) { innerPadding ->
         val contentPadding = innerPadding.withBottomFallback()
         Box(modifier = Modifier.fillMaxSize()) {
-            Column(
+            TvInitialFocusColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
@@ -139,6 +140,7 @@ private fun MediaLibraryPreferencesContent(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
             ) {
+                SettingsSectionTitle(stringResource(R.string.settings_section_file_access))
                 PreferenceGroup {
                     ClickablePreferenceItem(
                         modifier = Modifier.testTag("item_settings_media_all_files_access"),
@@ -169,6 +171,7 @@ private fun MediaLibraryPreferencesContent(
                     )
                 }
 
+                SettingsSectionTitle(stringResource(R.string.settings_section_scan_scope))
                 PreferenceGroup {
                     ClickablePreferenceItem(
                         modifier = Modifier.testTag("item_settings_media_scan_folders"),
@@ -186,6 +189,7 @@ private fun MediaLibraryPreferencesContent(
                     )
                 }
 
+                SettingsSectionTitle(stringResource(R.string.last_played_badge))
                 PreferenceGroup {
                     PreferenceSwitch(
                         modifier = Modifier.testTag("switch_settings_media_mark_last_played"),
@@ -207,6 +211,7 @@ private fun MediaLibraryPreferencesContent(
                     )
                 }
 
+                SettingsSectionTitle(stringResource(R.string.thumbnail))
                 PreferenceGroup {
                     ClickablePreferenceItem(
                         modifier = Modifier.testTag("item_settings_media_thumbnails"),

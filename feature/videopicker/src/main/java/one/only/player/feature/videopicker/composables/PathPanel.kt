@@ -8,6 +8,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,9 +44,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,10 +80,38 @@ internal data class MediaPickerPathEntry(
     val path: String?,
     val label: String,
     val depth: Int,
+    val displayPath: String? = path,
+    val icon: ImageVector = AppIcons.Folder,
 )
 
+internal fun Modifier.directoryTitleGestures(
+    onShowPath: (() -> Unit)?,
+    onReturnToRoot: (() -> Unit)?,
+): Modifier {
+    if (onShowPath == null && onReturnToRoot == null) return this
+    return semantics {
+        if (onShowPath != null) {
+            onClick {
+                onShowPath()
+                true
+            }
+        }
+        if (onReturnToRoot != null) {
+            onLongClick {
+                onReturnToRoot()
+                true
+            }
+        }
+    }.pointerInput(onShowPath, onReturnToRoot) {
+        detectTapGestures(
+            onTap = { onShowPath?.invoke() },
+            onLongPress = { onReturnToRoot?.invoke() },
+        )
+    }
+}
+
 // 祖先目录能否作为一层展示，取决于当前视图模式：
-// 树状视图每级都可浏览，落点及其祖先由主页承担；扁平视图只有自身含媒体的目录可以打开
+// 树状视图的落点及其祖先归入本地根节点；扁平视图只有自身含媒体的目录可以打开。
 @Immutable
 internal sealed interface MediaPickerPathScope {
 
@@ -125,7 +159,7 @@ internal fun buildMediaPickerPathEntries(
         var path = normalizedPath
         while (path != "/") {
             val ancestorPath = StoragePath.of(path)
-            // 主页已经展示了落点目录，它连同祖先都收进主页一层
+            // 本地根节点已包含落点目录及其祖先。
             if (scope.isCoveredByHome(ancestorPath)) break
 
             val isStorageRoot = ancestorPath in storageRootLabels
@@ -143,6 +177,7 @@ internal fun buildMediaPickerPathEntries(
                 path = null,
                 label = rootLabel,
                 depth = 0,
+                icon = AppIcons.LocalLine,
             ),
         )
         paths.forEachIndexed { index, path ->
@@ -227,7 +262,7 @@ private fun PathPanelContent(
     entries: List<MediaPickerPathEntry>,
     onPathSelected: (String?) -> Unit,
 ) {
-    val fullPath = entries.lastOrNull()?.path ?: return
+    val fullPath = entries.lastOrNull()?.displayPath ?: return
     var shouldShowAllLevels by remember(entries) { mutableStateOf(false) }
     Column(
         modifier = Modifier
@@ -422,7 +457,7 @@ private fun PathLevelRow(
         ) {
             leadingContent()
             Icon(
-                imageVector = if (entry.path == null) AppIcons.HomeLine else AppIcons.Folder,
+                imageVector = entry.icon,
                 contentDescription = null,
                 tint = if (isCurrent) accentColor else MiuixTheme.colorScheme.onSurfaceVariantActions,
                 modifier = Modifier.size(IconSize),

@@ -2,16 +2,15 @@ package one.only.player.settings.screens.gesture
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -29,6 +28,8 @@ import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialogHost
 import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
+import one.only.player.core.ui.components.AppPopupMenu
+import one.only.player.core.ui.components.AppPopupMenuItem
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.AppVerticalScrollbar
@@ -38,14 +39,14 @@ import one.only.player.core.ui.components.PreferenceGroup
 import one.only.player.core.ui.components.PreferenceSlider
 import one.only.player.core.ui.components.PreferenceSwitch
 import one.only.player.core.ui.components.PreferenceSwitchWithDivider
-import one.only.player.core.ui.components.RadioTextButton
 import one.only.player.core.ui.components.ResetIconButton
 import one.only.player.core.ui.components.SettingsGroupGap
+import one.only.player.core.ui.components.TvInitialFocusColumn
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.preview.DayNightPreview
 import one.only.player.core.ui.theme.OnlyPlayerTheme
-import one.only.player.settings.composables.OptionsDialog
+import one.only.player.settings.composables.SettingsSectionTitle
 import one.only.player.settings.extensions.name
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -100,7 +101,7 @@ private fun GesturePreferencesContent(
     ) { innerPadding ->
         val contentPadding = innerPadding.withBottomFallback()
         Box(modifier = Modifier.fillMaxSize()) {
-            Column(
+            TvInitialFocusColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
@@ -110,6 +111,7 @@ private fun GesturePreferencesContent(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
             ) {
+                SettingsSectionTitle(stringResource(R.string.settings_section_seeking))
                 PreferenceGroup {
                     PreferenceSwitch(
                         modifier = Modifier.testTag("switch_settings_gesture_seek"),
@@ -163,6 +165,7 @@ private fun GesturePreferencesContent(
                     )
                 }
 
+                SettingsSectionTitle(stringResource(R.string.video_brightness))
                 PreferenceGroup {
                     PreferenceSwitch(
                         modifier = Modifier.testTag("switch_settings_gesture_brightness"),
@@ -192,6 +195,7 @@ private fun GesturePreferencesContent(
                     )
                 }
 
+                SettingsSectionTitle(stringResource(R.string.settings_section_volume))
                 PreferenceGroup {
                     PreferenceSwitch(
                         modifier = Modifier.testTag("switch_settings_gesture_volume"),
@@ -221,17 +225,35 @@ private fun GesturePreferencesContent(
                     )
                 }
 
+                SettingsSectionTitle(stringResource(R.string.settings_section_tap_hold))
                 PreferenceGroup {
-                    PreferenceSwitchWithDivider(
-                        modifier = Modifier.testTag("item_settings_gesture_double_tap"),
-                        switchModifier = Modifier.testTag("switch_settings_gesture_double_tap"),
-                        title = stringResource(id = R.string.double_tap),
-                        description = stringResource(id = R.string.double_tap_description),
-                        icon = AppIcons.DoubleTap,
-                        isChecked = (uiState.preferences.doubleTapGesture != DoubleTapGesture.NONE),
-                        onChecked = { onEvent(GesturePreferencesUiEvent.ToggleDoubleTapGesture) },
-                        onClick = { onEvent(GesturePreferencesUiEvent.ShowDialog(GesturePreferenceDialog.DoubleTapDialog)) },
-                    )
+                    var isDoubleTapMenuExpanded by remember { mutableStateOf(false) }
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        PreferenceSwitchWithDivider(
+                            modifier = Modifier.testTag("item_settings_gesture_double_tap"),
+                            switchModifier = Modifier.testTag("switch_settings_gesture_double_tap"),
+                            title = stringResource(id = R.string.double_tap),
+                            description = stringResource(id = R.string.double_tap_description),
+                            icon = AppIcons.DoubleTap,
+                            isChecked = (uiState.preferences.doubleTapGesture != DoubleTapGesture.NONE),
+                            onChecked = { onEvent(GesturePreferencesUiEvent.ToggleDoubleTapGesture) },
+                            onClick = { isDoubleTapMenuExpanded = true },
+                        )
+                        AppPopupMenu(
+                            expanded = isDoubleTapMenuExpanded,
+                            onDismissRequest = { isDoubleTapMenuExpanded = false },
+                            groups = listOf(
+                                DoubleTapGesture.entries.map { gesture ->
+                                    AppPopupMenuItem(
+                                        text = gesture.name(),
+                                        testTag = "option_settings_gesture_double_tap_${gesture.name.lowercase()}",
+                                        isSelected = gesture == uiState.preferences.doubleTapGesture,
+                                        onClick = { onEvent(GesturePreferencesUiEvent.UpdateDoubleTapGesture(gesture)) },
+                                    )
+                                },
+                            ),
+                        )
+                    }
                     PreferenceSwitchWithDivider(
                         modifier = Modifier.testTag("item_settings_gesture_long_press"),
                         switchModifier = Modifier.testTag("switch_settings_gesture_long_press"),
@@ -253,6 +275,7 @@ private fun GesturePreferencesContent(
                     )
                 }
 
+                SettingsSectionTitle(stringResource(R.string.settings_section_zoom_pan))
                 PreferenceGroup {
                     PreferenceSwitch(
                         modifier = Modifier.testTag("switch_settings_gesture_zoom"),
@@ -281,25 +304,6 @@ private fun GesturePreferencesContent(
 
         AppDialogHost(dialog = uiState.showDialog) { showDialog ->
             when (showDialog) {
-                GesturePreferenceDialog.DoubleTapDialog -> {
-                    OptionsDialog(
-                        text = stringResource(id = R.string.double_tap),
-                        onDismissClick = { onEvent(GesturePreferencesUiEvent.ShowDialog(null)) },
-                    ) {
-                        items(DoubleTapGesture.entries.toTypedArray()) {
-                            RadioTextButton(
-                                modifier = Modifier.testTag("option_settings_gesture_double_tap_${it.name.lowercase()}"),
-                                text = it.name(),
-                                isSelected = (it == uiState.preferences.doubleTapGesture),
-                                onClick = {
-                                    onEvent(GesturePreferencesUiEvent.UpdateDoubleTapGesture(it))
-                                    onEvent(GesturePreferencesUiEvent.ShowDialog(null))
-                                },
-                            )
-                        }
-                    }
-                }
-
                 GesturePreferenceDialog.LongPressControlsSpeedDialog -> {
                     var longPressControlsSpeed by remember {
                         mutableFloatStateOf(uiState.preferences.longPressControlsSpeed)

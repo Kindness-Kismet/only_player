@@ -20,7 +20,7 @@ python <skill_dir>/scripts/run.py device.list
 用户明确指定设备后沿用该设备；未指定时即使只连接一台也先确认。所有操作命令使用 `--device <device_id>`，同一链可只写一次。
 
 ```bash
-python <skill_dir>/scripts/run.py device.wake --device <device_id> + page.open home
+python <skill_dir>/scripts/run.py device.wake --device <device_id> + page.open local
 ```
 
 `device.wake` 请求唤醒并解除无密码锁屏；命令成功后检查窗口状态，确认屏幕可见。密码锁屏需用户解锁。
@@ -52,7 +52,7 @@ python <skill_dir>/scripts/run.py cloud.media.list --extra server_id:s:<server_i
 ## 返回与串联
 
 ```bash
-python <skill_dir>/scripts/run.py page.open home --device <device_id> + media.list + screenshot.take --name home
+python <skill_dir>/scripts/run.py page.open local --device <device_id> + media.list + screenshot.take --name local
 ```
 
 链式命令的语法、类型、重复字段和设备冲突在所有动作执行前校验；具体业务前置条件由应用执行时校验。成功示意：

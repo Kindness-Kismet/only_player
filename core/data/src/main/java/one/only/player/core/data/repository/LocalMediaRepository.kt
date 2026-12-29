@@ -120,6 +120,19 @@ class LocalMediaRepository @Inject constructor(
         )
     }
 
+    override fun observeFolderSummaries(): Flow<List<FolderSummary>> = directoryDao.observeVideoCounts().map { rows ->
+        rows.map {
+            FolderSummary(
+                path = StoragePath.of(it.path),
+                modified = it.modified,
+                total = it.total,
+                recycled = it.recycled,
+                totalBytes = it.totalBytes,
+                recycledBytes = it.recycledBytes,
+            )
+        }
+    }.flowOn(defaultDispatcher)
+
     override fun getFoldersFlow(): Flow<List<Folder>> = combine(
         directoryDao.getAll(),
         getVideosFlow(),
