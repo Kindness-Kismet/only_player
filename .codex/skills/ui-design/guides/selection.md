@@ -22,8 +22,9 @@
 ## 3. 弹出菜单交互与紧凑锚点
 
 - 单选设置行优先复用 `PopupMenuPreferenceItem(title, value, menuItems)`，右侧显示 `value` 与紧凑上下箭头 `BarStyleIcons.ArrowUpDown`（`10.dp × 16.dp`，与 Miuix `rc02` / SRX 一致），与跳转子页或打开弹窗的右箭头区分。
-- `HyperOS 4` 玻璃样式与默认样式均将菜单锚定到右侧 `value` 与箭头组成的紧凑容器：默认样式使用 `verticalMargin = 0.dp` 消除整行底边与菜单间的空隙，`HyperOS 4` 样式使用 `GlassPopup` 传入紧凑容器 `boundsInWindow()`（规避 `miuix 0.9.5-rc06` `GlassTransformPopup` 关闭弹簧回弹负圆角崩溃）。
-- 自定义行（如带开关分隔线的行、带排序按钮的列表行）直接以 `Box(Modifier.fillMaxWidth())` 包裹触发行与 `AppPopupMenu`，并确保 `verticalMargin = 0.dp`。
+- `HyperOS 4` 玻璃样式与默认样式统一复用 `c001apk`（Miuix `GlassDropdownPopup` / `GlassPopup`）动效：
+  - 设置行 `PopupMenuPreferenceItem` 使用弧线展开动画（`arcBounds` / `arcPosition` 双速弹簧、`ARC_START_WIDTH = 0.69f`、`ARC_START_RATIO = 0.2f`、`4.dp → 24.dp`、展开 `50ms` 淡入、收起 `200ms` 淡出并模糊至 `30.dp`），锚定并覆盖右侧值区域；展开/收起期间右侧 `value` 与箭头通过 `GlassMotion.default()`（`damping = 0.95f`、`response = 0.35f`）联动 `4.dp` 柔焦模糊平滑淡出淡入（并设 `LayerOutsets` 防止模糊裁边），避免硬切或圆角后露出半截箭头。
+  - 通用 `AppPopupMenu` / `AppPopupPanel` 使用边缘形变展开动画（`popupMorph`、`POPUP_START_WIDTH = 0.15f`、`POPUP_START_RATIO = 0.2f`、`4.dp → 24.dp`、`200ms`/`150ms` 淡入淡出及 `40px` 模糊）。
 - 在 `AppDialog` 内打开 `AppPopupMenu` 时显式传入 `useWindowHost = true`（见 [对话框规范](dialog.md)）。
 - 菜单项沿用稳定的 `testTag` 并正确标记 `isSelected`（当前生效项）。
 

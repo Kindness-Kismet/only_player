@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,7 +31,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider as ComposePopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
@@ -44,17 +41,12 @@ import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.ListPopupColumn
-import top.yukonga.miuix.kmp.basic.ListPopupDefaults
-import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassPopup
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
-import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils
-import top.yukonga.miuix.kmp.window.WindowListPopup
 
 @Immutable
 data class AppPopupMenuItem(
@@ -65,11 +57,7 @@ data class AppPopupMenuItem(
     val onClick: () -> Unit,
 )
 
-private val DefaultMenuPositionProvider = ListPopupDefaults.dropdownPositionProvider(
-    horizontalMargin = 12.dp,
-    verticalMargin = 0.dp,
-)
-internal const val GlassPopupExitDelayMillis = 320L
+internal const val GlassPopupExitDelayMillis = 420L
 
 private object FullScreenPopupPositionProvider : ComposePopupPositionProvider {
     override fun calculatePosition(
@@ -80,7 +68,7 @@ private object FullScreenPopupPositionProvider : ComposePopupPositionProvider {
     ): IntOffset = IntOffset.Zero
 }
 
-// 统一弹出菜单入口：按外观配置切换默认 / HyperOS 4 玻璃样式，
+// 统一弹出菜单入口：默认与 HyperOS 4 两种样式均复用 c001apk 边缘形变动效，
 // 在独立 Dialog 窗口内使用时需设 useWindowHost = true，让菜单在独立窗口中完整显示。
 @Composable
 fun AppPopupMenu(
@@ -94,29 +82,22 @@ fun AppPopupMenu(
     val itemCount = visibleGroups.sumOf(List<AppPopupMenuItem>::size)
     val popupStyle = LocalPopupMenuStyle.current
 
-    if (popupStyle == PopupMenuStyle.HYPER_OS_4) {
-        HyperOsPopupMenu(
-            expanded = expanded && itemCount > 0,
-            onDismissRequest = onDismissRequest,
-            onDismissFinished = onDismissFinished,
-            useWindowHost = useWindowHost,
-        ) {
-            HyperOsPopupItems(visibleGroups, onDismissRequest)
-        }
-        return
-    }
-
-    StandardPopupMenu(
+    UnifiedMorphPopup(
         expanded = expanded && itemCount > 0,
+        isHyperOs = popupStyle == PopupMenuStyle.HYPER_OS_4,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
-        groups = visibleGroups,
-        itemCount = itemCount,
         useWindowHost = useWindowHost,
-    )
+    ) {
+        if (popupStyle == PopupMenuStyle.HYPER_OS_4) {
+            HyperOsPopupItems(visibleGroups, onDismissRequest)
+        } else {
+            StandardPopupItems(visibleGroups, itemCount, onDismissRequest)
+        }
+    }
 }
 
-// 预览等自定义内容沿用普通菜单的锚点与样式，交互时不自动关闭。
+// 预览等自定义内容沿用普通菜单的锚点、样式与 c001apk 动效，交互时不自动关闭。
 @Composable
 fun AppPopupPanel(
     expanded: Boolean,
@@ -124,116 +105,71 @@ fun AppPopupPanel(
     width: Dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (LocalPopupMenuStyle.current == PopupMenuStyle.HYPER_OS_4) {
-        HyperOsPopupMenu(
-            expanded = expanded,
-            onDismissRequest = onDismissRequest,
-            onDismissFinished = null,
-            useWindowHost = false,
-            sizing = GlassPopupSizing(maxWidth = width),
-        ) {
-            Column(modifier = Modifier.width(width), content = content)
-        }
-    } else {
-        OverlayListPopup(
-            show = expanded,
-            popupPositionProvider = DefaultMenuPositionProvider,
-            alignment = PopupPositionProvider.Align.End,
-            popupModifier = Modifier.semantics { testTagsAsResourceId = true },
-            onDismissRequest = onDismissRequest,
-        ) {
-            Column(
-                modifier = Modifier.width(width).verticalScroll(rememberScrollState()),
-                content = content,
-            )
-        }
+    val isHyperOs = LocalPopupMenuStyle.current == PopupMenuStyle.HYPER_OS_4
+    UnifiedMorphPopup(
+        expanded = expanded,
+        isHyperOs = isHyperOs,
+        onDismissRequest = onDismissRequest,
+        onDismissFinished = null,
+        useWindowHost = false,
+        sizing = GlassPopupSizing(maxWidth = width),
+    ) {
+        Column(modifier = Modifier.width(width), content = content)
     }
 }
 
 @Composable
-private fun StandardPopupMenu(
-    expanded: Boolean,
-    onDismissRequest: () -> Unit,
-    onDismissFinished: (() -> Unit)?,
+internal fun ColumnScope.StandardPopupItems(
     groups: List<List<AppPopupMenuItem>>,
     itemCount: Int,
-    useWindowHost: Boolean,
+    onDismissRequest: () -> Unit,
 ) {
-    val popupModifier = Modifier.semantics { testTagsAsResourceId = true }
-    val content: @Composable () -> Unit = {
-        ListPopupColumn {
-            var itemIndex = 0
-            groups.forEachIndexed { groupIndex, group ->
-                group.forEachIndexed { indexInGroup, item ->
-                    val currentIndex = itemIndex++
-                    // 分隔线并入分组首项，保证 ListPopupColumn 直接子节点数等于条目数；
-                    // 它的可见高度按前 8 个子节点计算，分隔线单独占位会把末尾操作挤进滚动区。
-                    Column {
-                        if (groupIndex > 0 && indexInGroup == 0) HorizontalDivider()
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag(item.testTag),
-                            propagateMinConstraints = true,
-                        ) {
-                            DropdownImpl(
-                                item = DropdownItem(
-                                    text = item.text,
-                                    icon = item.icon?.let { iconVector ->
-                                        { modifier ->
-                                            Icon(
-                                                imageVector = iconVector,
-                                                contentDescription = null,
-                                                modifier = modifier,
-                                            )
-                                        }
-                                    },
-                                ),
-                                optionSize = itemCount,
-                                isSelected = item.isSelected,
-                                index = currentIndex,
-                                dropdownColors = DropdownDefaults.dropdownColors(),
-                                isFirst = currentIndex == 0,
-                                isLast = currentIndex == itemCount - 1,
-                                onSelectedIndexChange = {
-                                    onDismissRequest()
-                                    item.onClick()
-                                },
-                            )
-                        }
-                    }
+    var itemIndex = 0
+    groups.forEachIndexed { groupIndex, group ->
+        group.forEachIndexed { indexInGroup, item ->
+            val currentIndex = itemIndex++
+            Column {
+                if (groupIndex > 0 && indexInGroup == 0) HorizontalDivider()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(item.testTag),
+                    propagateMinConstraints = true,
+                ) {
+                    DropdownImpl(
+                        item = DropdownItem(
+                            text = item.text,
+                            icon = item.icon?.let { iconVector ->
+                                { modifier ->
+                                    Icon(
+                                        imageVector = iconVector,
+                                        contentDescription = null,
+                                        modifier = modifier,
+                                    )
+                                }
+                            },
+                        ),
+                        optionSize = itemCount,
+                        isSelected = item.isSelected,
+                        index = currentIndex,
+                        dropdownColors = DropdownDefaults.dropdownColors(),
+                        isFirst = currentIndex == 0,
+                        isLast = currentIndex == itemCount - 1,
+                        onSelectedIndexChange = {
+                            onDismissRequest()
+                            item.onClick()
+                        },
+                    )
                 }
             }
         }
     }
-
-    // 普通页面复用根布局，避免创建独立窗口时消耗入场动画。对话框内仍需独立窗口。
-    if (useWindowHost) {
-        WindowListPopup(
-            show = expanded,
-            popupPositionProvider = DefaultMenuPositionProvider,
-            alignment = PopupPositionProvider.Align.End,
-            popupModifier = popupModifier,
-            onDismissRequest = onDismissRequest,
-            onDismissFinished = onDismissFinished,
-            content = content,
-        )
-    } else {
-        OverlayListPopup(
-            show = expanded,
-            popupPositionProvider = DefaultMenuPositionProvider,
-            alignment = PopupPositionProvider.Align.End,
-            popupModifier = popupModifier,
-            onDismissRequest = onDismissRequest,
-            onDismissFinished = onDismissFinished,
-            content = content,
-        )
-    }
 }
 
 @Composable
-private fun HyperOsPopupMenu(
+private fun UnifiedMorphPopup(
     expanded: Boolean,
+    isHyperOs: Boolean,
     onDismissRequest: () -> Unit,
     onDismissFinished: (() -> Unit)?,
     useWindowHost: Boolean,
@@ -243,10 +179,10 @@ private fun HyperOsPopupMenu(
     var anchorBounds by remember { mutableStateOf(Rect.Zero) }
     val popupVisibleState = remember { mutableStateOf(false) }
 
-    LaunchedEffect(expanded) {
+    LaunchedEffect(expanded, isHyperOs) {
         if (expanded) {
             popupVisibleState.value = true
-        } else if (popupVisibleState.value) {
+        } else if (isHyperOs && popupVisibleState.value) {
             // 保留宿主等待 GlassPopup 播完弹性收起动效再卸载。
             delay(GlassPopupExitDelayMillis)
             popupVisibleState.value = false
@@ -264,6 +200,23 @@ private fun HyperOsPopupMenu(
         },
     )
 
+    val hostContent: @Composable (Backdrop?, Boolean) -> Unit = { backdrop, handleBack ->
+        MorphPopupHostContent(
+            expanded = expanded,
+            isHyperOs = isHyperOs,
+            onDismissRequest = onDismissRequest,
+            anchorBounds = anchorBounds,
+            backdrop = backdrop,
+            sizing = sizing,
+            handleBack = handleBack,
+            onDismissFinished = {
+                popupVisibleState.value = false
+                onDismissFinished?.invoke()
+            },
+            content = content,
+        )
+    }
+
     if (useWindowHost) {
         if (popupVisibleState.value) {
             Popup(
@@ -274,20 +227,13 @@ private fun HyperOsPopupMenu(
                     clippingEnabled = false,
                 ),
             ) {
-                HyperOsPopupHostContent(
-                    expanded = expanded,
-                    onDismissRequest = onDismissRequest,
-                    anchorBounds = anchorBounds,
-                    backdrop = null,
-                    sizing = sizing,
-                    content = content,
-                )
+                hostContent(null, false)
             }
         }
         return
     }
 
-    val backdrop = LocalPopupBackdrop.current
+    val backdrop = if (isHyperOs) LocalPopupBackdrop.current else null
     MiuixPopupUtils.PopupLayout(
         visible = popupVisibleState,
         enterTransition = EnterTransition.None,
@@ -296,55 +242,61 @@ private fun HyperOsPopupMenu(
         enableBackHandler = false,
         renderInRootScaffold = true,
     ) {
-        HyperOsPopupHostContent(
-            expanded = expanded,
-            onDismissRequest = onDismissRequest,
-            anchorBounds = anchorBounds,
-            backdrop = backdrop,
-            sizing = sizing,
-            content = content,
-        )
+        hostContent(backdrop, true)
     }
 }
 
 @Composable
-private fun HyperOsPopupHostContent(
+private fun MorphPopupHostContent(
     expanded: Boolean,
+    isHyperOs: Boolean,
     onDismissRequest: () -> Unit,
     anchorBounds: Rect,
     backdrop: Backdrop?,
     sizing: GlassPopupSizing,
+    handleBack: Boolean,
+    onDismissFinished: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // GlassPopup 内部使用 animateFloatAsState(if (show) 1f else 0f)；
-    // 宿主挂载首帧必须先以 false 组合，下一帧再置 true 才能触发入场展开动效。
-    var animatedShow by remember { mutableStateOf(false) }
-
-    LaunchedEffect(expanded) {
-        if (expanded) {
-            if (!animatedShow) {
-                withFrameNanos { }
-            }
-            animatedShow = true
-        } else {
-            animatedShow = false
-        }
-    }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
             .semantics { testTagsAsResourceId = true },
     ) {
-        GlassPopup(
-            show = animatedShow,
-            onDismissRequest = onDismissRequest,
-            anchorBounds = anchorBounds,
-            backdrop = backdrop,
-            horizontalAlignment = Alignment.End,
-            sizing = sizing,
-            content = content,
-        )
+        if (isHyperOs) {
+            var animatedShow by remember { mutableStateOf(false) }
+            LaunchedEffect(expanded) {
+                if (expanded) {
+                    if (!animatedShow) withFrameNanos { }
+                    animatedShow = true
+                } else {
+                    animatedShow = false
+                }
+            }
+            GlassPopup(
+                show = animatedShow,
+                onDismissRequest = onDismissRequest,
+                anchorBounds = anchorBounds,
+                backdrop = backdrop,
+                horizontalAlignment = Alignment.End,
+                sizing = sizing,
+                content = content,
+            )
+        } else {
+            MorphMotionPopup(
+                show = expanded,
+                onDismissRequest = onDismissRequest,
+                anchorBounds = anchorBounds,
+                minWidth = sizing.minWidth,
+                maxWidth = sizing.maxWidth,
+                maxHeight = sizing.maxHeight,
+                safeMargin = sizing.safeMargin,
+                horizontalAlignment = Alignment.End,
+                handleBack = handleBack,
+                onDismissFinished = onDismissFinished,
+                content = content,
+            )
+        }
     }
 }
 

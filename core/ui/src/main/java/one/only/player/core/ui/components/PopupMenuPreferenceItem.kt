@@ -2,6 +2,7 @@ package one.only.player.core.ui.components
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +20,11 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.LayerOutsets
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -32,11 +37,15 @@ import one.only.player.core.model.PopupMenuStyle
 import one.only.player.core.ui.designsystem.BarStyleIcons
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassPopup
+import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
+import top.yukonga.miuix.kmp.glass.GlassMotion
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils
 
-// 静态且不超过 7 项的单值设置行：当前值右置，弹出菜单紧贴右侧触发区域展开。
+private val TrailingValueBlurRadius = 4.dp
+private val TrailingValueLayerOutsets = LayerOutsets(left = 12.dp, top = 16.dp, right = 12.dp, bottom = 16.dp)
+
+// 静态且不超过 7 项的单值设置行：两种菜单样式共用 c001apk 弧线弹出动效，展开时隐藏右侧值与箭头。
 @Composable
 fun PopupMenuPreferenceItem(
     title: String,
@@ -55,18 +64,26 @@ fun PopupMenuPreferenceItem(
     val backdrop = if (isHyperOs) LocalPopupBackdrop.current else null
 
     LaunchedEffect(expanded, isHyperOs) {
-        if (!isHyperOs) {
-            popupVisibleState.value = false
-            return@LaunchedEffect
-        }
         if (expanded) {
             popupVisibleState.value = true
-        } else if (popupVisibleState.value) {
+        } else if (isHyperOs && popupVisibleState.value) {
+            // 等待 GlassDropdownPopup 播完弹性收起动画后再卸载宿主。
             delay(GlassPopupExitDelayMillis)
             popupVisibleState.value = false
         }
     }
 
+    LaunchedEffect(isEnabled) {
+        if (!isEnabled) expanded = false
+    }
+
+    val isTrailingHidden = expanded || popupVisibleState.value
+    // 复用 c001apk（Miuix GlassPopupAnchorValueNode）的淡入淡出与柔焦过渡，宿主卸载后仍可播完。
+    val trailingAlpha by animateFloatAsState(
+        targetValue = if (isTrailingHidden) 0f else 1f,
+        animationSpec = GlassMotion.default(),
+        label = "popupTrailingValueAlpha",
+    )
     PreferenceContainer(modifier = modifier) {
         BasicComponent(
             title = title,
@@ -74,11 +91,19 @@ fun PopupMenuPreferenceItem(
             startAction = icon?.let { { PreferenceIcon(it, isEnabled) } },
             endActions = {
                 Box(
-                    modifier = Modifier.onGloballyPositioned { coordinates ->
-                        if (coordinates.isAttached) {
-                            anchorBounds = coordinates.boundsInWindow()
+                    modifier = Modifier
+                        .onGloballyPositioned { coordinates ->
+                            if (coordinates.isAttached) {
+                                anchorBounds = coordinates.boundsInWindow()
+                            }
                         }
-                    },
+                        .graphicsLayer {
+                            val currentAlpha = trailingAlpha.coerceIn(0f, 1f)
+                            alpha = currentAlpha
+                            val blurPx = TrailingValueBlurRadius.toPx() * (1f - currentAlpha)
+                            renderEffect = if (blurPx > 0.1f) BlurEffect(blurPx, blurPx, TileMode.Decal) else null
+                            outsets = if (currentAlpha < 1f) TrailingValueLayerOutsets else LayerOutsets.Zero
+                        },
                     contentAlignment = Alignment.CenterEnd,
                 ) {
                     Row(
@@ -102,54 +127,60 @@ fun PopupMenuPreferenceItem(
                             contentDescription = null,
                         )
                     }
-                    if (!isHyperOs) {
-                        AppPopupMenu(
-                            expanded = expanded,
-                            onDismissRequest = { expanded = false },
-                            groups = listOf(menuItems),
-                        )
-                    }
                 }
             },
-            holdDownState = expanded,
+            holdDownState = isTrailingHidden,
             onClick = if (isEnabled) ({ expanded = true }) else null,
             enabled = isEnabled,
         )
     }
 
-    if (isHyperOs) {
-        MiuixPopupUtils.PopupLayout(
-            visible = popupVisibleState,
-            enterTransition = EnterTransition.None,
-            exitTransition = ExitTransition.None,
-            enableWindowDim = false,
-            enableBackHandler = false,
-            renderInRootScaffold = true,
+    if (!popupVisibleState.value) return
+
+    MiuixPopupUtils.PopupLayout(
+        visible = popupVisibleState,
+        enterTransition = EnterTransition.None,
+        exitTransition = ExitTransition.None,
+        enableWindowDim = false,
+        enableBackHandler = false,
+        renderInRootScaffold = true,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .semantics { testTagsAsResourceId = true },
         ) {
-            var animatedShow by remember { mutableStateOf(false) }
-            LaunchedEffect(expanded) {
-                if (expanded) {
-                    if (!animatedShow) withFrameNanos { }
-                    animatedShow = true
-                } else {
-                    animatedShow = false
+            if (isHyperOs) {
+                var animatedShow by remember { mutableStateOf(false) }
+                LaunchedEffect(expanded) {
+                    if (expanded) {
+                        if (!animatedShow) withFrameNanos { }
+                        animatedShow = true
+                    } else {
+                        animatedShow = false
+                    }
                 }
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .semantics { testTagsAsResourceId = true },
-            ) {
-                // 使用 GlassPopup 而非 GlassTransformPopup，规避 miuix 0.9.5-rc06 关闭回弹负圆角崩溃。
-                GlassPopup(
+                GlassDropdownPopup(
                     show = animatedShow,
                     onDismissRequest = { expanded = false },
                     anchorBounds = anchorBounds,
                     backdrop = backdrop,
-                    horizontalAlignment = Alignment.End,
                 ) {
                     HyperOsPopupItems(
                         groups = listOf(menuItems),
+                        onDismissRequest = { expanded = false },
+                    )
+                }
+            } else {
+                ArcMotionPopup(
+                    show = expanded,
+                    onDismissRequest = { expanded = false },
+                    anchorBounds = anchorBounds,
+                    onDismissFinished = { popupVisibleState.value = false },
+                ) {
+                    StandardPopupItems(
+                        groups = listOf(menuItems),
+                        itemCount = menuItems.size,
                         onDismissRequest = { expanded = false },
                     )
                 }
