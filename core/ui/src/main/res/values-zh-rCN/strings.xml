@@ -873,9 +873,8 @@
     <string name="profile_storage_recycle_bin">回收站 %1$d</string>
     <string name="profile_shortcuts">快捷入口</string>
     <string name="profile_tools">工具</string>
-    <string name="profile_visible_entries">已显示</string>
-    <string name="profile_hidden_entries">未显示</string>
-    <string name="profile_shortcuts_hint">支持添加、移除和调整顺序，快捷入口超过 4 项自动多行排列；底栏标签请在“设置 → 外观 → 自定义导航栏”中调整。</string>
+    <string name="profile_edit_drag_hint">拖动调整顺序，点 − 移除，或点下方 + 添加</string>
+    <string name="profile_nav_customize_hint">底栏标签请在“设置 → 外观 → 自定义导航栏”中调整。</string>
     <string name="profile_shortcuts_empty">暂无显示项，点右上角编辑添加</string>
     <string name="navigation_hint">底栏可显示 2～5 项，“资料”固定显示且默认排在最后。移除默认打开页面后，将优先打开“本地”或首个可见页面。</string>
     <string name="predictive_back_gesture">预测性返回手势</string>

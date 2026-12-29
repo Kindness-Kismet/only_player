@@ -91,20 +91,18 @@ class ProfileViewModel @Inject constructor(
                     is ProfileEvent.ToggleQuickEntry -> preferences.copy(
                         profilePreferences = profile.toggleQuickEntry(event.entry),
                     )
-                    is ProfileEvent.MoveQuickEntry -> preferences.copy(
-                        profilePreferences = profile.moveQuickEntry(
-                            entry = event.entry,
-                            offset = event.offset,
+                    is ProfileEvent.SetQuickEntries -> preferences.copy(
+                        profilePreferences = profile.setQuickEntries(
+                            entries = event.entries,
                             isRecycleBinEnabled = preferences.isRecycleBinEnabled,
                         ),
                     )
                     is ProfileEvent.ToggleToolEntry -> preferences.copy(
                         profilePreferences = profile.toggleToolEntry(event.entry),
                     )
-                    is ProfileEvent.MoveToolEntry -> preferences.copy(
-                        profilePreferences = profile.moveToolEntry(
-                            entry = event.entry,
-                            offset = event.offset,
+                    is ProfileEvent.SetToolEntries -> preferences.copy(
+                        profilePreferences = profile.setToolEntries(
+                            entries = event.entries,
                             isRecycleBinEnabled = preferences.isRecycleBinEnabled,
                         ),
                     )
@@ -155,9 +153,9 @@ data class ProfileStorageSummary(
 
 sealed interface ProfileEvent {
     data class ToggleQuickEntry(val entry: AppEntry) : ProfileEvent
-    data class MoveQuickEntry(val entry: AppEntry, val offset: Int) : ProfileEvent
+    data class SetQuickEntries(val entries: List<AppEntry>) : ProfileEvent
     data class ToggleToolEntry(val entry: AppEntry) : ProfileEvent
-    data class MoveToolEntry(val entry: AppEntry, val offset: Int) : ProfileEvent
+    data class SetToolEntries(val entries: List<AppEntry>) : ProfileEvent
     data object ResetShortcuts : ProfileEvent
     data class UpdateViewSettings(val transform: (ApplicationPreferences) -> ApplicationPreferences) : ProfileEvent
 }

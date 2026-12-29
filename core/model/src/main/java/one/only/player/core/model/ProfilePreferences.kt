@@ -31,25 +31,21 @@ data class ProfilePreferences(
         allowed = ALL_TOOL_ENTRIES,
     ) { copy(toolEntries = it) }
 
-    fun moveQuickEntry(
-        entry: AppEntry,
-        offset: Int,
+    fun setQuickEntries(
+        entries: List<AppEntry>,
         isRecycleBinEnabled: Boolean,
-    ): ProfilePreferences = moveEntry(
-        entry = entry,
-        offset = offset,
+    ): ProfilePreferences = replaceVisibleEntries(
+        entries = entries,
         visible = visibleQuickEntries(isRecycleBinEnabled),
         rawNames = quickEntries,
         allowed = ALL_QUICK_ENTRIES,
     ) { copy(quickEntries = it) }
 
-    fun moveToolEntry(
-        entry: AppEntry,
-        offset: Int,
+    fun setToolEntries(
+        entries: List<AppEntry>,
         isRecycleBinEnabled: Boolean,
-    ): ProfilePreferences = moveEntry(
-        entry = entry,
-        offset = offset,
+    ): ProfilePreferences = replaceVisibleEntries(
+        entries = entries,
         visible = visibleToolEntries(isRecycleBinEnabled),
         rawNames = toolEntries,
         allowed = ALL_TOOL_ENTRIES,
@@ -67,28 +63,22 @@ data class ProfilePreferences(
         return update(updated.map { it.name })
     }
 
-    private fun moveEntry(
-        entry: AppEntry,
-        offset: Int,
+    private fun replaceVisibleEntries(
+        entries: List<AppEntry>,
         visible: List<AppEntry>,
         rawNames: List<String>,
         allowed: List<AppEntry>,
         update: (List<String>) -> ProfilePreferences,
     ): ProfilePreferences {
-        if (offset == 0) return this
-        val currentIndex = visible.indexOf(entry)
-        val targetIndex = currentIndex + offset
-        if (currentIndex < 0 || targetIndex !in visible.indices) return this
-
-        val reorderedVisible = visible.toMutableList().apply {
-            add(targetIndex, removeAt(currentIndex))
-        }
-        // 保留未显示于当前筛选条件（例如暂关回收站）的持久化条目顺序。
+        val visibleSet = visible.toSet()
+        val reorderedVisible = entries.filter { it in allowed && it in visibleSet }.distinct()
+        val missingVisible = visible.filterNot(reorderedVisible::contains)
+        // 保留暂不可见（如回收站关闭）但已启用的持久化条目顺序。
         val preservedHidden = rawNames
             .mapNotNull { name -> allowed.firstOrNull { it.name == name } }
             .distinct()
-            .filter { it !in visible }
-        return update((reorderedVisible + preservedHidden).map { it.name })
+            .filterNot(visibleSet::contains)
+        return update((reorderedVisible + missingVisible + preservedHidden).map { it.name })
     }
 
     private fun filterEntries(

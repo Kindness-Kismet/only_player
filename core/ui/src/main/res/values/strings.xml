@@ -879,9 +879,8 @@
     <string name="profile_storage_recycle_bin">Recycle bin %1$d</string>
     <string name="profile_shortcuts">Quick access</string>
     <string name="profile_tools">Tools</string>
-    <string name="profile_visible_entries">Shown</string>
-    <string name="profile_hidden_entries">Hidden</string>
-    <string name="profile_shortcuts_hint">Add, remove, or reorder items. More than 4 quick items wrap into multiple rows. Customize bottom bar tabs in Settings → Appearance → Customize navigation.</string>
+    <string name="profile_edit_drag_hint">Drag to reorder, tap − to remove, or tap + below to add</string>
+    <string name="profile_nav_customize_hint">Customize bottom bar tabs in Settings → Appearance → Customize navigation.</string>
     <string name="profile_shortcuts_empty">No items shown. Tap edit to add shortcuts.</string>
     <string name="navigation_hint">Keep 2–5 tabs. Profile stays visible and defaults to last. Removing the startup page falls back to Local or the first visible tab.</string>
     <string name="predictive_back_gesture">Predictive back gesture</string>

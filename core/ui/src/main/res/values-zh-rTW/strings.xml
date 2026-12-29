@@ -862,9 +862,8 @@
     <string name="profile_storage_recycle_bin">資源回收筒 %1$d</string>
     <string name="profile_shortcuts">快捷入口</string>
     <string name="profile_tools">工具</string>
-    <string name="profile_visible_entries">已顯示</string>
-    <string name="profile_hidden_entries">未顯示</string>
-    <string name="profile_shortcuts_hint">支援新增、移除與調整順序，快捷入口超過 4 項自動多行排列；底欄標籤請在「設定 → 外觀 → 自訂導覽列」中調整。</string>
+    <string name="profile_edit_drag_hint">拖動調整順序，點 − 移除，或點下方 + 新增</string>
+    <string name="profile_nav_customize_hint">底欄標籤請在「設定 → 外觀 → 自訂導覽列」中調整。</string>
     <string name="profile_shortcuts_empty">暫無顯示項目，點右上角編輯新增</string>
     <string name="navigation_hint">底部可顯示 2～5 項，「資料」固定顯示且預設排在最後。移除預設開啟頁面後，將優先開啟「本機」或第一個可見頁面。</string>
     <string name="predictive_back_gesture">預測性返回手勢</string>
