@@ -20,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,13 +46,13 @@ import one.only.player.core.model.NavigationBarStyle
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppBottomBar
 import one.only.player.core.ui.components.AppIconButton
-import one.only.player.core.ui.components.AppPopupMenu
 import one.only.player.core.ui.components.AppPopupMenuItem
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.PopupMenuPreferenceItem
 import one.only.player.core.ui.components.PreferenceGroup
+import one.only.player.core.ui.components.PreferenceItem
 import one.only.player.core.ui.components.SettingsGroupGap
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.designsystem.icon
@@ -141,35 +140,17 @@ private fun NavigationEditor(
                 }
             }
             SettingsSectionTitle(stringResource(R.string.navigation_hidden))
-            Card(Modifier.fillMaxWidth()) {
-                val replaceableTabs = tabs.filter { it != BottomNavigation.FIXED_TAB }
-                (BottomNavigation.optional - tabs.toSet()).forEach { entry ->
-                    var isReplaceMenuExpanded by remember(entry) { mutableStateOf(false) }
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        NavigationRow(entry, -1, tabs.size) {
-                            if (tabs.size == BottomNavigation.MAX_TABS) {
-                                isReplaceMenuExpanded = true
-                            } else {
-                                onChange(navigation.arrange(tabs + entry))
-                            }
-                        }
-                        AppPopupMenu(
-                            expanded = isReplaceMenuExpanded && tabs.size == BottomNavigation.MAX_TABS,
-                            onDismissRequest = { isReplaceMenuExpanded = false },
-                            groups = listOf(
-                                replaceableTabs.map { target ->
-                                    AppPopupMenuItem(
-                                        text = stringResource(target.labelRes),
-                                        icon = target.icon(),
-                                        testTag = "replace_tab_${target.name.lowercase()}",
-                                        onClick = {
-                                            onChange(navigation.arrange(tabs.map { if (it == target) entry else it }))
-                                        },
-                                    )
-                                },
-                            ),
-                        )
-                    }
+            val canAdd = tabs.size < BottomNavigation.MAX_TABS
+            val hiddenTabs = BottomNavigation.optional - tabs.toSet()
+            PreferenceGroup {
+                hiddenTabs.forEach { entry ->
+                    PreferenceItem(
+                        modifier = Modifier.testTag("navigation_${entry.name.lowercase()}"),
+                        title = stringResource(entry.labelRes),
+                        icon = entry.icon(),
+                        isEnabled = canAdd,
+                        onClick = { onChange(navigation.arrange(tabs + entry)) },
+                    )
                 }
             }
             Text(stringResource(R.string.navigation_hint), modifier = Modifier.padding(horizontal = 12.dp), fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
