@@ -7,9 +7,20 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -43,16 +54,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
@@ -73,6 +89,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import one.only.player.core.model.AppEntry
 import one.only.player.core.model.ProfilePreferences
 import one.only.player.core.ui.R
@@ -178,6 +196,44 @@ private fun ProfileScreen(
     val toolReorderState = rememberDragReorderState(toolEntries) { updated ->
         onEvent(ProfileEvent.SetToolEntries(updated))
     }
+    val coroutineScope = rememberCoroutineScope()
+    val removingQuick = remember { mutableStateListOf<AppEntry>() }
+    val removingTools = remember { mutableStateListOf<AppEntry>() }
+    var animateNewEntries by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        animateNewEntries = true
+    }
+    LaunchedEffect(quickEntries) {
+        removingQuick.removeAll { it !in quickEntries }
+    }
+    LaunchedEffect(toolEntries) {
+        removingTools.removeAll { it !in toolEntries }
+    }
+
+    val removeQuickWithAnimation: (AppEntry) -> Unit = { entry ->
+        if (entry !in removingQuick) {
+            removingQuick.add(entry)
+            coroutineScope.launch {
+                delay(REMOVE_ANIMATION_MS.toLong())
+                if (removingQuick.remove(entry)) {
+                    onEvent(ProfileEvent.ToggleQuickEntry(entry))
+                }
+            }
+        }
+    }
+    val removeToolWithAnimation: (AppEntry) -> Unit = { entry ->
+        if (entry !in removingTools) {
+            removingTools.add(entry)
+            coroutineScope.launch {
+                delay(REMOVE_ANIMATION_MS.toLong())
+                if (removingTools.remove(entry)) {
+                    onEvent(ProfileEvent.ToggleToolEntry(entry))
+                }
+            }
+        }
+    }
+
     val isAnyDragging = quickReorderState.isDragging || toolReorderState.isDragging
     val bottomPadding = LocalRootBottomBarPadding.current.calculateBottomPadding()
     val topInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout)
@@ -195,7 +251,11 @@ private fun ProfileScreen(
         ProfileToolbarRow(
             isEditing = isEditing,
             onEnterEdit = { onToggleEditing(true) },
-            onReset = { onEvent(ProfileEvent.ResetShortcuts) },
+            onReset = {
+                removingQuick.clear()
+                removingTools.clear()
+                onEvent(ProfileEvent.ResetShortcuts)
+            },
             onFinishEdit = { onToggleEditing(false) },
             onOpenSettings = { onOpen(AppEntry.SETTINGS) },
         )
@@ -247,13 +307,19 @@ private fun ProfileScreen(
             ProfileQuickEntryGrid(
                 reorderState = quickReorderState,
                 isEditing = isEditing,
+                animateNewEntries = animateNewEntries,
+                removingEntries = removingQuick,
                 onOpen = onOpen,
                 onEnterEdit = { onToggleEditing(true) },
-                onRemove = { onEvent(ProfileEvent.ToggleQuickEntry(it)) },
+                onRemove = removeQuickWithAnimation,
             )
         }
 
-        if (isEditing && hiddenQuick.isNotEmpty()) {
+        AnimatedVisibility(
+            visible = isEditing && hiddenQuick.isNotEmpty(),
+            enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+            exit = shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut(),
+        ) {
             HiddenEntryAddRow(
                 entries = hiddenQuick,
                 tagPrefix = "quick",
@@ -279,9 +345,11 @@ private fun ProfileScreen(
                 reorderState = toolReorderState,
                 hiddenEntries = if (isEditing) hiddenTools else emptyList(),
                 isEditing = isEditing,
+                animateNewEntries = animateNewEntries,
+                removingEntries = removingTools,
                 onOpen = onOpen,
                 onEnterEdit = { onToggleEditing(true) },
-                onRemove = { onEvent(ProfileEvent.ToggleToolEntry(it)) },
+                onRemove = removeToolWithAnimation,
                 onAdd = { onEvent(ProfileEvent.ToggleToolEntry(it)) },
             )
         }
@@ -556,6 +624,8 @@ private fun StorageLegendItem(
 private fun ProfileQuickEntryGrid(
     reorderState: DragReorderState<AppEntry>,
     isEditing: Boolean,
+    animateNewEntries: Boolean,
+    removingEntries: List<AppEntry>,
     onOpen: (AppEntry) -> Unit,
     onEnterEdit: () -> Unit,
     onRemove: (AppEntry) -> Unit,
@@ -567,9 +637,9 @@ private fun ProfileQuickEntryGrid(
     Layout(
         modifier = Modifier
             .fillMaxWidth()
+            .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
             .padding(horizontal = 16.dp)
             .padding(bottom = if (isEditing) 14.dp else 24.dp)
-            .dragReorderContainer(reorderState)
             .testTag("grid_profile_shortcuts"),
         content = {
             entries.forEach { entry ->
@@ -578,10 +648,12 @@ private fun ProfileQuickEntryGrid(
                         entry = entry,
                         isEditing = isEditing,
                         isDragging = reorderState.draggedKey == entry,
+                        animateAppear = animateNewEntries,
+                        isRemoving = entry in removingEntries,
                         modifier = Modifier.dragReorderItem(
                             state = reorderState,
                             key = entry,
-                            enabled = isEditing,
+                            enabled = isEditing && entry !in removingEntries,
                         ),
                         onClick = { onOpen(entry) },
                         onLongClick = onEnterEdit,
@@ -625,6 +697,8 @@ private fun ProfileCircleShortcut(
     entry: AppEntry,
     isEditing: Boolean,
     isDragging: Boolean,
+    animateAppear: Boolean,
+    isRemoving: Boolean,
     modifier: Modifier,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -634,6 +708,7 @@ private fun ProfileCircleShortcut(
     val key = entry.name.lowercase()
     Column(
         modifier = modifier
+            .entryPresenceMotion(animateAppear = animateAppear, isRemoving = isRemoving)
             .clip(RoundedCornerShape(16.dp))
             .then(
                 if (isEditing) {
@@ -652,10 +727,15 @@ private fun ProfileCircleShortcut(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
+            val circleFill = if (isDragging) {
+                colors.onSurface.copy(alpha = 0.08f).compositeOver(colors.surface)
+            } else {
+                colors.onSurface.copy(alpha = 0.06f)
+            }
             Box(
                 modifier = Modifier
                     .size(54.dp)
-                    .background(colors.onSurface.copy(alpha = 0.06f), CircleShape)
+                    .background(circleFill, CircleShape)
                     .then(
                         if (isEditing) {
                             Modifier.border(
@@ -676,12 +756,23 @@ private fun ProfileCircleShortcut(
                     tint = colors.onSurface.copy(alpha = 0.86f),
                 )
             }
-            if (isEditing) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = isEditing,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 4.dp, y = (-4).dp),
+                enter = scaleIn(
+                    initialScale = 0.4f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
+                ) + fadeIn(tween(150)),
+                exit = scaleOut(targetScale = 0.4f, animationSpec = tween(140)) + fadeOut(tween(120)),
+            ) {
                 val removeDescription = stringResource(R.string.remove)
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = 4.dp, y = (-4).dp)
                         .size(20.dp)
                         .clip(CircleShape)
                         .background(colors.surface)
@@ -716,6 +807,8 @@ private fun ProfileToolFlowRow(
     reorderState: DragReorderState<AppEntry>,
     hiddenEntries: List<AppEntry>,
     isEditing: Boolean,
+    animateNewEntries: Boolean,
+    removingEntries: List<AppEntry>,
     onOpen: (AppEntry) -> Unit,
     onEnterEdit: () -> Unit,
     onRemove: (AppEntry) -> Unit,
@@ -726,6 +819,7 @@ private fun ProfileToolFlowRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
             .padding(horizontal = 24.dp)
             .padding(top = 22.dp)
             .testTag("section_profile_tools"),
@@ -738,9 +832,7 @@ private fun ProfileToolFlowRow(
         )
         if (entries.isNotEmpty()) {
             FlowRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .dragReorderContainer(reorderState),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -748,16 +840,26 @@ private fun ProfileToolFlowRow(
                     key(entry) {
                         val itemKey = entry.name.lowercase()
                         val isDragging = reorderState.draggedKey == entry
+                        val isRemoving = entry in removingEntries
+                        val pillFill = if (isDragging) {
+                            colors.onSurface.copy(alpha = 0.08f).compositeOver(colors.surface)
+                        } else {
+                            colors.onSurface.copy(alpha = 0.06f)
+                        }
                         Row(
                             modifier = Modifier
                                 .dragReorderItem(
                                     state = reorderState,
                                     key = entry,
-                                    enabled = isEditing,
+                                    enabled = isEditing && !isRemoving,
+                                )
+                                .entryPresenceMotion(
+                                    animateAppear = animateNewEntries,
+                                    isRemoving = isRemoving,
                                 )
                                 .heightIn(min = 38.dp)
                                 .clip(CircleShape)
-                                .background(colors.onSurface.copy(alpha = 0.06f))
+                                .background(pillFill)
                                 .then(
                                     if (isEditing) {
                                         Modifier.border(
@@ -795,7 +897,11 @@ private fun ProfileToolFlowRow(
                                 color = colors.onSurface,
                                 maxLines = 1,
                             )
-                            if (isEditing) {
+                            AnimatedVisibility(
+                                visible = isEditing,
+                                enter = expandHorizontally(tween(160)) + fadeIn(tween(140)),
+                                exit = shrinkHorizontally(tween(140)) + fadeOut(tween(120)),
+                            ) {
                                 val removeDescription = stringResource(R.string.remove)
                                 Box(
                                     modifier = Modifier
@@ -818,7 +924,11 @@ private fun ProfileToolFlowRow(
                 }
             }
         }
-        if (hiddenEntries.isNotEmpty()) {
+        AnimatedVisibility(
+            visible = hiddenEntries.isNotEmpty(),
+            enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+            exit = shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut(),
+        ) {
             HiddenEntryAddRow(
                 entries = hiddenEntries,
                 tagPrefix = "tool",
@@ -838,41 +948,78 @@ private fun HiddenEntryAddRow(
 ) {
     val colors = MiuixTheme.colorScheme
     FlowRow(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         entries.forEach { entry ->
-            val key = entry.name.lowercase()
-            Row(
-                modifier = Modifier
-                    .heightIn(min = 34.dp)
-                    .clip(CircleShape)
-                    .border(
-                        width = 1.dp,
-                        color = colors.onSurface.copy(alpha = 0.14f),
-                        shape = CircleShape,
+            key(entry) {
+                val key = entry.name.lowercase()
+                Row(
+                    modifier = Modifier
+                        .entryPresenceMotion(animateAppear = true, isRemoving = false)
+                        .heightIn(min = 34.dp)
+                        .clip(CircleShape)
+                        .border(
+                            width = 1.dp,
+                            color = colors.onSurface.copy(alpha = 0.14f),
+                            shape = CircleShape,
+                        )
+                        .clickable(role = Role.Button, onClick = { onAdd(entry) })
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .testTag("btn_profile_add_${tagPrefix}_$key"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        imageVector = AppIcons.AddPlain,
+                        contentDescription = stringResource(R.string.add),
+                        modifier = Modifier.size(14.dp),
+                        tint = colors.primary,
                     )
-                    .clickable(role = Role.Button, onClick = { onAdd(entry) })
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                    .testTag("btn_profile_add_${tagPrefix}_$key"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Icon(
-                    imageVector = AppIcons.AddPlain,
-                    contentDescription = stringResource(R.string.add),
-                    modifier = Modifier.size(14.dp),
-                    tint = colors.primary,
-                )
-                Text(
-                    text = stringResource(entry.labelRes),
-                    fontSize = 12.sp,
-                    color = colors.onSurfaceVariantSummary,
-                    maxLines = 1,
-                )
+                    Text(
+                        text = stringResource(entry.labelRes),
+                        fontSize = 12.sp,
+                        color = colors.onSurfaceVariantSummary,
+                        maxLines = 1,
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun Modifier.entryPresenceMotion(
+    animateAppear: Boolean,
+    isRemoving: Boolean,
+): Modifier {
+    val appear = remember { Animatable(if (animateAppear) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (appear.value < 1f) {
+            appear.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = 0.72f,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            )
+        }
+    }
+    val exitProgress by animateFloatAsState(
+        targetValue = if (isRemoving) 0f else 1f,
+        animationSpec = tween(durationMillis = REMOVE_ANIMATION_MS, easing = FastOutSlowInEasing),
+        label = "entry_exit",
+    )
+    return graphicsLayer {
+        val appearScale = 0.72f + 0.28f * appear.value
+        val exitScale = 0.65f + 0.35f * exitProgress
+        val combinedScale = appearScale * exitScale
+        scaleX = combinedScale
+        scaleY = combinedScale
+        alpha = appear.value * exitProgress
     }
 }
 
@@ -882,5 +1029,6 @@ private fun Context.appVersionName(): String = runCatching {
 
 private const val QUICK_ENTRY_COLUMNS = 4
 private const val MIN_STORAGE_SEGMENT_WEIGHT = 0.03f
+private const val REMOVE_ANIMATION_MS = 170
 private val APP_ICON_CONTAINER_SIZE = 48.dp
 private val LAUNCHER_ICON_CANVAS_SIZE = APP_ICON_CONTAINER_SIZE * 1.5f
