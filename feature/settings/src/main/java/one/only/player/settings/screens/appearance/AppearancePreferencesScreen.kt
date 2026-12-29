@@ -42,6 +42,7 @@ import one.only.player.core.ui.components.PopupMenuPreferenceItem
 import one.only.player.core.ui.components.PreferenceGroup
 import one.only.player.core.ui.components.SettingsGroupGap
 import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.BarStyleIcons
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.theme.supportsDynamicTheming
 import one.only.player.settings.composables.SettingsSectionTitle
@@ -212,7 +213,7 @@ private fun AppearancePreferencesContent(
                         modifier = Modifier.testTag("item_settings_appearance_top_bar_style"),
                         title = stringResource(R.string.top_bar_style),
                         value = preferences.topBarStyle.name(),
-                        icon = AppIcons.TopBarStyle,
+                        icon = BarStyleIcons.TopBar,
                         menuItems = TopBarStyle.entries.map { style ->
                             AppPopupMenuItem(
                                 text = style.name(),
@@ -226,7 +227,7 @@ private fun AppearancePreferencesContent(
                         modifier = Modifier.testTag("item_settings_appearance_navigation_bar_style"),
                         title = stringResource(id = R.string.navigation_bar_style),
                         value = preferences.navigationBarStyle.name(),
-                        icon = AppIcons.BottomBarStyle,
+                        icon = BarStyleIcons.BottomBar,
                         menuItems = NavigationBarStyle.entries.map { style ->
                             AppPopupMenuItem(
                                 text = style.name(),
