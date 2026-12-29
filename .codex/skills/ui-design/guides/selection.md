@@ -17,11 +17,11 @@
 
 - 展示单一简洁当前值或状态（如选项名称、语言、编码、架构、版本、预设名、超时时长）的设置行，统一将当前值放在**标题行右侧（`value` 参数）**，与右侧指示箭头同行对齐；`summary` / `description` 仅用于解释性说明或副文本，避免无谓拉高行高。
 - 右侧当前值使用 `body2`、`onSurfaceVariantActions`（禁用时降低透明度），单行显示、超出省略（`widthIn(max = 180.dp)`），防止挤压左侧标题。
-- 右侧当前值与 `DropdownArrowEndAction`（或 `ArrowPreference` 右箭头）保持 Miuix 原生 `8.dp` 间距；`PreferenceTrailingValue` 不额外叠加 `end` 内边距，无箭头行直接贴齐行内边距 `16.dp`。
+- 右侧当前值与 `BarStyleIcons.ArrowUpDown`（或 `ArrowPreference` 右箭头）保持 Miuix 原生 `8.dp` 间距；`PreferenceTrailingValue` 不额外叠加 `end` 内边距，无箭头行直接贴齐行内边距 `16.dp`。
 
 ## 3. 弹出菜单交互与紧凑锚点
 
-- 单选设置行优先复用 `PopupMenuPreferenceItem(title, value, menuItems)`，右侧显示 `value` 与 `DropdownArrowEndAction`（上下指示箭头），与跳转子页或打开弹窗的右箭头区分。
+- 单选设置行优先复用 `PopupMenuPreferenceItem(title, value, menuItems)`，右侧显示 `value` 与紧凑上下箭头 `BarStyleIcons.ArrowUpDown`（`10.dp × 16.dp`，与 Miuix `rc02` / SRX 一致），与跳转子页或打开弹窗的右箭头区分。
 - `HyperOS 4` 玻璃样式与默认样式均将菜单锚定到右侧 `value` 与箭头组成的紧凑容器：默认样式使用 `verticalMargin = 0.dp` 消除整行底边与菜单间的空隙，`HyperOS 4` 样式使用 `GlassPopup` 传入紧凑容器 `boundsInWindow()`（规避 `miuix 0.9.5-rc06` `GlassTransformPopup` 关闭弹簧回弹负圆角崩溃）。
 - 自定义行（如带开关分隔线的行、带排序按钮的列表行）直接以 `Box(Modifier.fillMaxWidth())` 包裹触发行与 `AppPopupMenu`，并确保 `verticalMargin = 0.dp`。
 - 在 `AppDialog` 内打开 `AppPopupMenu` 时显式传入 `useWindowHost = true`（见 [对话框规范](dialog.md)）。

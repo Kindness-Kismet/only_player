@@ -2,10 +2,12 @@ package one.only.player.core.ui.components
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +19,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -26,8 +29,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import one.only.player.core.model.PopupMenuStyle
+import one.only.player.core.ui.designsystem.BarStyleIcons
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -91,7 +94,13 @@ fun PopupMenuPreferenceItem(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        DropdownArrowEndAction(actionColor = valueColor)
+                        val arrowColorFilter = remember(valueColor) { ColorFilter.tint(valueColor) }
+                        Image(
+                            modifier = Modifier.size(width = 10.dp, height = 16.dp),
+                            imageVector = BarStyleIcons.ArrowUpDown,
+                            colorFilter = arrowColorFilter,
+                            contentDescription = null,
+                        )
                     }
                     if (!isHyperOs) {
                         AppPopupMenu(

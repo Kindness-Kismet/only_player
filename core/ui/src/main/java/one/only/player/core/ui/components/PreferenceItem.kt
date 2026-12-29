@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -141,7 +142,7 @@ internal fun PreferenceIcon(
     MiuixIcon(
         imageVector = icon,
         contentDescription = null,
-        modifier = Modifier.padding(end = 12.dp),
+        modifier = Modifier.padding(end = 12.dp).size(24.dp),
         tint = MiuixTheme.colorScheme.onBackground.applyAlpha(isEnabled),
     )
 }

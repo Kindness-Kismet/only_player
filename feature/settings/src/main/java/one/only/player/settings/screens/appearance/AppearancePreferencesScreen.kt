@@ -223,6 +223,17 @@ private fun AppearancePreferencesContent(
                             )
                         },
                     )
+                    if (shouldShowTopBarBlur) {
+                        SwitchPreference(
+                            modifier = Modifier.testTag("switch_settings_appearance_top_bar_blur"),
+                            title = stringResource(id = R.string.top_bar_blur),
+                            startAction = { PrefIcon(AppIcons.BlurOn) },
+                            checked = preferences.shouldBlurTopBar,
+                            onCheckedChange = {
+                                onEvent(AppearancePreferencesEvent.ToggleBlurTopBar)
+                            },
+                        )
+                    }
                     PopupMenuPreferenceItem(
                         modifier = Modifier.testTag("item_settings_appearance_navigation_bar_style"),
                         title = stringResource(id = R.string.navigation_bar_style),
@@ -259,11 +270,22 @@ private fun AppearancePreferencesContent(
                             onValueChange = { onEvent(AppearancePreferencesEvent.UpdateHyperOsBottomBarHeight(it.roundToInt())) },
                         )
                     }
+                    if (shouldShowNavigationBarBlur) {
+                        SwitchPreference(
+                            modifier = Modifier.testTag("switch_settings_appearance_navigation_bar_blur"),
+                            title = stringResource(id = R.string.floating_navigation_bar_blur),
+                            startAction = { PrefIcon(AppIcons.BlurOn) },
+                            checked = preferences.shouldBlurNavigationBar,
+                            onCheckedChange = {
+                                onEvent(AppearancePreferencesEvent.ToggleBlurNavigationBar)
+                            },
+                        )
+                    }
                     PopupMenuPreferenceItem(
                         modifier = Modifier.testTag("item_settings_appearance_popup_menu_style"),
                         title = stringResource(id = R.string.popup_menu_style),
                         value = preferences.popupMenuStyle.name(),
-                        icon = AppIcons.Menu,
+                        icon = BarStyleIcons.PopupMenu,
                         menuItems = PopupMenuStyle.entries.map { style ->
                             AppPopupMenuItem(
                                 text = style.name(),
@@ -273,30 +295,6 @@ private fun AppearancePreferencesContent(
                             )
                         },
                     )
-                    if (shouldShowTopBarBlur) {
-                        SwitchPreference(
-                            modifier = Modifier.testTag("switch_settings_appearance_top_bar_blur"),
-                            title = stringResource(id = R.string.top_bar_blur),
-                            summary = stringResource(id = R.string.top_bar_blur_description),
-                            startAction = { PrefIcon(AppIcons.BlurOn) },
-                            checked = preferences.shouldBlurTopBar,
-                            onCheckedChange = {
-                                onEvent(AppearancePreferencesEvent.ToggleBlurTopBar)
-                            },
-                        )
-                    }
-                    if (shouldShowNavigationBarBlur) {
-                        SwitchPreference(
-                            modifier = Modifier.testTag("switch_settings_appearance_navigation_bar_blur"),
-                            title = stringResource(id = R.string.floating_navigation_bar_blur),
-                            summary = stringResource(id = R.string.floating_navigation_bar_blur_description),
-                            startAction = { PrefIcon(AppIcons.BlurSparkles) },
-                            checked = preferences.shouldBlurNavigationBar,
-                            onCheckedChange = {
-                                onEvent(AppearancePreferencesEvent.ToggleBlurNavigationBar)
-                            },
-                        )
-                    }
                     if (shouldShowPredictiveBack) {
                         SwitchPreference(
                             modifier = Modifier.testTag("switch_settings_appearance_predictive_back"),
