@@ -9,4 +9,6 @@ data class PlaylistWithCount(
     val playlist: PlaylistEntity,
     @ColumnInfo(name = "item_count")
     val itemCount: Int,
+    @ColumnInfo(name = "cover_uri")
+    val coverUri: String?,
 )

@@ -14,8 +14,11 @@ fun NavController.navigateToSettings(navOptions: NavOptions? = navOptions { laun
     this.navigate(settingsNavigationRoute, navOptions)
 }
 
-fun NavGraphBuilder.settingsScreen(onItemClick: (Setting) -> Unit) {
+fun NavGraphBuilder.settingsScreen(
+    onNavigateUp: () -> Unit,
+    onItemClick: (Setting) -> Unit,
+) {
     miuixComposable(route = settingsNavigationRoute) {
-        SettingsScreen(onItemClick = onItemClick)
+        SettingsScreen(onNavigateUp = onNavigateUp, onItemClick = onItemClick)
     }
 }

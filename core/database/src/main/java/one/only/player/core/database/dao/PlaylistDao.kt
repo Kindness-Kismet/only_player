@@ -15,7 +15,9 @@ interface PlaylistDao {
 
     @Query(
         """
-        SELECT playlist.*, COUNT(playlist_item.id) AS item_count
+        SELECT playlist.*, COUNT(playlist_item.id) AS item_count,
+            (SELECT item.media_uri FROM playlist_item AS item
+             WHERE item.playlist_id = playlist.id ORDER BY item.sort_order, item.id LIMIT 1) AS cover_uri
         FROM playlist
         LEFT JOIN playlist_item ON playlist_item.playlist_id = playlist.id
         GROUP BY playlist.id

@@ -167,20 +167,7 @@ internal fun HistoryScreen(
     LaunchedEffect(uiState.searchQuery) {
         listState.scrollToItem(0)
     }
-    LaunchedEffect(uiState.openTarget) {
-        val target = uiState.openTarget ?: return@LaunchedEffect
-        onPlayRemoteVideo(target.uri, target.headers)
-        onEvent(HistoryUiEvent.ConsumeOpenTarget)
-    }
-    LaunchedEffect(uiState.openMessage) {
-        val message = uiState.openMessage ?: return@LaunchedEffect
-        val messageText = when (message) {
-            HistoryOpenMessage.ServerRemoved -> context.getString(R.string.remote_server_removed)
-            is HistoryOpenMessage.ServerUnreachable -> context.getString(R.string.remote_server_unreachable, message.serverName)
-        }
-        Toast.makeText(context, messageText, Toast.LENGTH_SHORT).show()
-        onEvent(HistoryUiEvent.ConsumeOpenMessage)
-    }
+    HistoryPlaybackEffects(uiState, onEvent, onPlayRemoteVideo)
 
     AppScaffold(
         topBar = {
@@ -305,9 +292,6 @@ internal fun HistoryScreen(
         }
     }
 
-    uiState.connectingState?.let { connecting ->
-        RemoteServerConnectingDialog(serverLabel = connecting.serverLabel, onCancel = { onEvent(HistoryUiEvent.CancelConnecting) })
-    }
     if (shouldShowClearDialog) {
         AppDialog(
             onDismissRequest = { shouldShowClearDialog = false },
@@ -326,6 +310,32 @@ internal fun HistoryScreen(
             },
             dismissButton = { CancelButton(onClick = { shouldShowClearDialog = false }) },
         )
+    }
+}
+
+@Composable
+internal fun HistoryPlaybackEffects(
+    uiState: HistoryUiState,
+    onEvent: (HistoryUiEvent) -> Unit,
+    onPlayRemoteVideo: (Uri, Map<String, String>) -> Unit,
+) {
+    val context = LocalContext.current
+    LaunchedEffect(uiState.openTarget) {
+        val target = uiState.openTarget ?: return@LaunchedEffect
+        onPlayRemoteVideo(target.uri, target.headers)
+        onEvent(HistoryUiEvent.ConsumeOpenTarget)
+    }
+    LaunchedEffect(uiState.openMessage) {
+        val message = uiState.openMessage ?: return@LaunchedEffect
+        val messageText = when (message) {
+            HistoryOpenMessage.ServerRemoved -> context.getString(R.string.remote_server_removed)
+            is HistoryOpenMessage.ServerUnreachable -> context.getString(R.string.remote_server_unreachable, message.serverName)
+        }
+        Toast.makeText(context, messageText, Toast.LENGTH_SHORT).show()
+        onEvent(HistoryUiEvent.ConsumeOpenMessage)
+    }
+    uiState.connectingState?.let { connecting ->
+        RemoteServerConnectingDialog(serverLabel = connecting.serverLabel, onCancel = { onEvent(HistoryUiEvent.CancelConnecting) })
     }
 }
 

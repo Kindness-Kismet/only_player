@@ -192,15 +192,19 @@ class LocalPlaylistRepository @Inject constructor(
     }
 }
 
-private fun PlaylistWithCount.toModel(): Playlist = playlist.toModel(itemCount = itemCount)
+private fun PlaylistWithCount.toModel(): Playlist = playlist.toModel(itemCount = itemCount, coverUri = coverUri)
 
-private fun PlaylistEntity.toModel(itemCount: Int): Playlist = Playlist(
+private fun PlaylistEntity.toModel(
+    itemCount: Int,
+    coverUri: String? = null,
+): Playlist = Playlist(
     id = id,
     title = title,
     createdAt = createdAt,
     updatedAt = updatedAt,
     sortOrder = sortOrder,
     itemCount = itemCount,
+    coverUri = coverUri,
 )
 
 private fun PlaylistItemEntity.toModel(): PlaylistItem = PlaylistItem(

@@ -17,6 +17,7 @@ import one.only.player.core.common.AppThemeModeManager
 import one.only.player.core.data.repository.PreferencesRepository
 import one.only.player.core.model.AppScale
 import one.only.player.core.model.ApplicationPreferences
+import one.only.player.core.model.BottomNavigation
 import one.only.player.core.model.HyperOsBottomBarDefaults
 import one.only.player.core.model.NavigationBarStyle
 import one.only.player.core.model.PopupMenuStyle
@@ -59,7 +60,7 @@ class AppearancePreferencesViewModel @Inject constructor(
             is AppearancePreferencesEvent.UpdateHyperOsBottomBarHeight -> updateHyperOsBottomBarHeight(event.heightDp)
             AppearancePreferencesEvent.ToggleBlurNavigationBar -> toggleBlurNavigationBar()
             AppearancePreferencesEvent.ToggleBlurTopBar -> toggleBlurTopBar()
-            AppearancePreferencesEvent.ToggleShowCloudTab -> toggleShowCloudTab()
+            is AppearancePreferencesEvent.UpdateNavigation -> updateNavigation(event.navigation)
             is AppearancePreferencesEvent.ToggleEnablePredictiveBack -> {
                 toggleEnablePredictiveBack(event.isEnabled, event.onApplied)
             }
@@ -175,11 +176,9 @@ class AppearancePreferencesViewModel @Inject constructor(
         }
     }
 
-    private fun toggleShowCloudTab() {
+    private fun updateNavigation(navigation: BottomNavigation) {
         viewModelScope.launch {
-            preferencesRepository.updateApplicationPreferences {
-                it.copy(shouldShowCloudTab = !it.shouldShowCloudTab)
-            }
+            preferencesRepository.updateApplicationPreferences { it.copy(bottomNavigation = navigation) }
         }
     }
 
@@ -222,7 +221,7 @@ sealed interface AppearancePreferencesEvent {
     data class UpdateHyperOsBottomBarHeight(val heightDp: Int) : AppearancePreferencesEvent
     data object ToggleBlurNavigationBar : AppearancePreferencesEvent
     data object ToggleBlurTopBar : AppearancePreferencesEvent
-    data object ToggleShowCloudTab : AppearancePreferencesEvent
+    data class UpdateNavigation(val navigation: BottomNavigation) : AppearancePreferencesEvent
     data class ToggleEnablePredictiveBack(
         val isEnabled: Boolean,
         val onApplied: () -> Unit,

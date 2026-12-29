@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import one.only.player.core.common.AppLanguageManager
 import one.only.player.core.common.AppThemeMode
 import one.only.player.core.common.AppThemeModeManager
+import one.only.player.core.model.AppEntry
 import one.only.player.core.model.AppScale
 import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.AudioEqualizerBand
@@ -150,8 +151,17 @@ internal suspend fun DebugCommandEntryPoint.setSetting(
         "appearance.predictive_back" -> updateApplicationBoolean(value) { preferences, isEnabled ->
             preferences.copy(shouldEnablePredictiveBack = isEnabled)
         }
-        "appearance.show_cloud_tab" -> updateApplicationBoolean(value) { preferences, isEnabled ->
-            preferences.copy(shouldShowCloudTab = isEnabled)
+        "appearance.navigation_tabs" -> {
+            val tabs = value.requiredString(EXTRA_VALUE).split(',').map { enumValue<AppEntry>(it.trim()) }
+            val repository = preferencesRepository()
+            val navigation = repository.applicationPreferences.value.bottomNavigation.arrange(tabs)
+            repository.updateApplicationPreferences { it.copy(bottomNavigation = navigation) }
+        }
+        "appearance.start_page" -> {
+            val page = enumValue<AppEntry>(value.requiredString(EXTRA_VALUE))
+            val repository = preferencesRepository()
+            val navigation = repository.applicationPreferences.value.bottomNavigation.startOn(page)
+            repository.updateApplicationPreferences { it.copy(bottomNavigation = navigation) }
         }
         "media.mark_last_played" -> updateApplicationBoolean(value) { preferences, isEnabled ->
             preferences.copy(shouldMarkLastPlayedMedia = isEnabled)
@@ -427,7 +437,6 @@ internal suspend fun DebugCommandEntryPoint.toggleSetting(target: String?) {
         "appearance.top_bar_blur" -> toggleApplication { it.copy(shouldBlurTopBar = !it.shouldBlurTopBar) }
         "appearance.navigation_bar_blur" -> toggleApplication { it.copy(shouldBlurNavigationBar = !it.shouldBlurNavigationBar) }
         "appearance.predictive_back" -> toggleApplication { it.copy(shouldEnablePredictiveBack = !it.shouldEnablePredictiveBack) }
-        "appearance.show_cloud_tab" -> toggleApplication { it.copy(shouldShowCloudTab = !it.shouldShowCloudTab) }
         "media.mark_last_played" -> toggleApplication { it.copy(shouldMarkLastPlayedMedia = !it.shouldMarkLastPlayedMedia) }
         "media.restore_last_played_in_folders" -> toggleApplication { it.copy(shouldRestoreLastPlayedMediaInFolders = !it.shouldRestoreLastPlayedMediaInFolders) }
         "media.ignore_nomedia" -> toggleApplication { it.copy(shouldIgnoreNoMediaFiles = !it.shouldIgnoreNoMediaFiles) }

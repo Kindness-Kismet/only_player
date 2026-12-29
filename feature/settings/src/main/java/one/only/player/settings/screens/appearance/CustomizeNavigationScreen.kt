@@ -1,0 +1,208 @@
+package one.only.player.settings.screens.appearance
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import one.only.player.core.model.AppEntry
+import one.only.player.core.model.BottomNavigation
+import one.only.player.core.ui.R
+import one.only.player.core.ui.components.AppDialogHost
+import one.only.player.core.ui.components.AppIconButton
+import one.only.player.core.ui.components.AppScaffold
+import one.only.player.core.ui.components.AppTopAppBar
+import one.only.player.core.ui.components.PageContentTopPadding
+import one.only.player.core.ui.components.RadioTextButton
+import one.only.player.core.ui.components.SettingsGroupGap
+import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.icon
+import one.only.player.core.ui.designsystem.labelRes
+import one.only.player.core.ui.designsystem.tabLabelRes
+import one.only.player.core.ui.extensions.withBottomFallback
+import one.only.player.settings.composables.OptionsDialog
+import one.only.player.settings.composables.SettingsPreviewButton
+import one.only.player.settings.composables.SettingsResetButton
+import one.only.player.settings.composables.SettingsSectionTitle
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+internal fun CustomizeNavigationScreen(
+    onNavigateUp: () -> Unit,
+    viewModel: AppearancePreferencesViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    NavigationEditor(state.preferences.bottomNavigation, onNavigateUp) {
+        viewModel.onEvent(AppearancePreferencesEvent.UpdateNavigation(it))
+    }
+}
+
+@Composable
+private fun NavigationEditor(navigation: BottomNavigation, onNavigateUp: () -> Unit, onChange: (BottomNavigation) -> Unit) {
+    val scrollBehavior = MiuixScrollBehavior()
+    val tabs = navigation.tabs
+    var selectStartup by rememberSaveable { mutableStateOf(false) }
+    var pending by rememberSaveable { mutableStateOf<AppEntry?>(null) }
+    AppScaffold(
+        topBar = {
+            AppTopAppBar(
+                title = stringResource(R.string.customize_navigation),
+                scrollBehavior = scrollBehavior,
+                navigationIcon = {
+                    AppIconButton(onClick = onNavigateUp, modifier = Modifier.padding(start = 12.dp).testTag("button_navigation_back")) {
+                        Icon(AppIcons.ArrowBack, stringResource(R.string.navigate_up), tint = MiuixTheme.colorScheme.onBackground)
+                    }
+                },
+                actions = {
+                    SettingsPreviewButton(stringResource(R.string.navigation_preview), "btn_navigation_preview") { TabPreview(navigation) }
+                    SettingsResetButton(stringResource(R.string.reset), "btn_navigation_reset") { onChange(BottomNavigation()) }
+                },
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection).verticalScroll(rememberScrollState())
+                .padding(padding.withBottomFallback()).padding(top = PageContentTopPadding).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
+        ) {
+            Card(Modifier.fillMaxWidth()) {
+                ArrowPreference(
+                    modifier = Modifier.testTag("item_navigation_startup"),
+                    title = stringResource(R.string.navigation_start_page),
+                    summary = stringResource(navigation.startTab.labelRes),
+                    onClick = { selectStartup = true },
+                )
+            }
+            SettingsSectionTitle(stringResource(R.string.navigation_visible))
+            Card(Modifier.fillMaxWidth()) {
+                tabs.forEachIndexed { index, entry ->
+                    NavigationRow(entry, index, tabs.size, onMove = { offset ->
+                        val order = tabs.toMutableList()
+                        order.add(index + offset, order.removeAt(index))
+                        onChange(navigation.arrange(order))
+                    }) { onChange(navigation.arrange(tabs - entry)) }
+                }
+            }
+            SettingsSectionTitle(stringResource(R.string.navigation_hidden))
+            Card(Modifier.fillMaxWidth()) {
+                (BottomNavigation.optional - tabs.toSet()).forEach { entry ->
+                    NavigationRow(entry, -1, tabs.size) {
+                        if (tabs.size == BottomNavigation.MAX_TABS) pending = entry else onChange(navigation.arrange(tabs + entry))
+                    }
+                }
+            }
+            Text(stringResource(R.string.navigation_hint), modifier = Modifier.padding(horizontal = 12.dp), fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        }
+    }
+    AppDialogHost(dialog = Unit.takeIf { selectStartup }) {
+        OptionsDialog(stringResource(R.string.navigation_start_page), onDismissClick = { selectStartup = false }) {
+            items(tabs) { entry ->
+                RadioTextButton(
+                    text = stringResource(entry.labelRes),
+                    isSelected = navigation.startTab == entry,
+                    modifier = Modifier.testTag("option_start_${entry.name.lowercase()}"),
+                    onClick = {
+                        selectStartup = false
+                        onChange(navigation.startOn(entry))
+                    },
+                )
+            }
+        }
+    }
+    AppDialogHost(dialog = pending) { incoming ->
+        OptionsDialog(stringResource(R.string.navigation_replace, stringResource(incoming.labelRes)), onDismissClick = { pending = null }) {
+            items(tabs.drop(1)) { entry ->
+                Row(
+                    Modifier.fillMaxWidth().testTag("replace_tab_${entry.name.lowercase()}").clickable {
+                        pending = null
+                        onChange(navigation.arrange(tabs.map { if (it == entry) incoming else it }))
+                    }.padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(entry.icon(), null, tint = MiuixTheme.colorScheme.onSurface)
+                    Text(stringResource(entry.labelRes))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavigationRow(entry: AppEntry, index: Int, count: Int, onMove: (Int) -> Unit = {}, onToggle: () -> Unit) {
+    val name = entry.name.lowercase()
+    val canToggle = index < 0 || index > 0 && count > BottomNavigation.MIN_TABS
+    val colors = MiuixTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().testTag("navigation_$name").clickable(enabled = canToggle, onClick = onToggle)
+            .heightIn(min = 58.dp).padding(start = 18.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(entry.icon(), null, Modifier.size(23.dp), tint = colors.onSurface)
+        Text(stringResource(entry.labelRes), Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp), fontSize = 16.sp)
+        if (index == 0) {
+            Text(stringResource(R.string.navigation_fixed), Modifier.padding(end = 8.dp), fontSize = 14.sp, color = colors.onSurfaceVariantSummary)
+            return@Row
+        }
+        if (index > 1) {
+            AppIconButton(onClick = { onMove(-1) }, modifier = Modifier.testTag("move_up_$name")) {
+                Icon(AppIcons.ArrowUpward, stringResource(R.string.home_move_earlier), tint = colors.onSurface)
+            }
+        }
+        if (index in 1 until count - 1) {
+            AppIconButton(onClick = { onMove(1) }, modifier = Modifier.testTag("move_down_$name")) {
+                Icon(AppIcons.ArrowDownward, stringResource(R.string.home_move_later), tint = colors.onSurface)
+            }
+        }
+        if (canToggle) {
+            AppIconButton(onClick = onToggle, modifier = Modifier.testTag("toggle_tab_$name")) {
+                if (index < 0) {
+                    Icon(AppIcons.AddPlain, stringResource(R.string.add), tint = colors.primary)
+                } else {
+                    Icon(AppIcons.Remove, stringResource(R.string.remove), tint = colors.onSurfaceVariantSummary)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabPreview(navigation: BottomNavigation) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        navigation.tabs.forEach { entry ->
+            val selected = entry == navigation.startTab
+            val color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(entry.icon(selected), null, Modifier.size(24.dp), tint = color)
+                Text(stringResource(entry.tabLabelRes), color = color, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}

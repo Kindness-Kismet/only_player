@@ -5,8 +5,16 @@ import kotlinx.coroutines.flow.Flow
 import one.only.player.core.data.models.RemotePlaybackInfo
 import one.only.player.core.data.models.VideoState
 import one.only.player.core.model.Folder
+import one.only.player.core.model.StoragePath
 import one.only.player.core.model.SubtitleCalibration
 import one.only.player.core.model.Video
+
+data class FolderSummary(
+    val path: StoragePath,
+    val modified: Long,
+    val total: Int,
+    val recycled: Int,
+)
 
 interface MediaRepository {
     fun getVideosFlow(): Flow<List<Video>>
@@ -15,6 +23,7 @@ interface MediaRepository {
     fun getWatchHistoryVideosFlow(): Flow<List<Video>>
     fun getRemoteWatchHistoryVideosFlow(): Flow<List<Video>>
     fun getFoldersFlow(): Flow<List<Folder>>
+    fun observeFolderSummaries(): Flow<List<FolderSummary>>
     fun getFolderDirectoriesFlow(): Flow<List<Folder>> = getFoldersFlow()
     fun getCachedFolderDirectories(): List<Folder>? = null
 

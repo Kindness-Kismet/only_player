@@ -129,7 +129,7 @@ class CloudBrowseViewModel @Inject constructor(
                 it.copy(
                     server = server,
                     currentPath = startPath,
-                    isAtRoot = remoteMediaResolver.isAtServerRoot(startPath, server),
+                    directoryTrail = remoteMediaResolver.directoryTrail(server, startPath),
                 )
             }
             loadCurrentDirectory()
@@ -397,14 +397,16 @@ data class CloudBrowseUiState(
     val isRefreshing: Boolean = false,
     val hasLoadedDirectory: Boolean = false,
     val isError: Boolean = false,
-    val isAtRoot: Boolean = true,
+    val directoryTrail: List<String> = emptyList(),
     val errorMessage: String = "",
     val playbackStates: Map<String, RemotePlaybackInfo> = emptyMap(),
     val restoreTargetFilePath: String? = null,
     val preferences: ApplicationPreferences = ApplicationPreferences(),
     val isLoadingFileInfo: Boolean = false,
     val infoVideo: Video? = null,
-)
+) {
+    val isAtRoot: Boolean get() = directoryTrail.isEmpty()
+}
 
 sealed interface CloudBrowseEvent {
     data class LoadFileInfo(

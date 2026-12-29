@@ -1205,6 +1205,22 @@ object AppIcons {
             scale = 0.92f,
         )
     }
+    private const val LOCAL_FRAME = "M8 4H16Q22 4 22 10V14Q22 20 16 20H8Q2 20 2 14V10Q2 4 8 4Z"
+    private const val LOCAL_PLAY = "M10 9Q10 8.2 10.8 8.6L16 11.4Q17 12 16 12.6L10.8 15.4Q10 15.8 10 15Z"
+    val LocalLine: ImageVector by lazy {
+        vectorIcon(
+            name = "AppIcons.LocalLine",
+            paths = listOf(strokePath(LOCAL_FRAME, width = 1.79f), fillPath(LOCAL_PLAY)),
+            scale = 0.92f,
+        )
+    }
+    val LocalFilled: ImageVector by lazy {
+        vectorIcon(
+            name = "AppIcons.LocalFilled",
+            paths = listOf(fillPath(LOCAL_FRAME, alpha = 0.5f), fillPath(LOCAL_PLAY)),
+            scale = 0.92f,
+        )
+    }
     val CloudLine: ImageVector by lazy {
         vectorIcon(
             name = "AppIcons.CloudLine",

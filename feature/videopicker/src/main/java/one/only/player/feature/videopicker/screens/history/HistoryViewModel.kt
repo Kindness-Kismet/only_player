@@ -66,6 +66,7 @@ class HistoryViewModel @Inject constructor(
             allVideos.filter { video -> video.matchesSearch(normalizedQuery) }
         }
         HistoryUiState(
+            hasLoaded = true,
             videos = visibleVideos,
             totalCount = allVideos.size,
             searchQuery = query,
@@ -173,6 +174,7 @@ sealed interface HistoryOpenMessage {
 
 @Stable
 data class HistoryUiState(
+    val hasLoaded: Boolean = false,
     val videos: List<Video> = emptyList(),
     val totalCount: Int = 0,
     val searchQuery: String = "",

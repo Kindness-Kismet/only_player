@@ -9,6 +9,7 @@ import androidx.navigation.NavHostController
 import one.only.player.feature.player.PlayerActivity
 import one.only.player.feature.videopicker.navigation.cloudBrowseScreen
 import one.only.player.feature.videopicker.navigation.navigateToCloudBrowse
+import one.only.player.feature.videopicker.navigation.returnToCloudDirectory
 import one.only.player.feature.videopicker.screens.cloud.CloudHomeRoute
 
 @Composable
@@ -24,6 +25,7 @@ fun NavGraphBuilder.cloudDetailNavGraph(
 ) {
     cloudBrowseScreen(
         onNavigateUp = navController::navigateUp,
+        onAncestorClick = navController::returnToCloudDirectory,
         onDirectoryClick = { serverId, path ->
             navController.navigateToCloudBrowse(serverId = serverId, initialPath = path)
         },

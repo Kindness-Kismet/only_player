@@ -1,11 +1,9 @@
 package one.only.player.navigation
 
-import androidx.compose.runtime.Composable
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import one.only.player.LocalMcpService
 import one.only.player.settings.Setting
-import one.only.player.settings.SettingsScreen
 import one.only.player.settings.navigation.aboutPreferencesScreen
 import one.only.player.settings.navigation.appearancePreferencesScreen
 import one.only.player.settings.navigation.audioPreferencesScreen
@@ -20,6 +18,7 @@ import one.only.player.settings.navigation.mediaLibraryPreferencesScreen
 import one.only.player.settings.navigation.navigateToAboutPreferences
 import one.only.player.settings.navigation.navigateToAppearancePreferences
 import one.only.player.settings.navigation.navigateToAudioPreferences
+import one.only.player.settings.navigation.navigateToCustomizeNavigation
 import one.only.player.settings.navigation.navigateToDecoderPreferences
 import one.only.player.settings.navigation.navigateToFolderPreferencesScreen
 import one.only.player.settings.navigation.navigateToGeneralPreferences
@@ -36,25 +35,22 @@ import one.only.player.settings.navigation.navigateToThumbnailPreferencesScreen
 import one.only.player.settings.navigation.playerControlsCustomizeScreen
 import one.only.player.settings.navigation.playerPreferencesScreen
 import one.only.player.settings.navigation.scanFolderPreferencesScreen
+import one.only.player.settings.navigation.settingsScreen
 import one.only.player.settings.navigation.subtitlePreferencesScreen
 import one.only.player.settings.navigation.thumbnailPreferencesScreen
 import one.only.player.settings.screens.about.AppUpdateViewModel
-
-@Composable
-fun SettingsRootPage(
-    navController: NavHostController,
-) {
-    SettingsScreen(
-        onItemClick = { setting -> navController.navigateToSetting(setting) },
-    )
-}
 
 fun NavGraphBuilder.settingsDetailNavGraph(
     navController: NavHostController,
     appUpdateViewModel: AppUpdateViewModel,
 ) {
+    settingsScreen(
+        onNavigateUp = navController::navigateUp,
+        onItemClick = navController::navigateToSetting,
+    )
     appearancePreferencesScreen(
         onNavigateUp = navController::navigateUp,
+        onCustomizeNavigation = navController::navigateToCustomizeNavigation,
     )
     mediaLibraryPreferencesScreen(
         onNavigateUp = navController::navigateUp,

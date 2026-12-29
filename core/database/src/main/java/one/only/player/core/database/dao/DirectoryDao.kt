@@ -26,6 +26,18 @@ interface DirectoryDao {
     @Query("SELECT * FROM directories WHERE path IN (:paths)")
     suspend fun getAllByPaths(paths: List<String>): List<DirectoryEntity>
 
+    // 首页只取目录摘要，不为两行卡片加载整个媒体库的音轨和字幕。
+    @Query(
+        """
+        SELECT d.path, d.last_modified AS modified, COUNT(*) AS total,
+               SUM(CASE WHEN s.is_in_recycle_bin = 1 THEN 1 ELSE 0 END) AS recycled
+        FROM directories d JOIN media m ON m.parent_path = d.path
+        LEFT JOIN media_state s ON s.uri = m.uri
+        GROUP BY d.path ORDER BY d.last_modified DESC, d.path
+        """,
+    )
+    fun observeVideoCounts(): Flow<List<DirectoryVideoCount>>
+
     @Transaction
     @Query("SELECT * FROM directories")
     fun getAllWithMedia(): Flow<List<DirectoryWithMedia>>
@@ -33,3 +45,10 @@ interface DirectoryDao {
     @Query("DELETE FROM directories WHERE path in (:paths)")
     suspend fun delete(paths: List<String>)
 }
+
+data class DirectoryVideoCount(
+    val path: String,
+    val modified: Long,
+    val total: Int,
+    val recycled: Int,
+)

@@ -74,6 +74,7 @@ import one.only.player.core.model.CloudQuickSettings
 import one.only.player.core.model.MediaLayoutMode
 import one.only.player.core.model.RemoteFile
 import one.only.player.core.model.RemoteServer
+import one.only.player.core.model.ServerProtocol
 import one.only.player.core.model.resolveMediaLayouts
 import one.only.player.core.model.resolveQuickSettings
 import one.only.player.core.model.withQuickSettings
@@ -105,6 +106,8 @@ import one.only.player.feature.videopicker.composables.LastPlayedPillBadge
 import one.only.player.feature.videopicker.composables.LocalNetworkPermissionMissingScreen
 import one.only.player.feature.videopicker.composables.MediaItemContentPadding
 import one.only.player.feature.videopicker.composables.MediaMetaText
+import one.only.player.feature.videopicker.composables.MediaPickerPathEntry
+import one.only.player.feature.videopicker.composables.MediaPickerPathPanel
 import one.only.player.feature.videopicker.composables.MediaSectionTitleStartPadding
 import one.only.player.feature.videopicker.composables.MenuAction
 import one.only.player.feature.videopicker.composables.MenuActionsPopup
@@ -120,9 +123,11 @@ import one.only.player.feature.videopicker.composables.SingleColumnCardVerticalP
 import one.only.player.feature.videopicker.composables.VideoInfoDialog
 import one.only.player.feature.videopicker.composables.VideoName
 import one.only.player.feature.videopicker.composables.VideoThumbnailWidth
+import one.only.player.feature.videopicker.composables.directoryTitleGestures
 import one.only.player.feature.videopicker.composables.mediaGridGeometry
 import one.only.player.feature.videopicker.composables.rememberIdleVisibleItemKeys
 import one.only.player.feature.videopicker.composables.rememberLocalNetworkPermissionState
+import one.only.player.feature.videopicker.composables.rememberPathPanelBackdrop
 import one.only.player.feature.videopicker.composables.rememberPullToRefreshTexts
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
@@ -130,6 +135,7 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -137,6 +143,7 @@ fun CloudBrowseRoute(
     viewModel: CloudBrowseViewModel = hiltViewModel(),
     onNavigateUp: () -> Unit,
     onDirectoryClick: (serverId: Long, path: String) -> Unit,
+    onAncestorClick: (serverId: Long, path: String?) -> Unit,
     onPlayVideo: (uri: Uri, headers: Map<String, String>, initialSubtitleDirectoryUri: Uri?, playlist: List<Uri>, playlistRemotePaths: List<String>) -> Unit,
 ) {
     val context = LocalContext.current
@@ -187,6 +194,10 @@ fun CloudBrowseRoute(
             val serverId = uiState.server?.id ?: return@CloudBrowseScreen
             onDirectoryClick(serverId, path)
         },
+        onAncestorClick = { path ->
+            val serverId = uiState.server?.id ?: return@CloudBrowseScreen
+            onAncestorClick(serverId, path)
+        },
         onFileClick = { file ->
             val url = viewModel.buildPlayUrl(file) ?: return@CloudBrowseScreen
             val headers = viewModel.buildAuthHeaders(file)
@@ -209,12 +220,27 @@ fun CloudBrowseRoute(
     )
 }
 
+private fun cloudPathEntries(
+    serverName: String,
+    protocol: ServerProtocol?,
+    trail: List<String>,
+): List<MediaPickerPathEntry> = buildList {
+    add(MediaPickerPathEntry(null, serverName, 0, icon = AppIcons.CloudLine))
+    trail.forEachIndexed { index, path ->
+        // WebDAV 的编码路径用于请求，解码仅用于展示。
+        val displayPath = if (protocol == ServerProtocol.WEBDAV) Uri.decode(path) else path
+        val label = displayPath.trimEnd('/').substringAfterLast('/')
+        add(MediaPickerPathEntry(path, label, index + 1, displayPath))
+    }
+}
+
 @Composable
 internal fun CloudBrowseScreen(
     uiState: CloudBrowseUiState,
     onNavigateUp: () -> Unit = {},
     onEvent: (CloudBrowseEvent) -> Unit = {},
     onDirectoryClick: (String) -> Unit = {},
+    onAncestorClick: (String?) -> Unit = {},
     onFileClick: (RemoteFile) -> Unit = {},
     onFileInfoClick: (RemoteFile) -> Unit = {},
     buildFileThumbnailUri: (RemoteFile) -> Uri? = { null },
@@ -279,6 +305,23 @@ internal fun CloudBrowseScreen(
 
     val scrollBehavior = MiuixScrollBehavior()
     val shouldUseLargeTopBar = !isInSelectionMode && uiState.isAtRoot
+    val pathEntries = remember(serverName, uiState.server?.protocol, uiState.directoryTrail) {
+        cloudPathEntries(serverName, uiState.server?.protocol, uiState.directoryTrail)
+    }
+    var shouldShowPathPanel by rememberSaveable(uiState.currentPath) { mutableStateOf(false) }
+    val isPathPanelExpanded = shouldShowPathPanel && !isInSelectionMode && !uiState.isAtRoot
+    val backdrop = if (isPathPanelExpanded) rememberPathPanelBackdrop() else null
+    MiuixBackHandler(enabled = isPathPanelExpanded) { shouldShowPathPanel = false }
+    val selectPath: (String?) -> Unit = { path ->
+        shouldShowPathPanel = false
+        if (path != uiState.currentPath) onAncestorClick(path)
+    }
+    val titleModifier = Modifier
+        .testTag("title_cloud_directory")
+        .directoryTitleGestures(
+            onShowPath = { shouldShowPathPanel = !shouldShowPathPanel },
+            onReturnToRoot = { selectPath(null) }.takeIf { uiState.preferences.shouldNavigateHomeOnTitleLongPress },
+        )
 
     AppScaffold(
         topBar = {
@@ -381,7 +424,8 @@ internal fun CloudBrowseScreen(
                 )
             } else {
                 AppSmallTopAppBar(
-                    title = serverName,
+                    title = pathEntries.last().label,
+                    titleModifier = titleModifier,
                     isTitleStartAligned = true,
                     navigationIcon = {
                         MiuixIconButton(
@@ -427,7 +471,7 @@ internal fun CloudBrowseScreen(
                 ).withBottomFallback()
                 val refreshTexts = rememberPullToRefreshTexts()
                 PullToRefresh(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = if (backdrop != null) Modifier.fillMaxSize().layerBackdrop(backdrop) else Modifier.fillMaxSize(),
                     isRefreshing = uiState.isRefreshing,
                     onRefresh = { onEvent(CloudBrowseEvent.Retry) },
                     topAppBarScrollBehavior = scrollBehavior.takeIf { !isInSelectionMode },
@@ -518,6 +562,13 @@ internal fun CloudBrowseScreen(
                         }
                     }
                 }
+                MediaPickerPathPanel(
+                    isExpanded = isPathPanelExpanded,
+                    entries = pathEntries,
+                    backdrop = backdrop,
+                    onDismissRequest = { shouldShowPathPanel = false },
+                    onPathSelected = selectPath,
+                )
             }
         }
     }

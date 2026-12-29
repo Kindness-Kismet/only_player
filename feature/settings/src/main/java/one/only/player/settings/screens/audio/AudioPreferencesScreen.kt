@@ -50,6 +50,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun AudioPreferencesScreen(
     onNavigateUp: () -> Unit,
+    isEqualizerOnly: Boolean = false,
     viewModel: AudioPreferencesViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -57,6 +58,7 @@ fun AudioPreferencesScreen(
     AudioPreferencesContent(
         uiState = uiState,
         onEvent = viewModel::onEvent,
+        isEqualizerOnly = isEqualizerOnly,
         onNavigateUp = onNavigateUp,
     )
 }
@@ -66,19 +68,15 @@ private fun AudioPreferencesContent(
     uiState: AudioPreferencesUiState,
     onEvent: (AudioPreferencesUiEvent) -> Unit,
     onNavigateUp: () -> Unit,
+    isEqualizerOnly: Boolean = false,
 ) {
-    val languages = remember { listOf(Pair("None", "")) + LocalesHelper.getAvailableLocales() }
-    val initialVolumeLimitRange = PlayerPreferences.MIN_INITIAL_PLAYER_VOLUME_PERCENTAGE.toFloat().rangeTo(
-        PlayerPreferences.MAX_INITIAL_PLAYER_VOLUME_PERCENTAGE.toFloat(),
-    )
-
     val scrollBehavior = MiuixScrollBehavior()
     val scrollState = rememberScrollState()
 
     AppScaffold(
         topBar = {
             AppTopAppBar(
-                title = stringResource(id = R.string.audio),
+                title = stringResource(if (isEqualizerOnly) R.string.audio_equalizer else R.string.audio),
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     MiuixIconButton(
@@ -109,180 +107,200 @@ private fun AudioPreferencesContent(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
             ) {
-                SettingsSectionTitle(stringResource(R.string.audio_track_settings))
-                PreferenceGroup {
-                    ClickablePreferenceItem(
-                        modifier = Modifier.testTag("item_settings_audio_language"),
-                        title = stringResource(id = R.string.preferred_audio_lang),
-                        description = LocalesHelper.getLocaleDisplayLanguage(uiState.preferences.preferredAudioLanguage)
-                            .takeIf { it.isNotBlank() } ?: stringResource(R.string.preferred_audio_lang_description),
-                        icon = AppIcons.Language,
-                        onClick = { onEvent(AudioPreferencesUiEvent.ShowDialog(AudioPreferenceDialog.AudioLanguageDialog)) },
-                    )
-                    PreferenceSwitch(
-                        modifier = Modifier.testTag("switch_settings_audio_remember_track"),
-                        title = stringResource(id = R.string.remember_audio_track),
-                        icon = AppIcons.Audio,
-                        isChecked = uiState.preferences.shouldRememberAudioTrack,
-                        onClick = { onEvent(AudioPreferencesUiEvent.ToggleRememberAudioTrack) },
-                    )
-                }
+                if (!isEqualizerOnly) AudioPlaybackSettings(uiState, onEvent)
+                AudioEqualizerSettings(preferences = uiState.preferences, onEvent = onEvent)
+            }
+            AppVerticalScrollbar(state = scrollState, contentPadding = contentPadding)
+        }
+        AudioDialogs(uiState, onEvent)
+    }
+}
 
-                SettingsSectionTitle(stringResource(R.string.settings_section_audio_interruptions))
-                PreferenceGroup {
-                    PreferenceSwitch(
-                        modifier = Modifier.testTag("switch_settings_audio_require_focus"),
-                        title = stringResource(R.string.require_audio_focus),
-                        description = stringResource(R.string.require_audio_focus_desc),
-                        icon = AppIcons.Focus,
-                        isChecked = uiState.preferences.shouldRequireAudioFocus,
-                        onClick = { onEvent(AudioPreferencesUiEvent.ToggleRequireAudioFocus) },
-                    )
-                    PreferenceSwitch(
-                        modifier = Modifier.testTag("switch_settings_audio_pause_on_headset_disconnect"),
-                        title = stringResource(id = R.string.pause_on_headset_disconnect),
-                        description = stringResource(id = R.string.pause_on_headset_disconnect_desc),
-                        icon = AppIcons.HeadsetOff,
-                        isChecked = uiState.preferences.shouldPauseOnHeadsetDisconnect,
-                        onClick = { onEvent(AudioPreferencesUiEvent.TogglePauseOnHeadsetDisconnect) },
-                    )
-                }
+@Composable
+private fun AudioPlaybackSettings(
+    uiState: AudioPreferencesUiState,
+    onEvent: (AudioPreferencesUiEvent) -> Unit,
+) {
+    val initialVolumeLimitRange = PlayerPreferences.MIN_INITIAL_PLAYER_VOLUME_PERCENTAGE.toFloat().rangeTo(
+        PlayerPreferences.MAX_INITIAL_PLAYER_VOLUME_PERCENTAGE.toFloat(),
+    )
+    SettingsSectionTitle(stringResource(R.string.audio_track_settings))
+    PreferenceGroup {
+        ClickablePreferenceItem(
+            modifier = Modifier.testTag("item_settings_audio_language"),
+            title = stringResource(id = R.string.preferred_audio_lang),
+            description = LocalesHelper.getLocaleDisplayLanguage(uiState.preferences.preferredAudioLanguage)
+                .takeIf { it.isNotBlank() } ?: stringResource(R.string.preferred_audio_lang_description),
+            icon = AppIcons.Language,
+            onClick = { onEvent(AudioPreferencesUiEvent.ShowDialog(AudioPreferenceDialog.AudioLanguageDialog)) },
+        )
+        PreferenceSwitch(
+            modifier = Modifier.testTag("switch_settings_audio_remember_track"),
+            title = stringResource(id = R.string.remember_audio_track),
+            icon = AppIcons.Audio,
+            isChecked = uiState.preferences.shouldRememberAudioTrack,
+            onClick = { onEvent(AudioPreferencesUiEvent.ToggleRememberAudioTrack) },
+        )
+    }
 
-                SettingsSectionTitle(stringResource(R.string.settings_section_volume))
-                PreferenceGroup {
-                    PreferenceSwitch(
-                        modifier = Modifier.testTag("switch_settings_audio_system_volume_panel"),
-                        title = stringResource(id = R.string.system_volume_panel),
-                        description = stringResource(id = R.string.system_volume_panel_desc),
-                        icon = AppIcons.VolumePanel,
-                        isChecked = uiState.preferences.shouldShowSystemVolumePanel,
-                        onClick = { onEvent(AudioPreferencesUiEvent.ToggleShowSystemVolumePanel) },
-                    )
-                    PreferenceSwitch(
-                        modifier = Modifier.testTag("switch_settings_audio_remember_volume"),
-                        title = stringResource(id = R.string.remember_volume_level),
-                        description = stringResource(id = R.string.remember_volume_level_description),
-                        icon = AppIcons.Bookmark,
-                        isChecked = uiState.preferences.shouldRememberPlayerVolume,
-                        onClick = { onEvent(AudioPreferencesUiEvent.ToggleRememberPlayerVolume) },
-                    )
-                    PreferenceSlider(
-                        modifier = Modifier.testTag("item_settings_audio_initial_volume_limit"),
-                        title = stringResource(id = R.string.initial_volume_limit),
-                        description = stringResource(id = R.string.percent, uiState.preferences.maxInitialPlayerVolumePercentage),
-                        icon = AppIcons.VolumeLimit,
-                        isEnabled = uiState.preferences.shouldRememberPlayerVolume,
-                        value = uiState.preferences.maxInitialPlayerVolumePercentage.toFloat(),
-                        valueRange = initialVolumeLimitRange,
-                        onValueChange = { onEvent(AudioPreferencesUiEvent.UpdateMaxInitialPlayerVolume(it.toInt())) },
-                        trailingContent = {
-                            ResetIconButton(
-                                modifier = Modifier.testTag("btn_reset_settings_audio_initial_volume_limit"),
-                                enabled = uiState.preferences.shouldRememberPlayerVolume,
-                                contentDescription = stringResource(id = R.string.reset_initial_volume_limit),
-                                onClick = {
-                                    onEvent(
-                                        AudioPreferencesUiEvent.UpdateMaxInitialPlayerVolume(
-                                            PlayerPreferences.DEFAULT_MAX_INITIAL_PLAYER_VOLUME_PERCENTAGE,
-                                        ),
-                                    )
-                                },
-                            )
-                        },
-                    )
-                }
+    SettingsSectionTitle(stringResource(R.string.settings_section_audio_interruptions))
+    PreferenceGroup {
+        PreferenceSwitch(
+            modifier = Modifier.testTag("switch_settings_audio_require_focus"),
+            title = stringResource(R.string.require_audio_focus),
+            description = stringResource(R.string.require_audio_focus_desc),
+            icon = AppIcons.Focus,
+            isChecked = uiState.preferences.shouldRequireAudioFocus,
+            onClick = { onEvent(AudioPreferencesUiEvent.ToggleRequireAudioFocus) },
+        )
+        PreferenceSwitch(
+            modifier = Modifier.testTag("switch_settings_audio_pause_on_headset_disconnect"),
+            title = stringResource(id = R.string.pause_on_headset_disconnect),
+            description = stringResource(id = R.string.pause_on_headset_disconnect_desc),
+            icon = AppIcons.HeadsetOff,
+            isChecked = uiState.preferences.shouldPauseOnHeadsetDisconnect,
+            onClick = { onEvent(AudioPreferencesUiEvent.TogglePauseOnHeadsetDisconnect) },
+        )
+    }
 
-                SettingsSectionTitle(stringResource(R.string.settings_section_audio_effects))
-                PreferenceGroup {
-                    PreferenceSwitch(
-                        modifier = Modifier.testTag("switch_settings_audio_spatial"),
-                        title = stringResource(id = R.string.spatial_audio),
-                        icon = AppIcons.SurroundSound,
-                        isChecked = uiState.preferences.isSpatialAudioEnabled,
-                        onClick = { onEvent(AudioPreferencesUiEvent.ToggleSpatialAudio) },
-                    )
-                    PreferenceSwitch(
-                        modifier = Modifier.testTag("switch_settings_audio_normalization"),
-                        title = stringResource(id = R.string.volume_normalization),
-                        description = stringResource(id = R.string.volume_normalization_desc),
-                        icon = AppIcons.Equalizer,
-                        isChecked = uiState.preferences.isVolumeNormalizationEnabled,
-                        onClick = { onEvent(AudioPreferencesUiEvent.ToggleVolumeNormalization) },
-                    )
-                    PreferenceSwitch(
-                        modifier = Modifier.testTag("switch_settings_audio_boost"),
-                        title = stringResource(id = R.string.volume_boost),
-                        description = stringResource(id = R.string.volume_boost_desc),
-                        icon = AppIcons.VolumeUp,
-                        isChecked = uiState.preferences.isVolumeBoostEnabled,
-                        onClick = { onEvent(AudioPreferencesUiEvent.ToggleVolumeBoost) },
-                    )
-                }
+    SettingsSectionTitle(stringResource(R.string.settings_section_volume))
+    PreferenceGroup {
+        PreferenceSwitch(
+            modifier = Modifier.testTag("switch_settings_audio_system_volume_panel"),
+            title = stringResource(id = R.string.system_volume_panel),
+            description = stringResource(id = R.string.system_volume_panel_desc),
+            icon = AppIcons.VolumePanel,
+            isChecked = uiState.preferences.shouldShowSystemVolumePanel,
+            onClick = { onEvent(AudioPreferencesUiEvent.ToggleShowSystemVolumePanel) },
+        )
+        PreferenceSwitch(
+            modifier = Modifier.testTag("switch_settings_audio_remember_volume"),
+            title = stringResource(id = R.string.remember_volume_level),
+            description = stringResource(id = R.string.remember_volume_level_description),
+            icon = AppIcons.Bookmark,
+            isChecked = uiState.preferences.shouldRememberPlayerVolume,
+            onClick = { onEvent(AudioPreferencesUiEvent.ToggleRememberPlayerVolume) },
+        )
+        PreferenceSlider(
+            modifier = Modifier.testTag("item_settings_audio_initial_volume_limit"),
+            title = stringResource(id = R.string.initial_volume_limit),
+            description = stringResource(id = R.string.percent, uiState.preferences.maxInitialPlayerVolumePercentage),
+            icon = AppIcons.VolumeLimit,
+            isEnabled = uiState.preferences.shouldRememberPlayerVolume,
+            value = uiState.preferences.maxInitialPlayerVolumePercentage.toFloat(),
+            valueRange = initialVolumeLimitRange,
+            onValueChange = { onEvent(AudioPreferencesUiEvent.UpdateMaxInitialPlayerVolume(it.toInt())) },
+            trailingContent = {
+                ResetIconButton(
+                    modifier = Modifier.testTag("btn_reset_settings_audio_initial_volume_limit"),
+                    enabled = uiState.preferences.shouldRememberPlayerVolume,
+                    contentDescription = stringResource(id = R.string.reset_initial_volume_limit),
+                    onClick = {
+                        onEvent(
+                            AudioPreferencesUiEvent.UpdateMaxInitialPlayerVolume(
+                                PlayerPreferences.DEFAULT_MAX_INITIAL_PLAYER_VOLUME_PERCENTAGE,
+                            ),
+                        )
+                    },
+                )
+            },
+        )
+    }
 
-                SettingsSectionTitle(stringResource(R.string.audio_equalizer))
-                AudioEqualizerSettings(
+    SettingsSectionTitle(stringResource(R.string.settings_section_audio_effects))
+    PreferenceGroup {
+        PreferenceSwitch(
+            modifier = Modifier.testTag("switch_settings_audio_spatial"),
+            title = stringResource(id = R.string.spatial_audio),
+            icon = AppIcons.SurroundSound,
+            isChecked = uiState.preferences.isSpatialAudioEnabled,
+            onClick = { onEvent(AudioPreferencesUiEvent.ToggleSpatialAudio) },
+        )
+        PreferenceSwitch(
+            modifier = Modifier.testTag("switch_settings_audio_normalization"),
+            title = stringResource(id = R.string.volume_normalization),
+            description = stringResource(id = R.string.volume_normalization_desc),
+            icon = AppIcons.Equalizer,
+            isChecked = uiState.preferences.isVolumeNormalizationEnabled,
+            onClick = { onEvent(AudioPreferencesUiEvent.ToggleVolumeNormalization) },
+        )
+        PreferenceSwitch(
+            modifier = Modifier.testTag("switch_settings_audio_boost"),
+            title = stringResource(id = R.string.volume_boost),
+            description = stringResource(id = R.string.volume_boost_desc),
+            icon = AppIcons.VolumeUp,
+            isChecked = uiState.preferences.isVolumeBoostEnabled,
+            onClick = { onEvent(AudioPreferencesUiEvent.ToggleVolumeBoost) },
+        )
+    }
+
+    SettingsSectionTitle(stringResource(R.string.audio_equalizer))
+}
+
+@Composable
+private fun AudioDialogs(
+    uiState: AudioPreferencesUiState,
+    onEvent: (AudioPreferencesUiEvent) -> Unit,
+) {
+    AppDialogHost(dialog = uiState.showDialog) { showDialog ->
+        when (showDialog) {
+            AudioPreferenceDialog.AudioLanguageDialog -> AudioLanguageDialog(uiState, onEvent)
+
+            AudioPreferenceDialog.AudioEqualizerPresets -> {
+                AudioEqualizerPresetPickerDialog(
                     preferences = uiState.preferences,
-                    onEvent = onEvent,
+                    onApplyBuiltInPreset = {
+                        onEvent(AudioPreferencesUiEvent.ApplyAudioEqualizerBuiltInPreset(it))
+                        onEvent(AudioPreferencesUiEvent.ShowDialog(null))
+                    },
+                    onApplyPreset = {
+                        onEvent(AudioPreferencesUiEvent.ApplyAudioEqualizerPreset(it))
+                        onEvent(AudioPreferencesUiEvent.ShowDialog(null))
+                    },
+                    onDeletePreset = { onEvent(AudioPreferencesUiEvent.DeleteAudioEqualizerPreset(it)) },
+                    onDismissRequest = { onEvent(AudioPreferencesUiEvent.ShowDialog(null)) },
                 )
             }
-            AppVerticalScrollbar(
-                state = scrollState,
-                contentPadding = contentPadding,
-            )
-        }
 
-        AppDialogHost(dialog = uiState.showDialog) { showDialog ->
-            when (showDialog) {
-                AudioPreferenceDialog.AudioLanguageDialog -> {
-                    OptionsDialog(
-                        text = stringResource(id = R.string.preferred_audio_lang),
-                        onDismissClick = { onEvent(AudioPreferencesUiEvent.ShowDialog(null)) },
-                    ) {
-                        items(languages) {
-                            RadioTextButton(
-                                modifier = Modifier.testTag("option_settings_audio_language_${it.second.ifBlank { "none" }}"),
-                                text = it.first,
-                                isSelected = it.second == uiState.preferences.preferredAudioLanguage,
-                                onClick = {
-                                    onEvent(AudioPreferencesUiEvent.UpdateAudioLanguage(it.second))
-                                    onEvent(AudioPreferencesUiEvent.ShowDialog(null))
-                                },
-                            )
-                        }
-                    }
-                }
-
-                AudioPreferenceDialog.AudioEqualizerPresets -> {
-                    AudioEqualizerPresetPickerDialog(
-                        preferences = uiState.preferences,
-                        onApplyBuiltInPreset = {
-                            onEvent(AudioPreferencesUiEvent.ApplyAudioEqualizerBuiltInPreset(it))
-                            onEvent(AudioPreferencesUiEvent.ShowDialog(null))
-                        },
-                        onApplyPreset = {
-                            onEvent(AudioPreferencesUiEvent.ApplyAudioEqualizerPreset(it))
-                            onEvent(AudioPreferencesUiEvent.ShowDialog(null))
-                        },
-                        onDeletePreset = { onEvent(AudioPreferencesUiEvent.DeleteAudioEqualizerPreset(it)) },
-                        onDismissRequest = { onEvent(AudioPreferencesUiEvent.ShowDialog(null)) },
-                    )
-                }
-
-                AudioPreferenceDialog.SaveAudioEqualizerPreset -> {
-                    SavePresetNameDialog(
-                        title = stringResource(R.string.save_current_as_audio_equalizer_preset),
-                        presetNameLabel = stringResource(R.string.audio_equalizer_preset_name),
-                        dialogTestTag = "dialog_save_audio_equalizer_preset",
-                        inputTestTag = "input_equalizer_preset_name",
-                        confirmTestTag = "btn_save_equalizer_preset",
-                        onDismissRequest = { onEvent(AudioPreferencesUiEvent.ShowDialog(null)) },
-                        onSavePreset = {
-                            onEvent(AudioPreferencesUiEvent.SaveAudioEqualizerPreset(it))
-                            onEvent(AudioPreferencesUiEvent.ShowDialog(null))
-                        },
-                    )
-                }
+            AudioPreferenceDialog.SaveAudioEqualizerPreset -> {
+                SavePresetNameDialog(
+                    title = stringResource(R.string.save_current_as_audio_equalizer_preset),
+                    presetNameLabel = stringResource(R.string.audio_equalizer_preset_name),
+                    dialogTestTag = "dialog_save_audio_equalizer_preset",
+                    inputTestTag = "input_equalizer_preset_name",
+                    confirmTestTag = "btn_save_equalizer_preset",
+                    onDismissRequest = { onEvent(AudioPreferencesUiEvent.ShowDialog(null)) },
+                    onSavePreset = {
+                        onEvent(AudioPreferencesUiEvent.SaveAudioEqualizerPreset(it))
+                        onEvent(AudioPreferencesUiEvent.ShowDialog(null))
+                    },
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun AudioLanguageDialog(
+    uiState: AudioPreferencesUiState,
+    onEvent: (AudioPreferencesUiEvent) -> Unit,
+) {
+    val none = stringResource(R.string.none)
+    val languages = remember(none) { listOf(none to "") + LocalesHelper.getAvailableLocales() }
+    OptionsDialog(
+        text = stringResource(R.string.preferred_audio_lang),
+        onDismissClick = { onEvent(AudioPreferencesUiEvent.ShowDialog(null)) },
+    ) {
+        items(languages) { (label, code) ->
+            RadioTextButton(
+                modifier = Modifier.testTag("option_settings_audio_language_${code.ifBlank { "none" }}"),
+                text = label,
+                isSelected = code == uiState.preferences.preferredAudioLanguage,
+                onClick = {
+                    onEvent(AudioPreferencesUiEvent.UpdateAudioLanguage(code))
+                    onEvent(AudioPreferencesUiEvent.ShowDialog(null))
+                },
+            )
         }
     }
 }

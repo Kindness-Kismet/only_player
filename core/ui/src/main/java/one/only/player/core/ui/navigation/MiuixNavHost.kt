@@ -58,6 +58,10 @@ fun rememberMiuixNavController(): NavHostController {
     return rememberNavController(navigator)
 }
 
+fun NavHostController.miuixBackStack(): List<NavBackStackEntry> = navigatorProvider
+    .getNavigator<MiuixNavigator>("miuix")
+    .backStack.value
+
 fun NavHostController.popBackStackWithTransition(route: Any) {
     navigatorProvider.getNavigator<MiuixNavigator>("miuix").popToWithTransition {
         popBackStack(route, inclusive = false)

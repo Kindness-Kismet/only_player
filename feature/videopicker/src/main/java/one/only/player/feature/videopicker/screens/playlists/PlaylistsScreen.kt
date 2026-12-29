@@ -49,7 +49,6 @@ import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.copy
 import one.only.player.core.ui.extensions.subtractBottomPadding
 import one.only.player.core.ui.extensions.withBottomFallback
-import one.only.player.core.ui.navigation.MiuixBackHandler
 import one.only.player.feature.videopicker.composables.CreatePlaylistDialog
 import one.only.player.feature.videopicker.composables.FolderThumbnail
 import one.only.player.feature.videopicker.composables.LibraryEntryItem
@@ -68,6 +67,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun PlaylistsRoute(
+    onOpenPlaylist: (Long) -> Unit,
     viewModel: PlaylistsViewModel = hiltViewModel(),
     onPlayVideos: (Video, PlayerPreferences, List<Uri>) -> Unit,
 ) {
@@ -80,6 +80,7 @@ fun PlaylistsRoute(
     }
 
     PlaylistsScreen(
+        onOpenPlaylist = onOpenPlaylist,
         uiState = uiState,
         onEvent = viewModel::onEvent,
     )
@@ -87,6 +88,7 @@ fun PlaylistsRoute(
 
 @Composable
 internal fun PlaylistsScreen(
+    onOpenPlaylist: (Long) -> Unit,
     uiState: PlaylistsUiState,
     onEvent: (PlaylistsUiEvent) -> Unit = {},
 ) {
@@ -103,10 +105,6 @@ internal fun PlaylistsScreen(
         if (uiState.searchQuery.isNotEmpty()) {
             isSearchActive = true
         }
-    }
-
-    MiuixBackHandler(enabled = isDetail && !isSearchActive) {
-        onEvent(PlaylistsUiEvent.NavigateParent)
     }
 
     AppScaffold(
@@ -226,7 +224,7 @@ internal fun PlaylistsScreen(
                             ) { playlist ->
                                 PlaylistCollectionItem(
                                     playlist = playlist,
-                                    onClick = { onEvent(PlaylistsUiEvent.OpenPlaylist(playlist.id)) },
+                                    onClick = { onOpenPlaylist(playlist.id) },
                                     onRename = { renamingPlaylist = playlist },
                                     onDelete = { deletingPlaylist = playlist },
                                 )

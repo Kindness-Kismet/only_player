@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,11 +48,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.serialization.Serializable
+import one.only.player.core.model.AppEntry
 import one.only.player.core.model.HyperOsBottomBarDefaults
 import one.only.player.core.model.NavigationBarStyle
-import one.only.player.core.ui.R as UiR
 import one.only.player.core.ui.components.surfaceBlur
-import one.only.player.core.ui.designsystem.AppIcons
+import one.only.player.core.ui.designsystem.icon
+import one.only.player.core.ui.designsystem.tabLabelRes
 import one.only.player.core.ui.extensions.LocalRootBottomBarPadding
 import one.only.player.ui.component.FloatingBottomBar
 import one.only.player.ui.component.FloatingBottomBarItem
@@ -71,32 +73,27 @@ import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // 根 Tab 定义，每项对应一个顶级导航目的地
-enum class RootDestination(
-    val labelRes: Int,
-    val tag: String,
-) {
-    HOME(UiR.string.tab_home, "root_tab_home"),
-    CLOUD(UiR.string.tab_cloud, "root_tab_cloud"),
-    FAVORITES(UiR.string.tab_favorites, "root_tab_favorites"),
-    SETTINGS(UiR.string.tab_settings, "root_tab_settings"),
+enum class RootDestination(val entry: AppEntry) {
+    HOME(AppEntry.HOME),
+    LOCAL(AppEntry.LOCAL),
+    CLOUD(AppEntry.CLOUD),
+    FAVORITES(AppEntry.FAVORITES),
+    HISTORY(AppEntry.HISTORY),
+    PLAYLISTS(AppEntry.PLAYLISTS),
     ;
 
-    fun icon(isSelected: Boolean): ImageVector = when (this) {
-        HOME -> if (isSelected) AppIcons.HomeFilled else AppIcons.HomeLine
-        CLOUD -> if (isSelected) AppIcons.CloudFilled else AppIcons.CloudLine
-        FAVORITES -> if (isSelected) AppIcons.FavoritesFilled else AppIcons.FavoritesLine
-        SETTINGS -> if (isSelected) AppIcons.SettingsFilled else AppIcons.SettingsLine
+    val tag = "root_tab_${entry.name.lowercase()}"
+    val labelRes = entry.tabLabelRes
+
+    fun icon(isSelected: Boolean): ImageVector = entry.icon(isSelected)
+
+    companion object {
+        fun forEntry(entry: AppEntry): RootDestination = entries.first { it.entry == entry }
     }
 }
 
 @Serializable
 data object RootPagerRoute
-
-// 底栏与分页只渲染可见目的地，隐藏项连页面一起移除
-@Composable
-fun rememberVisibleRootDestinations(shouldShowCloudTab: Boolean): List<RootDestination> = remember(shouldShowCloudTab) {
-    RootDestination.entries.filter { it != RootDestination.CLOUD || shouldShowCloudTab }
-}
 
 @Composable
 fun RootScaffold(
@@ -107,15 +104,13 @@ fun RootScaffold(
     hyperOsBottomBarWidthPercent: Int = HyperOsBottomBarDefaults.DEFAULT_WIDTH_PERCENT,
     hyperOsBottomBarHeightDp: Int = HyperOsBottomBarDefaults.DEFAULT_HEIGHT_DP,
     content: @Composable (RootDestination) -> Unit,
-) {
+) = key(rootNavigationState.destinations) {
+    // 编排变化时同步重建分页器和底栏，避免旧页数与新索引混用。
     val destinations = rootNavigationState.destinations
     LaunchedEffect(rootNavigationState) {
         snapshotFlow { rootNavigationState.pagerState.currentPage }.collect {
             rootNavigationState.syncPage()
         }
-    }
-    LaunchedEffect(destinations) {
-        rootNavigationState.clampToDestinations()
     }
     val hyperOsMinimumHeight = hyperOsBottomBarHeightDp.coerceIn(HyperOsBottomBarDefaults.heightDpRange).dp
     var hyperOsMeasuredHeight by remember(hyperOsMinimumHeight) { mutableStateOf(hyperOsMinimumHeight) }
@@ -131,7 +126,7 @@ fun RootScaffold(
                 .fillMaxSize()
                 .then(if (floatingBlurBackdrop != null) Modifier.layerBackdrop(floatingBlurBackdrop) else Modifier),
             state = rootNavigationState.pagerState,
-            // 首帧只组合首页，优先显示已缓存的媒体内容。
+            // 首帧只组合启动页。
             beyondViewportPageCount = 0,
             key = { page -> destinations[page] },
         ) { page ->

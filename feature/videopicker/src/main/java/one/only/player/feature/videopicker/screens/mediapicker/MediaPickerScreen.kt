@@ -10,7 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.gestures.detectTapGestures as detectGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,14 +35,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.onLongClick
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -97,6 +92,7 @@ import one.only.player.feature.videopicker.composables.QuickSettingsDialog
 import one.only.player.feature.videopicker.composables.RenameDialog
 import one.only.player.feature.videopicker.composables.VideoInfoDialog
 import one.only.player.feature.videopicker.composables.buildMediaPickerPathEntries
+import one.only.player.feature.videopicker.composables.directoryTitleGestures
 import one.only.player.feature.videopicker.composables.rememberPathPanelBackdrop
 import one.only.player.feature.videopicker.composables.rememberPullToRefreshTexts
 import one.only.player.feature.videopicker.composables.rememberStorageRootLabels
@@ -130,10 +126,6 @@ fun MediaPickerRoute(
     onMoveAncestorFolderClick: (folderPath: String) -> Unit = {},
     onRecycleBinClick: () -> Unit,
     onSearchClick: () -> Unit,
-    onHistoryClick: () -> Unit,
-    onPlaylistsClick: () -> Unit,
-    onCloudClick: () -> Unit,
-    onFavoritesClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onExitAppClick: () -> Unit,
     onNavigateUp: () -> Unit,
@@ -155,10 +147,6 @@ fun MediaPickerRoute(
         onMoveAncestorFolderClick = onMoveAncestorFolderClick,
         onRecycleBinClick = onRecycleBinClick,
         onSearchClick = onSearchClick,
-        onHistoryClick = onHistoryClick,
-        onPlaylistsClick = onPlaylistsClick,
-        onCloudClick = onCloudClick,
-        onFavoritesClick = onFavoritesClick,
         onSettingsClick = onSettingsClick,
         onExitAppClick = onExitAppClick,
         onMoveSelectionStarted = onMoveSelectionStarted,
@@ -190,10 +178,6 @@ internal fun MediaPickerScreen(
     onMoveAncestorFolderClick: (String) -> Unit = { onAncestorFolderClick(it, MediaPickerScreenMode.LIBRARY) },
     onRecycleBinClick: () -> Unit = {},
     onSearchClick: () -> Unit = {},
-    onHistoryClick: () -> Unit = {},
-    onPlaylistsClick: () -> Unit = {},
-    onCloudClick: () -> Unit = {},
-    onFavoritesClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     onExitAppClick: () -> Unit = {},
     onMoveSelectionStarted: () -> Unit = {},
@@ -228,7 +212,7 @@ internal fun MediaPickerScreen(
         null
     }
     val isMoveMode = uiState.moveSelection != null && isLibraryMode
-    val pathRootLabel = stringResource(if (isMoveMode) R.string.storage_locations else R.string.tab_home)
+    val pathRootLabel = stringResource(if (isMoveMode) R.string.storage_locations else R.string.tab_local)
     val storageRootLabels = rememberStorageRootLabels()
     val pathEntries = remember(
         uiState.folderPath,
@@ -317,7 +301,7 @@ internal fun MediaPickerScreen(
         isMoveMode -> stringResource(R.string.move)
         else -> uiState.folderPath?.let(storageRootLabels::storageRootLabelOf)
             ?: uiState.folderName
-            ?: stringResource(if (isRecycleBinMode) R.string.recycle_bin else R.string.app_name)
+            ?: stringResource(if (isRecycleBinMode) R.string.recycle_bin else R.string.local_videos)
     }
     val isLibraryHome = !isMoveMode && isLibraryMode && uiState.folderName == null
     val homeScrollBehavior = MiuixScrollBehavior().takeIf { isLibraryHome }
@@ -508,8 +492,6 @@ internal fun MediaPickerScreen(
                                     onDismissRequest = { shouldShowMainMenu = false },
                                     groups = mainMenuActionGroups(
                                         onQuickSettingsClick = { shouldShowQuickSettingsDialog = true },
-                                        onHistoryClick = onHistoryClick,
-                                        onPlaylistsClick = onPlaylistsClick,
                                         onOpenNetworkStream = { shouldShowUrlDialog = true },
                                         onOpenLocalVideo = { selectVideoFileLauncher.launch("video/*") },
                                         onSettingsClick = onSettingsClick,
@@ -885,36 +867,10 @@ private fun MediaPickerTopAppBar(
     navigationIcon: @Composable (Boolean) -> Unit,
     actions: @Composable RowScope.(Boolean) -> Unit,
 ) {
-    val titleGestureModifier = if (isTitleLongPressHomeNavigationEnabled || canOpenPathPanel) {
-        Modifier
-            .semantics {
-                if (canOpenPathPanel) {
-                    onClick {
-                        onTitleClick()
-                        true
-                    }
-                }
-                if (isTitleLongPressHomeNavigationEnabled) {
-                    onLongClick {
-                        onTitleLongPress()
-                        true
-                    }
-                }
-            }
-            .pointerInput(
-                isTitleLongPressHomeNavigationEnabled,
-                canOpenPathPanel,
-                onTitleLongPress,
-                onTitleClick,
-            ) {
-                detectGestures(
-                    onTap = { if (canOpenPathPanel) onTitleClick() },
-                    onLongPress = { if (isTitleLongPressHomeNavigationEnabled) onTitleLongPress() },
-                )
-            }
-    } else {
-        Modifier
-    }
+    val titleGestureModifier = Modifier.directoryTitleGestures(
+        onShowPath = onTitleClick.takeIf { canOpenPathPanel },
+        onReturnToRoot = onTitleLongPress.takeIf { isTitleLongPressHomeNavigationEnabled },
+    )
 
     // 只在进入、退出多选时切换顶栏，增减选中数量时原位更新标题。
     AnimatedContent(
@@ -1341,12 +1297,10 @@ private fun selectionOverflowActions(
     return actions
 }
 
-// 主菜单按媒体库、打开方式和应用操作分组。
+// 主菜单保留当前视图、打开方式和应用操作。
 @Composable
 private fun mainMenuActionGroups(
     onQuickSettingsClick: () -> Unit,
-    onHistoryClick: () -> Unit,
-    onPlaylistsClick: () -> Unit,
     onOpenNetworkStream: () -> Unit,
     onOpenLocalVideo: () -> Unit,
     onSettingsClick: () -> Unit,
@@ -1358,18 +1312,6 @@ private fun mainMenuActionGroups(
             icon = AppIcons.DashBoard,
             testTag = "item_main_menu_quick_settings",
             onClick = onQuickSettingsClick,
-        ),
-        MenuAction(
-            text = stringResource(id = R.string.watch_history),
-            icon = AppIcons.History,
-            testTag = "item_main_menu_history",
-            onClick = onHistoryClick,
-        ),
-        MenuAction(
-            text = stringResource(id = R.string.playlists),
-            icon = AppIcons.PlaylistPlay,
-            testTag = "item_main_menu_playlists",
-            onClick = onPlaylistsClick,
         ),
     )
     val openActions = listOf(
@@ -1404,7 +1346,7 @@ private fun mainMenuActionGroups(
 }
 
 @Composable
-private fun NetworkUrlDialog(
+internal fun NetworkUrlDialog(
     onDismiss: () -> Unit,
     onDone: (String) -> Unit,
 ) {

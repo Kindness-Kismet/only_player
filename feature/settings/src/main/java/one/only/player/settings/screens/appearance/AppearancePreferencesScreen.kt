@@ -59,6 +59,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun AppearancePreferencesScreen(
+    onCustomizeNavigation: () -> Unit,
     onNavigateUp: () -> Unit,
     viewModel: AppearancePreferencesViewModel = hiltViewModel(),
 ) {
@@ -80,6 +81,7 @@ fun AppearancePreferencesScreen(
     }
 
     AppearancePreferencesContent(
+        onCustomizeNavigation = onCustomizeNavigation,
         uiState = uiState,
         onEvent = viewModel::onEvent,
         onPredictiveBackToggle = onPredictiveBackToggle,
@@ -89,6 +91,7 @@ fun AppearancePreferencesScreen(
 
 @Composable
 private fun AppearancePreferencesContent(
+    onCustomizeNavigation: () -> Unit,
     uiState: AppearancePreferencesUiState,
     onEvent: (AppearancePreferencesEvent) -> Unit,
     onPredictiveBackToggle: (Boolean) -> Unit = {},
@@ -180,13 +183,12 @@ private fun AppearancePreferencesContent(
 
                 SettingsSectionTitle(stringResource(R.string.settings_section_navigation))
                 Card(modifier = Modifier.fillMaxWidth()) {
-                    SwitchPreference(
-                        modifier = Modifier.testTag("switch_settings_appearance_show_cloud_tab"),
-                        title = stringResource(id = R.string.show_cloud_tab),
-                        summary = stringResource(id = R.string.show_cloud_tab_description),
-                        startAction = { PrefIcon(AppIcons.Cloud) },
-                        checked = preferences.shouldShowCloudTab,
-                        onCheckedChange = { onEvent(AppearancePreferencesEvent.ToggleShowCloudTab) },
+                    ArrowPreference(
+                        modifier = Modifier.testTag("item_settings_appearance_navigation"),
+                        title = stringResource(R.string.customize_navigation),
+                        summary = stringResource(R.string.customize_navigation_description),
+                        startAction = { PrefIcon(AppIcons.BottomBarStyle) },
+                        onClick = onCustomizeNavigation,
                     )
                     SwitchPreference(
                         modifier = Modifier.testTag("switch_settings_appearance_title_long_press_home"),

@@ -40,8 +40,8 @@ def extra_value(value: str) -> tuple[str, str, object]:
 
 
 PAGES = (
-    "home", "search", "recycle_bin", "favorites", "playlists", "history", "cloud", "settings",
-    "settings.appearance", "settings.media_library", "settings.folders", "settings.thumbnails",
+    "home", "local", "search", "recycle_bin", "favorites", "playlists", "history", "cloud", "settings",
+    "settings.appearance", "settings.navigation", "settings.media_library", "settings.folders", "settings.thumbnails",
     "settings.player", "settings.player_controls", "settings.gestures", "settings.decoder",
     "settings.audio", "settings.subtitle", "settings.mcp", "settings.general", "settings.about", "settings.libraries",
     "settings.logs",
@@ -170,7 +170,7 @@ GUIDES = {
 
 EXAMPLE_ARGUMENTS = {
     "page.open": "home",
-    "settings.set": "appearance.navigation_bar_style --value HYPER_OS_4",
+    "settings.set": "appearance.navigation_tabs --value HOME,LOCAL,CLOUD,FAVORITES",
     "settings.toggle": "appearance.top_bar_blur",
     "settings.action": "player.reset_controls",
     "update.check": "--extra version:s:2.0.9",
