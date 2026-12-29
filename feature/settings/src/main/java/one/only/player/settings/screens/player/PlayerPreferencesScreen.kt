@@ -62,6 +62,7 @@ import one.only.player.core.ui.components.PreferenceSwitch
 import one.only.player.core.ui.components.RadioTextButton
 import one.only.player.core.ui.components.ResetIconButton
 import one.only.player.core.ui.components.SettingsGroupGap
+import one.only.player.core.ui.components.TvInitialFocusColumn
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.preview.DayNightPreview
@@ -129,7 +130,7 @@ private fun PlayerPreferencesContent(
     ) { innerPadding ->
         val contentPadding = innerPadding.withBottomFallback()
         Box(modifier = Modifier.fillMaxSize()) {
-            Column(
+            TvInitialFocusColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .nestedScroll(scrollBehavior.nestedScrollConnection)

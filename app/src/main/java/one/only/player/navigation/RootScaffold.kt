@@ -1,5 +1,6 @@
 package one.only.player.navigation
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -21,6 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -30,10 +33,12 @@ import one.only.player.core.model.HyperOsBottomBarDefaults
 import one.only.player.core.model.NavigationBarStyle
 import one.only.player.core.ui.components.AppBottomBar
 import one.only.player.core.ui.components.StandardBottomBarContentHeight
+import one.only.player.core.ui.components.isTvDevice
 import one.only.player.core.ui.components.standardBottomBarInsets
 import one.only.player.core.ui.designsystem.icon
 import one.only.player.core.ui.designsystem.labelRes
 import one.only.player.core.ui.extensions.LocalRootBottomBarPadding
+import one.only.player.core.ui.navigation.LocalIsNavEntryCovered
 import top.yukonga.miuix.kmp.basic.DividerDefaults
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarDefaults
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -90,6 +95,10 @@ fun RootScaffold(
         navigationBarStyle = navigationBarStyle,
         shouldBlurNavigationBar = shouldBlurNavigationBar,
     )
+    val isTv = isTvDevice()
+    // 底栏与分页互为兄弟节点，向上导航显式进入当前页内容。
+    val pageContentFocusRequester = remember { FocusRequester() }
+    val isCovered = LocalIsNavEntryCovered.current
 
     Box(modifier = modifier.fillMaxSize()) {
         HorizontalPager(
@@ -102,7 +111,18 @@ fun RootScaffold(
             key = { page -> destinations[page] },
         ) { page ->
             CompositionLocalProvider(LocalRootBottomBarPadding provides bottomBarPadding) {
-                content(destinations[page])
+                if (isTv) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .focusRequester(pageContentFocusRequester)
+                            .focusable(enabled = !isCovered),
+                    ) {
+                        content(destinations[page])
+                    }
+                } else {
+                    content(destinations[page])
+                }
             }
         }
         RootBottomBar(
@@ -114,6 +134,7 @@ fun RootScaffold(
             hyperOsMinimumHeight = hyperOsMinimumHeight,
             onHyperOsHeightChange = { hyperOsMeasuredHeight = it },
             onTabSelected = rootNavigationState::animateTo,
+            contentFocusRequester = if (isTv) pageContentFocusRequester else null,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
     }
@@ -172,6 +193,7 @@ fun RootBottomBar(
     hyperOsBottomBarWidthPercent: Int = HyperOsBottomBarDefaults.DEFAULT_WIDTH_PERCENT,
     hyperOsMinimumHeight: Dp = HyperOsBottomBarDefaults.DEFAULT_HEIGHT_DP.dp,
     onHyperOsHeightChange: (Dp) -> Unit = {},
+    contentFocusRequester: FocusRequester? = null,
     onTabSelected: (RootDestination) -> Unit,
 ) {
     val entries = remember(destinations) { destinations.map(RootDestination::entry) }
@@ -186,6 +208,7 @@ fun RootBottomBar(
         hyperOsBottomBarWidthPercent = hyperOsBottomBarWidthPercent,
         hyperOsMinimumHeight = hyperOsMinimumHeight,
         onHyperOsHeightChange = onHyperOsHeightChange,
+        contentFocusRequester = contentFocusRequester,
         onEntrySelected = { entry -> onTabSelected(RootDestination.forEntry(entry)) },
     )
 }

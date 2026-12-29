@@ -86,6 +86,7 @@ import one.only.player.core.ui.components.SubtitleDirectorySettings
 import one.only.player.core.ui.components.SubtitleSearchSettings
 import one.only.player.core.ui.components.SubtitleSettingsPage
 import one.only.player.core.ui.components.SubtitleStylePolicy
+import one.only.player.core.ui.components.TvInitialFocusColumn
 import one.only.player.core.ui.components.label
 import one.only.player.core.ui.components.matchesOptionSearch
 import one.only.player.core.ui.components.shouldShowOptionsSearch
@@ -207,7 +208,7 @@ fun SubtitlePreferencesScreen(
         ) { innerPadding ->
             val contentPadding = innerPadding.withBottomFallback()
             Box(modifier = Modifier.fillMaxSize()) {
-                Column(
+                TvInitialFocusColumn(
                     modifier = Modifier
                         .fillMaxSize()
                         .nestedScroll(scrollBehavior.nestedScrollConnection)

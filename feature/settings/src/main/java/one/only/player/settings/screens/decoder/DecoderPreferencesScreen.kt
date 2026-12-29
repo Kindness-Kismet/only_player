@@ -2,7 +2,6 @@ package one.only.player.settings.screens.decoder
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -39,6 +38,7 @@ import one.only.player.core.ui.components.PreferenceSwitch
 import one.only.player.core.ui.components.ResetIconButton
 import one.only.player.core.ui.components.SavePresetNameDialog
 import one.only.player.core.ui.components.SettingsGroupGap
+import one.only.player.core.ui.components.TvInitialFocusColumn
 import one.only.player.core.ui.components.VIDEO_BRIGHTNESS_INT_RANGE
 import one.only.player.core.ui.components.VIDEO_CONTRAST_INT_RANGE
 import one.only.player.core.ui.components.VIDEO_GAMMA_INT_RANGE
@@ -106,7 +106,7 @@ private fun DecoderPreferencesContent(
     ) { innerPadding ->
         val contentPadding = innerPadding.withBottomFallback()
         Box(modifier = Modifier.fillMaxSize()) {
-            Column(
+            TvInitialFocusColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .nestedScroll(scrollBehavior.nestedScrollConnection)

@@ -23,10 +23,15 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
@@ -79,6 +84,7 @@ fun AppBottomBar(
     hyperOsBottomBarWidthPercent: Int = HyperOsBottomBarDefaults.DEFAULT_WIDTH_PERCENT,
     hyperOsMinimumHeight: Dp = HyperOsBottomBarDefaults.DEFAULT_HEIGHT_DP.dp,
     onHyperOsHeightChange: (Dp) -> Unit = {},
+    contentFocusRequester: FocusRequester? = null,
     onEntrySelected: (AppEntry) -> Unit,
 ) {
     when (navigationBarStyle) {
@@ -139,6 +145,11 @@ fun AppBottomBar(
         }
 
         NavigationBarStyle.STANDARD -> {
+            val isTv = isTvDevice() && contentFocusRequester != null
+            val bottomBarFocusRequester = remember { FocusRequester() }
+            if (isTv) {
+                LaunchedEffect(Unit) { bottomBarFocusRequester.requestFocus() }
+            }
             val barColor = if (blurBackdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface
             val barModifier = modifier
                 .fillMaxWidth()
@@ -167,6 +178,8 @@ fun AppBottomBar(
                             entry = target,
                             isSelected = currentEntry == target,
                             testTag = itemTestTag(target),
+                            focusRequester = bottomBarFocusRequester.takeIf { isTv && currentEntry == target },
+                            upFocusRequester = contentFocusRequester,
                             onClick = { onEntrySelected(target) },
                         )
                     }
@@ -261,6 +274,8 @@ private fun RowScope.StandardBottomBarItem(
     isSelected: Boolean,
     testTag: String,
     itemHeight: Dp = StandardBottomBarContentHeight,
+    focusRequester: FocusRequester? = null,
+    upFocusRequester: FocusRequester? = null,
     onClick: () -> Unit,
 ) {
     val tint = if (isSelected) {
@@ -269,12 +284,21 @@ private fun RowScope.StandardBottomBarItem(
         MiuixTheme.colorScheme.onSurfaceContainer.copy(alpha = 0.45f)
     }
     val label = stringResource(entry.labelRes)
+    val tvFocusModifier = if (isTvDevice() && upFocusRequester != null) {
+        Modifier
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .focusProperties { up = upFocusRequester }
+            .tvFocusRing(shape = RoundedCornerShape(12.dp))
+    } else {
+        Modifier
+    }
 
     Column(
         modifier = Modifier
             .height(itemHeight)
             .weight(1f)
             .testTag(testTag)
+            .then(tvFocusModifier)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,

@@ -17,7 +17,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -26,6 +28,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import one.only.player.core.model.PlayerControl
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.SubtitleSettingsPage
+import one.only.player.core.ui.components.isTvDevice
 import one.only.player.core.ui.components.title
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.feature.player.PlayerViewModel
@@ -265,6 +268,14 @@ fun BoxScope.MenuOverlayView(
     val displayedCanGoBack = if (externalRoute != null) canGoBack else lastVisibleCanGoBack
     val displayedSizeTier = if (externalRoute != null) sizeTier else lastVisibleSizeTier
     val displayedMiniIslandActions = if (externalRoute != null) miniIslandActions else null
+    val focusRequester = remember { FocusRequester() }
+    // 面板可见且焦点节点挂载后再请求焦点，避免初始空路由时请求落空。
+    val isTv = isTvDevice()
+    LaunchedEffect(externalRoute, displayedRoute) {
+        if (!isTv || externalRoute == null || displayedRoute == null) return@LaunchedEffect
+        withFrameNanos { }
+        runCatching { focusRequester.requestFocus() }
+    }
     // 调用方不传 ViewModel，菜单重排的持久化从 Activity 作用域取同一个 PlayerViewModel。
     val activity = LocalActivity.current
     val playerViewModel = remember(activity) {
@@ -293,6 +304,7 @@ fun BoxScope.MenuOverlayView(
             panelState = panelState,
             sizeTier = displayedSizeTier,
             testTag = "panel_player_menu",
+            focusRequester = focusRequester,
             onDismiss = onDismiss,
             trailingActions = { key ->
                 val route = key.route

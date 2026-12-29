@@ -47,6 +47,7 @@ import one.only.player.core.ui.components.CardItemGap
 import one.only.player.core.ui.components.LoadingDisplayState
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.SettingsGroupGap
+import one.only.player.core.ui.components.TvInitialFocusColumn
 import one.only.player.core.ui.components.rememberDelayedLoadingState
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.withBottomFallback
@@ -177,7 +178,7 @@ fun LogsScreen(
                     message = stringResource(R.string.logs_loading),
                 )
                 LoadingDisplayState.CONTENT -> Box(modifier = Modifier.fillMaxSize()) {
-                    Column(
+                    TvInitialFocusColumn(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(state = scrollState)
