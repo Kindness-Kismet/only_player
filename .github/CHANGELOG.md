@@ -1,19 +1,29 @@
-- Rework the history page into a searchable timeline that mixes local and remote records by date
-- Show larger thumbnails and play times on history entries, with Today and Yesterday headings and a highlighted latest record
-- Move Remove from history into each entry's more menu
-- Keep quick loads from flashing a loading spinner, and let shown spinners settle briefly before fading out
-- Open Manage folders instantly from a cached folder list that refreshes with the library
-- Keep the return transition smooth when jumping straight back to home from deeper pages
-- Draw gesture indicators above the playback controls instead of behind them
-- Expose the folder title's tap and long-press actions to accessibility services
+- Customize 2–5 bottom navigation tabs, reorder them, choose the startup page, and preview the current bar style directly in settings, with Profile always available
+- Add a Profile page showing the app version and storage used by indexed videos, thumbnail cache, and the recycle bin
+- Organize Profile shortcuts and tools with inline adding, removal, reset, and drag-to-reorder across rows, with smooth movement and add/remove transitions
+- Browse cloud folder paths by tapping the title, jump to ancestor folders, and long-press to return to the current server’s configured root while preserving the route back to the entry page
+- Clarify settings with section headings and refreshed icons, and move general reset, subtitle preview, and subtitle-style reset to the top bar
+- Open compact setting choices beside the current value on the right, with smooth fading and blur of the value and arrows as the menu opens and closes
+- Search long option lists for audio and subtitle languages, subtitle encodings and fonts, and equalizer and video-filter presets when more than 15 choices are available
+- Refresh the inline player-controls preview with a dusk mountain backdrop and simulated seek bar, a compact portrait/landscape/menu selector, and reset in the top bar
+- Simplify bottom bar styles to Standard, native Miuix floating, and HyperOS 4 by removing the old custom floating style
+- Remove redundant back arrows from library browsing root pages while keeping the back button in local subfolders
+- Match playlist entries saved without a URI by their storage path, including case differences in external storage paths
+- Show update downloads with a progress ring and single-line percentage, with a stop icon for cancelling an active download
+- Add Android TV remote focus support for file lists, settings, standard bottom navigation, and player panels, including visible focus highlights and left/right slider adjustment
 
 ---
 
-- 将观看历史页重构为按日期混合本地与远程记录的可搜索时间轴
-- 历史条目使用更大的缩略图并直接显示播放时间，日期分组带「今天」「昨天」标题，最新记录高亮显示
-- 将「从历史中移除」移入每个条目自己的更多菜单
-- 快速加载不再闪过加载圆环，出现的圆环会稍作停留再淡出
-- 「管理文件夹」页从缓存的目录列表即时打开，并随媒体库自动刷新
-- 从深层页面直接跳回主页时，返回转场保持平滑完整
-- 手势指示现在绘制在播放控制之上，不再被控制栏遮挡
-- 文件夹标题的点击与长按操作现在可被无障碍服务使用
+- 支持自定义底栏的 2～5 个页面、排列顺序和默认启动页，并在设置内直接预览当前底栏样式，“资料”始终保留
+- 新增“资料”页，显示应用版本，以及已索引视频、缩略图缓存和回收站占用的空间
+- 支持在“资料”页内添加、移除、重置快捷入口和工具，并跨行拖拽排序，配合平滑让位与增删过渡动画
+- 支持点击云端文件夹标题展开路径树、跳转上级目录，长按返回当前服务器配置的根目录，并保留返回来源页面的路径
+- 完善设置分组标题与图标，将通用设置重置、字幕预览和字幕样式重置移至顶栏
+- 将简短设置项的当前值放到标题右侧，点击后就近展开选项菜单，开合时对当前值和箭头柔焦淡入淡出
+- 支持在选项超过 15 项时搜索音轨和字幕语言、字幕编码与字体，以及均衡器和视频滤镜预设
+- 改进页内播放控件预览，加入暮色山影背景和模拟进度条，通过紧凑选择菜单切换竖屏、横屏和菜单视图，顶栏可恢复默认编排
+- 精简底栏样式为标准、Miuix 原生悬浮和 HyperOS 4，移除旧自定义悬浮样式
+- 移除媒体库浏览根页多余的返回箭头，保留本地子文件夹的返回按钮
+- 改善未保存 URI 的播放列表条目匹配，按存储路径识别视频并兼容外部存储路径的大小写差异
+- 改用环形进度和单行百分比显示更新下载状态，可取消下载时显示停止图标
+- 新增 Android TV 遥控焦点支持，覆盖文件列表、设置、标准底栏和播放面板，提供焦点高亮及滑杆左右键调节
