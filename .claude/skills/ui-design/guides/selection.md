@@ -1,0 +1,41 @@
+# 选择控件规范
+
+应用内单选条目按集合规模与可变性统一在弹出菜单与选择对话框之间选型，共享实现位于 `core/ui/src/main/java/one/only/player/core/ui/components/`（`PopupMenuPreferenceItem.kt`、`AppPopupMenu.kt`、`OptionsDialog.kt`）。
+
+## 1. 控件选型阈值
+
+| 选项特征 | 控件形态 | 共享入口 |
+|---|---|---|
+| 条目数 **≤ 7** 且集合**静态封闭**（枚举或运行时不可增删的固定列表） | 弹出菜单 | `PopupMenuPreferenceItem` / `AppPopupMenu` |
+| 条目数 **> 7**，或集合**可动态增长**（系统语言/字符集、用户导入或自定义项、含行尾操作） | 选择对话框 | `OptionsDialog` / `AppDialog` |
+| 选择对话框总条目数 **> 15** | 带固定搜索框的选择对话框 | `OptionsDialog` + `OptionsDialogSearchField` |
+
+- 阈值集中定义于 `OptionsDialogDefaults.SEARCH_THRESHOLD = 15`，通过 `shouldShowOptionsSearch(itemCount)` 统一判断。
+- 集合即使当前不足 8 项，只要允许用户新增条目或带行尾删除按钮（如字幕字体、均衡器预设、滤镜预设），一律使用对话框，避免菜单误触删除。
+
+## 2. 弹出菜单交互与锚点
+
+- 设置偏好行优先复用 `PopupMenuPreferenceItem`，右侧使用 `DropdownArrowEndAction`（上下指示箭头），与跳转子页或打开弹窗的右箭头区分。
+- 自定义行（如带开关分隔线的行、带排序/添加按钮的列表行）直接以 `Box(Modifier.fillMaxWidth())` 同时包裹触发行与 `AppPopupMenu`，保证默认样式与 `HyperOS 4` 玻璃菜单均对齐行右缘。
+- 在 `AppDialog` 内打开 `AppPopupMenu` 时显式传入 `useWindowHost = true`（见 [对话框规范](dialog.md)）。
+- 菜单项沿用稳定的 `testTag` 并正确标记 `isSelected`（当前生效项）。
+
+## 3. 可搜索选择对话框
+
+- 搜索框固定置于 `LazyColumn` 外侧上方（通过 `OptionsDialog(headerContent = ...)` 传入），不随列表滚动；与列表卡片保持 `12.dp` 间距。
+- 输入框复用 `OptionsDialogSearchField`：单行输入、占位文案 `R.string.search_options`、左侧 `AppIcons.Search`、右侧仅在非空时显示 `32.dp` 圆形清除按钮（`18.dp` `AppIcons.Close`、`padding(end = 6.dp)`、`R.string.clear_search`）。
+- 搜索词使用 `rememberSaveable` 保存，随对话框卸载自然清空；匹配逻辑统一调用 `matchesOptionSearch(query, ...)`，忽略大小写并同时匹配显示文本与编码关键词（如语言代码、字符集名）。
+- 所有条目（含“无”、“自动检测”等默认选项）跟随搜索词正常过滤；无匹配结果时展示 `OptionsDialogEmptyState`（`R.string.no_results_found`），保留搜索框与底部 `DoneButton`。
+- 双分组预设弹窗（内置 / 自定义）在搜索时隐藏无匹配项的分组卡片，两组均为空时展示空状态提示。
+
+## 4. 适用边界与豁免
+
+- 含复合表单或二级输入的弹窗（如选择“自定义”后展开输入框）不属于纯选项选择，保持 `AppDialog`。
+- 页面内联单选列表（如缩略图策略）不属于弹层选择，按页面布局保留。
+
+## 5. 核对清单
+
+- [ ] 静态封闭且 ≤ 7 项的选项已使用 `PopupMenuPreferenceItem` / `AppPopupMenu`，且在默认与 `HyperOS 4` 样式下锚点对齐正常。
+- [ ] > 7 项或可动态增长的选项使用对话框，且总条数 > 15 时通过 `shouldShowOptionsSearch` 自动显示固定搜索框。
+- [ ] 搜索框支持关键词清除、代码/名称匹配、正常过滤全部条目及空结果提示，软键盘弹出时搜索框与底部按钮仍可见。
+- [ ] 触发行、菜单项、搜索框与清除按钮均提供稳定 `testTag` 与多语言 `contentDescription`。

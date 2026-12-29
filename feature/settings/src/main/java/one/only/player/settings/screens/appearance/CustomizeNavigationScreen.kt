@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,25 +46,25 @@ import one.only.player.core.model.HyperOsBottomBarDefaults
 import one.only.player.core.model.NavigationBarStyle
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppBottomBar
-import one.only.player.core.ui.components.AppDialogHost
 import one.only.player.core.ui.components.AppIconButton
+import one.only.player.core.ui.components.AppPopupMenu
+import one.only.player.core.ui.components.AppPopupMenuItem
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.PageContentTopPadding
-import one.only.player.core.ui.components.RadioTextButton
+import one.only.player.core.ui.components.PopupMenuPreferenceItem
+import one.only.player.core.ui.components.PreferenceGroup
 import one.only.player.core.ui.components.SettingsGroupGap
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.designsystem.icon
 import one.only.player.core.ui.designsystem.labelRes
 import one.only.player.core.ui.extensions.withBottomFallback
-import one.only.player.settings.composables.OptionsDialog
 import one.only.player.settings.composables.SettingsResetButton
 import one.only.player.settings.composables.SettingsSectionTitle
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -87,8 +87,6 @@ private fun NavigationEditor(
     val navigation = preferences.bottomNavigation
     val scrollBehavior = MiuixScrollBehavior()
     val tabs = navigation.tabs
-    var selectStartup by rememberSaveable { mutableStateOf(false) }
-    var pending by rememberSaveable { mutableStateOf<AppEntry?>(null) }
     AppScaffold(
         topBar = {
             AppTopAppBar(
@@ -117,12 +115,19 @@ private fun NavigationEditor(
                 hyperOsBottomBarWidthPercent = preferences.hyperOsBottomBarWidthPercent,
                 hyperOsBottomBarHeightDp = preferences.hyperOsBottomBarHeightDp,
             )
-            Card(Modifier.fillMaxWidth()) {
-                ArrowPreference(
+            PreferenceGroup {
+                PopupMenuPreferenceItem(
                     modifier = Modifier.testTag("item_navigation_startup"),
                     title = stringResource(R.string.navigation_start_page),
-                    summary = stringResource(navigation.startTab.labelRes),
-                    onClick = { selectStartup = true },
+                    description = stringResource(navigation.startTab.labelRes),
+                    menuItems = tabs.map { entry ->
+                        AppPopupMenuItem(
+                            text = stringResource(entry.labelRes),
+                            testTag = "option_start_${entry.name.lowercase()}",
+                            isSelected = navigation.startTab == entry,
+                            onClick = { onChange(navigation.startOn(entry)) },
+                        )
+                    },
                 )
             }
             SettingsSectionTitle(stringResource(R.string.navigation_visible))
@@ -137,45 +142,37 @@ private fun NavigationEditor(
             }
             SettingsSectionTitle(stringResource(R.string.navigation_hidden))
             Card(Modifier.fillMaxWidth()) {
+                val replaceableTabs = tabs.filter { it != BottomNavigation.FIXED_TAB }
                 (BottomNavigation.optional - tabs.toSet()).forEach { entry ->
-                    NavigationRow(entry, -1, tabs.size) {
-                        if (tabs.size == BottomNavigation.MAX_TABS) pending = entry else onChange(navigation.arrange(tabs + entry))
+                    var isReplaceMenuExpanded by remember(entry) { mutableStateOf(false) }
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        NavigationRow(entry, -1, tabs.size) {
+                            if (tabs.size == BottomNavigation.MAX_TABS) {
+                                isReplaceMenuExpanded = true
+                            } else {
+                                onChange(navigation.arrange(tabs + entry))
+                            }
+                        }
+                        AppPopupMenu(
+                            expanded = isReplaceMenuExpanded && tabs.size == BottomNavigation.MAX_TABS,
+                            onDismissRequest = { isReplaceMenuExpanded = false },
+                            groups = listOf(
+                                replaceableTabs.map { target ->
+                                    AppPopupMenuItem(
+                                        text = stringResource(target.labelRes),
+                                        icon = target.icon(),
+                                        testTag = "replace_tab_${target.name.lowercase()}",
+                                        onClick = {
+                                            onChange(navigation.arrange(tabs.map { if (it == target) entry else it }))
+                                        },
+                                    )
+                                },
+                            ),
+                        )
                     }
                 }
             }
             Text(stringResource(R.string.navigation_hint), modifier = Modifier.padding(horizontal = 12.dp), fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-        }
-    }
-    AppDialogHost(dialog = Unit.takeIf { selectStartup }) {
-        OptionsDialog(stringResource(R.string.navigation_start_page), onDismissClick = { selectStartup = false }) {
-            items(tabs) { entry ->
-                RadioTextButton(
-                    text = stringResource(entry.labelRes),
-                    isSelected = navigation.startTab == entry,
-                    modifier = Modifier.testTag("option_start_${entry.name.lowercase()}"),
-                    onClick = {
-                        selectStartup = false
-                        onChange(navigation.startOn(entry))
-                    },
-                )
-            }
-        }
-    }
-    AppDialogHost(dialog = pending) { incoming ->
-        OptionsDialog(stringResource(R.string.navigation_replace, stringResource(incoming.labelRes)), onDismissClick = { pending = null }) {
-            items(tabs.filter { it != BottomNavigation.FIXED_TAB }) { entry ->
-                Row(
-                    Modifier.fillMaxWidth().testTag("replace_tab_${entry.name.lowercase()}").clickable {
-                        pending = null
-                        onChange(navigation.arrange(tabs.map { if (it == entry) incoming else it }))
-                    }.padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(entry.icon(), null, tint = MiuixTheme.colorScheme.onSurface)
-                    Text(stringResource(entry.labelRes))
-                }
-            }
         }
     }
 }

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -27,15 +26,16 @@ import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialogHost
 import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
+import one.only.player.core.ui.components.AppPopupMenuItem
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.ClickablePreferenceItem
 import one.only.player.core.ui.components.PageContentTopPadding
+import one.only.player.core.ui.components.PopupMenuPreferenceItem
 import one.only.player.core.ui.components.PreferenceGroup
 import one.only.player.core.ui.components.PreferenceSlider
 import one.only.player.core.ui.components.PreferenceSwitch
-import one.only.player.core.ui.components.RadioTextButton
 import one.only.player.core.ui.components.ResetIconButton
 import one.only.player.core.ui.components.SavePresetNameDialog
 import one.only.player.core.ui.components.SettingsGroupGap
@@ -51,7 +51,6 @@ import one.only.player.core.ui.components.videoFilterPresetLabel
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.theme.OnlyPlayerTheme
-import one.only.player.settings.composables.OptionsDialog
 import one.only.player.settings.composables.SettingsSectionTitle
 import one.only.player.settings.extensions.name
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
@@ -119,12 +118,19 @@ private fun DecoderPreferencesContent(
             ) {
                 SettingsSectionTitle(stringResource(R.string.settings_section_video_decoding))
                 PreferenceGroup {
-                    ClickablePreferenceItem(
+                    PopupMenuPreferenceItem(
                         modifier = Modifier.testTag("item_settings_decoder_priority"),
                         title = stringResource(R.string.decoder_priority),
                         description = preferences.decoderPriority.name(),
                         icon = AppIcons.Priority,
-                        onClick = { onEvent(DecoderPreferencesUiEvent.ShowDialog(DecoderPreferenceDialog.DecoderPriorityDialog)) },
+                        menuItems = DecoderPriority.entries.map { priority ->
+                            AppPopupMenuItem(
+                                text = priority.name(),
+                                testTag = "option_settings_decoder_priority_${priority.name.lowercase()}",
+                                isSelected = priority == preferences.decoderPriority,
+                                onClick = { onEvent(DecoderPreferencesUiEvent.UpdateDecoderPriority(priority)) },
+                            )
+                        },
                     )
                 }
 
@@ -142,24 +148,6 @@ private fun DecoderPreferencesContent(
 
         AppDialogHost(dialog = uiState.showDialog) { showDialog ->
             when (showDialog) {
-                DecoderPreferenceDialog.DecoderPriorityDialog -> {
-                    OptionsDialog(
-                        text = stringResource(id = R.string.decoder_priority),
-                        onDismissClick = { onEvent(DecoderPreferencesUiEvent.ShowDialog(null)) },
-                    ) {
-                        items(DecoderPriority.entries.toTypedArray()) {
-                            RadioTextButton(
-                                modifier = Modifier.testTag("option_settings_decoder_priority_${it.name.lowercase()}"),
-                                text = it.name(),
-                                isSelected = it == preferences.decoderPriority,
-                                onClick = {
-                                    onEvent(DecoderPreferencesUiEvent.UpdateDecoderPriority(it))
-                                    onEvent(DecoderPreferencesUiEvent.ShowDialog(null))
-                                },
-                            )
-                        }
-                    }
-                }
                 DecoderPreferenceDialog.VideoFilterPresets -> {
                     VideoFilterPresetPickerDialog(
                         preferences = preferences,

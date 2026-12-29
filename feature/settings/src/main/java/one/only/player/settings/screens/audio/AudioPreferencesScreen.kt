@@ -10,7 +10,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
@@ -29,6 +32,8 @@ import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.AudioEqualizerControls
 import one.only.player.core.ui.components.AudioEqualizerPresetPickerDialog
 import one.only.player.core.ui.components.ClickablePreferenceItem
+import one.only.player.core.ui.components.OptionsDialogEmptyState
+import one.only.player.core.ui.components.OptionsDialogSearchField
 import one.only.player.core.ui.components.PageContentTopPadding
 import one.only.player.core.ui.components.PreferenceGroup
 import one.only.player.core.ui.components.PreferenceSlider
@@ -37,6 +42,8 @@ import one.only.player.core.ui.components.RadioTextButton
 import one.only.player.core.ui.components.ResetIconButton
 import one.only.player.core.ui.components.SavePresetNameDialog
 import one.only.player.core.ui.components.SettingsGroupGap
+import one.only.player.core.ui.components.matchesOptionSearch
+import one.only.player.core.ui.components.shouldShowOptionsSearch
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.theme.OnlyPlayerTheme
@@ -287,20 +294,43 @@ private fun AudioLanguageDialog(
 ) {
     val none = stringResource(R.string.none)
     val languages = remember(none) { listOf(none to "") + LocalesHelper.getAvailableLocales() }
+    val showSearch = shouldShowOptionsSearch(languages.size)
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val filteredLanguages = remember(languages, searchQuery, showSearch) {
+        if (!showSearch) {
+            languages
+        } else {
+            languages.filter { (label, code) -> matchesOptionSearch(searchQuery, label, code) }
+        }
+    }
     OptionsDialog(
         text = stringResource(R.string.preferred_audio_lang),
         onDismissClick = { onEvent(AudioPreferencesUiEvent.ShowDialog(null)) },
+        headerContent = if (showSearch) {
+            {
+                OptionsDialogSearchField(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                )
+            }
+        } else {
+            null
+        },
     ) {
-        items(languages) { (label, code) ->
-            RadioTextButton(
-                modifier = Modifier.testTag("option_settings_audio_language_${code.ifBlank { "none" }}"),
-                text = label,
-                isSelected = code == uiState.preferences.preferredAudioLanguage,
-                onClick = {
-                    onEvent(AudioPreferencesUiEvent.UpdateAudioLanguage(code))
-                    onEvent(AudioPreferencesUiEvent.ShowDialog(null))
-                },
-            )
+        if (filteredLanguages.isEmpty()) {
+            item { OptionsDialogEmptyState() }
+        } else {
+            items(filteredLanguages) { (label, code) ->
+                RadioTextButton(
+                    modifier = Modifier.testTag("option_settings_audio_language_${code.ifBlank { "none" }}"),
+                    text = label,
+                    isSelected = code == uiState.preferences.preferredAudioLanguage,
+                    onClick = {
+                        onEvent(AudioPreferencesUiEvent.UpdateAudioLanguage(code))
+                        onEvent(AudioPreferencesUiEvent.ShowDialog(null))
+                    },
+                )
+            }
         }
     }
 }

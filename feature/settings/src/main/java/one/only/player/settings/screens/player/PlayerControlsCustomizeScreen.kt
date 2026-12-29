@@ -5,9 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -27,27 +27,26 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import one.only.player.core.model.PlayerControl
 import one.only.player.core.model.PlayerControlSlot
 import one.only.player.core.model.controlsIn
-import one.only.player.core.model.slotOf
 import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AppDialogHost
 import one.only.player.core.ui.components.AppIconButton as MiuixIconButton
+import one.only.player.core.ui.components.AppPopupMenu
+import one.only.player.core.ui.components.AppPopupMenuItem
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.CancelButton
-import one.only.player.core.ui.components.ClickablePreferenceItem
 import one.only.player.core.ui.components.PageContentTopPadding
+import one.only.player.core.ui.components.PopupMenuPreferenceItem
 import one.only.player.core.ui.components.PreferenceGroup
 import one.only.player.core.ui.components.PreferenceItem
-import one.only.player.core.ui.components.RadioTextButton
 import one.only.player.core.ui.components.SettingsGroupGap
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.icon
 import one.only.player.core.ui.extensions.id
 import one.only.player.core.ui.extensions.label
 import one.only.player.core.ui.extensions.withBottomFallback
-import one.only.player.settings.composables.OptionsDialog
 import one.only.player.settings.composables.SettingsResetButton
 import one.only.player.settings.composables.SettingsSectionTitle
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -60,10 +59,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 private const val DISABLED_ICON_ALPHA = 0.3f
 
 private sealed interface CustomizeDialog {
-    data class SlotPicker(val control: PlayerControl) : CustomizeDialog
-
-    data object PreviewPicker : CustomizeDialog
-
     data object ResetConfirm : CustomizeDialog
 }
 
@@ -123,12 +118,19 @@ fun PlayerControlsCustomizeScreen(
                 verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
             ) {
                 PreferenceGroup {
-                    ClickablePreferenceItem(
+                    PopupMenuPreferenceItem(
                         modifier = Modifier.testTag("item_settings_customize_preview_layout"),
                         title = stringResource(R.string.customize_controls_preview_layout),
                         description = previewLayout.label(),
                         icon = AppIcons.Player,
-                        onClick = { activeDialog = CustomizeDialog.PreviewPicker },
+                        menuItems = ControlsPreviewLayout.entries.map { layout ->
+                            AppPopupMenuItem(
+                                text = layout.label(),
+                                testTag = "option_settings_customize_preview_${layout.name.lowercase()}",
+                                isSelected = layout == previewLayout,
+                                onClick = { previewLayout = layout },
+                            )
+                        },
                     )
                 }
                 PlayerControlsPreviewCard(
@@ -143,7 +145,9 @@ fun PlayerControlsCustomizeScreen(
                     ArrangementSection(
                         slot = slot,
                         controls = arrangement.controlsIn(slot),
-                        onSlotClick = { activeDialog = CustomizeDialog.SlotPicker(it) },
+                        onMoveToSlot = { control, targetSlot ->
+                            viewModel.onEvent(PlayerPreferencesUiEvent.MoveControl(control, targetSlot))
+                        },
                         onShift = { control, offset ->
                             viewModel.onEvent(PlayerPreferencesUiEvent.ShiftControl(control, offset))
                         },
@@ -159,46 +163,6 @@ fun PlayerControlsCustomizeScreen(
 
     AppDialogHost(dialog = activeDialog) { dialog ->
         when (dialog) {
-            is CustomizeDialog.SlotPicker -> {
-                val control = dialog.control
-                val selectedSlot = arrangement.slotOf(control)
-                OptionsDialog(
-                    text = control.label(),
-                    onDismissClick = { activeDialog = null },
-                ) {
-                    items(PlayerControlSlot.entries) { slot ->
-                        RadioTextButton(
-                            modifier = Modifier.testTag(
-                                "option_settings_customize_slot_${control.id}_${slot.name.lowercase()}",
-                            ),
-                            text = slot.label(),
-                            isSelected = slot == selectedSlot,
-                            onClick = {
-                                viewModel.onEvent(PlayerPreferencesUiEvent.MoveControl(control, slot))
-                                activeDialog = null
-                            },
-                        )
-                    }
-                }
-            }
-
-            CustomizeDialog.PreviewPicker -> OptionsDialog(
-                text = stringResource(R.string.customize_controls_preview_layout),
-                onDismissClick = { activeDialog = null },
-            ) {
-                items(ControlsPreviewLayout.entries) { layout ->
-                    RadioTextButton(
-                        modifier = Modifier.testTag("option_settings_customize_preview_${layout.name.lowercase()}"),
-                        text = layout.label(),
-                        isSelected = layout == previewLayout,
-                        onClick = {
-                            previewLayout = layout
-                            activeDialog = null
-                        },
-                    )
-                }
-            }
-
             CustomizeDialog.ResetConfirm -> AppDialog(
                 onDismissRequest = { activeDialog = null },
                 title = stringResource(R.string.customize_controls_reset),
@@ -229,7 +193,7 @@ fun PlayerControlsCustomizeScreen(
 private fun ArrangementSection(
     slot: PlayerControlSlot,
     controls: List<PlayerControl>,
-    onSlotClick: (PlayerControl) -> Unit,
+    onMoveToSlot: (PlayerControl, PlayerControlSlot) -> Unit,
     onShift: (PlayerControl, Int) -> Unit,
 ) {
     SettingsSectionTitle(slot.label())
@@ -244,34 +208,51 @@ private fun ArrangementSection(
             )
         }
         controls.forEachIndexed { index, control ->
-            PreferenceItem(
-                modifier = Modifier.testTag("item_settings_customize_${slot.name.lowercase()}_${control.id}"),
-                title = control.label(),
-                icon = control.icon(),
-                isEnabled = true,
-                onClick = { onSlotClick(control) },
-                trailingContent = {
-                    // 未显示区没有顺序，不给排序按钮
-                    if (slot != PlayerControlSlot.HIDDEN) {
-                        ShiftButton(
-                            control = control,
-                            icon = AppIcons.ArrowUpward,
-                            labelRes = R.string.customize_controls_move_up,
-                            testTag = "btn_customize_up_${control.id}",
-                            isEnabled = index > 0,
-                            onClick = { onShift(control, -1) },
-                        )
-                        ShiftButton(
-                            control = control,
-                            icon = AppIcons.ArrowDownward,
-                            labelRes = R.string.customize_controls_move_down,
-                            testTag = "btn_customize_down_${control.id}",
-                            isEnabled = index < controls.lastIndex,
-                            onClick = { onShift(control, 1) },
-                        )
-                    }
-                },
-            )
+            var isSlotMenuExpanded by remember(control) { mutableStateOf(false) }
+            Box(modifier = Modifier.fillMaxWidth()) {
+                PreferenceItem(
+                    modifier = Modifier.testTag("item_settings_customize_${slot.name.lowercase()}_${control.id}"),
+                    title = control.label(),
+                    icon = control.icon(),
+                    isEnabled = true,
+                    onClick = { isSlotMenuExpanded = true },
+                    trailingContent = {
+                        // 未显示区没有顺序，不给排序按钮
+                        if (slot != PlayerControlSlot.HIDDEN) {
+                            ShiftButton(
+                                control = control,
+                                icon = AppIcons.ArrowUpward,
+                                labelRes = R.string.customize_controls_move_up,
+                                testTag = "btn_customize_up_${control.id}",
+                                isEnabled = index > 0,
+                                onClick = { onShift(control, -1) },
+                            )
+                            ShiftButton(
+                                control = control,
+                                icon = AppIcons.ArrowDownward,
+                                labelRes = R.string.customize_controls_move_down,
+                                testTag = "btn_customize_down_${control.id}",
+                                isEnabled = index < controls.lastIndex,
+                                onClick = { onShift(control, 1) },
+                            )
+                        }
+                    },
+                )
+                AppPopupMenu(
+                    expanded = isSlotMenuExpanded,
+                    onDismissRequest = { isSlotMenuExpanded = false },
+                    groups = listOf(
+                        PlayerControlSlot.entries.map { targetSlot ->
+                            AppPopupMenuItem(
+                                text = targetSlot.label(),
+                                testTag = "option_settings_customize_slot_${control.id}_${targetSlot.name.lowercase()}",
+                                isSelected = targetSlot == slot,
+                                onClick = { onMoveToSlot(control, targetSlot) },
+                            )
+                        },
+                    ),
+                )
+            }
         }
     }
 }

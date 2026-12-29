@@ -200,7 +200,6 @@ data class GesturePreferencesUiState(
 )
 
 sealed interface GesturePreferenceDialog {
-    data object DoubleTapDialog : GesturePreferenceDialog
     data object LongPressControlsSpeedDialog : GesturePreferenceDialog
 }
 

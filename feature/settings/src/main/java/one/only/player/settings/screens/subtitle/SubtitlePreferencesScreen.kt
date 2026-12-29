@@ -65,12 +65,16 @@ import one.only.player.core.ui.R
 import one.only.player.core.ui.components.AppDialog
 import one.only.player.core.ui.components.AppDialogHost
 import one.only.player.core.ui.components.AppIconButton
+import one.only.player.core.ui.components.AppPopupMenuItem
 import one.only.player.core.ui.components.AppScaffold
 import one.only.player.core.ui.components.AppSwitch
 import one.only.player.core.ui.components.AppTopAppBar
 import one.only.player.core.ui.components.AppVerticalScrollbar
 import one.only.player.core.ui.components.ClickablePreferenceItem
+import one.only.player.core.ui.components.OptionsDialogEmptyState
+import one.only.player.core.ui.components.OptionsDialogSearchField
 import one.only.player.core.ui.components.PageContentTopPadding
+import one.only.player.core.ui.components.PopupMenuPreferenceItem
 import one.only.player.core.ui.components.PreferenceGroup
 import one.only.player.core.ui.components.PreferenceSlider
 import one.only.player.core.ui.components.PreferenceSwitch
@@ -83,6 +87,8 @@ import one.only.player.core.ui.components.SubtitleSearchSettings
 import one.only.player.core.ui.components.SubtitleSettingsPage
 import one.only.player.core.ui.components.SubtitleStylePolicy
 import one.only.player.core.ui.components.label
+import one.only.player.core.ui.components.matchesOptionSearch
+import one.only.player.core.ui.components.shouldShowOptionsSearch
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.label
 import one.only.player.core.ui.extensions.withBottomFallback
@@ -116,8 +122,6 @@ private sealed interface SubtitlePreferenceDialog {
     data object TextEncoding : SubtitlePreferenceDialog
     data object SearchLanguage : SubtitlePreferenceDialog
     data object Font : SubtitlePreferenceDialog
-    data object TextColor : SubtitlePreferenceDialog
-    data object EdgeStyle : SubtitlePreferenceDialog
     data class ConfirmRemoveFont(val id: String) : SubtitlePreferenceDialog
     data object ConfirmResetStyle : SubtitlePreferenceDialog
 }
@@ -256,8 +260,6 @@ fun SubtitlePreferencesScreen(
                             onOpenFontDialog = { activeDialog = SubtitlePreferenceDialog.Font },
                             onImportFonts = { fontPicker.launch(arrayOf("*/*")) },
                             onImportDirectory = { fontDirectoryPicker.launch(null) },
-                            onOpenColorDialog = { activeDialog = SubtitlePreferenceDialog.TextColor },
-                            onOpenEdgeStyleDialog = { activeDialog = SubtitlePreferenceDialog.EdgeStyle },
                             onOpenSystemCaptionSettings = {
                                 context.startActivity(Intent(Settings.ACTION_CAPTIONING_SETTINGS))
                             },
@@ -281,7 +283,6 @@ fun SubtitlePreferencesScreen(
         onUpdateSearchLanguage = viewModel::updateSearchLanguage,
         onSelectFont = viewModel::selectFont,
         onRemoveFont = viewModel::removeFont,
-        onUpdateStyle = viewModel::updateStyle,
         onResetStyle = viewModel::resetStyle,
     )
 }
@@ -466,8 +467,6 @@ private fun SubtitleStyleSectionContent(
     onOpenFontDialog: () -> Unit,
     onImportFonts: () -> Unit,
     onImportDirectory: () -> Unit,
-    onOpenColorDialog: () -> Unit,
-    onOpenEdgeStyleDialog: () -> Unit,
     onOpenSystemCaptionSettings: () -> Unit,
 ) {
     val preferences = state.preferences
@@ -559,12 +558,19 @@ private fun SubtitleStyleSectionContent(
                         onStyleChange(preferences.copy(shouldShowSubtitleBackground = !preferences.shouldShowSubtitleBackground))
                     },
                 )
-                ClickablePreferenceItem(
+                PopupMenuPreferenceItem(
                     modifier = Modifier.testTag("item_settings_subtitle_color"),
                     title = stringResource(R.string.subtitle_text_color),
                     description = preferences.subtitleColor.displayLabel(),
                     icon = AppIcons.PaintBucket,
-                    onClick = onOpenColorDialog,
+                    menuItems = SubtitleColor.entries.map { color ->
+                        AppPopupMenuItem(
+                            text = color.displayLabel(),
+                            testTag = "option_settings_subtitle_color_${color.name.lowercase()}",
+                            isSelected = color == preferences.subtitleColor,
+                            onClick = { onStyleChange(preferences.copy(subtitleColor = color)) },
+                        )
+                    },
                 )
             }
 
@@ -624,12 +630,19 @@ private fun SubtitleStyleSectionContent(
 
             SettingsSectionTitle(stringResource(R.string.settings_section_outline_shadow))
             PreferenceGroup {
-                ClickablePreferenceItem(
+                PopupMenuPreferenceItem(
                     modifier = Modifier.testTag("item_settings_subtitle_edge_style"),
                     title = stringResource(R.string.subtitle_edge_style),
                     description = preferences.subtitleEdgeStyle.displayLabel(),
                     icon = AppIcons.Style,
-                    onClick = onOpenEdgeStyleDialog,
+                    menuItems = SubtitleEdgeStyle.entries.map { style ->
+                        AppPopupMenuItem(
+                            text = style.displayLabel(),
+                            testTag = "option_settings_subtitle_edge_style_${style.name.lowercase()}",
+                            isSelected = style == preferences.subtitleEdgeStyle,
+                            onClick = { onStyleChange(preferences.copy(subtitleEdgeStyle = style)) },
+                        )
+                    },
                 )
                 PreferenceSlider(
                     modifier = Modifier.testTag("item_settings_subtitle_outline_thickness"),
@@ -690,7 +703,6 @@ private fun SubtitlePreferencesDialogs(
     onUpdateSearchLanguage: (OnlineSubtitleLanguageFilter) -> Unit,
     onSelectFont: (Font?, String?) -> Unit,
     onRemoveFont: (String) -> Unit,
-    onUpdateStyle: (PlayerPreferences) -> Unit,
     onResetStyle: () -> Unit,
 ) {
     val preferences = state.preferences
@@ -716,80 +728,123 @@ private fun SubtitlePreferencesDialogs(
     AppDialogHost(dialog = activeDialog) { dialog ->
         when (dialog) {
             SubtitlePreferenceDialog.PreferredLanguage -> {
+                val noneLabel = stringResource(R.string.none)
+                val languageItems = remember(noneLabel, availableLocales) {
+                    listOf(Triple(noneLabel, "", "item_subtitle_language_none")) +
+                        availableLocales.map { Triple(it.displayLanguage, it.language, "item_subtitle_language_${it.language}") }
+                }
+                val showSearch = shouldShowOptionsSearch(languageItems.size)
+                var searchQuery by rememberSaveable { mutableStateOf("") }
+                val filteredItems = remember(languageItems, searchQuery, showSearch) {
+                    if (!showSearch) {
+                        languageItems
+                    } else {
+                        languageItems.filter { (label, code, _) -> matchesOptionSearch(searchQuery, label, code) }
+                    }
+                }
                 OptionsDialog(
                     text = stringResource(R.string.preferred_subtitle_lang),
                     onDismissClick = onDismiss,
+                    headerContent = if (showSearch) {
+                        { OptionsDialogSearchField(query = searchQuery, onQueryChange = { searchQuery = it }) }
+                    } else {
+                        null
+                    },
                 ) {
-                    item {
-                        RadioTextButton(
-                            modifier = Modifier.testTag("item_subtitle_language_none"),
-                            text = stringResource(R.string.none),
-                            isSelected = preferences.preferredSubtitleLanguage.isBlank(),
-                            onClick = {
-                                onUpdateLoading(preferences.copy(preferredSubtitleLanguage = ""))
-                                onDismiss()
-                            },
-                        )
-                    }
-                    items(availableLocales) { locale ->
-                        RadioTextButton(
-                            modifier = Modifier.testTag("item_subtitle_language_${locale.language}"),
-                            text = locale.displayLanguage,
-                            isSelected = preferences.preferredSubtitleLanguage == locale.language,
-                            onClick = {
-                                onUpdateLoading(preferences.copy(preferredSubtitleLanguage = locale.language))
-                                onDismiss()
-                            },
-                        )
+                    if (filteredItems.isEmpty()) {
+                        item { OptionsDialogEmptyState() }
+                    } else {
+                        items(filteredItems) { (label, code, tag) ->
+                            RadioTextButton(
+                                modifier = Modifier.testTag(tag),
+                                text = label,
+                                isSelected = preferences.preferredSubtitleLanguage == code,
+                                onClick = {
+                                    onUpdateLoading(preferences.copy(preferredSubtitleLanguage = code))
+                                    onDismiss()
+                                },
+                            )
+                        }
                     }
                 }
             }
 
             SubtitlePreferenceDialog.TextEncoding -> {
+                val autoLabel = stringResource(R.string.subtitle_encoding_auto)
+                val encodingItems = remember(autoLabel, supportedCharsets) {
+                    listOf(Triple(autoLabel, "", "item_subtitle_encoding_auto")) +
+                        supportedCharsets.map { (entry, charset) -> Triple(entry, charset, "item_subtitle_encoding_$charset") }
+                }
+                val showSearch = shouldShowOptionsSearch(encodingItems.size)
+                var searchQuery by rememberSaveable { mutableStateOf("") }
+                val filteredItems = remember(encodingItems, searchQuery, showSearch) {
+                    if (!showSearch) {
+                        encodingItems
+                    } else {
+                        encodingItems.filter { (label, charset, _) -> matchesOptionSearch(searchQuery, label, charset) }
+                    }
+                }
                 OptionsDialog(
                     text = stringResource(R.string.subtitle_text_encoding),
                     onDismissClick = onDismiss,
+                    headerContent = if (showSearch) {
+                        { OptionsDialogSearchField(query = searchQuery, onQueryChange = { searchQuery = it }) }
+                    } else {
+                        null
+                    },
                 ) {
-                    item {
-                        RadioTextButton(
-                            modifier = Modifier.testTag("item_subtitle_encoding_auto"),
-                            text = stringResource(R.string.subtitle_encoding_auto),
-                            isSelected = preferences.subtitleTextEncoding.isBlank(),
-                            onClick = {
-                                onUpdateLoading(preferences.copy(subtitleTextEncoding = ""))
-                                onDismiss()
-                            },
-                        )
-                    }
-                    items(supportedCharsets) { (entry, charset) ->
-                        RadioTextButton(
-                            modifier = Modifier.testTag("item_subtitle_encoding_$charset"),
-                            text = entry,
-                            isSelected = preferences.subtitleTextEncoding == charset,
-                            onClick = {
-                                onUpdateLoading(preferences.copy(subtitleTextEncoding = charset))
-                                onDismiss()
-                            },
-                        )
+                    if (filteredItems.isEmpty()) {
+                        item { OptionsDialogEmptyState() }
+                    } else {
+                        items(filteredItems) { (label, charset, tag) ->
+                            RadioTextButton(
+                                modifier = Modifier.testTag(tag),
+                                text = label,
+                                isSelected = preferences.subtitleTextEncoding == charset,
+                                onClick = {
+                                    onUpdateLoading(preferences.copy(subtitleTextEncoding = charset))
+                                    onDismiss()
+                                },
+                            )
+                        }
                     }
                 }
             }
 
             SubtitlePreferenceDialog.SearchLanguage -> {
+                val allLanguages = OnlineSubtitleLanguageFilter.entries.map { it to it.label() }
+                val showSearch = shouldShowOptionsSearch(allLanguages.size)
+                var searchQuery by rememberSaveable { mutableStateOf("") }
+                val filteredLanguages = if (!showSearch) {
+                    allLanguages
+                } else {
+                    allLanguages.filter { (language, label) ->
+                        matchesOptionSearch(searchQuery, label, language.languageCode.orEmpty())
+                    }
+                }
                 OptionsDialog(
                     text = stringResource(R.string.online_subtitle_search_language),
                     onDismissClick = onDismiss,
+                    headerContent = if (showSearch) {
+                        { OptionsDialogSearchField(query = searchQuery, onQueryChange = { searchQuery = it }) }
+                    } else {
+                        null
+                    },
                 ) {
-                    items(OnlineSubtitleLanguageFilter.entries) { language ->
-                        RadioTextButton(
-                            modifier = Modifier.testTag("item_online_subtitle_language_${language.name.lowercase()}"),
-                            text = language.label(),
-                            isSelected = language == preferences.onlineSubtitleSearchPreferences.languageFilter,
-                            onClick = {
-                                onUpdateSearchLanguage(language)
-                                onDismiss()
-                            },
-                        )
+                    if (filteredLanguages.isEmpty()) {
+                        item { OptionsDialogEmptyState() }
+                    } else {
+                        items(filteredLanguages) { (language, label) ->
+                            RadioTextButton(
+                                modifier = Modifier.testTag("item_online_subtitle_language_${language.name.lowercase()}"),
+                                text = label,
+                                isSelected = language == preferences.onlineSubtitleSearchPreferences.languageFilter,
+                                onClick = {
+                                    onUpdateSearchLanguage(language)
+                                    onDismiss()
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -807,44 +862,6 @@ private fun SubtitlePreferencesDialogs(
                     },
                     onDismiss = onDismiss,
                 )
-            }
-
-            SubtitlePreferenceDialog.TextColor -> {
-                OptionsDialog(
-                    text = stringResource(R.string.subtitle_text_color),
-                    onDismissClick = onDismiss,
-                ) {
-                    items(SubtitleColor.entries) { color ->
-                        RadioTextButton(
-                            modifier = Modifier.testTag("option_settings_subtitle_color_${color.name.lowercase()}"),
-                            text = color.displayLabel(),
-                            isSelected = color == preferences.subtitleColor,
-                            onClick = {
-                                onUpdateStyle(preferences.copy(subtitleColor = color))
-                                onDismiss()
-                            },
-                        )
-                    }
-                }
-            }
-
-            SubtitlePreferenceDialog.EdgeStyle -> {
-                OptionsDialog(
-                    text = stringResource(R.string.subtitle_edge_style),
-                    onDismissClick = onDismiss,
-                ) {
-                    items(SubtitleEdgeStyle.entries) { style ->
-                        RadioTextButton(
-                            modifier = Modifier.testTag("option_settings_subtitle_edge_style_${style.name.lowercase()}"),
-                            text = style.displayLabel(),
-                            isSelected = style == preferences.subtitleEdgeStyle,
-                            onClick = {
-                                onUpdateStyle(preferences.copy(subtitleEdgeStyle = style))
-                                onDismiss()
-                            },
-                        )
-                    }
-                }
             }
 
             is SubtitlePreferenceDialog.ConfirmRemoveFont -> {
@@ -909,28 +926,50 @@ private fun SubtitleFontPickerDialog(
     onDismiss: () -> Unit,
 ) {
     val removeDescription = stringResource(R.string.subtitle_remove_font)
+    val builtInFonts = Font.entries.map { it to it.label() }
+    val showSearch = shouldShowOptionsSearch(builtInFonts.size + fontLibrary.fonts.size)
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val filteredBuiltIn = if (!showSearch) {
+        builtInFonts
+    } else {
+        builtInFonts.filter { (_, label) -> matchesOptionSearch(searchQuery, label) }
+    }
+    val filteredCustom = if (!showSearch) {
+        fontLibrary.fonts
+    } else {
+        fontLibrary.fonts.filter { font -> matchesOptionSearch(searchQuery, font.name) }
+    }
     OptionsDialog(
         text = stringResource(R.string.subtitle_font),
         onDismissClick = onDismiss,
+        headerContent = if (showSearch) {
+            { OptionsDialogSearchField(query = searchQuery, onQueryChange = { searchQuery = it }) }
+        } else {
+            null
+        },
     ) {
-        items(Font.entries) { font ->
-            RadioTextButton(
-                modifier = Modifier.testTag("item_subtitle_font_${font.name.lowercase()}"),
-                text = font.label(),
-                isSelected = fontLibrary.selectedId == null && selectedFont == font,
-                onClick = { onSelectFont(font, null) },
-            )
-        }
-        items(fontLibrary.fonts, key = { it.id }) { font ->
-            PresetDeleteOptionRow(
-                modifier = Modifier.testTag("item_subtitle_font_${font.id}"),
-                text = font.name,
-                isSelected = fontLibrary.selectedId == font.id,
-                deleteContentDescription = removeDescription,
-                deleteButtonTestTag = "btn_remove_font_${font.id}",
-                onClick = { onSelectFont(null, font.id) },
-                onDelete = { onRequestRemoveFont(font.id) },
-            )
+        if (filteredBuiltIn.isEmpty() && filteredCustom.isEmpty()) {
+            item { OptionsDialogEmptyState() }
+        } else {
+            items(filteredBuiltIn) { (font, label) ->
+                RadioTextButton(
+                    modifier = Modifier.testTag("item_subtitle_font_${font.name.lowercase()}"),
+                    text = label,
+                    isSelected = fontLibrary.selectedId == null && selectedFont == font,
+                    onClick = { onSelectFont(font, null) },
+                )
+            }
+            items(filteredCustom, key = { it.id }) { font ->
+                PresetDeleteOptionRow(
+                    modifier = Modifier.testTag("item_subtitle_font_${font.id}"),
+                    text = font.name,
+                    isSelected = fontLibrary.selectedId == font.id,
+                    deleteContentDescription = removeDescription,
+                    deleteButtonTestTag = "btn_remove_font_${font.id}",
+                    onClick = { onSelectFont(null, font.id) },
+                    onDelete = { onRequestRemoveFont(font.id) },
+                )
+            }
         }
     }
 }

@@ -47,7 +47,6 @@ class AppearancePreferencesViewModel @Inject constructor(
 
     fun onEvent(event: AppearancePreferencesEvent) {
         when (event) {
-            is AppearancePreferencesEvent.ShowDialog -> showDialog(event.value)
             is AppearancePreferencesEvent.UpdateThemeConfig -> updateThemeConfig(event.themeConfig)
             is AppearancePreferencesEvent.UpdateAppLanguage -> updateAppLanguage(event.languageTag)
             is AppearancePreferencesEvent.UpdateAppScale -> updateAppScale(event.scale)
@@ -64,12 +63,6 @@ class AppearancePreferencesViewModel @Inject constructor(
             is AppearancePreferencesEvent.ToggleEnablePredictiveBack -> {
                 toggleEnablePredictiveBack(event.isEnabled, event.onApplied)
             }
-        }
-    }
-
-    private fun showDialog(value: AppearancePreferenceDialog?) {
-        uiStateInternal.update {
-            it.copy(showDialog = value)
         }
     }
 
@@ -197,7 +190,6 @@ class AppearancePreferencesViewModel @Inject constructor(
 
 @Stable
 data class AppearancePreferencesUiState(
-    val showDialog: AppearancePreferenceDialog? = null,
     val preferences: ApplicationPreferences = ApplicationPreferences(),
 )
 
@@ -208,7 +200,6 @@ private fun ThemeConfig.toAppThemeMode(): AppThemeMode = when (this) {
 }
 
 sealed interface AppearancePreferencesEvent {
-    data class ShowDialog(val value: AppearancePreferenceDialog?) : AppearancePreferencesEvent
     data class UpdateThemeConfig(val themeConfig: ThemeConfig) : AppearancePreferencesEvent
     data class UpdateAppLanguage(val languageTag: String) : AppearancePreferencesEvent
     data class UpdateAppScale(val scale: Float) : AppearancePreferencesEvent
@@ -226,12 +217,4 @@ sealed interface AppearancePreferencesEvent {
         val isEnabled: Boolean,
         val onApplied: () -> Unit,
     ) : AppearancePreferencesEvent
-}
-
-sealed interface AppearancePreferenceDialog {
-    data object Theme : AppearancePreferenceDialog
-    data object AppLanguage : AppearancePreferenceDialog
-    data object TopBarStyle : AppearancePreferenceDialog
-    data object NavigationBarStyle : AppearancePreferenceDialog
-    data object PopupMenuStyle : AppearancePreferenceDialog
 }

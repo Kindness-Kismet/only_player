@@ -1054,4 +1054,5 @@
     <string name="player_controls_shortcuts_hint">Shortcuts</string>
     <string name="player_muted_indicator">Muted</string>
     <string name="player_unmuted_indicator">Unmuted</string>
+    <string name="search_options">Search options</string>
 </resources>

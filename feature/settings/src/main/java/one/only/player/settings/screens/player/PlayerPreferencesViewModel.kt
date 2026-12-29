@@ -295,14 +295,6 @@ data class PlayerPreferencesUiState(
 
 sealed interface PlayerPreferenceDialog {
     data object ControllerAutoHideDialog : PlayerPreferenceDialog
-    data object PlayerControlsLayoutDialog : PlayerPreferenceDialog
-    data object CenteredBottomTimeStyleDialog : PlayerPreferenceDialog
-    data object CenteredBufferingStyleDialog : PlayerPreferenceDialog
-    data object PlayerScreenOrientationDialog : PlayerPreferenceDialog
-    data object VideoLandscapeOrientationDialog : PlayerPreferenceDialog
-    data object PictureInPictureModeDialog : PlayerPreferenceDialog
-    data object CustomPictureInPictureStyleDialog : PlayerPreferenceDialog
-    data object VolumeBrightnessBarStyleDialog : PlayerPreferenceDialog
 }
 
 sealed interface PlayerPreferencesUiEvent {

@@ -176,7 +176,6 @@ data class DecoderPreferencesUiState(
 )
 
 sealed interface DecoderPreferenceDialog {
-    data object DecoderPriorityDialog : DecoderPreferenceDialog
     data object VideoFilterPresets : DecoderPreferenceDialog
     data object SaveVideoFilterPreset : DecoderPreferenceDialog
 }

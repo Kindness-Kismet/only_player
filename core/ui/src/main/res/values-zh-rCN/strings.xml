@@ -1048,4 +1048,5 @@
     <string name="player_controls_shortcuts_hint">快捷键</string>
     <string name="player_muted_indicator">已静音</string>
     <string name="player_unmuted_indicator">已取消静音</string>
+    <string name="search_options">搜索选项</string>
 </resources>
