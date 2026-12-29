@@ -26,6 +26,7 @@ import one.only.player.core.model.PlayerPreferences
 import one.only.player.core.model.isAudioEqualizerPresetSelected
 import one.only.player.core.ui.R
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -36,6 +37,8 @@ fun AudioEqualizerPresetListContent(
     onDeletePreset: (AudioEqualizerPreset) -> Unit,
     modifier: Modifier = Modifier,
     searchQuery: String = "",
+    isEmbeddedInCard: Boolean = false,
+    onClearSearch: (() -> Unit)? = null,
 ) {
     val builtInItems = AudioEqualizerBuiltInPreset.entries.map { it to stringResource(it.labelRes()) }
     val filteredBuiltIn = builtInItems.filter { (_, label) -> matchesOptionSearch(searchQuery, label) }
@@ -44,21 +47,83 @@ fun AudioEqualizerPresetListContent(
     }
     val hasSearch = searchQuery.isNotBlank()
 
-    // 分组标题位于圆角卡片外侧，内置与自定义预设拆分为双卡片结构。
+    // 弹窗内嵌态共用外层卡片以消除套娃；独立面板仍保留分组标题与双卡片结构。
     Column(
         modifier = modifier
             .fillMaxWidth()
             .selectableGroup(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isEmbeddedInCard) 0.dp else 12.dp),
     ) {
         if (hasSearch && filteredBuiltIn.isEmpty() && filteredCustom.isEmpty()) {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                OptionsDialogEmptyState()
+            if (isEmbeddedInCard) {
+                OptionsDialogEmptyState(onClearSearch = onClearSearch)
+            } else {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    OptionsDialogEmptyState(onClearSearch = onClearSearch)
+                }
             }
             return@Column
         }
 
-        if (!hasSearch || filteredBuiltIn.isNotEmpty()) {
+        val showBuiltIn = !hasSearch || filteredBuiltIn.isNotEmpty()
+        val showCustom = !hasSearch || filteredCustom.isNotEmpty()
+
+        if (isEmbeddedInCard) {
+            if (showBuiltIn) {
+                PresetSectionTitle(
+                    modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+                    text = stringResource(R.string.audio_equalizer_built_in_presets),
+                    testTag = "text_audio_equalizer_built_in_presets",
+                )
+                filteredBuiltIn.forEach { (preset, label) ->
+                    RadioTextButton(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("option_equalizer_built_in_${preset.name.lowercase()}"),
+                        text = label,
+                        isSelected = preferences.isAudioEqualizerPresetSelected(preset),
+                        onClick = { onApplyBuiltInPreset(preset) },
+                    )
+                }
+            }
+            if (showBuiltIn && showCustom) {
+                HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
+            }
+            if (showCustom) {
+                PresetSectionTitle(
+                    modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+                    text = stringResource(R.string.audio_equalizer_custom_presets),
+                    testTag = "text_audio_equalizer_presets",
+                )
+                if (filteredCustom.isEmpty()) {
+                    Text(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                            .testTag("text_audio_equalizer_presets_empty"),
+                        text = stringResource(R.string.audio_equalizer_presets_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                } else {
+                    val deleteDescription = stringResource(R.string.delete_audio_equalizer_preset)
+                    filteredCustom.forEach { preset ->
+                        PresetDeleteOptionRow(
+                            modifier = Modifier.testTag("option_equalizer_preset_${preset.id}"),
+                            text = preset.name,
+                            isSelected = preferences.isAudioEqualizerPresetSelected(preset),
+                            deleteContentDescription = deleteDescription,
+                            deleteButtonTestTag = "btn_delete_equalizer_preset_${preset.id}",
+                            onClick = { onApplyPreset(preset) },
+                            onDelete = { onDeletePreset(preset) },
+                        )
+                    }
+                }
+            }
+            return@Column
+        }
+
+        if (showBuiltIn) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 PresetSectionTitle(
                     text = stringResource(R.string.audio_equalizer_built_in_presets),
@@ -79,7 +144,7 @@ fun AudioEqualizerPresetListContent(
             }
         }
 
-        if (!hasSearch || filteredCustom.isNotEmpty()) {
+        if (showCustom) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 PresetSectionTitle(
                     text = stringResource(R.string.audio_equalizer_custom_presets),
@@ -128,32 +193,49 @@ fun AudioEqualizerPresetPickerDialog(
     val totalCount = AudioEqualizerBuiltInPreset.entries.size + preferences.audioEqualizerPresets.size
     val showSearch = shouldShowOptionsSearch(totalCount)
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    val builtInLabels = AudioEqualizerBuiltInPreset.entries.map { stringResource(it.labelRes()) }
+    val matchCount = if (showSearch && searchQuery.isNotBlank()) {
+        builtInLabels.count { matchesOptionSearch(searchQuery, it) } +
+            preferences.audioEqualizerPresets.count { matchesOptionSearch(searchQuery, it.name) }
+    } else {
+        null
+    }
 
     AppDialog(
         modifier = modifier.testTag("dialog_audio_equalizer_presets"),
         title = stringResource(R.string.audio_equalizer_presets),
         onDismissRequest = onDismissRequest,
         content = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (showSearch) {
-                    OptionsDialogSearchField(
-                        query = searchQuery,
-                        onQueryChange = { searchQuery = it },
-                    )
-                }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = AppDialogDefaults.contentMaxHeight)
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    AudioEqualizerPresetListContent(
-                        preferences = preferences,
-                        onApplyBuiltInPreset = onApplyBuiltInPreset,
-                        onApplyPreset = onApplyPreset,
-                        onDeletePreset = onDeletePreset,
-                        searchQuery = if (showSearch) searchQuery else "",
-                    )
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (showSearch) {
+                        OptionsDialogSearchField(
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            matchCount = matchCount,
+                        )
+                        HorizontalDivider()
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = AppDialogDefaults.contentMaxHeight)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        AudioEqualizerPresetListContent(
+                            preferences = preferences,
+                            onApplyBuiltInPreset = onApplyBuiltInPreset,
+                            onApplyPreset = onApplyPreset,
+                            onDeletePreset = onDeletePreset,
+                            searchQuery = if (showSearch) searchQuery else "",
+                            isEmbeddedInCard = true,
+                            onClearSearch = if (showSearch && searchQuery.isNotEmpty()) {
+                                { searchQuery = "" }
+                            } else {
+                                null
+                            },
+                        )
+                    }
                 }
             }
         },
