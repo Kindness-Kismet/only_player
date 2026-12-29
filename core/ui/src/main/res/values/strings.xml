@@ -853,7 +853,6 @@
     <string name="bottom_bar_height_value">%1$d dp</string>
     <string name="navigation_bar_style">Navigation bar style</string>
     <string name="navigation_bar_style_standard">Standard</string>
-    <string name="navigation_bar_style_floating">Floating</string>
     <string name="navigation_bar_style_miuix">Miuix native (floating)</string>
     <string name="popup_menu_style">Popup menu style</string>
     <string name="popup_menu_style_default">Default</string>

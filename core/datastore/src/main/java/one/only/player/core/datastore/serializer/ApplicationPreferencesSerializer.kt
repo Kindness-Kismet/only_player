@@ -8,9 +8,7 @@ import java.io.OutputStream
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import one.only.player.core.model.ApplicationPreferences
-import one.only.player.core.model.NavigationBarStyle
 
 object ApplicationPreferencesSerializer : Serializer<ApplicationPreferences> {
 
@@ -51,15 +49,9 @@ object ApplicationPreferencesSerializer : Serializer<ApplicationPreferences> {
                 cause = IllegalStateException("Legacy application preferences format is unsupported"),
             )
         }
-        // 旧版悬浮开关迁移为样式枚举，已有的新样式优先。
-        val migratedRoot = if ("navigationBarStyle" !in root && root["shouldUseFloatingNavigationBar"] == JsonPrimitive(true)) {
-            JsonObject(root + ("navigationBarStyle" to JsonPrimitive(NavigationBarStyle.FLOATING.name)))
-        } else {
-            root
-        }
         jsonFormat.decodeFromJsonElement(
             deserializer = ApplicationPreferences.serializer(),
-            element = migratedRoot,
+            element = root,
         ).withCanonicalLayoutPaths()
     } catch (exception: SerializationException) {
         throw CorruptionException("Cannot read datastore", exception)

@@ -1,31 +1,15 @@
 package one.only.player.navigation
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.captionBar
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -37,34 +21,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.serialization.Serializable
 import one.only.player.core.model.AppEntry
 import one.only.player.core.model.HyperOsBottomBarDefaults
 import one.only.player.core.model.NavigationBarStyle
-import one.only.player.core.ui.components.surfaceBlur
+import one.only.player.core.ui.components.AppBottomBar
+import one.only.player.core.ui.components.StandardBottomBarContentHeight
+import one.only.player.core.ui.components.standardBottomBarInsets
 import one.only.player.core.ui.designsystem.icon
 import one.only.player.core.ui.designsystem.tabLabelRes
 import one.only.player.core.ui.extensions.LocalRootBottomBarPadding
-import one.only.player.ui.component.FloatingBottomBar
-import one.only.player.ui.component.FloatingBottomBarItem
-import one.only.player.ui.component.HyperOsBottomBar
 import top.yukonga.miuix.kmp.basic.DividerDefaults
-import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarDefaults
-import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -163,11 +134,10 @@ fun rememberRootBottomBarPadding(
                 .union(WindowInsets.captionBar)
                 .asPaddingValues()
                 .calculateBottomPadding()
-        NavigationBarStyle.FLOATING, NavigationBarStyle.MIUIX -> navigationBarsBottom
+        NavigationBarStyle.MIUIX -> navigationBarsBottom
     }
     val navigationBarHeight = when (navigationBarStyle) {
-        NavigationBarStyle.STANDARD -> NAV_BAR_CONTENT_HEIGHT + DividerDefaults.Thickness
-        NavigationBarStyle.FLOATING -> FLOATING_NAV_BAR_RESERVED_HEIGHT
+        NavigationBarStyle.STANDARD -> StandardBottomBarContentHeight + DividerDefaults.Thickness
         NavigationBarStyle.HYPER_OS_4 -> hyperOsMeasuredHeight + 22.dp
         NavigationBarStyle.MIUIX -> {
             // 最小高度和底部间距与 Miuix 0.9.4 原生悬浮栏一致。
@@ -204,200 +174,18 @@ fun RootBottomBar(
     onHyperOsHeightChange: (Dp) -> Unit = {},
     onTabSelected: (RootDestination) -> Unit,
 ) {
-    if (navigationBarStyle == NavigationBarStyle.HYPER_OS_4) {
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).union(WindowInsets.captionBar).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-                .padding(horizontal = 12.dp)
-                .padding(bottom = 12.dp),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            HyperOsBottomBar(
-                currentRoot = currentRoot,
-                destinations = destinations,
-                backdrop = floatingBlurBackdrop,
-                minimumHeight = hyperOsMinimumHeight,
-                onHeightChange = onHyperOsHeightChange,
-                onTabSelected = onTabSelected,
-                modifier = Modifier
-                    .fillMaxWidth(hyperOsBottomBarWidthPercent.coerceIn(HyperOsBottomBarDefaults.widthPercentRange) / 100f)
-                    .testTag("root_navigation_bar_hyperos4"),
-            )
-        }
-        return
-    }
-    if (navigationBarStyle == NavigationBarStyle.FLOATING) {
-        FloatingRootBottomBar(
-            currentRoot = currentRoot,
-            destinations = destinations,
-            blurBackdrop = floatingBlurBackdrop,
-            modifier = modifier,
-            onTabSelected = onTabSelected,
-        )
-        return
-    }
-
-    if (navigationBarStyle == NavigationBarStyle.MIUIX) {
-        MiuixFloatingRootBottomBar(
-            currentRoot = currentRoot,
-            destinations = destinations,
-            modifier = modifier,
-            onTabSelected = onTabSelected,
-        )
-        return
-    }
-
-    val barColor = if (floatingBlurBackdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .surfaceBlur(floatingBlurBackdrop)
-            .background(barColor)
-            .windowInsetsPadding(standardBottomBarInsets()),
-    ) {
-        HorizontalDivider()
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.Horizontal))
-                .selectableGroup(),
-        ) {
-            destinations.forEach { target ->
-                RootNavigationBarItem(
-                    destination = target,
-                    isSelected = currentRoot == target,
-                    onClick = { onTabSelected(target) },
-                )
-            }
-        }
-    }
+    val entries = remember(destinations) { destinations.map(RootDestination::entry) }
+    AppBottomBar(
+        currentEntry = currentRoot.entry,
+        entries = entries,
+        navigationBarStyle = navigationBarStyle,
+        blurBackdrop = floatingBlurBackdrop,
+        modifier = modifier,
+        applyWindowInsets = true,
+        barTagPrefix = "root",
+        hyperOsBottomBarWidthPercent = hyperOsBottomBarWidthPercent,
+        hyperOsMinimumHeight = hyperOsMinimumHeight,
+        onHyperOsHeightChange = onHyperOsHeightChange,
+        onEntrySelected = { entry -> onTabSelected(RootDestination.forEntry(entry)) },
+    )
 }
-
-// 标准底栏只消费系统实际占用的空间，导航栏隐藏时最小间距为零。
-@Composable
-private fun standardBottomBarInsets(): WindowInsets = WindowInsets.navigationBars
-    .union(WindowInsets.displayCutout)
-    .union(WindowInsets.captionBar)
-    .only(WindowInsetsSides.Bottom)
-
-@Composable
-private fun MiuixFloatingRootBottomBar(
-    currentRoot: RootDestination,
-    destinations: List<RootDestination>,
-    modifier: Modifier = Modifier,
-    onTabSelected: (RootDestination) -> Unit,
-) {
-    // 原生组件将 modifier 用于内部导航条，外层单独承接底部对齐。
-    Box(modifier = modifier.testTag("root_navigation_bar_miuix")) {
-        FloatingNavigationBar {
-            destinations.forEach { target ->
-                FloatingNavigationBarItem(
-                    modifier = Modifier.testTag(target.tag),
-                    selected = currentRoot == target,
-                    onClick = { onTabSelected(target) },
-                    icon = target.icon(isSelected = currentRoot == target),
-                    label = stringResource(target.labelRes),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun FloatingRootBottomBar(
-    currentRoot: RootDestination,
-    destinations: List<RootDestination>,
-    blurBackdrop: Backdrop?,
-    modifier: Modifier = Modifier,
-    onTabSelected: (RootDestination) -> Unit,
-) {
-    val navigationBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    // 仅在模糊关闭时创建空 backdrop，模糊开启时省去一层 GraphicsLayer。
-    val backdrop = blurBackdrop ?: rememberLayerBackdrop()
-    val selectedIndex = destinations.indexOf(currentRoot).coerceAtLeast(0)
-
-    FloatingBottomBar(
-        modifier = modifier.padding(bottom = navigationBarsBottom + 12.dp),
-        selectedIndex = { selectedIndex },
-        onSelected = { index -> destinations.getOrNull(index)?.let(onTabSelected) },
-        backdrop = backdrop,
-        tabsCount = destinations.size,
-        isBlurEnabled = blurBackdrop != null,
-    ) {
-        destinations.forEach { target ->
-            val label = stringResource(target.labelRes)
-            FloatingBottomBarItem(
-                onClick = { onTabSelected(target) },
-                modifier = Modifier
-                    .defaultMinSize(minWidth = 76.dp)
-                    .testTag(target.tag),
-            ) {
-                // 图标恒用 onSurface，选中态由上层 tint 采样药丸表现
-                Icon(
-                    imageVector = target.icon(isSelected = currentRoot == target),
-                    contentDescription = label,
-                    tint = MiuixTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(26.dp),
-                )
-                Text(
-                    text = label,
-                    color = MiuixTheme.colorScheme.onSurface,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RowScope.RootNavigationBarItem(
-    destination: RootDestination,
-    isSelected: Boolean,
-    itemHeight: androidx.compose.ui.unit.Dp = NAV_BAR_CONTENT_HEIGHT,
-    onClick: () -> Unit,
-) {
-    val tint = if (isSelected) {
-        MiuixTheme.colorScheme.onSurfaceContainer
-    } else {
-        MiuixTheme.colorScheme.onSurfaceContainer.copy(alpha = 0.45f)
-    }
-    val label = stringResource(destination.labelRes)
-
-    Column(
-        modifier = Modifier
-            .height(itemHeight)
-            .weight(1f)
-            .testTag(destination.tag)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Tab,
-                onClick = onClick,
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            imageVector = destination.icon(isSelected = isSelected),
-            contentDescription = label,
-            tint = tint,
-            modifier = Modifier.size(26.dp),
-        )
-        Text(
-            text = label,
-            color = tint,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-private val NAV_BAR_CONTENT_HEIGHT = 72.dp
-private val FLOATING_NAV_BAR_RESERVED_HEIGHT = 76.dp

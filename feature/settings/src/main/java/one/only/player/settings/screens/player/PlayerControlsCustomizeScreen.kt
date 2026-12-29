@@ -47,7 +47,6 @@ import one.only.player.core.ui.extensions.id
 import one.only.player.core.ui.extensions.label
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.settings.composables.OptionsDialog
-import one.only.player.settings.composables.SettingsPreviewButton
 import one.only.player.settings.composables.SettingsResetButton
 import one.only.player.settings.composables.SettingsSectionTitle
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -99,25 +98,6 @@ fun PlayerControlsCustomizeScreen(
                     }
                 },
                 actions = {
-                    SettingsPreviewButton(
-                        description = stringResource(R.string.customize_controls_preview_layout),
-                        testTag = "item_settings_customize_preview_layout",
-                    ) {
-                        TabRowWithContour(
-                            tabs = ControlsPreviewLayout.entries.map { it.label() },
-                            selectedTabIndex = previewLayout.ordinal,
-                            onTabSelected = { previewLayout = ControlsPreviewLayout.entries[it] },
-                            modifier = Modifier.testTag("tabs_settings_customize_preview"),
-                        )
-                        PlayerControlsPreviewCard(
-                            layout = previewLayout,
-                            topRightControls = arrangement.controlsIn(PlayerControlSlot.TOP_RIGHT),
-                            bottomRightControls = arrangement.controlsIn(PlayerControlSlot.BOTTOM_RIGHT),
-                            menuControls = arrangement.controlsIn(PlayerControlSlot.MENU),
-                            controlsLayout = uiState.preferences.controlsLayout,
-                            centeredBottomTimeStyle = uiState.preferences.centeredBottomTimeStyle,
-                        )
-                    }
                     SettingsResetButton(
                         description = stringResource(R.string.customize_controls_reset),
                         testTag = "item_settings_customize_reset",
@@ -140,6 +120,21 @@ fun PlayerControlsCustomizeScreen(
                     .testTag("panel_customize_controls"),
                 verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
             ) {
+                SettingsSectionTitle(stringResource(R.string.customize_controls_preview_layout))
+                TabRowWithContour(
+                    tabs = ControlsPreviewLayout.entries.map { it.label() },
+                    selectedTabIndex = previewLayout.ordinal,
+                    onTabSelected = { previewLayout = ControlsPreviewLayout.entries[it] },
+                    modifier = Modifier.testTag("tabs_settings_customize_preview"),
+                )
+                PlayerControlsPreviewCard(
+                    layout = previewLayout,
+                    topRightControls = arrangement.controlsIn(PlayerControlSlot.TOP_RIGHT),
+                    bottomRightControls = arrangement.controlsIn(PlayerControlSlot.BOTTOM_RIGHT),
+                    menuControls = arrangement.controlsIn(PlayerControlSlot.MENU),
+                    controlsLayout = uiState.preferences.controlsLayout,
+                    centeredBottomTimeStyle = uiState.preferences.centeredBottomTimeStyle,
+                )
                 PlayerControlSlot.entries.forEach { slot ->
                     ArrangementSection(
                         slot = slot,

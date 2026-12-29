@@ -17,7 +17,7 @@
 | `settings.set` | `appearance.dynamic_colors` | 设置动态取色开关 |
 | `settings.set` | `appearance.title_long_press_home` | 设置长按本地或云端文件夹标题返回存储根目录；云端以当前服务器配置的根目录为准。单击标题展开路径树，不受此开关影响 |
 | `settings.set` | `appearance.top_bar_style` | 设置顶栏样式：`STANDARD`（标准）/`HYPER_OS_4`（HyperOS 4 玻璃） |
-| `settings.set` | `appearance.navigation_bar_style` | 设置底栏样式：`STANDARD`（标准）/`FLOATING`（自定义悬浮）/`MIUIX`（Miuix 原生悬浮，仅图标）/`HYPER_OS_4`（HyperOS 4 玻璃） |
+| `settings.set` | `appearance.navigation_bar_style` | 设置底栏样式：`STANDARD`（标准）/`MIUIX`（Miuix 原生悬浮，仅图标）/`HYPER_OS_4`（HyperOS 4 玻璃） |
 | `settings.set` | `appearance.hyperos_bottom_bar_width` | 设置 HyperOS 4 底栏宽度比例：`70..100`，默认 `100`；切换其他样式时保留数值 |
 | `settings.set` | `appearance.hyperos_bottom_bar_height` | 设置 HyperOS 4 底栏最小高度：`54..88` dp，默认 `54`；字体放大时按内容增加实际高度 |
 | `settings.set` | `appearance.top_bar_blur` | 设置顶部标题栏模糊开关 |

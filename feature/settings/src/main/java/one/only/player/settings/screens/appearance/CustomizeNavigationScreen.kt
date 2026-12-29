@@ -1,7 +1,10 @@
 package one.only.player.settings.screens.appearance
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,25 +14,31 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import one.only.player.core.model.AppEntry
+import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.BottomNavigation
+import one.only.player.core.model.HyperOsBottomBarDefaults
+import one.only.player.core.model.NavigationBarStyle
 import one.only.player.core.ui.R
+import one.only.player.core.ui.components.AppBottomBar
 import one.only.player.core.ui.components.AppDialogHost
 import one.only.player.core.ui.components.AppIconButton
 import one.only.player.core.ui.components.AppScaffold
@@ -40,10 +49,8 @@ import one.only.player.core.ui.components.SettingsGroupGap
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.designsystem.icon
 import one.only.player.core.ui.designsystem.labelRes
-import one.only.player.core.ui.designsystem.tabLabelRes
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.settings.composables.OptionsDialog
-import one.only.player.settings.composables.SettingsPreviewButton
 import one.only.player.settings.composables.SettingsResetButton
 import one.only.player.settings.composables.SettingsSectionTitle
 import top.yukonga.miuix.kmp.basic.Card
@@ -59,13 +66,18 @@ internal fun CustomizeNavigationScreen(
     viewModel: AppearancePreferencesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    NavigationEditor(state.preferences.bottomNavigation, onNavigateUp) {
+    NavigationEditor(state.preferences, onNavigateUp) {
         viewModel.onEvent(AppearancePreferencesEvent.UpdateNavigation(it))
     }
 }
 
 @Composable
-private fun NavigationEditor(navigation: BottomNavigation, onNavigateUp: () -> Unit, onChange: (BottomNavigation) -> Unit) {
+private fun NavigationEditor(
+    preferences: ApplicationPreferences,
+    onNavigateUp: () -> Unit,
+    onChange: (BottomNavigation) -> Unit,
+) {
+    val navigation = preferences.bottomNavigation
     val scrollBehavior = MiuixScrollBehavior()
     val tabs = navigation.tabs
     var selectStartup by rememberSaveable { mutableStateOf(false) }
@@ -81,7 +93,6 @@ private fun NavigationEditor(navigation: BottomNavigation, onNavigateUp: () -> U
                     }
                 },
                 actions = {
-                    SettingsPreviewButton(stringResource(R.string.navigation_preview), "btn_navigation_preview") { TabPreview(navigation) }
                     SettingsResetButton(stringResource(R.string.reset), "btn_navigation_reset") { onChange(BottomNavigation()) }
                 },
             )
@@ -92,6 +103,13 @@ private fun NavigationEditor(navigation: BottomNavigation, onNavigateUp: () -> U
                 .padding(padding.withBottomFallback()).padding(top = PageContentTopPadding).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
         ) {
+            SettingsSectionTitle(stringResource(R.string.navigation_preview))
+            NavigationBarPreview(
+                navigation = navigation,
+                navigationBarStyle = preferences.navigationBarStyle,
+                hyperOsBottomBarWidthPercent = preferences.hyperOsBottomBarWidthPercent,
+                hyperOsBottomBarHeightDp = preferences.hyperOsBottomBarHeightDp,
+            )
             Card(Modifier.fillMaxWidth()) {
                 ArrowPreference(
                     modifier = Modifier.testTag("item_navigation_startup"),
@@ -195,15 +213,42 @@ private fun NavigationRow(entry: AppEntry, index: Int, count: Int, onMove: (Int)
 }
 
 @Composable
-private fun TabPreview(navigation: BottomNavigation) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-        navigation.tabs.forEach { entry ->
-            val selected = entry == navigation.startTab
-            val color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Icon(entry.icon(selected), null, Modifier.size(24.dp), tint = color)
-                Text(stringResource(entry.tabLabelRes), color = color, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+private fun NavigationBarPreview(
+    navigation: BottomNavigation,
+    navigationBarStyle: NavigationBarStyle,
+    hyperOsBottomBarWidthPercent: Int,
+    hyperOsBottomBarHeightDp: Int,
+) {
+    var previewSelected by rememberSaveable { mutableStateOf(navigation.startTab) }
+    LaunchedEffect(navigation.tabs, navigation.startTab) {
+        if (previewSelected !in navigation.tabs) {
+            previewSelected = navigation.startTab
         }
+    }
+    val colors = MiuixTheme.colorScheme
+    val containerPadding = if (navigationBarStyle == NavigationBarStyle.MIUIX) 12.dp else 0.dp
+    // 复用实际底栏组件并关闭系统导航栏留白，保证预览样式与真实底栏完全一致。
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.onSurface.copy(alpha = 0.04f))
+            .border(0.5.dp, colors.onSurface.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
+            .padding(vertical = containerPadding)
+            .testTag("preview_navigation_bar"),
+        contentAlignment = Alignment.Center,
+    ) {
+        AppBottomBar(
+            currentEntry = previewSelected,
+            entries = navigation.tabs,
+            navigationBarStyle = navigationBarStyle,
+            blurBackdrop = null,
+            applyWindowInsets = false,
+            barTagPrefix = "preview",
+            itemTestTag = { "preview_navigation_tab_${it.name.lowercase()}" },
+            hyperOsBottomBarWidthPercent = hyperOsBottomBarWidthPercent,
+            hyperOsMinimumHeight = hyperOsBottomBarHeightDp.coerceIn(HyperOsBottomBarDefaults.heightDpRange).dp,
+            onEntrySelected = { previewSelected = it },
+        )
     }
 }

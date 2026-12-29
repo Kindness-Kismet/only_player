@@ -270,7 +270,6 @@ internal enum class SettingRow(
             R.string.home_title_long_press_to_root_description,
             R.string.navigation_bar_style,
             R.string.navigation_bar_style_standard,
-            R.string.navigation_bar_style_floating,
             R.string.navigation_bar_style_miuix,
             R.string.top_bar_style,
             R.string.popup_menu_style,
