@@ -138,7 +138,7 @@ private fun NavigationEditor(navigation: BottomNavigation, onNavigateUp: () -> U
     }
     AppDialogHost(dialog = pending) { incoming ->
         OptionsDialog(stringResource(R.string.navigation_replace, stringResource(incoming.labelRes)), onDismissClick = { pending = null }) {
-            items(tabs.drop(1)) { entry ->
+            items(tabs.filter { it != BottomNavigation.FIXED_TAB }) { entry ->
                 Row(
                     Modifier.fillMaxWidth().testTag("replace_tab_${entry.name.lowercase()}").clickable {
                         pending = null
@@ -158,7 +158,8 @@ private fun NavigationEditor(navigation: BottomNavigation, onNavigateUp: () -> U
 @Composable
 private fun NavigationRow(entry: AppEntry, index: Int, count: Int, onMove: (Int) -> Unit = {}, onToggle: () -> Unit) {
     val name = entry.name.lowercase()
-    val canToggle = index < 0 || index > 0 && count > BottomNavigation.MIN_TABS
+    val isFixed = entry == BottomNavigation.FIXED_TAB
+    val canToggle = !isFixed && (index < 0 || count > BottomNavigation.MIN_TABS)
     val colors = MiuixTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().testTag("navigation_$name").clickable(enabled = canToggle, onClick = onToggle)
@@ -167,19 +168,19 @@ private fun NavigationRow(entry: AppEntry, index: Int, count: Int, onMove: (Int)
     ) {
         Icon(entry.icon(), null, Modifier.size(23.dp), tint = colors.onSurface)
         Text(stringResource(entry.labelRes), Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp), fontSize = 16.sp)
-        if (index == 0) {
-            Text(stringResource(R.string.navigation_fixed), Modifier.padding(end = 8.dp), fontSize = 14.sp, color = colors.onSurfaceVariantSummary)
-            return@Row
-        }
-        if (index > 1) {
+        if (index > 0) {
             AppIconButton(onClick = { onMove(-1) }, modifier = Modifier.testTag("move_up_$name")) {
                 Icon(AppIcons.ArrowUpward, stringResource(R.string.home_move_earlier), tint = colors.onSurface)
             }
         }
-        if (index in 1 until count - 1) {
+        if (index in 0 until count - 1) {
             AppIconButton(onClick = { onMove(1) }, modifier = Modifier.testTag("move_down_$name")) {
                 Icon(AppIcons.ArrowDownward, stringResource(R.string.home_move_later), tint = colors.onSurface)
             }
+        }
+        if (isFixed) {
+            Text(stringResource(R.string.navigation_fixed), Modifier.padding(horizontal = 8.dp), fontSize = 14.sp, color = colors.onSurfaceVariantSummary)
+            return@Row
         }
         if (canToggle) {
             AppIconButton(onClick = onToggle, modifier = Modifier.testTag("toggle_tab_$name")) {

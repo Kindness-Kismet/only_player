@@ -14,6 +14,8 @@ data class FolderSummary(
     val modified: Long,
     val total: Int,
     val recycled: Int,
+    val totalBytes: Long = 0L,
+    val recycledBytes: Long = 0L,
 )
 
 interface MediaRepository {

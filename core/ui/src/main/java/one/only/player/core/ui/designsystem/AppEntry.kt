@@ -6,7 +6,7 @@ import one.only.player.core.ui.R
 
 val AppEntry.labelRes: Int
     get() = when (this) {
-        AppEntry.HOME -> R.string.tab_home
+        AppEntry.PROFILE -> R.string.tab_profile
         AppEntry.LOCAL -> R.string.tab_local
         AppEntry.CLOUD -> R.string.tab_cloud
         AppEntry.FAVORITES -> R.string.tab_favorites
@@ -30,7 +30,7 @@ val AppEntry.tabLabelRes: Int
     }
 
 fun AppEntry.icon(isSelected: Boolean = false): ImageVector = when (this) {
-    AppEntry.HOME -> if (isSelected) AppIcons.HomeFilled else AppIcons.HomeLine
+    AppEntry.PROFILE -> if (isSelected) ProfileIcons.Filled else ProfileIcons.Line
     AppEntry.LOCAL -> if (isSelected) AppIcons.LocalFilled else AppIcons.LocalLine
     AppEntry.CLOUD -> if (isSelected) AppIcons.CloudFilled else AppIcons.CloudLine
     AppEntry.FAVORITES -> if (isSelected) AppIcons.FavoritesFilled else AppIcons.FavoritesLine

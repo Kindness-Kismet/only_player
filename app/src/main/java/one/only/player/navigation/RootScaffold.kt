@@ -74,7 +74,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // 根 Tab 定义，每项对应一个顶级导航目的地
 enum class RootDestination(val entry: AppEntry) {
-    HOME(AppEntry.HOME),
+    PROFILE(AppEntry.PROFILE),
     LOCAL(AppEntry.LOCAL),
     CLOUD(AppEntry.CLOUD),
     FAVORITES(AppEntry.FAVORITES),

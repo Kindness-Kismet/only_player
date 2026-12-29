@@ -55,6 +55,8 @@ class FakeMediaRepository : MediaRepository {
                 modified = folder.dateModified,
                 total = folder.mediaList.size,
                 recycled = folder.mediaList.count { it.uriString in recycleBinUris },
+                totalBytes = folder.mediaList.sumOf { it.size },
+                recycledBytes = folder.mediaList.filter { it.uriString in recycleBinUris }.sumOf { it.size },
             )
         },
     )

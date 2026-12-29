@@ -25,7 +25,7 @@ data class ApplicationPreferences(
     val shouldPreventScreenshots: Boolean = false,
     val shouldHideInRecents: Boolean = false,
     val bottomNavigation: BottomNavigation = BottomNavigation(),
-    val homeShortcuts: HomeShortcuts = HomeShortcuts(),
+    val profilePreferences: ProfilePreferences = ProfilePreferences(),
     val shouldMarkLastPlayedMedia: Boolean = true,
     val shouldRestoreLastPlayedMediaInFolders: Boolean = false,
     val shouldIgnoreNoMediaFiles: Boolean = false,

@@ -35,9 +35,9 @@ import one.only.player.feature.videopicker.navigation.navigateToSearch
 import one.only.player.feature.videopicker.navigation.playlistsScreen
 import one.only.player.feature.videopicker.navigation.searchScreen
 import one.only.player.feature.videopicker.screens.history.HistoryRoute
-import one.only.player.feature.videopicker.screens.home.HomeRoute
 import one.only.player.feature.videopicker.screens.mediapicker.MediaPickerRoute as MediaPickerScreenRoute
 import one.only.player.feature.videopicker.screens.playlists.PlaylistsRoute
+import one.only.player.feature.videopicker.screens.profile.ProfileRoute
 import one.only.player.settings.navigation.navigateToCustomizeNavigation
 import one.only.player.settings.navigation.navigateToEqualizer
 import one.only.player.settings.navigation.navigateToSettings
@@ -61,17 +61,17 @@ internal fun NavHostController.openLibraryPage(
         RootDestination.FAVORITES -> navigate(FavoritesRoute)
         RootDestination.HISTORY -> navigateToHistory()
         RootDestination.PLAYLISTS -> navigateToPlaylists()
-        RootDestination.HOME -> error("Home requires the root pager")
+        RootDestination.PROFILE -> error("Profile requires the root pager")
     }
 }
 
 @Composable
-fun HomeRootPage(
+fun ProfileRootPage(
     context: Context,
     navController: NavHostController,
     onRootSelected: (RootDestination) -> Unit,
 ) {
-    HomeRoute(
+    ProfileRoute(
         onNavigate = { entry ->
             when (entry) {
                 AppEntry.SETTINGS -> navController.navigateToSettings()
@@ -82,12 +82,6 @@ fun HomeRootPage(
                 else -> onRootSelected(RootDestination.forEntry(entry))
             }
         },
-        onOpenFolder = { navController.navigateToMediaPickerScreen(folderId = it.value) },
-        onOpenPlaylist = { navController.navigateToPlaylists(playlistId = it) },
-        onPlayVideo = { video, preferences ->
-            context.startPlayerActivity(video.uriString.toUri(), resolveLaunchOrientation(preferences))
-        },
-        onPlayRemoteVideo = context::startRemoteVideo,
         onPlayUri = context::startPlayerActivity,
     )
 }

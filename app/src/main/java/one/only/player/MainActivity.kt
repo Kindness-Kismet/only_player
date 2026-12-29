@@ -91,11 +91,11 @@ import one.only.player.navigation.DEBUG_EXTRA_PAGE
 import one.only.player.navigation.DebugPageRoute
 import one.only.player.navigation.FavoritesRootPage
 import one.only.player.navigation.HistoryRootPage
-import one.only.player.navigation.HomeRootPage
 import one.only.player.navigation.LocalLibraryRoute
 import one.only.player.navigation.MediaRootPage
 import one.only.player.navigation.NavigationBarColorEffect
 import one.only.player.navigation.PlaylistsRootPage
+import one.only.player.navigation.ProfileRootPage
 import one.only.player.navigation.RootDestination
 import one.only.player.navigation.RootNavigationState
 import one.only.player.navigation.RootPagerRoute
@@ -339,23 +339,24 @@ class MainActivity : AppCompatActivity() {
         pageRoute: DebugPageRoute,
     ) {
         navController.popBackStack(RootPagerRoute, inclusive = false)
+        val fallbackRoot = RootDestination.LOCAL.takeIf { it in rootNavigationState.destinations } ?: RootDestination.PROFILE
         if (pageRoute.id.startsWith("settings.")) {
-            rootNavigationState.jumpTo(RootDestination.HOME)
+            rootNavigationState.jumpTo(fallbackRoot)
             navController.navigateToSettings()
         }
         fun open(target: RootDestination) {
-            if (target !in rootNavigationState.destinations) rootNavigationState.jumpTo(RootDestination.HOME)
+            if (target !in rootNavigationState.destinations) rootNavigationState.jumpTo(RootDestination.PROFILE)
             navController.openLibraryPage(target, rootNavigationState, shouldAnimate = false)
         }
         when (pageRoute) {
             DebugPageRoute.LOCAL -> open(RootDestination.LOCAL)
-            DebugPageRoute.HOME -> rootNavigationState.jumpTo(RootDestination.HOME)
+            DebugPageRoute.PROFILE -> rootNavigationState.jumpTo(RootDestination.PROFILE)
             DebugPageRoute.SEARCH -> {
-                rootNavigationState.jumpTo(RootDestination.HOME)
+                rootNavigationState.jumpTo(fallbackRoot)
                 navController.navigateToSearch()
             }
             DebugPageRoute.RECYCLE_BIN -> {
-                rootNavigationState.jumpTo(RootDestination.HOME)
+                rootNavigationState.jumpTo(fallbackRoot)
                 navController.navigateToRecycleBinScreen()
             }
             DebugPageRoute.FAVORITES -> open(RootDestination.FAVORITES)
@@ -367,7 +368,7 @@ class MainActivity : AppCompatActivity() {
                 navController.navigateToCustomizeNavigation()
             }
             DebugPageRoute.SETTINGS -> {
-                rootNavigationState.jumpTo(RootDestination.HOME)
+                rootNavigationState.jumpTo(RootDestination.PROFILE)
                 navController.navigateToSettings()
             }
             DebugPageRoute.SETTINGS_APPEARANCE -> navController.navigateToAppearancePreferences()
@@ -508,7 +509,7 @@ class MainActivity : AppCompatActivity() {
                         hyperOsBottomBarHeightDp = rootHyperOsHeightDp,
                     ) { destination ->
                         when (destination) {
-                            RootDestination.HOME -> HomeRootPage(
+                            RootDestination.PROFILE -> ProfileRootPage(
                                 context = this@MainActivity,
                                 navController = mainNavController,
                                 onRootSelected = { mainNavController.openLibraryPage(it, rootNavigationState) },

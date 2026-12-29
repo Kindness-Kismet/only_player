@@ -24,7 +24,7 @@
 | `settings.set` | `appearance.navigation_bar_blur` | 设置底栏模糊开关；标准、悬浮和 HyperOS 4 样式生效，需 Android 13 及以上；切换到原生样式时保留设置 |
 | `settings.set` | `appearance.predictive_back` | 设置预测性返回手势开关，重启应用后生效 |
 | `settings.set` | `appearance.app_scale` | 设置全应用缩放：`0.8..1.2`，步进 `0.05`；保存后自动重建当前页面，`1.0` 恢复默认，保留系统字体倍率 |
-| `settings.set` | `appearance.navigation_tabs` | `--value HOME,LOCAL,CLOUD,FAVORITES`；首位固定 `HOME`，其余从 `LOCAL,CLOUD,FAVORITES,HISTORY,PLAYLISTS` 选取，合计 2～5 项，不重复。移除启动页时回到 `HOME` |
+| `settings.set` | `appearance.navigation_tabs` | `--value LOCAL,CLOUD,FAVORITES,PROFILE`；`PROFILE` 固定显示（默认末位、不可隐藏），其余从 `LOCAL,CLOUD,FAVORITES,HISTORY,PLAYLISTS` 选取，合计 2～5 项，不重复。移除启动页时优先回到 `LOCAL` 或首个可见页 |
 | `settings.set` | `appearance.start_page` | `--value LOCAL`；只接受当前底栏中的页面，下次正常启动生效 |
 | `settings.set` | `media.mark_last_played` | 设置标记最近播放媒体 |
 | `settings.set` | `media.restore_last_played_in_folders` | 设置文件夹恢复最近播放 |

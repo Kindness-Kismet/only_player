@@ -6,7 +6,7 @@ internal const val DEBUG_EXTRA_PAGE = "page"
 
 // Debug 指令的页面白名单，外部输入经白名单映射到路由。
 internal enum class DebugPageRoute(val id: String) {
-    HOME("home"),
+    PROFILE("profile"),
     LOCAL("local"),
     SEARCH("search"),
     RECYCLE_BIN("recycle_bin"),

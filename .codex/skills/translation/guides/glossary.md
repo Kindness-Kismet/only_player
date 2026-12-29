@@ -6,7 +6,7 @@
 
 | 资源键或语境 | 简体中文 | 英文 |
 |---|---|---|
-| `tab_home` | 主页 | Home |
+| `tab_profile` | 资料 | Profile |
 | `tab_cloud` | 云端 | Cloud |
 | `tab_favorites` | 收藏 | Favorites |
 | `tab_settings` | 设置 | Settings |
