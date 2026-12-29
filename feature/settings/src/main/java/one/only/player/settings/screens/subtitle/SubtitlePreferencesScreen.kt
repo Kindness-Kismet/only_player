@@ -327,7 +327,7 @@ private fun SubtitleLoadingSection(
         ClickablePreferenceItem(
             modifier = Modifier.testTag("item_settings_subtitle_language"),
             title = stringResource(R.string.preferred_subtitle_lang),
-            description = languageDescription,
+            value = languageDescription,
             icon = AppIcons.Language,
             isEnabled = preferences.isSubtitleAutoLoadEnabled,
             onClick = onOpenLanguageDialog,
@@ -344,7 +344,7 @@ private fun SubtitleLoadingSection(
         ClickablePreferenceItem(
             modifier = Modifier.testTag("item_settings_subtitle_encoding"),
             title = stringResource(R.string.subtitle_text_encoding),
-            description = preferences.subtitleTextEncoding.ifBlank { stringResource(R.string.subtitle_encoding_auto) },
+            value = preferences.subtitleTextEncoding.ifBlank { stringResource(R.string.subtitle_encoding_auto) },
             icon = AppIcons.Code,
             onClick = onOpenEncodingDialog,
         )
@@ -368,7 +368,7 @@ private fun SubtitleSearchSection(
         ClickablePreferenceItem(
             modifier = Modifier.testTag("btn_online_subtitle_language"),
             title = stringResource(R.string.online_subtitle_search_language),
-            description = searchPrefs.languageFilter.label(),
+            value = searchPrefs.languageFilter.label(),
             icon = AppIcons.Translate,
             onClick = onOpenSearchLanguageDialog,
         )
@@ -494,7 +494,7 @@ private fun SubtitleStyleSectionContent(
                 ClickablePreferenceItem(
                     modifier = Modifier.testTag("btn_subtitle_fonts"),
                     title = stringResource(R.string.subtitle_font),
-                    description = state.fontLibrary.selectedFont?.name ?: preferences.subtitleFont.label(),
+                    value = state.fontLibrary.selectedFont?.name ?: preferences.subtitleFont.label(),
                     icon = AppIcons.Font,
                     isEnabled = !state.isBusy,
                     onClick = onOpenFontDialog,
@@ -561,7 +561,7 @@ private fun SubtitleStyleSectionContent(
                 PopupMenuPreferenceItem(
                     modifier = Modifier.testTag("item_settings_subtitle_color"),
                     title = stringResource(R.string.subtitle_text_color),
-                    description = preferences.subtitleColor.displayLabel(),
+                    value = preferences.subtitleColor.displayLabel(),
                     icon = AppIcons.PaintBucket,
                     menuItems = SubtitleColor.entries.map { color ->
                         AppPopupMenuItem(
@@ -633,7 +633,7 @@ private fun SubtitleStyleSectionContent(
                 PopupMenuPreferenceItem(
                     modifier = Modifier.testTag("item_settings_subtitle_edge_style"),
                     title = stringResource(R.string.subtitle_edge_style),
-                    description = preferences.subtitleEdgeStyle.displayLabel(),
+                    value = preferences.subtitleEdgeStyle.displayLabel(),
                     icon = AppIcons.Style,
                     menuItems = SubtitleEdgeStyle.entries.map { style ->
                         AppPopupMenuItem(

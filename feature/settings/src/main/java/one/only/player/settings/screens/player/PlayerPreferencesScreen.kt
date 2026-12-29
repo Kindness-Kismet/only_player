@@ -144,7 +144,7 @@ private fun PlayerPreferencesContent(
                     ClickablePreferenceItem(
                         modifier = Modifier.testTag("item_settings_player_controller_timeout"),
                         title = stringResource(R.string.controller_timeout),
-                        description = uiState.preferences.controllerAutoHideDescription(),
+                        value = uiState.preferences.controllerAutoHideDescription(),
                         icon = AppIcons.Timer,
                         onClick = {
                             onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.ControllerAutoHideDialog))
@@ -161,7 +161,7 @@ private fun PlayerPreferencesContent(
                     PopupMenuPreferenceItem(
                         modifier = Modifier.testTag("item_settings_player_controls_layout"),
                         title = stringResource(id = R.string.player_controls_layout),
-                        description = uiState.preferences.controlsLayout.displayName(),
+                        value = uiState.preferences.controlsLayout.displayName(),
                         icon = AppIcons.DashBoard,
                         menuItems = PlayerControlsLayout.entries.map { layout ->
                             AppPopupMenuItem(
@@ -176,7 +176,7 @@ private fun PlayerPreferencesContent(
                         PopupMenuPreferenceItem(
                             modifier = Modifier.testTag("item_settings_player_centered_bottom_time_style"),
                             title = stringResource(id = R.string.player_centered_bottom_time_style),
-                            description = uiState.preferences.centeredBottomTimeStyle.displayName(),
+                            value = uiState.preferences.centeredBottomTimeStyle.displayName(),
                             icon = AppIcons.ClockStyle,
                             menuItems = CenteredBottomTimeStyle.entries.map { timeStyle ->
                                 AppPopupMenuItem(
@@ -190,7 +190,7 @@ private fun PlayerPreferencesContent(
                         PopupMenuPreferenceItem(
                             modifier = Modifier.testTag("item_settings_player_centered_buffering_style"),
                             title = stringResource(id = R.string.player_centered_buffering_style),
-                            description = uiState.preferences.centeredBufferingStyle.displayName(),
+                            value = uiState.preferences.centeredBufferingStyle.displayName(),
                             icon = AppIcons.BufferingStyle,
                             menuItems = CenteredBufferingStyle.entries.map { bufferingStyle ->
                                 AppPopupMenuItem(
@@ -220,7 +220,7 @@ private fun PlayerPreferencesContent(
                     PopupMenuPreferenceItem(
                         modifier = Modifier.testTag("item_settings_player_volume_brightness_bar_style"),
                         title = stringResource(id = R.string.volume_brightness_bar_style),
-                        description = uiState.preferences.volumeBrightnessBarStyle.displayName(),
+                        value = uiState.preferences.volumeBrightnessBarStyle.displayName(),
                         icon = AppIcons.Style,
                         menuItems = VolumeBrightnessBarStyle.entries.map { style ->
                             AppPopupMenuItem(
@@ -238,7 +238,7 @@ private fun PlayerPreferencesContent(
                     PopupMenuPreferenceItem(
                         modifier = Modifier.testTag("item_settings_player_screen_orientation"),
                         title = stringResource(id = R.string.player_screen_orientation),
-                        description = uiState.preferences.playerScreenOrientation.name(),
+                        value = uiState.preferences.playerScreenOrientation.name(),
                         icon = AppIcons.Rotation,
                         menuItems = ScreenOrientation.entries.map { orientation ->
                             AppPopupMenuItem(
@@ -253,7 +253,7 @@ private fun PlayerPreferencesContent(
                         PopupMenuPreferenceItem(
                             modifier = Modifier.testTag("item_settings_player_video_landscape_orientation"),
                             title = stringResource(R.string.video_landscape_orientation),
-                            description = uiState.preferences.videoLandscapeOrientation.displayName(),
+                            value = uiState.preferences.videoLandscapeOrientation.displayName(),
                             icon = AppIcons.LandscapeOrientation,
                             menuItems = VideoLandscapeOrientation.entries.map { orientation ->
                                 AppPopupMenuItem(
@@ -337,7 +337,7 @@ private fun PlayerPreferencesContent(
                         PopupMenuPreferenceItem(
                             modifier = Modifier.testTag("item_settings_player_pip_mode"),
                             title = stringResource(id = R.string.pip_mode),
-                            description = uiState.preferences.pictureInPictureMode.displayName(),
+                            value = uiState.preferences.pictureInPictureMode.displayName(),
                             icon = AppIcons.Pip,
                             menuItems = PictureInPictureMode.entries.map { mode ->
                                 AppPopupMenuItem(
@@ -352,7 +352,7 @@ private fun PlayerPreferencesContent(
                             PopupMenuPreferenceItem(
                                 modifier = Modifier.testTag("item_settings_player_custom_pip_style"),
                                 title = stringResource(id = R.string.custom_pip_style),
-                                description = uiState.preferences.customPictureInPictureStyle.displayName(),
+                                value = uiState.preferences.customPictureInPictureStyle.displayName(),
                                 icon = AppIcons.FloatingWindowStyle,
                                 menuItems = CustomPictureInPictureStyle.entries.map { style ->
                                     AppPopupMenuItem(

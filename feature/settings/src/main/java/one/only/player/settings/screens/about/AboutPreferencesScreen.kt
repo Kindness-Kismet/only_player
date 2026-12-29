@@ -133,13 +133,13 @@ fun AboutPreferencesScreen(
             ) {
                 PreferenceItem(
                     title = stringResource(R.string.architecture),
-                    description = rememberPrimaryArchitecture(),
+                    value = rememberPrimaryArchitecture(),
                     icon = AppIcons.Decoder,
                     isEnabled = true,
                 )
                 PreferenceItem(
                     title = stringResource(R.string.android_version),
-                    description = rememberAndroidVersion(),
+                    value = rememberAndroidVersion(),
                     icon = AppIcons.AndroidDevice,
                     isEnabled = true,
                 )
@@ -289,7 +289,7 @@ private fun UpdateSection(
         PopupMenuPreferenceItem(
             modifier = Modifier.squircleClip(16.dp).testTag("item_settings_about_update_channel"),
             title = stringResource(R.string.update_channel),
-            description = uiState.updateChannel.name(),
+            value = uiState.updateChannel.name(),
             icon = AppIcons.Transfer,
             menuItems = UpdateChannel.entries.map { channel ->
                 AppPopupMenuItem(

@@ -118,7 +118,7 @@ private fun NavigationEditor(
                 PopupMenuPreferenceItem(
                     modifier = Modifier.testTag("item_navigation_startup"),
                     title = stringResource(R.string.navigation_start_page),
-                    description = stringResource(navigation.startTab.labelRes),
+                    value = stringResource(navigation.startTab.labelRes),
                     menuItems = tabs.map { entry ->
                         AppPopupMenuItem(
                             text = stringResource(entry.labelRes),

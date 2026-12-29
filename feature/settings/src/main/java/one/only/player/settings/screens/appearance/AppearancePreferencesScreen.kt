@@ -153,7 +153,7 @@ private fun AppearancePreferencesContent(
                     PopupMenuPreferenceItem(
                         modifier = Modifier.testTag("item_settings_appearance_language"),
                         title = stringResource(id = R.string.app_language),
-                        description = languageLabels[languageIndex],
+                        value = languageLabels[languageIndex],
                         icon = AppIcons.Language,
                         menuItems = languageLabels.mapIndexed { index, label ->
                             AppPopupMenuItem(
@@ -167,7 +167,7 @@ private fun AppearancePreferencesContent(
                     PopupMenuPreferenceItem(
                         modifier = Modifier.testTag("item_settings_appearance_theme"),
                         title = stringResource(id = R.string.theme_mode),
-                        description = preferences.themeConfig.name(),
+                        value = preferences.themeConfig.name(),
                         icon = AppIcons.DarkMode,
                         menuItems = themeConfigs.map { themeConfig ->
                             AppPopupMenuItem(
@@ -211,7 +211,7 @@ private fun AppearancePreferencesContent(
                     PopupMenuPreferenceItem(
                         modifier = Modifier.testTag("item_settings_appearance_top_bar_style"),
                         title = stringResource(R.string.top_bar_style),
-                        description = preferences.topBarStyle.name(),
+                        value = preferences.topBarStyle.name(),
                         icon = AppIcons.TopBarStyle,
                         menuItems = TopBarStyle.entries.map { style ->
                             AppPopupMenuItem(
@@ -225,7 +225,7 @@ private fun AppearancePreferencesContent(
                     PopupMenuPreferenceItem(
                         modifier = Modifier.testTag("item_settings_appearance_navigation_bar_style"),
                         title = stringResource(id = R.string.navigation_bar_style),
-                        description = preferences.navigationBarStyle.name(),
+                        value = preferences.navigationBarStyle.name(),
                         icon = AppIcons.BottomBarStyle,
                         menuItems = NavigationBarStyle.entries.map { style ->
                             AppPopupMenuItem(
@@ -261,7 +261,7 @@ private fun AppearancePreferencesContent(
                     PopupMenuPreferenceItem(
                         modifier = Modifier.testTag("item_settings_appearance_popup_menu_style"),
                         title = stringResource(id = R.string.popup_menu_style),
-                        description = preferences.popupMenuStyle.name(),
+                        value = preferences.popupMenuStyle.name(),
                         icon = AppIcons.Menu,
                         menuItems = PopupMenuStyle.entries.map { style ->
                             AppPopupMenuItem(

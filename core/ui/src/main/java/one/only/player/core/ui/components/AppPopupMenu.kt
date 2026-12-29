@@ -65,8 +65,11 @@ data class AppPopupMenuItem(
     val onClick: () -> Unit,
 )
 
-private val DefaultMenuPositionProvider = ListPopupDefaults.dropdownPositionProvider(horizontalMargin = 12.dp)
-private const val GlassPopupExitDelayMillis = 320L
+private val DefaultMenuPositionProvider = ListPopupDefaults.dropdownPositionProvider(
+    horizontalMargin = 12.dp,
+    verticalMargin = 0.dp,
+)
+internal const val GlassPopupExitDelayMillis = 320L
 
 private object FullScreenPopupPositionProvider : ComposePopupPositionProvider {
     override fun calculatePosition(
@@ -346,7 +349,7 @@ private fun HyperOsPopupHostContent(
 }
 
 @Composable
-private fun ColumnScope.HyperOsPopupItems(
+internal fun ColumnScope.HyperOsPopupItems(
     groups: List<List<AppPopupMenuItem>>,
     onDismissRequest: () -> Unit,
 ) {

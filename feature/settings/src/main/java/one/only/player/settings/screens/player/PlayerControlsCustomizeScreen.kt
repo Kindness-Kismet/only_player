@@ -121,7 +121,7 @@ fun PlayerControlsCustomizeScreen(
                     PopupMenuPreferenceItem(
                         modifier = Modifier.testTag("item_settings_customize_preview_layout"),
                         title = stringResource(R.string.customize_controls_preview_layout),
-                        description = previewLayout.label(),
+                        value = previewLayout.label(),
                         icon = AppIcons.Player,
                         menuItems = ControlsPreviewLayout.entries.map { layout ->
                             AppPopupMenuItem(

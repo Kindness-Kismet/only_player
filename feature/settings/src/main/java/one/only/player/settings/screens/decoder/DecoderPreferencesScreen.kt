@@ -121,7 +121,7 @@ private fun DecoderPreferencesContent(
                     PopupMenuPreferenceItem(
                         modifier = Modifier.testTag("item_settings_decoder_priority"),
                         title = stringResource(R.string.decoder_priority),
-                        description = preferences.decoderPriority.name(),
+                        value = preferences.decoderPriority.name(),
                         icon = AppIcons.Priority,
                         menuItems = DecoderPriority.entries.map { priority ->
                             AppPopupMenuItem(
@@ -202,7 +202,7 @@ private fun VideoFiltersSettings(
         ClickablePreferenceItem(
             modifier = Modifier.testTag("item_settings_video_filter_presets"),
             title = stringResource(R.string.video_filter_presets),
-            description = preferences.videoFilterPresetLabel(),
+            value = preferences.videoFilterPresetLabel(),
             icon = AppIcons.ColorFilter,
             onClick = { onEvent(DecoderPreferencesUiEvent.ShowDialog(DecoderPreferenceDialog.VideoFilterPresets)) },
         )

@@ -136,8 +136,8 @@ private fun AudioPlaybackSettings(
         ClickablePreferenceItem(
             modifier = Modifier.testTag("item_settings_audio_language"),
             title = stringResource(id = R.string.preferred_audio_lang),
-            description = LocalesHelper.getLocaleDisplayLanguage(uiState.preferences.preferredAudioLanguage)
-                .takeIf { it.isNotBlank() } ?: stringResource(R.string.preferred_audio_lang_description),
+            value = LocalesHelper.getLocaleDisplayLanguage(uiState.preferences.preferredAudioLanguage)
+                .ifBlank { stringResource(R.string.none) },
             icon = AppIcons.Language,
             onClick = { onEvent(AudioPreferencesUiEvent.ShowDialog(AudioPreferenceDialog.AudioLanguageDialog)) },
         )
