@@ -36,16 +36,19 @@ import kotlinx.coroutines.delay
 import one.only.player.core.model.PopupMenuStyle
 import one.only.player.core.ui.designsystem.BarStyleIcons
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
 import top.yukonga.miuix.kmp.glass.GlassMotion
+import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils
 
 private val TrailingValueBlurRadius = 4.dp
 private val TrailingValueLayerOutsets = LayerOutsets(left = 12.dp, top = 16.dp, right = 12.dp, bottom = 16.dp)
 
-// 静态且不超过 7 项的单值设置行：两种菜单样式共用 c001apk 弧线弹出动效，展开时隐藏右侧值与箭头。
+// 静态且不超过 7 项的单值设置行：默认走原生 OverlayListPopup、HyperOS 4 走 GlassDropdownPopup；
+// 两种样式均覆盖右侧值区域并在开合期间柔焦淡出/淡入文字与上下箭头。
 @Composable
 fun PopupMenuPreferenceItem(
     title: String,
@@ -91,22 +94,21 @@ fun PopupMenuPreferenceItem(
             startAction = icon?.let { { PreferenceIcon(it, isEnabled) } },
             endActions = {
                 Box(
-                    modifier = Modifier
-                        .onGloballyPositioned { coordinates ->
-                            if (coordinates.isAttached) {
-                                anchorBounds = coordinates.boundsInWindow()
-                            }
+                    modifier = Modifier.onGloballyPositioned { coordinates ->
+                        if (coordinates.isAttached) {
+                            anchorBounds = coordinates.boundsInWindow()
                         }
-                        .graphicsLayer {
+                    },
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    Row(
+                        modifier = Modifier.graphicsLayer {
                             val currentAlpha = trailingAlpha.coerceIn(0f, 1f)
                             alpha = currentAlpha
                             val blurPx = TrailingValueBlurRadius.toPx() * (1f - currentAlpha)
                             renderEffect = if (blurPx > 0.1f) BlurEffect(blurPx, blurPx, TileMode.Decal) else null
                             outsets = if (currentAlpha < 1f) TrailingValueLayerOutsets else LayerOutsets.Zero
                         },
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -127,6 +129,22 @@ fun PopupMenuPreferenceItem(
                             contentDescription = null,
                         )
                     }
+                    if (!isHyperOs) {
+                        OverlayListPopup(
+                            show = expanded,
+                            popupPositionProvider = OverlapValuePositionProvider,
+                            alignment = PopupPositionProvider.Align.End,
+                            popupModifier = Modifier.semantics { testTagsAsResourceId = true },
+                            onDismissRequest = { expanded = false },
+                            onDismissFinished = { popupVisibleState.value = false },
+                        ) {
+                            StandardPopupItems(
+                                groups = listOf(menuItems),
+                                itemCount = menuItems.size,
+                                onDismissRequest = { expanded = false },
+                            )
+                        }
+                    }
                 }
             },
             holdDownState = isTrailingHidden,
@@ -135,7 +153,7 @@ fun PopupMenuPreferenceItem(
         )
     }
 
-    if (!popupVisibleState.value) return
+    if (!isHyperOs || !popupVisibleState.value) return
 
     MiuixPopupUtils.PopupLayout(
         visible = popupVisibleState,
@@ -145,45 +163,30 @@ fun PopupMenuPreferenceItem(
         enableBackHandler = false,
         renderInRootScaffold = true,
     ) {
+        var animatedShow by remember { mutableStateOf(false) }
+        LaunchedEffect(expanded) {
+            if (expanded) {
+                if (!animatedShow) withFrameNanos { }
+                animatedShow = true
+            } else {
+                animatedShow = false
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .semantics { testTagsAsResourceId = true },
         ) {
-            if (isHyperOs) {
-                var animatedShow by remember { mutableStateOf(false) }
-                LaunchedEffect(expanded) {
-                    if (expanded) {
-                        if (!animatedShow) withFrameNanos { }
-                        animatedShow = true
-                    } else {
-                        animatedShow = false
-                    }
-                }
-                GlassDropdownPopup(
-                    show = animatedShow,
+            GlassDropdownPopup(
+                show = animatedShow,
+                onDismissRequest = { expanded = false },
+                anchorBounds = anchorBounds,
+                backdrop = backdrop,
+            ) {
+                HyperOsPopupItems(
+                    groups = listOf(menuItems),
                     onDismissRequest = { expanded = false },
-                    anchorBounds = anchorBounds,
-                    backdrop = backdrop,
-                ) {
-                    HyperOsPopupItems(
-                        groups = listOf(menuItems),
-                        onDismissRequest = { expanded = false },
-                    )
-                }
-            } else {
-                ArcMotionPopup(
-                    show = expanded,
-                    onDismissRequest = { expanded = false },
-                    anchorBounds = anchorBounds,
-                    onDismissFinished = { popupVisibleState.value = false },
-                ) {
-                    StandardPopupItems(
-                        groups = listOf(menuItems),
-                        itemCount = menuItems.size,
-                        onDismissRequest = { expanded = false },
-                    )
-                }
+                )
             }
         }
     }
