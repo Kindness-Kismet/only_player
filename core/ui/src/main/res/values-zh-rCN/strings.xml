@@ -854,8 +854,6 @@
     <string name="top_bar_blur_description">为顶部标题栏启用背景模糊和半透明效果</string>
     <string name="floating_navigation_bar_blur">底栏模糊</string>
     <string name="floating_navigation_bar_blur_description">为底部导航栏启用背景模糊和半透明效果</string>
-    <string name="tab_history">历史</string>
-    <string name="tab_playlists">列表</string>
     <string name="customize_navigation">自定义导航栏</string>
     <string name="customize_navigation_description">选择底栏页面、排列顺序和默认打开页面</string>
     <string name="navigation_start_page">默认打开页面</string>

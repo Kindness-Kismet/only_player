@@ -22,13 +22,6 @@ val AppEntry.labelRes: Int
         AppEntry.NAVIGATION -> R.string.customize_navigation
     }
 
-val AppEntry.tabLabelRes: Int
-    get() = when (this) {
-        AppEntry.HISTORY -> R.string.tab_history
-        AppEntry.PLAYLISTS -> R.string.tab_playlists
-        else -> labelRes
-    }
-
 fun AppEntry.icon(isSelected: Boolean = false): ImageVector = when (this) {
     AppEntry.PROFILE -> if (isSelected) ProfileIcons.Filled else ProfileIcons.Line
     AppEntry.LOCAL -> if (isSelected) AppIcons.LocalFilled else AppIcons.LocalLine

@@ -44,7 +44,7 @@ import one.only.player.core.model.AppEntry
 import one.only.player.core.model.HyperOsBottomBarDefaults
 import one.only.player.core.model.NavigationBarStyle
 import one.only.player.core.ui.designsystem.icon
-import one.only.player.core.ui.designsystem.tabLabelRes
+import one.only.player.core.ui.designsystem.labelRes
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
@@ -131,7 +131,7 @@ fun AppBottomBar(
                             selected = currentEntry == target,
                             onClick = { onEntrySelected(target) },
                             icon = target.icon(isSelected = currentEntry == target),
-                            label = stringResource(target.tabLabelRes),
+                            label = stringResource(target.labelRes),
                         )
                     }
                 }
@@ -196,7 +196,7 @@ private fun HyperOsBottomBar(
     val density = LocalDensity.current
     val unselectedColor = MiuixTheme.colorScheme.onBackground
     val selectedColor = if (MiuixTheme.isDynamicColor) MiuixTheme.colorScheme.primary else unselectedColor
-    val labels = entries.map { stringResource(it.tabLabelRes) }
+    val labels = entries.map { stringResource(it.labelRes) }
     val items = remember(entries, currentEntry, labels, selectedColor, unselectedColor) {
         entries.mapIndexed { index, target ->
             val isSelected = currentEntry == target
@@ -268,7 +268,7 @@ private fun RowScope.StandardBottomBarItem(
     } else {
         MiuixTheme.colorScheme.onSurfaceContainer.copy(alpha = 0.45f)
     }
-    val label = stringResource(entry.tabLabelRes)
+    val label = stringResource(entry.labelRes)
 
     Column(
         modifier = Modifier

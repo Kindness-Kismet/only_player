@@ -860,8 +860,6 @@
     <string name="top_bar_blur_description">Apply blur and translucency to the top bar</string>
     <string name="floating_navigation_bar_blur">Navigation bar blur</string>
     <string name="floating_navigation_bar_blur_description">Apply blur and translucency to the bottom navigation bar</string>
-    <string name="tab_history">History</string>
-    <string name="tab_playlists">Playlists</string>
     <string name="customize_navigation">Customize navigation</string>
     <string name="customize_navigation_description">Choose tabs, their order and the startup page</string>
     <string name="navigation_start_page">Startup page</string>

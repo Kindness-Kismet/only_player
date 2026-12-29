@@ -32,7 +32,7 @@ import one.only.player.core.ui.components.AppBottomBar
 import one.only.player.core.ui.components.StandardBottomBarContentHeight
 import one.only.player.core.ui.components.standardBottomBarInsets
 import one.only.player.core.ui.designsystem.icon
-import one.only.player.core.ui.designsystem.tabLabelRes
+import one.only.player.core.ui.designsystem.labelRes
 import one.only.player.core.ui.extensions.LocalRootBottomBarPadding
 import top.yukonga.miuix.kmp.basic.DividerDefaults
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarDefaults
@@ -54,7 +54,7 @@ enum class RootDestination(val entry: AppEntry) {
     ;
 
     val tag = "root_tab_${entry.name.lowercase()}"
-    val labelRes = entry.tabLabelRes
+    val labelRes = entry.labelRes
 
     fun icon(isSelected: Boolean): ImageVector = entry.icon(isSelected)
 

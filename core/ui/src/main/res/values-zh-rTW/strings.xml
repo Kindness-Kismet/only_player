@@ -843,8 +843,6 @@
     <string name="top_bar_blur_description">為頂部標題列啟用背景模糊和半透明效果</string>
     <string name="floating_navigation_bar_blur">底欄模糊</string>
     <string name="floating_navigation_bar_blur_description">為底部導覽列啟用背景模糊和半透明效果</string>
-    <string name="tab_history">歷史</string>
-    <string name="tab_playlists">清單</string>
     <string name="customize_navigation">自訂導覽列</string>
     <string name="customize_navigation_description">選擇底部頁面、排列順序與預設開啟頁面</string>
     <string name="navigation_start_page">預設開啟頁面</string>
