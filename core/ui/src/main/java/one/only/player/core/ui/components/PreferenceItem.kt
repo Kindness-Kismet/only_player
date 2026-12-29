@@ -118,8 +118,7 @@ internal fun PreferenceTrailingValue(
 ) {
     Text(
         modifier = Modifier
-            .widthIn(max = PreferenceTrailingValueMaxWidth)
-            .padding(end = 4.dp),
+            .widthIn(max = PreferenceTrailingValueMaxWidth),
         text = text,
         fontSize = MiuixTheme.textStyles.body2.fontSize,
         color = MiuixTheme.colorScheme.onSurfaceVariantActions.applyAlpha(isEnabled),

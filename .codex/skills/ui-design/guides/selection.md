@@ -17,6 +17,7 @@
 
 - 展示单一简洁当前值或状态（如选项名称、语言、编码、架构、版本、预设名、超时时长）的设置行，统一将当前值放在**标题行右侧（`value` 参数）**，与右侧指示箭头同行对齐；`summary` / `description` 仅用于解释性说明或副文本，避免无谓拉高行高。
 - 右侧当前值使用 `body2`、`onSurfaceVariantActions`（禁用时降低透明度），单行显示、超出省略（`widthIn(max = 180.dp)`），防止挤压左侧标题。
+- 右侧当前值与 `DropdownArrowEndAction`（或 `ArrowPreference` 右箭头）保持 Miuix 原生 `8.dp` 间距；`PreferenceTrailingValue` 不额外叠加 `end` 内边距，无箭头行直接贴齐行内边距 `16.dp`。
 
 ## 3. 弹出菜单交互与紧凑锚点
 
