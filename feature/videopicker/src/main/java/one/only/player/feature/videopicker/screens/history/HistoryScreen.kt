@@ -1,6 +1,7 @@
 package one.only.player.feature.videopicker.screens.history
 
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import android.widget.Toast
@@ -88,9 +89,12 @@ import one.only.player.feature.videopicker.composables.MediaMetaText
 import one.only.player.feature.videopicker.composables.MenuAction
 import one.only.player.feature.videopicker.composables.MenuActionsPopup
 import one.only.player.feature.videopicker.composables.RemoteServerConnectingDialog
+import one.only.player.feature.videopicker.composables.RemoteThumbnailView
 import one.only.player.feature.videopicker.composables.ThumbnailBadge
 import one.only.player.feature.videopicker.composables.VideoName
 import one.only.player.feature.videopicker.composables.VideoThumbnail
+import one.only.player.feature.videopicker.composables.rememberIdleVisibleItemKeys
+import one.only.player.feature.videopicker.extensions.withRemoteThumbnailCacheIdentity
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.InputField
@@ -138,6 +142,7 @@ internal fun HistoryScreen(
     var shouldShowClearDialog by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
+    val idleVisibleKeys by rememberIdleVisibleItemKeys(listState)
     val locale = LocalConfiguration.current.locales[0]
     val zoneId = ZoneId.systemDefault()
     val today = LocalDate.now(zoneId)
@@ -268,6 +273,8 @@ internal fun HistoryScreen(
                                 ) {
                                     HistoryVideoItem(
                                         video = video,
+                                        remoteThumbnail = uiState.remoteThumbnails[video.uriString],
+                                        canLoadThumbnail = video.uriString in idleVisibleKeys,
                                         playedTime = playedTime,
                                         isLatestItem = isLatestItem,
                                         preferences = uiState.preferences,
@@ -514,6 +521,8 @@ private fun HistoryEmptyState(
 @Composable
 private fun HistoryVideoItem(
     video: Video,
+    remoteThumbnail: HistoryRemoteThumbnail?,
+    canLoadThumbnail: Boolean,
     playedTime: String,
     isLatestItem: Boolean,
     preferences: ApplicationPreferences,
@@ -585,7 +594,22 @@ private fun HistoryVideoItem(
     ) {
         if (remoteInfo != null) {
             Box {
-                LibraryIconThumb(icon = AppIcons.Cloud, modifier = Modifier.width(HistoryThumbnailWidth))
+                if (remoteThumbnail == null) {
+                    LibraryIconThumb(icon = AppIcons.Cloud, modifier = Modifier.width(HistoryThumbnailWidth))
+                } else {
+                    val context = LocalContext.current
+                    val thumbnailUri = remember(context.packageName, remoteThumbnail) {
+                        DocumentsContract.buildDocumentUri("${context.packageName}.documents", remoteThumbnail.documentId)
+                            .withRemoteThumbnailCacheIdentity(remoteThumbnail.cacheIdentity)
+                    }
+                    RemoteThumbnailView(
+                        file = remoteThumbnail.file,
+                        thumbnailUri = thumbnailUri,
+                        shouldShowThumbnail = preferences.shouldShowThumbnailField,
+                        canLoadThumbnail = canLoadThumbnail,
+                        modifier = Modifier.width(HistoryThumbnailWidth),
+                    )
+                }
                 ThumbnailBadge(text = remoteInfo.protocol.displayLabel(), modifier = Modifier.padding(6.dp).align(Alignment.BottomEnd))
             }
         } else {

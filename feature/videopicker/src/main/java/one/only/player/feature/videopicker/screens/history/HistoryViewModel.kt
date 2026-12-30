@@ -24,9 +24,11 @@ import one.only.player.core.data.repository.RemoteServerRepository
 import one.only.player.core.domain.GetWatchHistoryUseCase
 import one.only.player.core.model.ApplicationPreferences
 import one.only.player.core.model.PlayerPreferences
+import one.only.player.core.model.RemoteFile
 import one.only.player.core.model.RemoteVideoInfo
 import one.only.player.core.model.ServerProtocol
 import one.only.player.core.model.Video
+import one.only.player.feature.videopicker.extensions.remoteThumbnailCacheIdentity
 
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
@@ -48,7 +50,7 @@ class HistoryViewModel @Inject constructor(
     private var openRemoteJob: Job? = null
 
     val uiState = combine(
-        combine(getWatchHistoryUseCase(), searchQuery, ::Pair),
+        combine(getWatchHistoryUseCase(), searchQuery, remoteServerRepository.getAll(), ::Triple),
         combine(
             preferencesRepository.applicationPreferences,
             preferencesRepository.playerPreferences,
@@ -56,7 +58,7 @@ class HistoryViewModel @Inject constructor(
         ),
         combine(openTarget, openMessage, connectingState, ::Triple),
     ) { historyState, preferencesState, overlayState ->
-        val (allVideos, query) = historyState
+        val (allVideos, query, servers) = historyState
         val (preferences, playerPreferences) = preferencesState
         val (target, message, connecting) = overlayState
         val normalizedQuery = query.trim()
@@ -65,9 +67,22 @@ class HistoryViewModel @Inject constructor(
         } else {
             allVideos.filter { video -> video.matchesSearch(normalizedQuery) }
         }
+        val serverById = servers.associateBy { it.id }
+        val serverCacheIdentities = servers.associate { it.id to it.remoteThumbnailCacheIdentity() }
+        val remoteThumbnails = visibleVideos.mapNotNull { video ->
+            val info = video.remoteInfo ?: return@mapNotNull null
+            val server = serverById[info.serverId]?.takeIf { it.protocol == info.protocol } ?: return@mapNotNull null
+            val file = remoteMediaResolver.buildPlaybackFile(server, info.filePath)
+            video.uriString to HistoryRemoteThumbnail(
+                file = file,
+                documentId = remoteMediaResolver.buildDocumentId(server, file.path),
+                cacheIdentity = serverCacheIdentities.getValue(server.id),
+            )
+        }.toMap()
         HistoryUiState(
             hasLoaded = true,
             videos = visibleVideos,
+            remoteThumbnails = remoteThumbnails,
             totalCount = allVideos.size,
             searchQuery = query,
             preferences = preferences,
@@ -157,6 +172,12 @@ class HistoryViewModel @Inject constructor(
     }
 }
 
+data class HistoryRemoteThumbnail(
+    val file: RemoteFile,
+    val documentId: String,
+    val cacheIdentity: String,
+)
+
 data class HistoryConnectingState(
     val videoUri: String,
     val serverLabel: String?,
@@ -176,6 +197,7 @@ sealed interface HistoryOpenMessage {
 data class HistoryUiState(
     val hasLoaded: Boolean = false,
     val videos: List<Video> = emptyList(),
+    val remoteThumbnails: Map<String, HistoryRemoteThumbnail> = emptyMap(),
     val totalCount: Int = 0,
     val searchQuery: String = "",
     val preferences: ApplicationPreferences = ApplicationPreferences(),
