@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import one.only.player.core.common.Dispatcher
 import one.only.player.core.common.DispatcherType
+import one.only.player.core.common.PlaybackProgressLog
 import one.only.player.core.data.remote.RemoteMediaResolver
 import one.only.player.core.data.repository.MediaRepository
 import one.only.player.core.data.repository.PreferencesRepository
@@ -134,6 +135,11 @@ class HistoryViewModel @Inject constructor(
     private fun openRemoteVideo(video: Video) {
         val remoteInfo = video.remoteInfo ?: return
         if (connectingState.value != null) return
+        PlaybackProgressLog.event(
+            "history.remote.open",
+            "stateId=${PlaybackProgressLog.mediaId(video.uriString)} positionMs=${video.playbackPosition} " +
+                "lastPlayedTimeMs=${video.lastPlayedAt?.time} resume=${uiState.value.playerPreferences.resume}",
+        )
         val initialLabel = remoteInfo.formatServerSourceLabel(includeAddress = true)?.let { label ->
             "${remoteInfo.protocol.displayLabel()} · $label"
         }

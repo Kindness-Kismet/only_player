@@ -7,6 +7,8 @@ import java.util.Date
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
@@ -16,6 +18,7 @@ import kotlinx.coroutines.flow.map
 import one.only.player.core.common.Dispatcher
 import one.only.player.core.common.DispatcherType
 import one.only.player.core.common.Logger
+import one.only.player.core.common.PlaybackProgressLog
 import one.only.player.core.common.extensions.canonicalPathOrSelf
 import one.only.player.core.common.extensions.toCanonicalFilePathOrNull
 import one.only.player.core.data.mappers.toSubtitleCalibration
@@ -86,7 +89,19 @@ class LocalMediaRepository @Inject constructor(
         remoteServerDao.getAll(),
     ) { states, servers ->
         val serverById = servers.associateBy { it.id }
-        states.mapNotNull { state -> state.toRemoteWatchHistoryVideo(serverById) }
+        val videos = states.mapNotNull { state -> state.toRemoteWatchHistoryVideo(serverById) }
+        PlaybackProgressLog.event(
+            "history.remote.result",
+            "stateCount=${states.size} videoCount=${videos.size} loggedCount=${minOf(videos.size, MAX_LOGGED_REMOTE_HISTORY_ITEMS)}",
+        )
+        videos.take(MAX_LOGGED_REMOTE_HISTORY_ITEMS).forEach { video ->
+            PlaybackProgressLog.event(
+                "history.remote.item",
+                "stateId=${PlaybackProgressLog.mediaId(video.uriString)} positionMs=${video.playbackPosition} " +
+                    "lastPlayedTimeMs=${video.lastPlayedAt?.time}",
+            )
+        }
+        videos
     }.flowOn(defaultDispatcher)
 
     // 远程状态行没有 media 记录，按状态键还原文件名、父目录与服务器信息
@@ -160,7 +175,19 @@ class LocalMediaRepository @Inject constructor(
 
     override suspend fun getVideoByUri(uri: String): Video? = findMediumWithInfo(uri)?.toVideo()
 
-    override suspend fun getVideoState(uri: String): VideoState? = mediumStateDao.get(resolveCanonicalMediaUri(uri))?.toVideoState()
+    override suspend fun getVideoState(uri: String): VideoState? {
+        val log = PlaybackProgressLog("state.read", "requestedStateId=${PlaybackProgressLog.mediaId(uri)}")
+        return log.trace {
+            val canonicalUri = resolveCanonicalMediaUri(uri)
+            val state = mediumStateDao.get(canonicalUri)
+            log.record(
+                "result",
+                "stateId=${PlaybackProgressLog.mediaId(canonicalUri)} found=${state != null} " +
+                    "positionMs=${state?.playbackPosition} lastPlayedTimeMs=${state?.lastPlayedTime}",
+            )
+            state?.toVideoState()
+        }
+    }
 
     override suspend fun getVideoState(uris: List<String>): VideoState? {
         val canonicalUris = uris.map { candidateUri -> resolveCanonicalMediaUri(candidateUri) }.distinct()
@@ -193,7 +220,18 @@ class LocalMediaRepository @Inject constructor(
     }
 
     override suspend fun updateMediumLastPlayedTime(uri: String, lastPlayedTime: Long) {
-        mediumStateDao.update(resolveCanonicalMediaUri(uri)) { it.copy(lastPlayedTime = lastPlayedTime) }
+        val log = PlaybackProgressLog(
+            "history.touch",
+            "requestedStateId=${PlaybackProgressLog.mediaId(uri)} lastPlayedTimeMs=$lastPlayedTime",
+        )
+        log.trace {
+            val canonicalUri = resolveCanonicalMediaUri(uri)
+            log.record("resolved", "stateId=${PlaybackProgressLog.mediaId(canonicalUri)}")
+            mediumStateDao.update(canonicalUri) { state ->
+                log.record("apply", "preservedPositionMs=${state.playbackPosition}")
+                state.copy(lastPlayedTime = lastPlayedTime)
+            }
+        }
     }
 
     override suspend fun clearMediumLastPlayedTime(uri: String) {
@@ -205,8 +243,23 @@ class LocalMediaRepository @Inject constructor(
     }
 
     override suspend fun updateMediumPosition(uri: String, position: Long) {
-        mediumStateDao.update(resolveCanonicalMediaUri(uri)) {
-            it.copy(playbackPosition = position, lastPlayedTime = System.currentTimeMillis())
+        val log = PlaybackProgressLog(
+            "position.write",
+            "requestedStateId=${PlaybackProgressLog.mediaId(uri)} positionMs=$position " +
+                "saveRequest=${currentCoroutineContext()[CoroutineName]?.name}",
+        )
+        log.trace {
+            val canonicalUri = resolveCanonicalMediaUri(uri)
+            log.record("resolved", "stateId=${PlaybackProgressLog.mediaId(canonicalUri)}")
+            mediumStateDao.update(canonicalUri) { state ->
+                val lastPlayedTime = System.currentTimeMillis()
+                log.record(
+                    "apply",
+                    "previousPositionMs=${state.playbackPosition} previousLastPlayedTimeMs=${state.lastPlayedTime} " +
+                        "lastPlayedTimeMs=$lastPlayedTime",
+                )
+                state.copy(playbackPosition = position, lastPlayedTime = lastPlayedTime)
+            }
         }
     }
 
@@ -722,6 +775,7 @@ class LocalMediaRepository @Inject constructor(
 
     companion object {
         private const val TAG = "LocalMediaRepository"
+        private const val MAX_LOGGED_REMOTE_HISTORY_ITEMS = 10
 
         // 与 Media3 C.TIME_UNSET 数值一致；负位置在 Video.playedPercentage 中按已播完处理。
         private const val PLAYED_PLAYBACK_POSITION = Long.MIN_VALUE + 1

@@ -77,6 +77,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import one.only.player.core.common.Logger
+import one.only.player.core.common.PlaybackProgressLog
 import one.only.player.core.common.extensions.applyPrivacyProtection
 import one.only.player.core.common.extensions.canonicalPathOrSelf
 import one.only.player.core.common.extensions.getFilenameFromUri
@@ -1329,6 +1330,13 @@ open class PlayerActivity : AppCompatActivity() {
     }
 
     private fun finishAndStopPlayerSession() {
+        val controller = mediaController
+        PlaybackProgressLog.event(
+            "activity.exit",
+            "mediaId=${PlaybackProgressLog.mediaId(controller?.currentMediaItem?.mediaId)} " +
+                "positionMs=${controller?.currentPosition} playbackState=${controller?.playbackState} " +
+                "isPlaying=${controller?.isPlaying} hasController=${controller != null}",
+        )
         finish()
         mediaController?.stopPlayerSession()
     }

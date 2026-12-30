@@ -148,6 +148,7 @@ import one.only.player.feature.player.service.extractor.createPlaybackExtractors
 import one.only.player.feature.player.service.pip.CustomPictureInPictureOverlay
 import one.only.player.feature.player.service.playback.FolderPlaybackAnchorUpdater
 import one.only.player.feature.player.service.playback.PlaybackMetadataLoader
+import one.only.player.feature.player.service.playback.PlaybackProgressDiagnostics
 import one.only.player.feature.player.service.playback.PlaybackStartupAnalyticsListener
 import one.only.player.feature.player.service.playback.PlaybackStateCoordinator
 import one.only.player.feature.player.service.seek.PreciseSeekCoordinator
@@ -263,6 +264,15 @@ class PlayerService : MediaSessionService() {
 
     // 防止未就绪（连接失败/鉴权失败/404）退出时用 0 进度与当前时间覆盖已有历史
     private fun hasPlaybackReachedReady(mediaId: String?): Boolean = mediaId != null && lastReadyRecordedMediaId == mediaId
+
+    private val progressDiagnostics by lazy {
+        PlaybackProgressDiagnostics(
+            scope = serviceScope,
+            mediaRepository = mediaRepository,
+            playbackStateCoordinator = playbackStateCoordinator,
+            hasReachedReady = ::hasPlaybackReachedReady,
+        )
+    }
 
     private val audioEffectsCoordinator = AudioEffectsCoordinator()
     private val videoEffectsCoordinator = VideoEffectsCoordinator(
@@ -434,6 +444,7 @@ class PlayerService : MediaSessionService() {
                 }
 
                 val resumePositionMs = metadata.positionMs?.takeIf { playerPreferences.resume == Resume.YES }
+                progressDiagnostics.recordResume(mediaItem, playerPreferences.resume.name, resumePositionMs, reason)
                 if (metadata.isApproximateSeekEnabled) {
                     preciseSeekCoordinator.prepareStartup(
                         mediaItem = mediaItem,
@@ -479,26 +490,21 @@ class PlayerService : MediaSessionService() {
                         oldPosition.mediaItemIndex,
                         mediaItemToUpdate.copy(positionMs = updatedPosition),
                     )
-                    serviceScope.launch {
-                        val playbackStateUri = playbackStateCoordinator.resolvePlaybackStateUri(oldMediaItem)
-                        mediaRepository.updateMediumPosition(
-                            uri = playbackStateUri,
-                            position = updatedPosition,
-                        )
-                    }
+                    progressDiagnostics.launchSave(oldMediaItem, updatedPosition, reason = "discontinuity_$reason")
                 }
 
                 DISCONTINUITY_REASON_REMOVE -> {
-                    if (!hasPlaybackReachedReady(oldMediaItem.mediaId)) return
-                    serviceScope.launch {
-                        val durationMs = oldMediaItem.mediaMetadata.durationMs
-                        val isAtEnd = durationMs != null && oldPosition.positionMs >= durationMs - 1000
-                        val playbackStateUri = playbackStateCoordinator.resolvePlaybackStateUri(oldMediaItem)
-                        mediaRepository.updateMediumPosition(
-                            uri = playbackStateUri,
-                            position = if (isAtEnd) C.TIME_UNSET else oldPosition.positionMs,
-                        )
+                    if (!hasPlaybackReachedReady(oldMediaItem.mediaId)) {
+                        progressDiagnostics.recordSkippedSave(oldMediaItem, oldPosition.positionMs, reason = "removed_before_ready")
+                        return
                     }
+                    val durationMs = oldMediaItem.mediaMetadata.durationMs
+                    val isAtEnd = durationMs != null && oldPosition.positionMs >= durationMs - 1000
+                    progressDiagnostics.launchSave(
+                        mediaItem = oldMediaItem,
+                        positionMs = if (isAtEnd) C.TIME_UNSET else oldPosition.positionMs,
+                        reason = "media_removed",
+                    )
                 }
 
                 else -> return
@@ -683,6 +689,7 @@ class PlayerService : MediaSessionService() {
                 // 同一视频在 seek/缓冲恢复后重复进入 STATE_READY 时只写库一次，媒体库 Flow 保持稳定。
                 if (lastReadyRecordedMediaId != currentMediaItem.mediaId) {
                     lastReadyRecordedMediaId = currentMediaItem.mediaId
+                    progressDiagnostics.record("ready.recorded", player)
                     folderPlaybackAnchorUpdater.update(currentMediaItem)
                     // 加载成功后才记录上次播放时间，连接失败不改变历史排序。
                     serviceScope.launch {
@@ -728,6 +735,7 @@ class PlayerService : MediaSessionService() {
                 return
             }
             hasPausedAtEndOfQueue = false
+            progressDiagnostics.record("queue.ended", player)
             player.clearMediaItems()
             player.stop()
             stopSelf()
@@ -783,17 +791,17 @@ class PlayerService : MediaSessionService() {
             super.onIsPlayingChanged(isPlaying)
             mediaSession?.run {
                 // 缓冲抖动引起的短暂 isPlaying 翻转只停留在播放器状态，减少播放期间媒体库 Flow 刷新。
-                if (!isPlaying && player.playbackState == Player.STATE_BUFFERING) return@run
-                val currentMediaItem = player.currentMediaItem ?: return@run
-                if (!hasPlaybackReachedReady(currentMediaItem.mediaId)) return@run
-                val position = player.currentPosition
-                serviceScope.launch {
-                    val playbackStateUri = playbackStateCoordinator.resolvePlaybackStateUri(currentMediaItem)
-                    mediaRepository.updateMediumPosition(
-                        uri = playbackStateUri,
-                        position = position,
-                    )
+                if (!isPlaying && player.playbackState == Player.STATE_BUFFERING) {
+                    progressDiagnostics.recordSkippedSave(player.currentMediaItem, player.currentPosition, reason = "buffering")
+                    return@run
                 }
+                val currentMediaItem = player.currentMediaItem ?: return@run
+                if (!hasPlaybackReachedReady(currentMediaItem.mediaId)) {
+                    progressDiagnostics.recordSkippedSave(currentMediaItem, player.currentPosition, reason = "playing_changed_before_ready")
+                    return@run
+                }
+                val position = player.currentPosition
+                progressDiagnostics.launchSave(currentMediaItem, position, reason = "is_playing_$isPlaying")
             }
         }
 
@@ -1738,6 +1746,7 @@ class PlayerService : MediaSessionService() {
         }
         activeServiceInstanceCount.incrementAndGet()
         sessionGeneration.incrementAndGet()
+        progressDiagnostics.record("service.created", mediaSession?.player)
         serviceScope.launch {
             preferencesRepository.playerPreferences
                 .distinctUntilChanged { old, new -> old.decoderPriority == new.decoderPriority }
@@ -1884,12 +1893,14 @@ class PlayerService : MediaSessionService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = mediaSession?.player!!
+        progressDiagnostics.record("service.task_removed", player)
         if (!player.playWhenReady || player.mediaItemCount == 0 || player.playbackState == Player.STATE_ENDED) {
             stopSelf()
         }
     }
 
     override fun onDestroy() {
+        progressDiagnostics.record("service.destroy.begin", mediaSession?.player)
         PlayerUpdatePreparation.unregister(this)
         super.onDestroy()
         customPictureInPictureOverlay?.dismiss()
@@ -1927,22 +1938,21 @@ class PlayerService : MediaSessionService() {
         mediaParserRetried.clear()
         softwareDecoderRetried.clear()
         softwareFallbackMediaId = null
+        progressDiagnostics.record("service.scope.cancel", mediaSession?.player)
         serviceScope.cancel()
+        progressDiagnostics.record("service.destroy.end", mediaSession?.player)
     }
 
     private fun stopPlayerSession() {
+        progressDiagnostics.record("session.stop.requested", mediaSession?.player)
         customPictureInPictureOverlay?.dismiss()
         mediaSession?.run {
             val currentMediaItem = player.currentMediaItem
             val position = player.currentPosition
             if (currentMediaItem != null && hasPlaybackReachedReady(currentMediaItem.mediaId)) {
-                serviceScope.launch {
-                    val playbackStateUri = playbackStateCoordinator.resolvePlaybackStateUri(currentMediaItem)
-                    mediaRepository.updateMediumPosition(
-                        uri = playbackStateUri,
-                        position = position,
-                    )
-                }
+                progressDiagnostics.launchSave(currentMediaItem, position, reason = "session_stop")
+            } else {
+                progressDiagnostics.recordSkippedSave(currentMediaItem, position, reason = "stop_before_ready_or_empty")
             }
             player.clearMediaItems()
             player.stop()

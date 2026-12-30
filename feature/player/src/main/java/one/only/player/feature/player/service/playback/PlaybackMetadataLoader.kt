@@ -12,6 +12,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import one.only.player.core.common.PlaybackProgressLog
 import one.only.player.core.common.extensions.getFilenameFromUri
 import one.only.player.core.common.extensions.getPath
 import one.only.player.core.data.repository.MediaRepository
@@ -71,6 +72,14 @@ internal class PlaybackMetadataLoader(
             ?.let { mediaRepository.getVideoState(it) }
         playbackStateCoordinator.migrateFallbackStateToPlaybackStateUri(playbackStateUri, primaryState, fallbackState)
         val state = playbackStateCoordinator.mergeVideoState(primaryState, fallbackState)
+        PlaybackProgressLog.event(
+            "metadata.selected",
+            "mediaId=${PlaybackProgressLog.mediaId(mediaItem.mediaId)} stateId=${PlaybackProgressLog.mediaId(playbackStateUri)} " +
+                "primaryPositionMs=${primaryState?.position} fallbackPositionMs=${fallbackState?.position} " +
+                "metadataPositionMs=${mediaItem.mediaMetadata.positionMs} " +
+                "selectedPositionMs=${mediaItem.mediaMetadata.positionMs ?: state?.position} " +
+                "resume=${preferences.resume} shouldPreparePlayback=$shouldPreparePlayback",
+        )
         val video = mediaRepository.getVideoByUri(playbackStateUri)
         val metadata = mediaItem.mediaMetadata
         val externalSubs = state?.externalSubs.orEmpty()
