@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <inset
+            android:drawable="@drawable/ic_launcher_foreground"
+            android:insetBottom="8%"
+            android:insetLeft="4%"
+            android:insetRight="4%" />
+    </item>
+    <item>
+        <vector
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+            <path
+                android:fillColor="#1F2526"
+                android:fillType="evenOdd"
+                android:pathData="M40,68H68A4,4 0,0 1,72 72V77A4,4 0,0 1,68 81H40A4,4 0,0 1,36 77V72A4,4 0,0 1,40 68Z M41,71H44C46.5,71 48,72.4 48,74.5C48,76.6 46.5,78 44,78H41Z M43,72.7V76.3H44C45.3,76.3 46,75.6 46,74.5C46,73.4 45.3,72.7 44,72.7Z M50,71H56V72.6H51.8V73.7H55.5V75.3H51.8V76.4H56V78H50Z M58,71H60L62,75.9L64,71H66L63.1,78H60.9Z" />
+        </vector>
+    </item>
+</layer-list>

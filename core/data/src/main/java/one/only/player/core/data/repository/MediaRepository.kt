@@ -33,7 +33,7 @@ interface MediaRepository {
     suspend fun getVideoState(uri: String): VideoState?
     suspend fun getVideoState(uris: List<String>): VideoState?
     suspend fun getCanonicalMediaUri(uri: String): String
-    suspend fun getRemotePlaybackStates(stateKeys: List<String>): Map<String, RemotePlaybackInfo>
+    fun getRemotePlaybackStatesFlow(stateKeys: List<String>): Flow<Map<String, RemotePlaybackInfo>>
 
     suspend fun updateMediumLastPlayedTime(uri: String, lastPlayedTime: Long)
     suspend fun clearMediumLastPlayedTime(uri: String)

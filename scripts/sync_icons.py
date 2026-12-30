@@ -143,7 +143,6 @@ SOLAR_ICON_MAP: dict[str, str] = {
     "BlurSparkles": "stars-minimalistic",
     "FolderPermission": "folder-security",
     "BookmarkCheck": "verified-check",
-    "DimScreen": "moon-fog",
     "ClockStyle": "clock-circle",
     "BufferingStyle": "refresh-circle",
     "LandscapeOrientation": "smartphone-rotate-orientation",

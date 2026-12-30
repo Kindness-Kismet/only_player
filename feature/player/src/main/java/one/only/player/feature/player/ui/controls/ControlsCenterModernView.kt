@@ -1,6 +1,8 @@
 package one.only.player.feature.player.ui.controls
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -9,19 +11,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -33,12 +31,9 @@ import one.only.player.core.model.CenteredBufferingStyle
 import one.only.player.core.model.PlayerControlsLayout
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
-import one.only.player.feature.player.ui.BufferingDotsGlyph
 import one.only.player.feature.player.ui.panel.controlBlurRadiusPrimary
 import one.only.player.feature.player.ui.panel.controlBlurRadiusSecondary
 import one.only.player.feature.player.ui.panel.playerFrostedControlSurface
-import one.only.player.feature.player.ui.panel.playerFrostedPanelSurface
-import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 
 private enum class CenterPlayGlyphState {
@@ -53,8 +48,6 @@ private data class CenteredStyleMetrics(
     val skipButtonSize: Dp,
     val skipIconSize: Dp,
     val buttonGap: Dp,
-    val outerRingSize: Dp,
-    val outerRingStrokeWidth: Dp,
     val playContainerColor: Color,
     val playFallbackContainerColor: Color,
     val playBorderColor: Color,
@@ -64,8 +57,6 @@ private data class CenteredStyleMetrics(
     val skipFallbackContainerColor: Color,
     val skipDisabledContainerColor: Color,
     val skipBorderColor: Color,
-    val shouldDrawPlayShadowHalo: Boolean,
-    val shouldDrawSkipShadowHalo: Boolean,
 )
 
 // 居中播放控件组：严格按内容包裹，手势命中范围与可见区域一致。
@@ -134,53 +125,32 @@ private fun CenterPlayPauseButton(
     metrics: CenteredStyleMetrics,
     onClick: () -> Unit,
 ) {
-    val tokens = rememberPlayerPanelTokens()
     val glyphState = when {
         isBuffering && bufferingStyle == CenteredBufferingStyle.REPLACE_ICON -> CenterPlayGlyphState.BUFFERING
         isPlaying -> CenterPlayGlyphState.PAUSE
         else -> CenterPlayGlyphState.PLAY
     }
+    val playIconSize by animateDpAsState(
+        targetValue = if (isBuffering && bufferingStyle == CenteredBufferingStyle.OUTER_RING) {
+            OUTER_RING_PLAY_ICON_SIZE
+        } else {
+            metrics.playIconSize
+        },
+        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        label = "center_play_icon_size",
+    )
     val interactionSource = remember { MutableInteractionSource() }
     val hintsState = LocalPlayerInputHintsState.current
     val playPauseLabel = stringResource(R.string.player_controls_play_pause)
 
-    // 固定外框尺寸，缓冲外环显隐时切换按钮位置稳定。
+    // 固定外框尺寸，缓冲外环由统一浮层绘制，显隐时按钮位置稳定。
     Box(
         modifier = Modifier.size(metrics.playButtonSize),
         contentAlignment = Alignment.Center,
     ) {
-        if (isBuffering && bufferingStyle == CenteredBufferingStyle.OUTER_RING) {
-            // 缓冲环与轨道均跟随当前亮暗色主题令牌，避免固定白色在浅色下失衡
-            CircularProgressIndicator(
-                modifier = Modifier
-                    .requiredSize(metrics.outerRingSize)
-                    .testTag("indicator_buffering_center_ring"),
-                color = tokens.contentColor,
-                trackColor = tokens.containerColor.copy(alpha = 0.55f),
-                strokeWidth = metrics.outerRingStrokeWidth,
-            )
-        }
-
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(
-                    if (metrics.shouldDrawPlayShadowHalo && glyphState != CenterPlayGlyphState.BUFFERING) {
-                        Modifier.drawBehind {
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        Color.Black.copy(alpha = 0.36f),
-                                        Color.Transparent,
-                                    ),
-                                ),
-                                radius = size.minDimension * 0.62f,
-                            )
-                        }
-                    } else {
-                        Modifier
-                    },
-                )
                 .playerFrostedControlSurface(
                     shape = CircleShape,
                     containerColor = metrics.playContainerColor,
@@ -219,23 +189,12 @@ private fun CenterPlayPauseButton(
                     contentAlignment = Alignment.Center,
                 ) {
                     when (state) {
-                        CenterPlayGlyphState.BUFFERING -> Box(
-                            modifier = Modifier
-                                .playerFrostedPanelSurface(tokens = tokens, shape = CircleShape)
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            BufferingDotsGlyph(
-                                color = tokens.contentColor,
-                                dotSize = 5.dp,
-                                dotSpacing = 6.dp,
-                                modifier = Modifier.testTag("indicator_buffering_center_replace"),
-                            )
-                        }
+                        // 缓冲图标由顶层同心彗星环统一渲染，此处仅让出空间并保持可点击。
+                        CenterPlayGlyphState.BUFFERING -> Unit
 
                         CenterPlayGlyphState.PLAY -> MiuixIcon(
                             modifier = Modifier
-                                .size(metrics.playIconSize)
+                                .size(playIconSize)
                                 .offset(x = PLAY_ICON_OPTICAL_OFFSET_X),
                             imageVector = AppIcons.Play,
                             contentDescription = stringResource(R.string.player_controls_play_pause),
@@ -243,7 +202,7 @@ private fun CenterPlayPauseButton(
                         )
 
                         CenterPlayGlyphState.PAUSE -> MiuixIcon(
-                            modifier = Modifier.size(metrics.playIconSize),
+                            modifier = Modifier.size(playIconSize),
                             imageVector = AppIcons.Pause,
                             contentDescription = stringResource(R.string.player_controls_play_pause),
                             tint = Color.White,
@@ -278,23 +237,6 @@ private fun CenterSkipButton(
     Box(
         modifier = Modifier
             .size(metrics.skipButtonSize)
-            .then(
-                if (metrics.shouldDrawSkipShadowHalo && enabled) {
-                    Modifier.drawBehind {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    Color.Black.copy(alpha = 0.32f),
-                                    Color.Transparent,
-                                ),
-                            ),
-                            radius = size.minDimension * 0.6f,
-                        )
-                    }
-                } else {
-                    Modifier
-                },
-            )
             .playerFrostedControlSurface(
                 shape = CircleShape,
                 containerColor = backgroundColor,
@@ -336,8 +278,6 @@ private fun centeredStyleMetrics(
         skipButtonSize = 48.dp,
         skipIconSize = if (isPortrait) 28.dp else 30.dp,
         buttonGap = if (isPortrait) 24.dp else 48.dp,
-        outerRingSize = 72.dp,
-        outerRingStrokeWidth = 3.dp,
         playContainerColor = Color.Transparent,
         playFallbackContainerColor = Color.Transparent,
         playBorderColor = Color.Transparent,
@@ -347,8 +287,6 @@ private fun centeredStyleMetrics(
         skipFallbackContainerColor = Color.Transparent,
         skipDisabledContainerColor = Color.Transparent,
         skipBorderColor = Color.Transparent,
-        shouldDrawPlayShadowHalo = true,
-        shouldDrawSkipShadowHalo = true,
     )
 
     PlayerControlsLayout.CLASSIC -> CenteredStyleMetrics(
@@ -357,8 +295,6 @@ private fun centeredStyleMetrics(
         skipButtonSize = 46.dp,
         skipIconSize = if (isPortrait) 22.dp else 24.dp,
         buttonGap = if (isPortrait) 24.dp else 46.dp,
-        outerRingSize = 72.dp,
-        outerRingStrokeWidth = 3.dp,
         playContainerColor = Color(0xFF141822).copy(alpha = 0.42f),
         playFallbackContainerColor = Color(0xFF10141C).copy(alpha = 0.76f),
         playBorderColor = Color.White.copy(alpha = 0.24f),
@@ -368,10 +304,9 @@ private fun centeredStyleMetrics(
         skipFallbackContainerColor = Color(0xFF10141C).copy(alpha = 0.64f),
         skipDisabledContainerColor = Color(0xFF141822).copy(alpha = 0.20f),
         skipBorderColor = Color.White.copy(alpha = 0.20f),
-        shouldDrawPlayShadowHalo = false,
-        shouldDrawSkipShadowHalo = false,
     )
 }
 
 // 播放三角视觉质心偏左，在圆形按钮内右移做光学居中。
 private val PLAY_ICON_OPTICAL_OFFSET_X = 1.5.dp
+private val OUTER_RING_PLAY_ICON_SIZE = 36.dp

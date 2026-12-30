@@ -62,7 +62,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -156,12 +155,6 @@ fun CloudBrowseRoute(
     LaunchedEffect(isLocalNetworkReady) {
         if (!isLocalNetworkReady) return@LaunchedEffect
         viewModel.onEvent(CloudBrowseEvent.Retry)
-    }
-
-    // 从播放器返回时刷新播放状态
-    LifecycleResumeEffect(Unit) {
-        viewModel.onEvent(CloudBrowseEvent.RefreshPlaybackStates)
-        onPauseOrDispose {}
     }
 
     if (!isLocalNetworkReady) {

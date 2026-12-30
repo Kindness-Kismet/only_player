@@ -79,6 +79,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import one.only.player.core.common.Logger
 import one.only.player.core.data.repository.ExternalSubtitleFontSource
+import one.only.player.core.model.CenteredBufferingStyle
 import one.only.player.core.model.PictureInPictureMode
 import one.only.player.core.model.PlaybackMark
 import one.only.player.core.model.PlayerControl
@@ -135,7 +136,6 @@ import one.only.player.feature.player.state.rememberVolumeAndBrightnessGestureSt
 import one.only.player.feature.player.state.rememberVolumeState
 import one.only.player.feature.player.ui.AddSubtitleContent
 import one.only.player.feature.player.ui.AudioTrackSelectorContent
-import one.only.player.feature.player.ui.BufferingDotsIndicator
 import one.only.player.feature.player.ui.CastPanelContent
 import one.only.player.feature.player.ui.CastStageOverlay
 import one.only.player.feature.player.ui.ChapterSwipeDirection
@@ -155,6 +155,8 @@ import one.only.player.feature.player.ui.OnlineSubtitleLanguageContent
 import one.only.player.feature.player.ui.OnlineSubtitleSearchContent
 import one.only.player.feature.player.ui.PlaybackMarksContent
 import one.only.player.feature.player.ui.PlaybackSpeedSelectorContent
+import one.only.player.feature.player.ui.PlayerBufferingOverlay
+import one.only.player.feature.player.ui.PlayerBufferingPresentation
 import one.only.player.feature.player.ui.PlayerControlsView
 import one.only.player.feature.player.ui.PlaylistContent
 import one.only.player.feature.player.ui.SeekGestureIndicator
@@ -185,6 +187,7 @@ import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
 import one.only.player.feature.player.ui.panelSizeTier
 import one.only.player.feature.player.ui.panelTitle
 import one.only.player.feature.player.ui.playerControlBindings
+import one.only.player.feature.player.ui.rememberPlayerBufferingVisible
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
@@ -561,6 +564,7 @@ internal fun MediaPlayerScreen(
     var shouldAttachActivityVideoOutput by remember { mutableStateOf(true) }
     var subtitleStylePreviewPreferences by remember { mutableStateOf<PlayerPreferences?>(null) }
     var isVideoMirrored by remember { mutableStateOf(false) }
+    var isDebugBufferingPreviewVisible by remember { mutableStateOf(false) }
     var isSaveFilterPresetDialogVisible by remember { mutableStateOf(false) }
     var isSaveEqualizerPresetDialogVisible by remember { mutableStateOf(false) }
     LaunchedEffect(metadataState.isVideoEffectsAvailable) {
@@ -1042,7 +1046,7 @@ internal fun MediaPlayerScreen(
         }
     }
     val shouldShowControlsScrim = controlsVisibilityState.isControlsVisible &&
-        playerPreferences.shouldDimVideoWhenControlsVisible
+        !controlsVisibilityState.isControlsLocked
 
     LaunchedEffect(shouldHideVolumeBrightnessOverlay) {
         if (shouldHideVolumeBrightnessOverlay) {
@@ -1128,6 +1132,14 @@ internal fun MediaPlayerScreen(
             PlayerDebugCommandBridge.ACTION_SHOW_CONTROLS -> controlsVisibilityState.showControls()
 
             PlayerDebugCommandBridge.ACTION_HIDE_CONTROLS -> controlsVisibilityState.hideControls()
+
+            PlayerDebugCommandBridge.ACTION_BUFFERING_PREVIEW -> {
+                val targetEnabled = extras?.takeIf { it.containsKey("enabled") }?.getBoolean("enabled")
+                    ?: extras?.getString("value")?.let { it.trim().toBooleanStrictOrNull() ?: return false }
+                    ?: !isDebugBufferingPreviewVisible
+                isDebugBufferingPreviewVisible = targetEnabled
+                extras?.putString("value", targetEnabled.toString())
+            }
 
             PlayerDebugCommandBridge.ACTION_SHOW_PLAYLIST -> openOverlayPanel(MenuRoute.Playlist)
 
@@ -1363,7 +1375,14 @@ internal fun MediaPlayerScreen(
     }
 
     val isCenteredLayout = playerPreferences.controlsLayout.isCentered
-    val isBufferingVisible = mediaPresentationState.isBuffering && mediaPresentationState.hasRenderedFirstFrame
+    val isBufferingVisible = rememberPlayerBufferingVisible(
+        isBuffering = mediaPresentationState.isBuffering && !castState.isRemoteControlled,
+        hasRenderedFirstFrame = mediaPresentationState.hasRenderedFirstFrame,
+        isNetworkSource = mediaPresentationState.isNetworkSource,
+        isSeeking = seekGestureState.isSeeking || hasSeekGestureIndicator,
+        isSeekInFlight = seekGestureState.pendingSeekPosition != null,
+        isDebugForcedVisible = isDebugBufferingPreviewVisible,
+    )
     val shouldSuppressCenterOverlay = hasSeekGestureIndicator ||
         videoZoomAndContentScaleState.isZooming ||
         videoZoomAndContentScaleState.shouldShowContentScaleIndicator
@@ -1376,6 +1395,14 @@ internal fun MediaPlayerScreen(
         !controlsVisibilityState.isUnlockButtonVisible &&
         !shouldSuppressCenterOverlay &&
         !isCenterGestureActive
+    val bufferingPresentation = if (shouldShowCenteredControls) {
+        when (playerPreferences.centeredBufferingStyle) {
+            CenteredBufferingStyle.OUTER_RING -> PlayerBufferingPresentation.CENTERED_OUTER_RING
+            CenteredBufferingStyle.REPLACE_ICON -> PlayerBufferingPresentation.CENTERED_REPLACE_ICON
+        }
+    } else {
+        PlayerBufferingPresentation.STANDALONE
+    }
 
     val shouldUseFrostedBackdrop = remember(
         videoTracksState.allTracks,
@@ -1558,15 +1585,11 @@ internal fun MediaPlayerScreen(
                     )
                 }
 
-                val isStandaloneBufferingVisible = isBufferingVisible && !shouldShowCenteredControls
-                AnimatedVisibility(
-                    visible = isStandaloneBufferingVisible,
-                    enter = GestureIndicatorMotion.topEnter,
-                    exit = GestureIndicatorMotion.topExit,
+                PlayerBufferingOverlay(
+                    visible = isBufferingVisible,
+                    presentation = bufferingPresentation,
                     modifier = Modifier.align(Alignment.Center),
-                ) {
-                    BufferingDotsIndicator()
-                }
+                )
                 DoubleTapIndicator(tapGestureState = tapGestureState)
 
                 val activeTopIndicator: TopIndicatorState? = when {
@@ -1707,7 +1730,7 @@ internal fun MediaPlayerScreen(
                                 visible = activeInfoText != null,
                                 enter = GestureIndicatorMotion.topEnter,
                                 exit = GestureIndicatorMotion.topExit,
-                                modifier = Modifier.padding(top = if (isStandaloneBufferingVisible) 84.dp else 0.dp),
+                                modifier = Modifier.padding(top = if (isBufferingVisible && !shouldShowCenteredControls) 84.dp else 0.dp),
                             ) {
                                 lastInfoText?.let { info ->
                                     InfoView(info = info)

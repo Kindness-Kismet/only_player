@@ -81,6 +81,8 @@
 !/feature/*/src/*/AndroidManifest.xml
 !/feature/*/src/*/res/**/*.xml
 !/feature/*/src/*/res/**/*.png
+!/feature/player/src/main/cpp/CMakeLists.txt
+!/feature/player/src/main/cpp/surface_color_space.c
 !/feature/player/src/main/cpp/windows_media/.gitattributes
 !/feature/player/src/main/cpp/windows_media/CMakeLists.txt
 !/feature/player/src/main/cpp/windows_media/configure_ffmpeg.sh

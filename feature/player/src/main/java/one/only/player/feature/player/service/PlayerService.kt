@@ -32,17 +32,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
-import androidx.media3.extractor.Extractor
-import androidx.media3.extractor.ExtractorInput
 import androidx.media3.extractor.ExtractorsFactory
-import androidx.media3.extractor.ForwardingExtractor
-import androidx.media3.extractor.PositionHolder
-import androidx.media3.extractor.SeekMap
-import androidx.media3.extractor.mkv.MatroskaExtractor
-import androidx.media3.extractor.mp4.Mp4Extractor
-import androidx.media3.extractor.text.DefaultSubtitleParserFactory
-import androidx.media3.extractor.text.SubtitleParser
-import androidx.media3.extractor.ts.TsExtractor
 import androidx.media3.session.CommandButton
 import androidx.media3.session.CommandButton.ICON_UNDEFINED
 import androidx.media3.session.MediaSession
@@ -53,7 +43,6 @@ import androidx.media3.session.SessionResult
 import coil3.ImageLoader
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
-import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegSubtitleExtractorsFactory
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.withFfmpegSubtitles
 import io.github.anilbeesetti.nextlib.media3ext.renderer.subtitleDelayMilliseconds
 import io.github.anilbeesetti.nextlib.media3ext.renderer.subtitleSpeed
@@ -153,6 +142,9 @@ import one.only.player.feature.player.service.effects.VideoEffectsCoordinator
 import one.only.player.feature.player.service.effects.isHdrVideoFormat
 import one.only.player.feature.player.service.effects.shouldApplyVideoEffects
 import one.only.player.feature.player.service.effects.toVideoFilterPreferences
+import one.only.player.feature.player.service.extractor.LenientExtractorsFactory
+import one.only.player.feature.player.service.extractor.MpegTsExtractorsFactory
+import one.only.player.feature.player.service.extractor.createPlaybackExtractorsFactory
 import one.only.player.feature.player.service.pip.CustomPictureInPictureOverlay
 import one.only.player.feature.player.service.playback.FolderPlaybackAnchorUpdater
 import one.only.player.feature.player.service.playback.PlaybackMetadataLoader
@@ -1128,16 +1120,6 @@ class PlayerService : MediaSessionService() {
         val canFallbackToBest: Boolean,
     )
 
-    private fun createPlaybackExtractorsFactory(
-        shouldUseFastStart: Boolean,
-        seekMap: SeekMap? = null,
-    ): ExtractorsFactory = NormalizingSubtitleExtractorsFactory(
-        delegate = FfmpegSubtitleExtractorsFactory(
-            matroskaFlags = if (shouldUseFastStart || seekMap != null) MatroskaExtractor.FLAG_DISABLE_SEEK_FOR_CUES else 0,
-        ),
-        seekMap = seekMap,
-    )
-
     private fun createMediaSourceFactory(
         dataSourceFactory: DataSource.Factory,
         extractorsFactory: ExtractorsFactory,
@@ -1297,43 +1279,6 @@ class PlayerService : MediaSessionService() {
         override fun close() {
             isTarget = false
             upstream.close()
-        }
-    }
-
-    // 容错 ExtractorsFactory，Mp4 使用 LenientMp4Extractor，其余回退到默认实现
-    private class LenientExtractorsFactory : ExtractorsFactory {
-        private val delegate = FfmpegSubtitleExtractorsFactory()
-
-        override fun setSubtitleParserFactory(factory: SubtitleParser.Factory) = apply {
-            delegate.setSubtitleParserFactory(factory)
-        }
-
-        override fun createExtractors(): Array<Extractor> {
-            val defaults = delegate.createExtractors()
-            return Array(defaults.size + 1) { i ->
-                if (i == 0) LenientMp4Extractor() else defaults[i - 1]
-            }
-        }
-    }
-
-    private class MpegTsExtractorsFactory : ExtractorsFactory {
-        private var subtitleParserFactory: SubtitleParser.Factory = DefaultSubtitleParserFactory()
-
-        override fun setSubtitleParserFactory(factory: SubtitleParser.Factory) = apply {
-            subtitleParserFactory = factory
-        }
-
-        override fun createExtractors(): Array<Extractor> = arrayOf(TsExtractor(subtitleParserFactory))
-    }
-
-    // 包装 Mp4Extractor，捕获 sample 级别的 ParserException
-    private class LenientMp4Extractor : ForwardingExtractor(Mp4Extractor(SubtitleParser.Factory.UNSUPPORTED)) {
-
-        override fun read(input: ExtractorInput, seekPosition: PositionHolder): Int = try {
-            super.read(input, seekPosition)
-        } catch (e: ParserException) {
-            Logger.error(TAG, "Lenient extractor treating error as end of input", e)
-            Extractor.RESULT_END_OF_INPUT
         }
     }
 

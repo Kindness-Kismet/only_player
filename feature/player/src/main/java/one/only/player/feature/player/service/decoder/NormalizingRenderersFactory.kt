@@ -85,7 +85,7 @@ class NormalizingRenderersFactory(
         } else {
             out.size
         }
-        out.add(extensionRendererIndex, softwareRenderer)
+        out.add(extensionRendererIndex, ColorManagedSoftwareVideoRenderer(softwareRenderer))
     }
 
     override fun buildAudioSink(

@@ -94,7 +94,7 @@ class FakeMediaRepository : MediaRepository {
         }?.uriString ?: uri
     }
 
-    override suspend fun getRemotePlaybackStates(stateKeys: List<String>): Map<String, RemotePlaybackInfo> = emptyMap()
+    override fun getRemotePlaybackStatesFlow(stateKeys: List<String>): Flow<Map<String, RemotePlaybackInfo>> = flowOf(emptyMap())
 
     override suspend fun updateMediumLastPlayedTime(uri: String, lastPlayedTime: Long) {
     }

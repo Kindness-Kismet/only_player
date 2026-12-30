@@ -14,6 +14,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import one.only.player.core.common.Dispatcher
@@ -63,6 +64,7 @@ class CloudBrowseViewModel @Inject constructor(
     )
     val uiState = _uiState.asStateFlow()
     private var directoryLoadJob: Job? = null
+    private var playbackStatesJob: Job? = null
     private var fileInfoJob: Job? = null
     private var fileInfoRequestId = 0L
     private var hasStarted = false
@@ -102,7 +104,6 @@ class CloudBrowseViewModel @Inject constructor(
                     loadCurrentDirectory(forceRefresh = true)
                 }
             }
-            CloudBrowseEvent.RefreshPlaybackStates -> loadPlaybackStates()
             is CloudBrowseEvent.AddFavorites -> addFavorites(event.files)
             is CloudBrowseEvent.UpdateQuickSettings -> updateQuickSettings(event.transform)
         }
@@ -170,7 +171,7 @@ class CloudBrowseViewModel @Inject constructor(
                             hasLoadedDirectory = true,
                         )
                     }
-                    loadPlaybackStates(
+                    observePlaybackStates(
                         server = server,
                         directoryPath = path,
                         files = files,
@@ -189,12 +190,12 @@ class CloudBrowseViewModel @Inject constructor(
         }
     }
 
-    private fun loadPlaybackStates(
-        server: RemoteServer? = _uiState.value.server,
-        directoryPath: String = _uiState.value.currentPath,
-        files: List<RemoteFile> = _uiState.value.files,
+    private fun observePlaybackStates(
+        server: RemoteServer,
+        directoryPath: String,
+        files: List<RemoteFile>,
     ) {
-        val currentServer = server ?: return
+        playbackStatesJob?.cancel()
         val videoFiles = files.filter { !it.isDirectory }
         if (videoFiles.isEmpty()) {
             _uiState.update {
@@ -206,39 +207,41 @@ class CloudBrowseViewModel @Inject constructor(
             return
         }
 
-        val protocol = remoteMediaResolver.protocolKey(currentServer.protocol)
+        val protocol = remoteMediaResolver.protocolKey(server.protocol)
 
         val pathToKey = videoFiles.mapNotNull { file ->
             val key = buildRemotePlaybackStateKey(
                 remoteProtocol = protocol,
-                remoteServerId = currentServer.id,
+                remoteServerId = server.id,
                 remoteFilePath = file.path,
             ) ?: return@mapNotNull null
             file.path to key
         }
 
-        viewModelScope.launch(ioDispatcher) {
-            val stateKeys = pathToKey.map { it.second }
-            val states = mediaRepository.getRemotePlaybackStates(stateKeys)
-            val keyToPath = pathToKey.associate { (path, key) -> key to path }
-            val playbackStates = states.entries.associate { (key, info) ->
-                (keyToPath[key] ?: key) to info
-            }
-            val restoreTargetFilePath = buildRemoteFolderPlaybackAnchorKey(
-                remoteProtocol = protocol,
-                remoteServerId = currentServer.id,
-                directoryPath = directoryPath,
-            )?.let { anchorKey ->
-                preferencesRepository.applicationPreferences.value.remoteFolderLastPlayedMediaPaths[anchorKey]
-            }
-            _uiState.update { currentState ->
-                if (currentState.currentPath != directoryPath) {
-                    return@update currentState
+        val keyToPath = pathToKey.associate { (path, key) -> key to path }
+        val anchorKey = buildRemoteFolderPlaybackAnchorKey(
+            remoteProtocol = protocol,
+            remoteServerId = server.id,
+            directoryPath = directoryPath,
+        )
+        // 目录存活期间订阅状态写入，返回时机与后台播放都能及时更新标记。
+        playbackStatesJob = viewModelScope.launch(ioDispatcher) {
+            combine(
+                mediaRepository.getRemotePlaybackStatesFlow(pathToKey.map { it.second }),
+                preferencesRepository.applicationPreferences,
+            ) { states, preferences ->
+                states to anchorKey?.let { preferences.remoteFolderLastPlayedMediaPaths[it] }
+            }.collect { (states, restoreTargetFilePath) ->
+                val playbackStates = states.entries.associate { (key, info) ->
+                    (keyToPath[key] ?: key) to info
                 }
-                currentState.copy(
-                    playbackStates = playbackStates,
-                    restoreTargetFilePath = restoreTargetFilePath,
-                )
+                _uiState.update { currentState ->
+                    if (currentState.currentPath != directoryPath) return@update currentState
+                    currentState.copy(
+                        playbackStates = playbackStates,
+                        restoreTargetFilePath = restoreTargetFilePath,
+                    )
+                }
             }
         }
     }
@@ -416,7 +419,6 @@ sealed interface CloudBrowseEvent {
 
     data object DismissFileInfo : CloudBrowseEvent
     data object Retry : CloudBrowseEvent
-    data object RefreshPlaybackStates : CloudBrowseEvent
     data class AddFavorites(val files: List<RemoteFile>) : CloudBrowseEvent
     data class UpdateQuickSettings(val transform: (ApplicationPreferences) -> ApplicationPreferences) : CloudBrowseEvent
 }

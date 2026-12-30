@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import one.only.player.core.common.Dispatcher
@@ -175,18 +176,20 @@ class LocalMediaRepository @Inject constructor(
 
     override suspend fun getCanonicalMediaUri(uri: String): String = resolveCanonicalMediaUri(uri)
 
-    override suspend fun getRemotePlaybackStates(stateKeys: List<String>): Map<String, RemotePlaybackInfo> {
-        if (stateKeys.isEmpty()) return emptyMap()
-        return stateKeys
+    override fun getRemotePlaybackStatesFlow(stateKeys: List<String>): Flow<Map<String, RemotePlaybackInfo>> {
+        if (stateKeys.isEmpty()) return flowOf(emptyMap())
+        val stateFlows = stateKeys
             .distinct()
             .chunked(SQLITE_VARIABLE_LIMIT)
-            .flatMap { chunk -> mediumStateDao.getAll(chunk) }
-            .associate { entity ->
+            .map { chunk -> mediumStateDao.getAllAsFlow(chunk) }
+        return combine(stateFlows) { states ->
+            states.flatMap { it }.associate { entity ->
                 entity.uriString to RemotePlaybackInfo(
                     playbackPosition = entity.playbackPosition,
                     lastPlayedTime = entity.lastPlayedTime,
                 )
             }
+        }.flowOn(defaultDispatcher)
     }
 
     override suspend fun updateMediumLastPlayedTime(uri: String, lastPlayedTime: Long) {
