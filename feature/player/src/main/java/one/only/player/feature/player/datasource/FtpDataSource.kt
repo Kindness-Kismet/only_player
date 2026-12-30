@@ -10,6 +10,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSourceException
 import androidx.media3.datasource.DataSpec
 import java.io.BufferedInputStream
+import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
 import one.only.player.core.data.remote.FtpClient
@@ -25,6 +26,7 @@ class FtpDataSource private constructor(
     private var inputStream: InputStream? = null
     private var uri: Uri? = null
     private var bytesRemaining: Long = 0
+    private var hasKnownFileSize: Boolean = false
     private var hasStartedTransfer: Boolean = false
 
     override fun open(dataSpec: DataSpec): Long {
@@ -57,8 +59,12 @@ class FtpDataSource private constructor(
             ftpClient.setFileType(FTPClient.BINARY_FILE_TYPE)
             val fileSize = ftpClient.getSize(path)?.toLongOrNull()?.takeIf { it >= 0L }
                 ?: ftpClient.mlistFile(path)?.size?.takeIf { it >= 0L }
+                ?: ftpClient.listFiles(path)
+                    .singleOrNull { it.isFile && it.name == path.substringAfterLast('/') }
+                    ?.size?.takeIf { it >= 0L }
                 ?: C.LENGTH_UNSET.toLong()
-            if (fileSize != C.LENGTH_UNSET.toLong() && dataSpec.position > fileSize) {
+            hasKnownFileSize = fileSize != C.LENGTH_UNSET.toLong()
+            if (hasKnownFileSize && dataSpec.position > fileSize) {
                 throw DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
             }
             if (dataSpec.position > 0) {
@@ -67,10 +73,11 @@ class FtpDataSource private constructor(
 
             val stream = ftpClient.retrieveFileStream(path) ?: throw IOException("FTP retrieve failed: $path")
             inputStream = BufferedInputStream(stream, FTP_BUFFER_SIZE_BYTES)
-            bytesRemaining = when {
-                dataSpec.length != C.LENGTH_UNSET.toLong() -> dataSpec.length
-                fileSize != C.LENGTH_UNSET.toLong() -> (fileSize - dataSpec.position).coerceAtLeast(0L)
-                else -> C.LENGTH_UNSET.toLong()
+            bytesRemaining = if (hasKnownFileSize) {
+                val availableBytes = fileSize - dataSpec.position
+                if (dataSpec.length == C.LENGTH_UNSET.toLong()) availableBytes else minOf(dataSpec.length, availableBytes)
+            } else {
+                dataSpec.length
             }
 
             transferStarted(dataSpec)
@@ -94,7 +101,11 @@ class FtpDataSource private constructor(
         }
         val bytesRead = inputStream?.read(buffer, offset, bytesToRead)
             ?: return C.RESULT_END_OF_INPUT
-        if (bytesRead == -1) return C.RESULT_END_OF_INPUT
+        if (bytesRead == -1) {
+            // 已知长度下的提前 EOF 交给 Media3 重试，避免把断流当作完整文件。
+            if (hasKnownFileSize && bytesRemaining > 0L) throw EOFException("FTP transfer ended with $bytesRemaining bytes remaining")
+            return C.RESULT_END_OF_INPUT
+        }
 
         if (bytesRemaining != C.LENGTH_UNSET.toLong()) {
             bytesRemaining -= bytesRead
@@ -115,6 +126,7 @@ class FtpDataSource private constructor(
         client = null
         uri = null
         bytesRemaining = 0
+        hasKnownFileSize = false
         if (hasStartedTransfer) {
             hasStartedTransfer = false
             transferEnded()
