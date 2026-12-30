@@ -28,7 +28,7 @@ android {
 
     externalNativeBuild {
         cmake {
-            path = file("src/main/cpp/windows_media/CMakeLists.txt")
+            path = file("src/main/cpp/CMakeLists.txt")
             version = libs.versions.android.cmake.get()
         }
     }
