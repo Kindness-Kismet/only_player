@@ -35,7 +35,6 @@
 | `settings.set` | `thumbnail.frame_position` | 设置缩略图帧位置：`0.0..1.0` |
 | `settings.set` | `player.controller_timeout` | 设置控制栏自动隐藏：`disabled`/`15s`/`1m`、`custom_<秒数>` 或 `value:i:<秒数>` |
 | `settings.set` | `player.controller_timeout_preset` | 设置控制栏自动隐藏预设：`DISABLED`/`FIFTEEN_SECONDS`/`ONE_MINUTE`/`CUSTOM` |
-| `settings.set` | `player.dim_video_controls` | 设置控制栏显示时是否压暗视频 |
 | `settings.set` | `player.controls_layout` | 设置控制栏样式：`CLASSIC`（经典底栏）/`CENTERED_MINIMAL`（居中极简通透） |
 | `settings.set` | `player.centered_bottom_time_style` | 设置居中模式底栏时间样式：`STACKED`（双行堆叠）/`INLINE`（单行并排）/`SEEKBAR_SIDES`（进度条两侧） |
 | `settings.set` | `player.centered_buffering_style` | 设置居中模式缓冲样式：`OUTER_RING`（外环包裹）/`REPLACE_ICON`（替换中心图标） |

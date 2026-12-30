@@ -151,14 +151,6 @@ private fun PlayerPreferencesContent(
                             onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.ControllerAutoHideDialog))
                         },
                     )
-                    PreferenceSwitch(
-                        modifier = Modifier.testTag("switch_settings_player_dim_video_controls"),
-                        title = stringResource(id = R.string.dim_video_when_controls_visible),
-                        description = stringResource(id = R.string.dim_video_when_controls_visible_description),
-                        icon = AppIcons.DimScreen,
-                        isChecked = uiState.preferences.shouldDimVideoWhenControlsVisible,
-                        onClick = { onEvent(PlayerPreferencesUiEvent.ToggleDimVideoWhenControlsVisible) },
-                    )
                     PopupMenuPreferenceItem(
                         modifier = Modifier.testTag("item_settings_player_controls_layout"),
                         title = stringResource(id = R.string.player_controls_layout),

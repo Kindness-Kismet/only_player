@@ -301,8 +301,6 @@
     <string name="controller_timeout_custom_value">Custom: %1$s seconds</string>
     <string name="controller_timeout_select">Controller auto-hide</string>
     <string name="enter_seconds">Enter seconds</string>
-    <string name="dim_video_when_controls_visible">Dim video when controls are visible</string>
-    <string name="dim_video_when_controls_visible_description">Show a dark overlay behind the player controls</string>
     <string name="pause_at_end_of_queue">Pause at end of queue</string>
     <string name="pause_at_end_of_queue_description">Keep the player open on the final frame when the last video finishes</string>
     <string name="seek_increment">Seek increment</string>

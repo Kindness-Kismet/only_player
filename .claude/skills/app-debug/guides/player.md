@@ -29,6 +29,7 @@
 | `player.toggle_mirror` | 空 | 打开或关闭视频镜像 |
 | `player.show_controls` | 空 | 显示播放器控制器 |
 | `player.hide_controls` | 空 | 隐藏播放器控制器 |
+| `player.buffering_preview` | 空 | 预览或关闭播放器缓冲指示器（`--enabled true\|false`，省略时切换） |
 | `player.show_playlist` | 空 | 打开播放列表面板 |
 | `player.show_speed` | 空 | 打开播放速度面板 |
 | `player.show_audio` | 空 | 打开音频轨道面板 |

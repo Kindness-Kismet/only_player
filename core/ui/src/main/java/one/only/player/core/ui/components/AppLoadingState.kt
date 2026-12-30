@@ -19,11 +19,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-const val DEFAULT_LOADING_SHOW_DELAY_MILLIS = 150L
+const val DEFAULT_LOADING_SHOW_DELAY_MILLIS = 250L
 const val DEFAULT_LOADING_MIN_DISPLAY_MILLIS = 500L
 
 /** 页面级加载展示阶段，兼顾秒开不闪与出现后稳停。 */
@@ -112,7 +111,10 @@ fun AppLoadingState(
         verticalArrangement = verticalArrangement,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        CircularProgressIndicator()
+        CometProgressIndicator(
+            size = 34.dp,
+            strokeWidth = 3.5.dp,
+        )
         if (!message.isNullOrBlank()) {
             Text(
                 text = message,

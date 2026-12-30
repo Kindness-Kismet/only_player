@@ -204,9 +204,6 @@ internal suspend fun DebugCommandEntryPoint.setSetting(
             val preset = enumValue<ControllerAutoHidePreset>(value.requiredString(EXTRA_VALUE))
             preferencesRepository().updatePlayerPreferences { it.copy(controllerAutoHidePreset = preset) }
         }
-        "player.dim_video_controls" -> updatePlayerBoolean(value) { preferences, isEnabled ->
-            preferences.copy(shouldDimVideoWhenControlsVisible = isEnabled)
-        }
         "player.controls_layout" -> {
             val layout = enumValue<PlayerControlsLayout>(value.requiredString(EXTRA_VALUE))
             preferencesRepository().updatePlayerPreferences { it.copy(controlsLayout = layout) }
@@ -448,7 +445,6 @@ internal suspend fun DebugCommandEntryPoint.toggleSetting(target: String?) {
         "player.auto_pip" -> togglePlayer { it.copy(shouldAutoEnterPip = !it.shouldAutoEnterPip) }
         "player.background_play" -> togglePlayer { it.copy(shouldAutoPlayInBackground = !it.shouldAutoPlayInBackground) }
         "player.remember_brightness" -> togglePlayer { it.copy(shouldRememberPlayerBrightness = !it.shouldRememberPlayerBrightness) }
-        "player.dim_video_controls" -> togglePlayer { it.copy(shouldDimVideoWhenControlsVisible = !it.shouldDimVideoWhenControlsVisible) }
         "player.hide_single_video_skip_controls" -> togglePlayer {
             it.copy(shouldHideSingleVideoSkipControls = !it.shouldHideSingleVideoSkipControls)
         }

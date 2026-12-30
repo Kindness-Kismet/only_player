@@ -325,7 +325,6 @@ internal enum class SettingRow(
             R.string.remember_player_screen_orientation,
             R.string.remember_brightness_level,
             R.string.controller_timeout,
-            R.string.dim_video_when_controls_visible,
             R.string.customize_player_controls,
             R.string.customize_player_controls_description,
             R.string.volume_brightness_bar_style,

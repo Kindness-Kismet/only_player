@@ -56,7 +56,6 @@ data class PlayerPreferences(
     val isAmbienceModeEnabled: Boolean = false,
     val controllerAutoHidePreset: ControllerAutoHidePreset = ControllerAutoHidePreset.CUSTOM,
     val controllerAutoHideTimeout: Int = DEFAULT_CONTROLLER_AUTO_HIDE_TIMEOUT,
-    val shouldDimVideoWhenControlsVisible: Boolean = true,
     val controlsLayout: PlayerControlsLayout = PlayerControlsLayout.CLASSIC,
     val centeredBottomTimeStyle: CenteredBottomTimeStyle = CenteredBottomTimeStyle.STACKED,
     val centeredBufferingStyle: CenteredBufferingStyle = CenteredBufferingStyle.OUTER_RING,

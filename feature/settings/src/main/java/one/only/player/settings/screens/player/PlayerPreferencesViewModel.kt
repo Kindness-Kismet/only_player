@@ -65,7 +65,6 @@ class PlayerPreferencesViewModel @Inject constructor(
             is PlayerPreferencesUiEvent.UpdateDefaultPlaybackSpeed -> updateDefaultPlaybackSpeed(event.value)
             is PlayerPreferencesUiEvent.UpdateControlAutoHidePreset -> updateControlAutoHidePreset(event.value)
             is PlayerPreferencesUiEvent.UpdateControlAutoHideTimeout -> updateControlAutoHideTimeout(event.value)
-            PlayerPreferencesUiEvent.ToggleDimVideoWhenControlsVisible -> toggleDimVideoWhenControlsVisible()
             is PlayerPreferencesUiEvent.UpdateControlsLayout -> updateControlsLayout(event.value)
             is PlayerPreferencesUiEvent.UpdateCenteredBottomTimeStyle -> updateCenteredBottomTimeStyle(event.value)
             is PlayerPreferencesUiEvent.UpdateCenteredBufferingStyle -> updateCenteredBufferingStyle(event.value)
@@ -238,14 +237,6 @@ class PlayerPreferencesViewModel @Inject constructor(
         }
     }
 
-    private fun toggleDimVideoWhenControlsVisible() {
-        viewModelScope.launch {
-            preferencesRepository.updatePlayerPreferences {
-                it.copy(shouldDimVideoWhenControlsVisible = !it.shouldDimVideoWhenControlsVisible)
-            }
-        }
-    }
-
     private fun updateControlsLayout(value: PlayerControlsLayout) {
         viewModelScope.launch {
             preferencesRepository.updatePlayerPreferences {
@@ -313,7 +304,6 @@ sealed interface PlayerPreferencesUiEvent {
     data class UpdateDefaultPlaybackSpeed(val value: Float) : PlayerPreferencesUiEvent
     data class UpdateControlAutoHidePreset(val value: ControllerAutoHidePreset) : PlayerPreferencesUiEvent
     data class UpdateControlAutoHideTimeout(val value: Int) : PlayerPreferencesUiEvent
-    data object ToggleDimVideoWhenControlsVisible : PlayerPreferencesUiEvent
     data class UpdateControlsLayout(val value: PlayerControlsLayout) : PlayerPreferencesUiEvent
     data class UpdateCenteredBottomTimeStyle(val value: CenteredBottomTimeStyle) : PlayerPreferencesUiEvent
     data class UpdateCenteredBufferingStyle(val value: CenteredBufferingStyle) : PlayerPreferencesUiEvent
