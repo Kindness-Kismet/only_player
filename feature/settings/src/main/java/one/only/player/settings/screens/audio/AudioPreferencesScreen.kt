@@ -311,6 +311,7 @@ private fun AudioLanguageDialog(
                 OptionsDialogSearchField(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
+                    matchCount = filteredLanguages.size,
                 )
             }
         } else {
@@ -318,7 +319,7 @@ private fun AudioLanguageDialog(
         },
     ) {
         if (filteredLanguages.isEmpty()) {
-            item { OptionsDialogEmptyState() }
+            item { OptionsDialogEmptyState(onClearSearch = { searchQuery = "" }) }
         } else {
             items(filteredLanguages) { (label, code) ->
                 RadioTextButton(

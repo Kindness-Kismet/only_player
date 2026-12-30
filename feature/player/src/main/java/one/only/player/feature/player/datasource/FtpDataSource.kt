@@ -26,11 +26,9 @@ class FtpDataSource private constructor(
     private var uri: Uri? = null
     private var bytesRemaining: Long = 0
     private var hasStartedTransfer: Boolean = false
-    private var hasReachedEndOfStream: Boolean = false
 
     override fun open(dataSpec: DataSpec): Long {
         uri = dataSpec.uri
-        hasReachedEndOfStream = false
         transferInitializing(dataSpec)
 
         val host = dataSpec.uri.host ?: throw IOException("FTP URI missing host")
@@ -39,6 +37,7 @@ class FtpDataSource private constructor(
 
         val ftpClient = FTPClient().apply {
             connectTimeout = FtpClient.CONNECT_TIMEOUT_MS
+            defaultTimeout = FtpClient.DATA_TIMEOUT_MS
             dataTimeout = java.time.Duration.ofMillis(FtpClient.DATA_TIMEOUT_MS.toLong())
             bufferSize = FTP_BUFFER_SIZE_BYTES
             setControlEncoding(Charsets.UTF_8.name())
@@ -56,7 +55,9 @@ class FtpDataSource private constructor(
 
             ftpClient.enterLocalPassiveMode()
             ftpClient.setFileType(FTPClient.BINARY_FILE_TYPE)
-            val fileSize = ftpClient.mlistFile(path)?.size ?: C.LENGTH_UNSET.toLong()
+            val fileSize = ftpClient.getSize(path)?.toLongOrNull()?.takeIf { it >= 0L }
+                ?: ftpClient.mlistFile(path)?.size?.takeIf { it >= 0L }
+                ?: C.LENGTH_UNSET.toLong()
             if (fileSize != C.LENGTH_UNSET.toLong() && dataSpec.position > fileSize) {
                 throw DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
             }
@@ -83,10 +84,8 @@ class FtpDataSource private constructor(
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-        if (bytesRemaining == 0L) {
-            hasReachedEndOfStream = true
-            return C.RESULT_END_OF_INPUT
-        }
+        if (length == 0) return 0
+        if (bytesRemaining == 0L) return C.RESULT_END_OF_INPUT
 
         val bytesToRead = if (bytesRemaining == C.LENGTH_UNSET.toLong()) {
             length
@@ -95,16 +94,10 @@ class FtpDataSource private constructor(
         }
         val bytesRead = inputStream?.read(buffer, offset, bytesToRead)
             ?: return C.RESULT_END_OF_INPUT
-        if (bytesRead == -1) {
-            hasReachedEndOfStream = true
-            return C.RESULT_END_OF_INPUT
-        }
+        if (bytesRead == -1) return C.RESULT_END_OF_INPUT
 
         if (bytesRemaining != C.LENGTH_UNSET.toLong()) {
             bytesRemaining -= bytesRead
-            if (bytesRemaining == 0L) {
-                hasReachedEndOfStream = true
-            }
         }
         bytesTransferred(bytesRead)
         return bytesRead
@@ -113,15 +106,8 @@ class FtpDataSource private constructor(
     override fun getUri(): Uri? = uri
 
     override fun close() {
-        val shouldCompletePendingCommand = inputStream != null && hasReachedEndOfStream
         runCatching { inputStream?.close() }
-        // 中途 seek 断流时跳过服务端控制应答排空，数据超时保持在 30 秒内。
-        if (shouldCompletePendingCommand) {
-            runCatching { client?.completePendingCommand() }
-            runCatching {
-                if (client?.isConnected == true) client?.logout()
-            }
-        }
+        // 每次 open 独占连接，关闭时直接断开，避免等待传输完成或退出应答阻塞后续加载。
         runCatching {
             if (client?.isConnected == true) client?.disconnect()
         }
@@ -129,7 +115,6 @@ class FtpDataSource private constructor(
         client = null
         uri = null
         bytesRemaining = 0
-        hasReachedEndOfStream = false
         if (hasStartedTransfer) {
             hasStartedTransfer = false
             transferEnded()

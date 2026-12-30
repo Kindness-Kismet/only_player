@@ -747,13 +747,19 @@ private fun SubtitlePreferencesDialogs(
                     text = stringResource(R.string.preferred_subtitle_lang),
                     onDismissClick = onDismiss,
                     headerContent = if (showSearch) {
-                        { OptionsDialogSearchField(query = searchQuery, onQueryChange = { searchQuery = it }) }
+                        {
+                            OptionsDialogSearchField(
+                                query = searchQuery,
+                                onQueryChange = { searchQuery = it },
+                                matchCount = filteredItems.size,
+                            )
+                        }
                     } else {
                         null
                     },
                 ) {
                     if (filteredItems.isEmpty()) {
-                        item { OptionsDialogEmptyState() }
+                        item { OptionsDialogEmptyState(onClearSearch = { searchQuery = "" }) }
                     } else {
                         items(filteredItems) { (label, code, tag) ->
                             RadioTextButton(
@@ -789,13 +795,19 @@ private fun SubtitlePreferencesDialogs(
                     text = stringResource(R.string.subtitle_text_encoding),
                     onDismissClick = onDismiss,
                     headerContent = if (showSearch) {
-                        { OptionsDialogSearchField(query = searchQuery, onQueryChange = { searchQuery = it }) }
+                        {
+                            OptionsDialogSearchField(
+                                query = searchQuery,
+                                onQueryChange = { searchQuery = it },
+                                matchCount = filteredItems.size,
+                            )
+                        }
                     } else {
                         null
                     },
                 ) {
                     if (filteredItems.isEmpty()) {
-                        item { OptionsDialogEmptyState() }
+                        item { OptionsDialogEmptyState(onClearSearch = { searchQuery = "" }) }
                     } else {
                         items(filteredItems) { (label, charset, tag) ->
                             RadioTextButton(
@@ -827,13 +839,19 @@ private fun SubtitlePreferencesDialogs(
                     text = stringResource(R.string.online_subtitle_search_language),
                     onDismissClick = onDismiss,
                     headerContent = if (showSearch) {
-                        { OptionsDialogSearchField(query = searchQuery, onQueryChange = { searchQuery = it }) }
+                        {
+                            OptionsDialogSearchField(
+                                query = searchQuery,
+                                onQueryChange = { searchQuery = it },
+                                matchCount = filteredLanguages.size,
+                            )
+                        }
                     } else {
                         null
                     },
                 ) {
                     if (filteredLanguages.isEmpty()) {
-                        item { OptionsDialogEmptyState() }
+                        item { OptionsDialogEmptyState(onClearSearch = { searchQuery = "" }) }
                     } else {
                         items(filteredLanguages) { (language, label) ->
                             RadioTextButton(
@@ -944,13 +962,19 @@ private fun SubtitleFontPickerDialog(
         text = stringResource(R.string.subtitle_font),
         onDismissClick = onDismiss,
         headerContent = if (showSearch) {
-            { OptionsDialogSearchField(query = searchQuery, onQueryChange = { searchQuery = it }) }
+            {
+                OptionsDialogSearchField(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    matchCount = filteredBuiltIn.size + filteredCustom.size,
+                )
+            }
         } else {
             null
         },
     ) {
         if (filteredBuiltIn.isEmpty() && filteredCustom.isEmpty()) {
-            item { OptionsDialogEmptyState() }
+            item { OptionsDialogEmptyState(onClearSearch = { searchQuery = "" }) }
         } else {
             items(filteredBuiltIn) { (font, label) ->
                 RadioTextButton(
