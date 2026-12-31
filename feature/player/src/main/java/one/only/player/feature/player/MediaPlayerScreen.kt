@@ -9,6 +9,10 @@ import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -1551,8 +1555,8 @@ internal fun MediaPlayerScreen(
 
                     AnimatedVisibility(
                         visible = shouldShowControlsScrim,
-                        enter = GestureIndicatorMotion.topEnter,
-                        exit = GestureIndicatorMotion.topExit,
+                        enter = fadeIn(tween(durationMillis = 320, easing = FastOutSlowInEasing)),
+                        exit = fadeOut(tween(durationMillis = 280, easing = FastOutSlowInEasing)),
                     ) {
                         Box(
                             modifier = Modifier
