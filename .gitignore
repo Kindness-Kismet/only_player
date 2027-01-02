@@ -90,7 +90,6 @@
 !/feature/player/src/main/cpp/windows_media/windows_media_thumbnail.c
 !/feature/player/src/main/cpp/windows_media/README.md
 !/feature/player/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/DrainingDecoderAdapter.java
-!/feature/player/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegAudioDecoderAdapter.java
 
 # Room schema
 !/core/database/schemas/

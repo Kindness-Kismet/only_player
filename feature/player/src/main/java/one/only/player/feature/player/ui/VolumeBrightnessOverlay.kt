@@ -27,6 +27,7 @@ import one.only.player.core.model.VolumeBrightnessBarStyle
 import one.only.player.core.ui.components.VolumeBrightnessIndicator
 import one.only.player.core.ui.components.VolumeBrightnessIndicatorKind
 import one.only.player.feature.player.state.VerticalGesture
+import one.only.player.feature.player.ui.panel.LocalPlayerIndicatorAlpha
 
 @Composable
 internal fun VolumeBrightnessOverlay(
@@ -96,6 +97,7 @@ private fun TopCenteredVolumeBrightnessOverlay(
     val value = if (kind == VolumeBrightnessIndicatorKind.VOLUME) volumePercentage else brightnessPercentage
     val maxValue = if (kind == VolumeBrightnessIndicatorKind.VOLUME) maxVolumePercentage else 100
 
+    val indicatorAlpha = LocalPlayerIndicatorAlpha.current
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -114,6 +116,7 @@ private fun TopCenteredVolumeBrightnessOverlay(
                 kind = kind,
                 value = value,
                 maxValue = maxValue,
+                backgroundAlpha = indicatorAlpha,
                 isDragging = isDragging,
                 onDragStart = { onDirectDragStart(lastGesture) },
                 onValueChange = { target -> onDirectValueChange(lastGesture, target) },
@@ -143,6 +146,7 @@ private fun EdgeDialVolumeBrightnessOverlay(
     val isLeftDetached = safeHorizontalInsets.getLeft(density, layoutDirection) > 0
     val isRightDetached = safeHorizontalInsets.getRight(density, layoutDirection) > 0
 
+    val indicatorAlpha = LocalPlayerIndicatorAlpha.current
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -159,6 +163,7 @@ private fun EdgeDialVolumeBrightnessOverlay(
                 kind = VolumeBrightnessIndicatorKind.VOLUME,
                 value = volumePercentage,
                 maxValue = maxVolumePercentage,
+                backgroundAlpha = indicatorAlpha,
                 isDragging = isDragging,
                 isDetachedFromEdge = isLeftDetached,
                 onDragStart = { onDirectDragStart(VerticalGesture.VOLUME) },
@@ -178,6 +183,7 @@ private fun EdgeDialVolumeBrightnessOverlay(
                 kind = VolumeBrightnessIndicatorKind.BRIGHTNESS,
                 value = brightnessPercentage,
                 maxValue = 100,
+                backgroundAlpha = indicatorAlpha,
                 isDragging = isDragging,
                 isDetachedFromEdge = isRightDetached,
                 onDragStart = { onDirectDragStart(VerticalGesture.BRIGHTNESS) },

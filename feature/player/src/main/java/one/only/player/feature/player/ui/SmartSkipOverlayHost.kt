@@ -158,8 +158,25 @@ internal fun handleLoopAndSmartSkipDebugAction(
         didUndo
     }
 
-    PlayerDebugCommandBridge.ACTION_SMART_SKIP_REDETECT -> {
-        smartSkipState.redetectAudio()
+    PlayerDebugCommandBridge.ACTION_SMART_SKIP_SET_SESSION -> {
+        val raw = extras?.getString("value")?.trim().orEmpty()
+        if (raw.equals("clear", ignoreCase = true)) {
+            smartSkipState.resetSessionOverride()
+            extras?.putString("value", smartSkipState.debugSnapshot())
+            return true
+        }
+        val params = mutableMapOf<String, Long>()
+        for (entry in raw.split(",")) {
+            val parts = entry.split("=", limit = 2)
+            if (parts.size != 2) return false
+            val key = parts[0].trim().lowercase()
+            if (key !in setOf("intro", "outro") || key in params) return false
+            params[key] = parts[1].trim().toLongOrNull() ?: return false
+        }
+        smartSkipState.updateSessionCustomDurations(
+            introDurationMs = params["intro"] ?: smartSkipState.currentIntroDurationForEdit(),
+            outroDurationMs = params["outro"] ?: smartSkipState.currentOutroDurationForEdit(),
+        )
         extras?.putString("value", smartSkipState.debugSnapshot())
         true
     }

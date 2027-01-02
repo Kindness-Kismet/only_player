@@ -73,10 +73,10 @@
 | `player.ab_loop.state` | 空 | 读取区间循环状态快照，`value` 形如 `active=true,startMs=...,endMs=...,activeEnd=...,iteration=...,collapsed=...,positionMs=...,isPlaying=...,dragging=...` |
 | `player.ab_loop.collapse` | 布尔值 | 切换或指定区间循环折叠态（`true`/`false`，省略则翻转；`true` 同步确认并收起） |
 | `player.show_smart_skip` | 空 | 打开智能跳过面板并返回状态快照 |
-| `player.smart_skip.state` | 空 | 读取智能跳过状态快照，`value` 含 `enabled`/`folder`/`intro`/`introSource`/`outro`/`outroSource`/`introSuppressed`/`outroSuppressed`/`detecting`/`undoKind` 等字段 |
+| `player.smart_skip.state` | 空 | 读取跳过片头片尾状态快照，`value` 含 `enabled`/`globalEnabled`/`folder`/`ruleIntroMs`/`ruleOutroMs`/`globalIntroMs`/`globalOutroMs`/`sessionOverride`/`intro`/`introSource`/`outro`/`outroSource`/`introSuppressed`/`outroSuppressed`/`undoKind` 等字段 |
 | `player.smart_skip.set_folder` | 参数串 | 设置或清除当前文件夹默认片头片尾时长，`value` 形如 `intro=20000,outro=20000` 或 `clear` |
 | `player.smart_skip.undo` | 空 | 撤销最近一次自动跳过并抑制本集该段再次触发 |
-| `player.smart_skip.redetect` | 空 | 清除当前视频音频指纹缓存并重新识别 |
+| `player.smart_skip.set_session` | 参数串 | 设置或清除仅当前播放会话生效的片头片尾时长，`value` 形如 `intro=20000,outro=20000` 或 `clear` |
 | `player.back` | 空 | 退出播放器并结束当前播放 |
 | `player.state` | 空 | 读取播放器完整状态，返回播放进度、来源、缓冲、错误及卡顿统计；同时返回 `queue_size`、`current_media_index`、`current_media_title`、`subtitle_track_count`、`selected_subtitle_index`、`selected_subtitle_id`、`selected_subtitle_label`、`audio_track_count`、`selected_audio_index`、`selected_audio_id`、`selected_audio_label`。轨道索引从 0 开始，未选中为 -1；选中标识用于核对重开或轨道重排后的字幕与音轨身份 |
 | `player.position` | 空 | 读取当前位置，返回 `current_position_ms` |

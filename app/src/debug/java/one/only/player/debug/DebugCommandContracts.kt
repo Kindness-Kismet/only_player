@@ -194,7 +194,7 @@ internal val PLAYER_ACTION_METHODS = setOf(
     "player.smart_skip.state",
     "player.smart_skip.set_folder",
     "player.smart_skip.undo",
-    "player.smart_skip.redetect",
+    "player.smart_skip.set_session",
     "player.back",
 )
 
@@ -261,7 +261,7 @@ internal val UI_PLAYER_ACTIONS = setOf(
     PlayerDebugCommandBridge.ACTION_SMART_SKIP_STATE,
     PlayerDebugCommandBridge.ACTION_SMART_SKIP_SET_FOLDER,
     PlayerDebugCommandBridge.ACTION_SMART_SKIP_UNDO,
-    PlayerDebugCommandBridge.ACTION_SMART_SKIP_REDETECT,
+    PlayerDebugCommandBridge.ACTION_SMART_SKIP_SET_SESSION,
 )
 
 internal fun debugResult(

@@ -45,7 +45,9 @@
 | `settings.set` | `player.resume` | 设置恢复播放：`YES`/`NO` |
 | `settings.set` | `player.default_speed` | 设置默认播放速度：`0.2..4.0` |
 | `settings.set` | `player.autoplay` | 设置自动播放 |
-| `settings.set` | `player.smart_skip` | 设置智能跳过片头片尾总开关 |
+| `settings.set` | `player.smart_skip` | 设置跳过片头片尾全局总开关 |
+| `settings.set` | `player.smart_skip_intro_ms` | 设置全局默认跳过片头时长（毫秒或 `90s`，`0..300000`） |
+| `settings.set` | `player.smart_skip_outro_ms` | 设置全局默认跳过片尾时长（毫秒或 `90s`，`0..300000`） |
 | `settings.set` | `player.pause_at_end_of_queue` | 设置播完最后一个视频时是否暂停 |
 | `settings.set` | `player.auto_pip` | 设置自动进入画中画 |
 | `settings.set` | `player.pip_mode` | 设置画中画样式：`NATIVE`/`CUSTOM` |
@@ -53,6 +55,7 @@
 | `settings.set` | `player.background_play` | 设置后台播放 |
 | `settings.set` | `player.remember_brightness` | 设置记住亮度 |
 | `settings.set` | `player.volume_brightness_bar_style` | 设置音量与亮度调节条样式：`DEFAULT`（默认）/`MD3_EXPRESSIVE`（MD3 Expressive 波浪）/`MECHANICAL_DIAL`（边缘机械拨轮） |
+| `settings.set` | `player.indicator_alpha` | 设置顶部与左右侧指示器背景不透明度：`0.0..1.0`（或 `0..100` 百分比），默认 `0.55` |
 | `settings.set` | `player.control_slot` | 把播放器控件移到指定位置，`name` 为 `PlayerControl` 枚举名，`value` 为 `TOP_RIGHT`/`BOTTOM_RIGHT`/`MENU`/`HIDDEN`；角落控件超出当前方向的可见容量后可以横向滚动 |
 | `settings.set` | `gesture.seek` | 设置滑动快进快退手势 |
 | `settings.set` | `gesture.seek_preview_frame` | 设置拖动时预览目标帧 |

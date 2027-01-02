@@ -245,6 +245,14 @@ internal suspend fun DebugCommandEntryPoint.setSetting(
         "player.smart_skip" -> updatePlayerBoolean(value) { preferences, isEnabled ->
             preferences.copy(isSmartSkipEnabled = isEnabled)
         }
+        "player.smart_skip_intro_ms" -> {
+            val ms = parseSmartSkipSettingMs(value.requiredString(EXTRA_VALUE)).coerceIn(0L, PlayerPreferences.MAX_DEFAULT_SMART_SKIP_MS)
+            preferencesRepository().updatePlayerPreferences { it.copy(defaultSmartSkipIntroMs = ms) }
+        }
+        "player.smart_skip_outro_ms" -> {
+            val ms = parseSmartSkipSettingMs(value.requiredString(EXTRA_VALUE)).coerceIn(0L, PlayerPreferences.MAX_DEFAULT_SMART_SKIP_MS)
+            preferencesRepository().updatePlayerPreferences { it.copy(defaultSmartSkipOutroMs = ms) }
+        }
         "player.pause_at_end_of_queue" -> updatePlayerBoolean(value) { preferences, isEnabled ->
             preferences.copy(shouldPauseAtEndOfQueue = isEnabled)
         }
@@ -288,6 +296,14 @@ internal suspend fun DebugCommandEntryPoint.setSetting(
         "player.volume_brightness_bar_style" -> {
             val style = enumValue<VolumeBrightnessBarStyle>(value.requiredString(EXTRA_VALUE))
             preferencesRepository().updatePlayerPreferences { it.copy(volumeBrightnessBarStyle = style) }
+        }
+        "player.indicator_alpha" -> {
+            val raw = value.requiredFloat(EXTRA_VALUE)
+            val normalized = if (raw > 1f) raw / 100f else raw
+            require(normalized.isFinite() && normalized in PlayerPreferences.MIN_INDICATOR_BACKGROUND_ALPHA..PlayerPreferences.MAX_INDICATOR_BACKGROUND_ALPHA) {
+                "Indicator alpha must be between 0.0 and 1.0 (or 0..100)"
+            }
+            preferencesRepository().updatePlayerPreferences { it.copy(indicatorBackgroundAlpha = normalized) }
         }
         "gesture.double_tap" -> {
             val gesture = enumValue<DoubleTapGesture>(value.requiredString(EXTRA_VALUE))
@@ -655,3 +671,12 @@ private fun DebugCommandEntryPoint.findAudioEqualizerPreset(name: String): Audio
 private fun equalizerBandValue(value: String): AudioEqualizerBand = value.toIntOrNull()
     ?.let { index -> AudioEqualizerBand.entries.getOrNull(index) }
     ?: enumValue<AudioEqualizerBand>(value)
+
+private fun parseSmartSkipSettingMs(raw: String): Long {
+    val trimmed = raw.trim().lowercase()
+    return when {
+        trimmed.endsWith("ms") -> trimmed.removeSuffix("ms").toLongOrNull()
+        trimmed.endsWith("s") -> trimmed.removeSuffix("s").toDoubleOrNull()?.let { (it * 1_000.0).toLong() }
+        else -> trimmed.toLongOrNull()
+    } ?: error("Invalid duration value: $raw")
+}

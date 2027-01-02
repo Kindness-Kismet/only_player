@@ -1,7 +1,6 @@
 package one.only.player.feature.player.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -47,7 +47,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 private const val STEP_COARSE_MS = 15_000L
 private const val STEP_FINE_MS = 5_000L
 
-// 融合已有 PanelSwitchRow/PanelActionButton 与方案 C 对称 50/50 双列时间卡美学。
+// 质感 3 无界纯色面板：仅保留内嵌章节与自定义值，默认仅作用于本片会话并支持一键应用到本目录。
 @Composable
 internal fun SmartSkipPanelContent(
     state: SmartSkipState,
@@ -57,14 +57,15 @@ internal fun SmartSkipPanelContent(
 ) {
     val tokens = rememberPlayerPanelTokens()
     var selectedTarget by remember { mutableStateOf(SmartSkipKind.INTRO) }
-    val introDurationMs = state.resolvedIntro?.durationMs ?: state.currentFolderRuleIntroMs
-    val outroDurationMs = state.resolvedOutro?.durationMs ?: state.currentFolderRuleOutroMs
+    val introDurationMs = state.currentIntroDurationForEdit()
+    val outroDurationMs = state.currentOutroDurationForEdit()
     val maxManualMs = state.maxManualRuleDurationMs(durationMs)
     val folderName = state.currentFolderPath?.name?.takeIf(String::isNotBlank)
         ?: stringResource(R.string.smart_skip_folder_unknown)
-    val introSourceText = sourceLabel(state.resolvedIntro, state.isDetectingAudio)
-    val outroSourceText = sourceLabel(state.resolvedOutro, state.isDetectingAudio)
-    val hasFolderRule = state.currentFolderRuleIntroMs > 0L || state.currentFolderRuleOutroMs > 0L
+    val introSourceText = sourceLabel(state.resolvedIntro)
+    val outroSourceText = sourceLabel(state.resolvedOutro)
+    val hasFolderRule = state.hasFolderRule
+    val hasSessionOverride = state.hasSessionOverride
     val controlsAlpha = if (state.isEnabled) 1f else 0.55f
 
     Column(
@@ -72,25 +73,33 @@ internal fun SmartSkipPanelContent(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(bottom = 12.dp)
+            .padding(bottom = 14.dp)
             .testTag("panel_smart_skip"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         PanelSwitchRow(
-            text = stringResource(R.string.smart_skip_enable),
+            text = stringResource(R.string.smart_skip_session_enable),
             isChecked = state.isEnabled,
-            onCheckedChange = state::setSmartSkipEnabled,
+            onCheckedChange = state::setSessionEnabled,
             testTag = "switch_smart_skip",
         )
+
+        if (state.hasEmbeddedChapter) {
+            SmartSkipModeSwitchRow(
+                isPreferChapter = state.sessionPreferChapter,
+                tokens = tokens,
+                onSelectChapter = { state.selectSessionPreferChapter(true) },
+                onSelectCustom = { state.selectSessionPreferChapter(false) },
+            )
+        }
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
                 .background(tokens.itemColor)
-                .border(1.dp, tokens.itemBorderColor, RoundedCornerShape(16.dp))
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+                .padding(horizontal = 14.dp, vertical = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             MiuixText(
                 text = stringResource(R.string.smart_skip_folder_scope, folderName),
@@ -110,7 +119,6 @@ internal fun SmartSkipPanelContent(
             )
         }
 
-        // 50/50 对称双列时间卡（沿用 AbLoopPortraitExpandedCard 交互语言）
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -139,7 +147,6 @@ internal fun SmartSkipPanelContent(
             )
         }
 
-        // 单行快捷步进胶囊
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -153,9 +160,7 @@ internal fun SmartSkipPanelContent(
                 tokens = tokens,
                 isFine = false,
                 testTag = "btn_smart_skip_minus_15",
-                onClick = {
-                    applyDelta(state, selectedTarget, -STEP_COARSE_MS, maxManualMs)
-                },
+                onClick = { applyDelta(state, selectedTarget, -STEP_COARSE_MS, maxManualMs) },
             )
             StepPillButton(
                 modifier = Modifier.weight(1f),
@@ -163,9 +168,7 @@ internal fun SmartSkipPanelContent(
                 tokens = tokens,
                 isFine = true,
                 testTag = "btn_smart_skip_minus_5",
-                onClick = {
-                    applyDelta(state, selectedTarget, -STEP_FINE_MS, maxManualMs)
-                },
+                onClick = { applyDelta(state, selectedTarget, -STEP_FINE_MS, maxManualMs) },
             )
             StepPillButton(
                 modifier = Modifier.weight(1f),
@@ -173,9 +176,7 @@ internal fun SmartSkipPanelContent(
                 tokens = tokens,
                 isFine = true,
                 testTag = "btn_smart_skip_plus_5",
-                onClick = {
-                    applyDelta(state, selectedTarget, STEP_FINE_MS, maxManualMs)
-                },
+                onClick = { applyDelta(state, selectedTarget, STEP_FINE_MS, maxManualMs) },
             )
             StepPillButton(
                 modifier = Modifier.weight(1f),
@@ -183,9 +184,7 @@ internal fun SmartSkipPanelContent(
                 tokens = tokens,
                 isFine = false,
                 testTag = "btn_smart_skip_plus_15",
-                onClick = {
-                    applyDelta(state, selectedTarget, STEP_COARSE_MS, maxManualMs)
-                },
+                onClick = { applyDelta(state, selectedTarget, STEP_COARSE_MS, maxManualMs) },
             )
             StepPillButton(
                 modifier = Modifier.weight(1.25f),
@@ -196,15 +195,15 @@ internal fun SmartSkipPanelContent(
                 onClick = {
                     val safePos = currentPositionMs.coerceAtLeast(0L)
                     if (selectedTarget == SmartSkipKind.INTRO) {
-                        state.updateFolderRule(
+                        state.updateSessionCustomDurations(
                             introDurationMs = safePos.coerceIn(0L, maxManualMs),
-                            outroDurationMs = state.currentFolderRuleOutroMs,
+                            outroDurationMs = state.currentOutroDurationForEdit(),
                         )
                     } else {
                         val safeDuration = durationMs.coerceAtLeast(safePos)
                         val outroMs = (safeDuration - safePos).coerceIn(0L, maxManualMs)
-                        state.updateFolderRule(
-                            introDurationMs = state.currentFolderRuleIntroMs,
+                        state.updateSessionCustomDurations(
+                            introDurationMs = state.currentIntroDurationForEdit(),
                             outroDurationMs = outroMs,
                         )
                     }
@@ -218,19 +217,28 @@ internal fun SmartSkipPanelContent(
         ) {
             PanelActionButton(
                 modifier = Modifier
-                    .weight(1f)
-                    .testTag("btn_smart_skip_redetect"),
-                text = stringResource(R.string.smart_skip_redetect),
-                isEnabled = state.isEnabled && !state.isDetectingAudio,
-                onClick = state::redetectAudio,
+                    .weight(1.25f)
+                    .testTag("btn_smart_skip_apply_folder"),
+                text = stringResource(R.string.smart_skip_apply_folder),
+                isProminent = true,
+                isEnabled = state.currentFolderPath != null,
+                onClick = state::applyCurrentToFolder,
             )
             PanelActionButton(
                 modifier = Modifier
                     .weight(1f)
-                    .testTag("btn_smart_skip_clear_folder"),
-                text = stringResource(R.string.smart_skip_clear_folder),
-                isEnabled = hasFolderRule,
-                onClick = state::clearFolderRule,
+                    .testTag(if (hasFolderRule) "btn_smart_skip_clear_folder" else "btn_smart_skip_reset_default"),
+                text = stringResource(
+                    if (hasFolderRule) R.string.smart_skip_clear_folder else R.string.smart_skip_reset_default,
+                ),
+                isEnabled = hasFolderRule || hasSessionOverride,
+                onClick = {
+                    if (hasFolderRule) {
+                        state.clearFolderRule()
+                    } else {
+                        state.resetSessionOverride()
+                    }
+                },
             )
         }
     }
@@ -242,33 +250,90 @@ private fun applyDelta(
     deltaMs: Long,
     maxManualMs: Long,
 ) {
+    val currentIntro = state.currentIntroDurationForEdit()
+    val currentOutro = state.currentOutroDurationForEdit()
     if (target == SmartSkipKind.INTRO) {
-        val base = state.currentFolderRuleIntroMs.takeIf { it > 0L } ?: (state.resolvedIntro?.durationMs ?: 0L)
-        state.updateFolderRule(
-            introDurationMs = (base + deltaMs).coerceIn(0L, maxManualMs),
-            outroDurationMs = state.currentFolderRuleOutroMs,
+        state.updateSessionCustomDurations(
+            introDurationMs = (currentIntro + deltaMs).coerceIn(0L, maxManualMs),
+            outroDurationMs = currentOutro,
         )
     } else {
-        val base = state.currentFolderRuleOutroMs.takeIf { it > 0L } ?: (state.resolvedOutro?.durationMs ?: 0L)
-        state.updateFolderRule(
-            introDurationMs = state.currentFolderRuleIntroMs,
-            outroDurationMs = (base + deltaMs).coerceIn(0L, maxManualMs),
+        state.updateSessionCustomDurations(
+            introDurationMs = currentIntro,
+            outroDurationMs = (currentOutro + deltaMs).coerceIn(0L, maxManualMs),
         )
     }
 }
 
 @Composable
-private fun sourceLabel(
-    segment: SmartSkipSegment?,
-    isDetecting: Boolean,
-): String = when (segment?.source) {
+private fun sourceLabel(segment: SmartSkipSegment?): String = when (segment?.source) {
+    SmartSkipSegmentSource.SESSION_CUSTOM -> stringResource(R.string.smart_skip_source_session)
     SmartSkipSegmentSource.FOLDER_RULE -> stringResource(R.string.smart_skip_source_folder)
     SmartSkipSegmentSource.CHAPTER -> stringResource(R.string.smart_skip_source_chapter)
-    SmartSkipSegmentSource.AUDIO_MATCH -> stringResource(R.string.smart_skip_source_audio)
-    null -> if (isDetecting) {
-        stringResource(R.string.smart_skip_source_detecting)
-    } else {
-        stringResource(R.string.smart_skip_source_none)
+    SmartSkipSegmentSource.GLOBAL_DEFAULT -> stringResource(R.string.smart_skip_source_global)
+    null -> stringResource(R.string.smart_skip_source_none)
+}
+
+@Composable
+private fun SmartSkipModeSwitchRow(
+    isPreferChapter: Boolean,
+    tokens: PlayerPanelTokens,
+    onSelectChapter: () -> Unit,
+    onSelectCustom: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(CircleShape)
+            .background(tokens.itemColor)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        ModeSegmentButton(
+            modifier = Modifier.weight(1f),
+            text = stringResource(R.string.smart_skip_mode_chapter),
+            isSelected = isPreferChapter,
+            tokens = tokens,
+            testTag = "btn_smart_skip_mode_chapter",
+            onClick = onSelectChapter,
+        )
+        ModeSegmentButton(
+            modifier = Modifier.weight(1f),
+            text = stringResource(R.string.smart_skip_mode_custom),
+            isSelected = !isPreferChapter,
+            tokens = tokens,
+            testTag = "btn_smart_skip_mode_custom",
+            onClick = onSelectCustom,
+        )
+    }
+}
+
+@Composable
+private fun ModeSegmentButton(
+    text: String,
+    isSelected: Boolean,
+    tokens: PlayerPanelTokens,
+    testTag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .testTag(testTag)
+            .semantics { contentDescription = text }
+            .height(32.dp)
+            .clip(CircleShape)
+            .background(if (isSelected) tokens.accentColor else Color.Transparent)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        MiuixText(
+            text = text,
+            style = MiuixTheme.textStyles.footnote1,
+            fontWeight = FontWeight.SemiBold,
+            color = if (isSelected) tokens.onAccentColor else tokens.secondaryContentColor,
+            maxLines = 1,
+        )
     }
 }
 
@@ -284,9 +349,8 @@ private fun SmartSkipDurationCard(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(16.dp)
-    val bgColor = if (isSelected) tokens.accentColor.copy(alpha = 0.18f) else tokens.itemColor
-    val borderColor = if (isSelected) tokens.accentColor.copy(alpha = 0.72f) else tokens.itemBorderColor
-    val badgeBg = if (isSelected) tokens.accentColor else tokens.itemColor
+    val bgColor = if (isSelected) tokens.accentColor.copy(alpha = 0.16f) else tokens.itemColor
+    val badgeBg = if (isSelected) tokens.accentColor else tokens.containerColor
     val badgeText = if (isSelected) tokens.onAccentColor else tokens.contentColor
 
     Column(
@@ -295,10 +359,9 @@ private fun SmartSkipDurationCard(
             .semantics { contentDescription = "$label $durationText" }
             .clip(shape)
             .background(bgColor)
-            .border(1.5.dp, borderColor, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -352,11 +415,6 @@ private fun StepPillButton(
         isFine -> tokens.accentColor.copy(alpha = 0.14f)
         else -> tokens.itemColor
     }
-    val borderColor = when {
-        isPrimary -> tokens.accentColor
-        isFine -> tokens.accentColor.copy(alpha = 0.42f)
-        else -> tokens.itemBorderColor
-    }
     val textColor = when {
         isPrimary -> tokens.onAccentColor
         isFine -> tokens.accentColor
@@ -367,10 +425,9 @@ private fun StepPillButton(
         modifier = modifier
             .testTag(testTag)
             .semantics { contentDescription = testTag }
-            .height(34.dp)
+            .height(32.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(bgColor)
-            .border(1.dp, borderColor, RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,

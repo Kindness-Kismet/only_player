@@ -117,8 +117,11 @@ private fun resolveIndicatorPalette(
     kind: VolumeBrightnessIndicatorKind,
     value: Int,
     maxValue: Int,
+    backgroundAlpha: Float,
     volumeAccentColor: Color? = null,
 ): IndicatorPalette {
+    val bgAlpha = backgroundAlpha.coerceIn(0f, 1f)
+    val borderScale = if (bgAlpha > 0.02f) bgAlpha else 0f
     val isBoost = kind == VolumeBrightnessIndicatorKind.VOLUME &&
         maxValue > NORMAL_MAX_PERCENTAGE &&
         value > NORMAL_MAX_PERCENTAGE
@@ -138,12 +141,12 @@ private fun resolveIndicatorPalette(
             isLight = true,
             isBoost = isBoost,
             isMute = isMute,
-            pillBg = Color(0xF0FFFFFF),
-            pillBorder = Color(0x1A0F172A),
-            dialBg = Color(0xF5FAFCFF),
-            dialBorder = Color(0x210F172A),
-            dialPillBg = Color(0xF5FFFFFF),
-            dialPillBorder = Color(0x1C0F172A),
+            pillBg = Color.White.copy(alpha = bgAlpha),
+            pillBorder = Color(0xFF0F172A).copy(alpha = 0.14f * borderScale),
+            dialBg = Color(0xFFFAFCFF).copy(alpha = bgAlpha),
+            dialBorder = Color(0xFF0F172A).copy(alpha = 0.16f * borderScale),
+            dialPillBg = Color.White.copy(alpha = bgAlpha),
+            dialPillBorder = Color(0xFF0F172A).copy(alpha = 0.14f * borderScale),
             text = Color(0xFF16181F),
             muted = muted,
             numColor = if (isBoost) Color(0xFFD93025) else Color(0xFF16181F),
@@ -154,8 +157,8 @@ private fun resolveIndicatorPalette(
             boostColor = boostColor,
             dialTrack = Color(0x1C0F172A),
             dialTick = Color(0x3D0F172A),
-            md3Surface = Color(0xFFF2F5FC),
-            md3Border = Color(0x2E2C5CE6),
+            md3Surface = Color(0xFFF2F5FC).copy(alpha = bgAlpha),
+            md3Border = Color(0xFF2C5CE6).copy(alpha = 0.22f * borderScale),
             md3Primary = when {
                 isBoost -> Color(0xFFC5221F)
                 kind == VolumeBrightnessIndicatorKind.BRIGHTNESS -> Color(0xFFB86E00)
@@ -189,12 +192,12 @@ private fun resolveIndicatorPalette(
         isLight = false,
         isBoost = isBoost,
         isMute = isMute,
-        pillBg = Color(0xEB1B1C20),
-        pillBorder = Color(0x21FFFFFF),
-        dialBg = Color(0xF017191F),
-        dialBorder = Color(0x26FFFFFF),
-        dialPillBg = Color(0xEB181A20),
-        dialPillBorder = Color(0x26FFFFFF),
+        pillBg = Color(0xFF1B1C20).copy(alpha = bgAlpha),
+        pillBorder = Color.White.copy(alpha = 0.16f * borderScale),
+        dialBg = Color(0xFF17191F).copy(alpha = bgAlpha),
+        dialBorder = Color.White.copy(alpha = 0.18f * borderScale),
+        dialPillBg = Color(0xFF181A20).copy(alpha = bgAlpha),
+        dialPillBorder = Color.White.copy(alpha = 0.18f * borderScale),
         text = Color(0xFFEEF1F7),
         muted = muted,
         numColor = if (isBoost) Color(0xFFFCA5A5) else Color(0xFFEEF1F7),
@@ -205,8 +208,8 @@ private fun resolveIndicatorPalette(
         boostColor = boostColor,
         dialTrack = Color(0x21FFFFFF),
         dialTick = Color(0x38FFFFFF),
-        md3Surface = Color(0xFF1F232E),
-        md3Border = Color(0x38B7C8FF),
+        md3Surface = Color(0xFF1F232E).copy(alpha = bgAlpha),
+        md3Border = Color(0xFFB7C8FF).copy(alpha = 0.24f * borderScale),
         md3Primary = when {
             isBoost -> Color(0xFFFF8A7A)
             kind == VolumeBrightnessIndicatorKind.BRIGHTNESS -> Color(0xFFF5CF87)
@@ -232,6 +235,7 @@ fun VolumeBrightnessIndicator(
     kind: VolumeBrightnessIndicatorKind,
     @IntRange(from = 0, to = 200) value: Int,
     maxValue: Int = NORMAL_MAX_PERCENTAGE,
+    backgroundAlpha: Float = 0.70f,
     isDragging: Boolean = false,
     isDetachedFromEdge: Boolean = false,
     isLightTheme: Boolean = MiuixTheme.colorScheme.background.luminance() >= 0.5f,
@@ -249,12 +253,14 @@ fun VolumeBrightnessIndicator(
     } else {
         null
     }
-    val palette = remember(isLightTheme, kind, clampedValue, safeMax, dialVolumeAccent) {
+    val safeAlpha = backgroundAlpha.coerceIn(0f, 1f)
+    val palette = remember(isLightTheme, kind, clampedValue, safeMax, safeAlpha, dialVolumeAccent) {
         resolveIndicatorPalette(
             isLight = isLightTheme,
             kind = kind,
             value = clampedValue,
             maxValue = safeMax,
+            backgroundAlpha = safeAlpha,
             volumeAccentColor = dialVolumeAccent,
         )
     }
@@ -323,10 +329,11 @@ private fun DefaultBarIndicator(
     }
     var trackStartPx by remember { mutableFloatStateOf(0f) }
     var trackEndPx by remember { mutableFloatStateOf(0f) }
+    val shadowElevation = if (palette.pillBg.alpha >= 0.45f) 10.dp else 0.dp
     Row(
         modifier = modifier
             .size(width = DEFAULT_BAR_WIDTH_DP.dp, height = DEFAULT_BAR_HEIGHT_DP.dp)
-            .shadow(elevation = 10.dp, shape = CircleShape, clip = false)
+            .then(if (shadowElevation > 0.dp) Modifier.shadow(elevation = shadowElevation, shape = CircleShape, clip = false) else Modifier)
             .clip(CircleShape)
             .background(palette.pillBg)
             .border(1.dp, palette.pillBorder, CircleShape)
@@ -473,10 +480,11 @@ private fun Md3ExpressiveIndicator(
     val containerShape = RoundedCornerShape(28.dp)
     var trackStartPx by remember { mutableFloatStateOf(0f) }
     var trackEndPx by remember { mutableFloatStateOf(0f) }
+    val shadowElevation = if (palette.md3Surface.alpha >= 0.45f) 12.dp else 0.dp
     Row(
         modifier = modifier
             .size(width = MD3_WIDTH_DP.dp, height = MD3_HEIGHT_DP.dp)
-            .shadow(elevation = 12.dp, shape = containerShape, clip = false)
+            .then(if (shadowElevation > 0.dp) Modifier.shadow(elevation = shadowElevation, shape = containerShape, clip = false) else Modifier)
             .clip(containerShape)
             .background(palette.md3Surface)
             .border(1.5.dp, palette.md3Border, containerShape)
@@ -850,10 +858,11 @@ private fun DialFixedReadoutPill(
     onDragEnd: (() -> Unit)?,
 ) {
     val dragRangePx = with(LocalDensity.current) { (DIAL_CROWN_HEIGHT_DP - 28).dp.toPx() }
+    val shadowElevation = if (palette.dialPillBg.alpha >= 0.45f) 8.dp else 0.dp
     Row(
         modifier = Modifier
             .size(width = DIAL_PILL_WIDTH_DP.dp, height = DIAL_PILL_HEIGHT_DP.dp)
-            .shadow(elevation = 8.dp, shape = CircleShape, clip = false)
+            .then(if (shadowElevation > 0.dp) Modifier.shadow(elevation = shadowElevation, shape = CircleShape, clip = false) else Modifier)
             .clip(CircleShape)
             .background(palette.dialPillBg)
             .border(1.dp, palette.dialPillBorder, CircleShape)

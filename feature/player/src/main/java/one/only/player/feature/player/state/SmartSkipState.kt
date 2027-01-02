@@ -25,13 +25,11 @@ import one.only.player.core.data.repository.MediaRepository
 import one.only.player.core.data.repository.PreferencesRepository
 import one.only.player.core.data.repository.SmartSkipRepository
 import one.only.player.core.model.SmartSkipFolderRule
-import one.only.player.core.model.SmartSkipMediaDetection
 import one.only.player.core.model.SmartSkipSegment
 import one.only.player.core.model.SmartSkipSegmentSource
 import one.only.player.core.model.StoragePath
 import one.only.player.feature.player.model.extractVideoChapters
 import one.only.player.feature.player.smartskip.ChapterSmartSkipDetector
-import one.only.player.feature.player.smartskip.SmartSkipAudioDetector
 
 enum class SmartSkipKind {
     INTRO,
@@ -48,14 +46,13 @@ data class SmartSkipUndoPrompt(
     val durationMs: Long = SmartSkipState.UNDO_TIMEOUT_MS,
 )
 
-// 由 PlayerService 持有的智能跳过状态机，统一解析区间优先级、防重复触发与 5 秒撤销窗口。
+// 由 PlayerService 持有的片头片尾跳过状态机：仅支持内嵌章节与自定义时长，播放器内改动默认仅作用于本片会话。
 @Singleton
 @Stable
 class SmartSkipState @Inject constructor(
     private val preferencesRepository: PreferencesRepository,
     private val smartSkipRepository: SmartSkipRepository,
     private val mediaRepository: MediaRepository,
-    private val audioDetector: SmartSkipAudioDetector,
     private val abLoopState: AbLoopState,
 ) {
     private var player: Player? = null
@@ -63,8 +60,6 @@ class SmartSkipState @Inject constructor(
     private var observationJob: Job? = null
     private var prefJob: Job? = null
     private var mediaDataJob: Job? = null
-    private var detectionJob: Job? = null
-    private var activeDetectionUri: String? = null
     private var undoExpiryJob: Job? = null
 
     private var isSeekingProvider: () -> Boolean = { false }
@@ -75,7 +70,10 @@ class SmartSkipState @Inject constructor(
     private var folderRule: SmartSkipFolderRule? = null
     private var chapterIntro: SmartSkipSegment? = null
     private var chapterOutro: SmartSkipSegment? = null
-    private var audioDetection: SmartSkipMediaDetection? = null
+
+    private var sessionEnabledOverride: Boolean? = null
+    private var sessionCustomIntroMs: Long? = null
+    private var sessionCustomOutroMs: Long? = null
 
     private var introSuppressed = false
     private var outroSuppressed = false
@@ -88,7 +86,19 @@ class SmartSkipState @Inject constructor(
     private var isInternalOutroTransition = false
     private var lastUndoFromMediaIndex = C.INDEX_UNSET
 
+    var isGlobalEnabled: Boolean by mutableStateOf(false)
+        private set
+
+    var globalDefaultIntroMs: Long by mutableStateOf(0L)
+        private set
+
+    var globalDefaultOutroMs: Long by mutableStateOf(0L)
+        private set
+
     var isEnabled: Boolean by mutableStateOf(false)
+        private set
+
+    var sessionPreferChapter: Boolean by mutableStateOf(false)
         private set
 
     var currentFolderPath: StoragePath? by mutableStateOf(null)
@@ -106,8 +116,14 @@ class SmartSkipState @Inject constructor(
     var resolvedOutro: SmartSkipSegment? by mutableStateOf(null)
         private set
 
-    var isDetectingAudio: Boolean by mutableStateOf(false)
+    var hasEmbeddedChapter: Boolean by mutableStateOf(false)
         private set
+
+    var hasSessionOverride: Boolean by mutableStateOf(false)
+        private set
+
+    val hasFolderRule: Boolean
+        get() = currentFolderRuleIntroMs > 0L || currentFolderRuleOutroMs > 0L
 
     var undoPrompt: SmartSkipUndoPrompt? by mutableStateOf(null)
         private set
@@ -154,21 +170,29 @@ class SmartSkipState @Inject constructor(
         player = nextPlayer
         scope = serviceScope
         nextPlayer.addListener(playerListener)
-        isEnabled = preferencesRepository.playerPreferences.value.isSmartSkipEnabled
+
+        val initialPrefs = preferencesRepository.playerPreferences.value
+        isGlobalEnabled = initialPrefs.isSmartSkipEnabled
+        globalDefaultIntroMs = initialPrefs.defaultSmartSkipIntroMs.coerceAtLeast(0L)
+        globalDefaultOutroMs = initialPrefs.defaultSmartSkipOutroMs.coerceAtLeast(0L)
+        syncEffectiveEnabled()
 
         prefJob = serviceScope.launch {
             preferencesRepository.playerPreferences
-                .map { it.isSmartSkipEnabled }
+                .map {
+                    Triple(
+                        it.isSmartSkipEnabled,
+                        it.defaultSmartSkipIntroMs.coerceAtLeast(0L),
+                        it.defaultSmartSkipOutroMs.coerceAtLeast(0L),
+                    )
+                }
                 .distinctUntilChanged()
-                .collect { enabled ->
-                    isEnabled = enabled
-                    if (!enabled) {
-                        detectionJob?.cancel()
-                        isDetectingAudio = false
-                        clearUndoPrompt()
-                    } else {
-                        maybeTriggerAudioDetection(forceRedetect = false)
-                    }
+                .collect { (enabled, introMs, outroMs) ->
+                    isGlobalEnabled = enabled
+                    globalDefaultIntroMs = introMs
+                    globalDefaultOutroMs = outroMs
+                    syncEffectiveEnabled()
+                    recomputeResolvedSegments()
                 }
         }
 
@@ -183,15 +207,12 @@ class SmartSkipState @Inject constructor(
         prefJob = null
         mediaDataJob?.cancel()
         mediaDataJob = null
-        detectionJob?.cancel()
-        detectionJob = null
         undoExpiryJob?.cancel()
         undoExpiryJob = null
         player?.removeListener(playerListener)
         player = null
         scope = null
         isSeekingProvider = { false }
-        isDetectingAudio = false
         clearUndoPrompt()
     }
 
@@ -204,21 +225,59 @@ class SmartSkipState @Inject constructor(
         handleUserSeek(targetPositionMs)
     }
 
-    fun setSmartSkipEnabled(enabled: Boolean) {
-        val activeScope = scope ?: return
-        isEnabled = enabled
-        activeScope.launch {
-            preferencesRepository.updatePlayerPreferences { prefs ->
-                prefs.copy(isSmartSkipEnabled = enabled)
-            }
+    // 播放器内开关仅影响本次播放会话，不改写全局设置。
+    fun setSessionEnabled(enabled: Boolean) {
+        sessionEnabledOverride = enabled
+        syncEffectiveEnabled()
+        if (!enabled) clearUndoPrompt()
+    }
+
+    // 播放器内时长修改默认仅作用于本片会话，不落盘也不污染全局默认值。
+    fun updateSessionCustomDurations(
+        introDurationMs: Long,
+        outroDurationMs: Long,
+    ) {
+        val safeDuration = resolveCurrentDurationMs()
+        val maxManualMs = maxManualRuleDurationMs(safeDuration)
+        sessionPreferChapter = false
+        sessionCustomIntroMs = introDurationMs.coerceIn(0L, maxManualMs)
+        sessionCustomOutroMs = outroDurationMs.coerceIn(0L, maxManualMs)
+        syncHasSessionOverride()
+        recomputeResolvedSegments()
+        suppressIfPlayheadInsideResolved()
+    }
+
+    fun selectSessionPreferChapter(prefer: Boolean) {
+        sessionPreferChapter = prefer && hasEmbeddedChapter
+        if (sessionPreferChapter) {
+            sessionCustomIntroMs = null
+            sessionCustomOutroMs = null
         }
-        if (enabled) {
-            maybeTriggerAudioDetection(forceRedetect = false)
-        } else {
-            detectionJob?.cancel()
-            isDetectingAudio = false
-            clearUndoPrompt()
-        }
+        syncHasSessionOverride()
+        recomputeResolvedSegments()
+        suppressIfPlayheadInsideResolved()
+    }
+
+    // 将当前生效（或本片自定义）的片头片尾时长持久化为本目录所有视频的规则。
+    fun applyCurrentToFolder() {
+        val introMs = currentIntroDurationForEdit()
+        val outroMs = currentOutroDurationForEdit()
+        updateFolderRule(introDurationMs = introMs, outroDurationMs = outroMs)
+        sessionPreferChapter = false
+        sessionCustomIntroMs = null
+        sessionCustomOutroMs = null
+        syncHasSessionOverride()
+        recomputeResolvedSegments()
+    }
+
+    fun resetSessionOverride() {
+        sessionEnabledOverride = null
+        sessionPreferChapter = false
+        sessionCustomIntroMs = null
+        sessionCustomOutroMs = null
+        syncEffectiveEnabled()
+        syncHasSessionOverride()
+        recomputeResolvedSegments()
     }
 
     fun updateFolderRule(
@@ -241,10 +300,7 @@ class SmartSkipState @Inject constructor(
         currentFolderRuleIntroMs = clampedIntro
         currentFolderRuleOutroMs = clampedOutro
         recomputeResolvedSegments()
-        // 编辑中若当前位置正落在新区间内，先抑制以免调节过程立刻弹跳。
-        val currentPos = player?.currentPosition?.coerceAtLeast(0L) ?: 0L
-        introSuppressed = resolvedIntro?.let { currentPos in it.startMs until it.endMs } == true
-        outroSuppressed = resolvedOutro?.let { currentPos in it.startMs..it.endMs } == true
+        suppressIfPlayheadInsideResolved()
         activeScope.launch {
             smartSkipRepository.saveFolderRule(rule)
         }
@@ -256,23 +312,25 @@ class SmartSkipState @Inject constructor(
         folderRule = null
         currentFolderRuleIntroMs = 0L
         currentFolderRuleOutroMs = 0L
+        sessionPreferChapter = false
+        sessionCustomIntroMs = null
+        sessionCustomOutroMs = null
+        syncHasSessionOverride()
         recomputeResolvedSegments()
         activeScope.launch {
             smartSkipRepository.deleteFolderRule(folder)
         }
-        maybeTriggerAudioDetection(forceRedetect = false)
     }
 
-    fun redetectAudio() {
-        val uri = sessionMediaUri ?: return
-        val activeScope = scope ?: return
-        audioDetection = null
-        recomputeResolvedSegments()
-        activeScope.launch {
-            smartSkipRepository.deleteDetections(listOf(uri))
-            maybeTriggerAudioDetection(forceRedetect = true)
-        }
-    }
+    fun currentIntroDurationForEdit(): Long = sessionCustomIntroMs
+        ?: resolvedIntro?.durationMs
+        ?: currentFolderRuleIntroMs.takeIf { it > 0L }
+        ?: globalDefaultIntroMs
+
+    fun currentOutroDurationForEdit(): Long = sessionCustomOutroMs
+        ?: resolvedOutro?.durationMs
+        ?: currentFolderRuleOutroMs.takeIf { it > 0L }
+        ?: globalDefaultOutroMs
 
     fun undoLastSkip(): Boolean {
         val prompt = undoPrompt ?: return false
@@ -311,20 +369,40 @@ class SmartSkipState @Inject constructor(
 
     fun debugSnapshot(): String = buildString {
         append("enabled=").append(isEnabled)
+        append(",globalEnabled=").append(isGlobalEnabled)
         append(",folder=").append(currentFolderPath?.value.orEmpty())
         append(",ruleIntroMs=").append(currentFolderRuleIntroMs)
         append(",ruleOutroMs=").append(currentFolderRuleOutroMs)
+        append(",globalIntroMs=").append(globalDefaultIntroMs)
+        append(",globalOutroMs=").append(globalDefaultOutroMs)
+        append(",sessionOverride=").append(hasSessionOverride)
         append(",intro=").append(resolvedIntro?.let { "${it.startMs}..${it.endMs}" } ?: "none")
         append(",introSource=").append(resolvedIntro?.source?.name ?: "NONE")
         append(",outro=").append(resolvedOutro?.let { "${it.startMs}..${it.endMs}" } ?: "none")
         append(",outroSource=").append(resolvedOutro?.source?.name ?: "NONE")
         append(",introSuppressed=").append(introSuppressed)
         append(",outroSuppressed=").append(outroSuppressed)
-        append(",detecting=").append(isDetectingAudio)
         append(",undoKind=").append(undoPrompt?.kind?.name ?: "NONE")
         append(",mediaIndex=").append(player?.currentMediaItemIndex ?: -1)
         append(",positionMs=").append(player?.currentPosition?.coerceAtLeast(0L) ?: 0L)
         append(",durationMs=").append(resolveCurrentDurationMs())
+    }
+
+    private fun syncEffectiveEnabled() {
+        isEnabled = sessionEnabledOverride ?: isGlobalEnabled
+    }
+
+    private fun syncHasSessionOverride() {
+        hasSessionOverride = sessionEnabledOverride != null ||
+            sessionPreferChapter ||
+            sessionCustomIntroMs != null ||
+            sessionCustomOutroMs != null
+    }
+
+    private fun suppressIfPlayheadInsideResolved() {
+        val currentPos = player?.currentPosition?.coerceAtLeast(0L) ?: 0L
+        introSuppressed = resolvedIntro?.let { currentPos in it.startMs until it.endMs } == true
+        outroSuppressed = resolvedOutro?.let { currentPos in it.startMs..it.endMs } == true
     }
 
     private fun handleMediaTransition(
@@ -333,8 +411,6 @@ class SmartSkipState @Inject constructor(
         preserveUndoPrompt: Boolean,
     ) {
         mediaDataJob?.cancel()
-        detectionJob?.cancel()
-        isDetectingAudio = false
 
         val nextMediaId = mediaItem?.mediaId
         val nextUri = mediaItem?.localConfiguration?.uri?.toString()
@@ -346,7 +422,13 @@ class SmartSkipState @Inject constructor(
         currentFolderRuleOutroMs = 0L
         chapterIntro = null
         chapterOutro = null
-        audioDetection = null
+        hasEmbeddedChapter = false
+        sessionEnabledOverride = null
+        sessionPreferChapter = false
+        sessionCustomIntroMs = null
+        sessionCustomOutroMs = null
+        syncEffectiveEnabled()
+        syncHasSessionOverride()
         introSuppressed = false
         outroSuppressed = nextMediaId != null && nextMediaId == suppressOutroForMediaId
         if (outroSuppressed) suppressOutroForMediaId = null
@@ -386,9 +468,7 @@ class SmartSkipState @Inject constructor(
                 currentFolderRuleIntroMs = folderRule?.introDurationMs ?: 0L
                 currentFolderRuleOutroMs = folderRule?.outroDurationMs ?: 0L
             }
-            audioDetection = smartSkipRepository.getDetection(canonicalUri)
             recomputeResolvedSegments()
-            maybeTriggerAudioDetection(forceRedetect = false)
 
             if (resolvedFolder != null) {
                 smartSkipRepository.observeFolderRule(resolvedFolder).collect { latest ->
@@ -406,46 +486,6 @@ class SmartSkipState @Inject constructor(
         }
     }
 
-    private fun maybeTriggerAudioDetection(forceRedetect: Boolean) {
-        if (!isEnabled) return
-        val uri = sessionMediaUri ?: return
-        val folder = currentFolderPath?.value ?: return
-        val durationMs = resolveCurrentDurationMs()
-        if (durationMs < ChapterSmartSkipDetector.MIN_VIDEO_DURATION_MS) return
-
-        val needIntro = (folderRule?.introDurationMs ?: 0L) <= 0L && chapterIntro == null
-        val needOutro = (folderRule?.outroDurationMs ?: 0L) <= 0L && chapterOutro == null
-        if (!forceRedetect && !needIntro && !needOutro) return
-
-        val activeScope = scope ?: return
-        if (!forceRedetect && detectionJob?.isActive == true && activeDetectionUri == uri) return
-        Logger.info(TAG, "Trigger audio detection uri=$uri folder=$folder durationMs=$durationMs force=$forceRedetect")
-        detectionJob?.cancel()
-        activeDetectionUri = uri
-        detectionJob = activeScope.launch {
-            isDetectingAudio = true
-            try {
-                val detected = audioDetector.detectForMedia(
-                    mediaUri = uri,
-                    folderPath = folder,
-                    durationMs = durationMs,
-                    forceRedetect = forceRedetect,
-                )
-                if (sessionMediaUri == uri) {
-                    audioDetection = detected
-                    recomputeResolvedSegments()
-                }
-            } finally {
-                if (activeDetectionUri == uri) {
-                    activeDetectionUri = null
-                }
-                if (sessionMediaUri == uri) {
-                    isDetectingAudio = false
-                }
-            }
-        }
-    }
-
     private fun refreshChaptersAndResolve() {
         val activePlayer = player ?: return
         val durationMs = resolvePlayerDurationMs(activePlayer)
@@ -454,6 +494,7 @@ class SmartSkipState @Inject constructor(
         val match = ChapterSmartSkipDetector.detectFromChapters(chapters, durationMs)
         chapterIntro = match.intro
         chapterOutro = match.outro
+        hasEmbeddedChapter = match.intro != null || match.outro != null
         recomputeResolvedSegments()
     }
 
@@ -463,7 +504,6 @@ class SmartSkipState @Inject constructor(
         if (latestDuration > 0L && latestDuration != sessionDurationMs) {
             sessionDurationMs = latestDuration
             recomputeResolvedSegments()
-            maybeTriggerAudioDetection(forceRedetect = false)
         }
     }
 
@@ -474,44 +514,44 @@ class SmartSkipState @Inject constructor(
             resolvedOutro = null
             return
         }
+        val maxManualMs = maxManualRuleDurationMs(durationMs)
 
-        val ruleIntro = (folderRule?.introDurationMs ?: 0L)
+        fun buildIntroFromDuration(duration: Long, source: SmartSkipSegmentSource): SmartSkipSegment? = duration
             .takeIf { it > 0L }
-            ?.coerceAtMost(maxManualRuleDurationMs(durationMs))
+            ?.coerceAtMost(maxManualMs)
             ?.takeIf { it >= MIN_RULE_SEGMENT_MS }
-            ?.let { SmartSkipSegment(0L, it, SmartSkipSegmentSource.FOLDER_RULE) }
+            ?.let { SmartSkipSegment(0L, it, source) }
 
-        val ruleOutro = (folderRule?.outroDurationMs ?: 0L)
+        fun buildOutroFromDuration(duration: Long, source: SmartSkipSegmentSource): SmartSkipSegment? = duration
             .takeIf { it > 0L }
-            ?.coerceAtMost(maxManualRuleDurationMs(durationMs))
+            ?.coerceAtMost(maxManualMs)
             ?.takeIf { it >= MIN_RULE_SEGMENT_MS }
             ?.let {
                 val startMs = (durationMs - it).coerceAtLeast(0L)
-                SmartSkipSegment(startMs, durationMs, SmartSkipSegmentSource.FOLDER_RULE)
+                SmartSkipSegment(startMs, durationMs, source)
             }
 
-        val detectedIntro = audioDetection?.let { det ->
-            val s = det.introStartMs ?: return@let null
-            val e = det.introEndMs ?: return@let null
-            if (e > s && s >= 0L && e <= durationMs) {
-                SmartSkipSegment(s, e, SmartSkipSegmentSource.AUDIO_MATCH)
-            } else {
-                null
-            }
+        val sessionIntro = sessionCustomIntroMs?.let { raw ->
+            if (raw <= 0L) null else buildIntroFromDuration(raw, SmartSkipSegmentSource.SESSION_CUSTOM)
         }
-
-        val detectedOutro = audioDetection?.let { det ->
-            val s = det.outroStartMs ?: return@let null
-            val e = det.outroEndMs ?: return@let null
-            if (e > s && s >= 0L && e <= durationMs) {
-                SmartSkipSegment(s, e, SmartSkipSegmentSource.AUDIO_MATCH)
-            } else {
-                null
-            }
+        val sessionOutro = sessionCustomOutroMs?.let { raw ->
+            if (raw <= 0L) null else buildOutroFromDuration(raw, SmartSkipSegmentSource.SESSION_CUSTOM)
         }
+        val ruleIntro = buildIntroFromDuration(folderRule?.introDurationMs ?: 0L, SmartSkipSegmentSource.FOLDER_RULE)
+        val ruleOutro = buildOutroFromDuration(folderRule?.outroDurationMs ?: 0L, SmartSkipSegmentSource.FOLDER_RULE)
+        val globalIntro = buildIntroFromDuration(globalDefaultIntroMs, SmartSkipSegmentSource.GLOBAL_DEFAULT)
+        val globalOutro = buildOutroFromDuration(globalDefaultOutroMs, SmartSkipSegmentSource.GLOBAL_DEFAULT)
 
-        resolvedIntro = ruleIntro ?: chapterIntro ?: detectedIntro
-        val candidateOutro = ruleOutro ?: chapterOutro ?: detectedOutro
+        resolvedIntro = when {
+            sessionPreferChapter && chapterIntro != null -> chapterIntro
+            sessionCustomIntroMs != null -> sessionIntro
+            else -> ruleIntro ?: chapterIntro ?: globalIntro
+        }
+        val candidateOutro = when {
+            sessionPreferChapter && chapterOutro != null -> chapterOutro
+            sessionCustomOutroMs != null -> sessionOutro
+            else -> ruleOutro ?: chapterOutro ?: globalOutro
+        }
         resolvedOutro = candidateOutro?.takeIf { outro ->
             val introEnd = resolvedIntro?.endMs ?: 0L
             outro.startMs > introEnd

@@ -76,28 +76,6 @@ class LocalMediaRepository @Inject constructor(
         }
         .flowOn(defaultDispatcher)
 
-    override suspend fun getVideosFromFolderOnce(folderPath: String): List<Video> = try {
-        mediumDao.getAllFromDirectoryOnce(folderPath).map { entity ->
-            Video(
-                id = entity.mediaStoreId,
-                path = entity.path,
-                parentPath = entity.parentPath,
-                duration = entity.duration,
-                uriString = entity.uriString,
-                nameWithExtension = entity.name,
-                width = entity.width,
-                height = entity.height,
-                size = entity.size,
-                dateModified = entity.modified,
-            )
-        }
-    } catch (error: CancellationException) {
-        throw error
-    } catch (error: Exception) {
-        Logger.error("LocalMediaRepository", "Failed to load folder videos once for $folderPath", error)
-        emptyList()
-    }
-
     override fun getRecycleBinVideosFlow(): Flow<List<Video>> = mediumDao.getRecycleBinWithInfo().map { media ->
         media.map(MediumWithInfo::toVideo)
     }.flowOn(defaultDispatcher)

@@ -32,7 +32,7 @@ import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.feature.player.state.SmartSkipKind
 import one.only.player.feature.player.state.SmartSkipUndoPrompt
-import one.only.player.feature.player.ui.panel.playerFrostedPanelSurface
+import one.only.player.feature.player.ui.panel.playerTranslucentIndicatorSurface
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
@@ -76,7 +76,7 @@ internal fun SmartSkipUndoPill(
     Box(
         modifier = modifier
             .height(38.dp)
-            .playerFrostedPanelSurface(tokens = tokens, shape = CircleShape)
+            .playerTranslucentIndicatorSurface(tokens = tokens, shape = CircleShape)
             .clip(CircleShape)
             .drawBehind {
                 if (remainingFraction > 0f) {

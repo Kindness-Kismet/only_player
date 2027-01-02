@@ -188,8 +188,9 @@ import one.only.player.feature.player.ui.controls.UnlockControlsButton
 import one.only.player.feature.player.ui.handleLoopAndSmartSkipDebugAction
 import one.only.player.feature.player.ui.isStylePage
 import one.only.player.feature.player.ui.panel.LocalPlayerBackdrop
+import one.only.player.feature.player.ui.panel.LocalPlayerIndicatorAlpha
 import one.only.player.feature.player.ui.panel.canUseFrostedBackdrop
-import one.only.player.feature.player.ui.panel.playerFrostedPanelSurface
+import one.only.player.feature.player.ui.panel.playerTranslucentIndicatorSurface
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
 import one.only.player.feature.player.ui.panelSizeTier
 import one.only.player.feature.player.ui.panelTitle
@@ -1324,7 +1325,7 @@ internal fun MediaPlayerScreen(
             PlayerDebugCommandBridge.ACTION_SMART_SKIP_STATE,
             PlayerDebugCommandBridge.ACTION_SMART_SKIP_SET_FOLDER,
             PlayerDebugCommandBridge.ACTION_SMART_SKIP_UNDO,
-            PlayerDebugCommandBridge.ACTION_SMART_SKIP_REDETECT,
+            PlayerDebugCommandBridge.ACTION_SMART_SKIP_SET_SESSION,
             -> return handleLoopAndSmartSkipDebugAction(
                 action = action,
                 extras = extras,
@@ -1423,6 +1424,7 @@ internal fun MediaPlayerScreen(
     CompositionLocalProvider(
         LocalControlsVisibilityState provides controlsVisibilityState,
         LocalPlayerBackdrop provides playerBackdrop,
+        LocalPlayerIndicatorAlpha provides playerPreferences.indicatorBackgroundAlpha,
         LocalPlayerInputHintsState provides inputHintsState,
     ) {
         Box(
@@ -2368,7 +2370,7 @@ fun InfoView(
     val tokens = rememberPlayerPanelTokens()
     Box(
         modifier = modifier
-            .playerFrostedPanelSurface(tokens = tokens, shape = CircleShape)
+            .playerTranslucentIndicatorSurface(tokens = tokens, shape = CircleShape)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {

@@ -22,7 +22,6 @@ import one.only.player.core.database.entities.PlaybackMarkEntity
 import one.only.player.core.database.entities.PlaylistEntity
 import one.only.player.core.database.entities.PlaylistItemEntity
 import one.only.player.core.database.entities.RemoteServerEntity
-import one.only.player.core.database.entities.SmartSkipDetectionEntity
 import one.only.player.core.database.entities.SmartSkipFolderRuleEntity
 import one.only.player.core.database.entities.SubtitleCalibrationEntity
 import one.only.player.core.database.entities.SubtitleStreamInfoEntity
@@ -43,9 +42,8 @@ import one.only.player.core.database.entities.VideoStreamInfoEntity
         PlaylistItemEntity::class,
         SubtitleCalibrationEntity::class,
         SmartSkipFolderRuleEntity::class,
-        SmartSkipDetectionEntity::class,
     ],
-    version = 16,
+    version = 17,
     exportSchema = true,
 )
 abstract class MediaDatabase : RoomDatabase() {
@@ -538,6 +536,13 @@ abstract class MediaDatabase : RoomDatabase() {
                     )
                     """,
                 )
+            }
+        }
+
+        // 移除音频指纹自动识别后清理不再使用的检测缓存表。
+        val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `smart_skip_detection`")
             }
         }
     }

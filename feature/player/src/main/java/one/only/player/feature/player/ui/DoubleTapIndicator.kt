@@ -44,7 +44,7 @@ import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 import one.only.player.core.ui.theme.OnlyPlayerTheme
 import one.only.player.feature.player.state.TapGestureState
-import one.only.player.feature.player.ui.panel.playerFrostedPanelSurface
+import one.only.player.feature.player.ui.panel.playerTranslucentIndicatorSurface
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
 
 private data class DoubleTapDisplaySnapshot(
@@ -152,7 +152,7 @@ private fun DoubleTapSeekPill(
     val tokens = rememberPlayerPanelTokens()
     Row(
         modifier = modifier
-            .playerFrostedPanelSurface(tokens = tokens, shape = CircleShape)
+            .playerTranslucentIndicatorSurface(tokens = tokens, shape = CircleShape)
             .padding(contentPadding)
             .testTag("double_tap_indicator"),
         horizontalArrangement = Arrangement.spacedBy(10.dp),

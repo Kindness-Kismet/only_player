@@ -16,16 +16,21 @@ import androidx.media3.common.Format
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import one.only.player.core.model.PlayerPreferences
 import one.only.player.feature.player.service.effects.isDolbyVisionVideoFormat
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.textureBlur
 
-// 播放器视频层的共享 Backdrop，供悬浮面板、副岛与居中播控按钮实时模糊采样。
+// 播放器视频层的共享 Backdrop，供居中播控按钮等实时模糊采样。
 internal val LocalPlayerBackdrop = compositionLocalOf<Backdrop?> { null }
 
-private const val PANEL_SURFACE_BLUR_RADIUS = 25f
+// 顶部与左右侧指示器背景不透明度（0f..1f），由播放器设置实时下发。
+internal val LocalPlayerIndicatorAlpha = compositionLocalOf {
+    PlayerPreferences.DEFAULT_INDICATOR_BACKGROUND_ALPHA
+}
+
 private const val CONTROL_PRIMARY_BLUR_RADIUS = 20f
 private const val CONTROL_SECONDARY_BLUR_RADIUS = 16f
 private const val CONTROL_GLASS_BLUR_RADIUS = 12f
@@ -67,32 +72,39 @@ internal fun Format.isHdrOrDolbyVisionFormat(): Boolean {
         info.colorSpace == C.COLOR_SPACE_BT2020
 }
 
-// 复用底栏/顶栏 surfaceBlur 同款算法（blurRadius=25f、默认抗条带微噪点、着色器内 SrcOver 混色），外加四边等宽 1dp 边框。
+// 菜单面板采用 100% 不透明纯色背景（无界风格），无实时模糊以阻隔高亮视频透光。
+internal fun Modifier.playerSolidPanelSurface(
+    tokens: PlayerPanelTokens,
+    shape: Shape,
+): Modifier = this
+    .clip(shape)
+    .background(tokens.containerColor)
+    .then(
+        if (tokens.containerBorderColor != Color.Transparent) {
+            Modifier.border(0.8.dp, tokens.containerBorderColor, shape)
+        } else {
+            Modifier
+        },
+    )
+
+// 顶部与左右侧指示器采用纯半透明底色（无模糊），透明度跟随用户设置实时变化。
 @Composable
-internal fun Modifier.playerFrostedPanelSurface(
+internal fun Modifier.playerTranslucentIndicatorSurface(
     tokens: PlayerPanelTokens,
     shape: Shape,
 ): Modifier {
-    val backdrop = LocalPlayerBackdrop.current
-    val baseModifier = if (backdrop != null) {
-        this.textureBlur(
-            backdrop = backdrop,
-            shape = shape,
-            blurRadius = PANEL_SURFACE_BLUR_RADIUS,
-            colors = BlurDefaults.blurColors(
-                blendColors = listOf(
-                    BlendColorEntry(color = tokens.containerColor),
-                ),
-            ),
-        )
+    val alpha = LocalPlayerIndicatorAlpha.current.coerceIn(0f, 1f)
+    val fillColor = tokens.containerColor.copy(alpha = alpha)
+    val baseBorder = if (tokens.isDarkTheme) {
+        Color.White.copy(alpha = 0.16f)
     } else {
-        this
-            .clip(shape)
-            .background(tokens.containerFallbackColor)
+        Color(0xFF0F172A).copy(alpha = 0.14f)
     }
-    return baseModifier
+    val borderColor = if (alpha > 0.02f) baseBorder.copy(alpha = baseBorder.alpha * alpha) else Color.Transparent
+    return this
         .clip(shape)
-        .border(1.dp, tokens.containerBorderColor, shape)
+        .then(if (alpha > 0f) Modifier.background(fillColor) else Modifier)
+        .then(if (borderColor != Color.Transparent) Modifier.border(0.8.dp, borderColor, shape) else Modifier)
 }
 
 // 居中播控按钮与胶囊复用同套 textureBlur 着色器内混色算法与四边等宽边框。

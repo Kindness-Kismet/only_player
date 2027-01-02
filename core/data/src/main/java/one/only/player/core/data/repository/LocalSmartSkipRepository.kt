@@ -8,10 +8,8 @@ import kotlinx.coroutines.flow.map
 import one.only.player.core.common.Logger
 import one.only.player.core.common.extensions.canonicalPathOrSelf
 import one.only.player.core.database.dao.SmartSkipDao
-import one.only.player.core.database.entities.SmartSkipDetectionEntity
 import one.only.player.core.database.entities.SmartSkipFolderRuleEntity
 import one.only.player.core.model.SmartSkipFolderRule
-import one.only.player.core.model.SmartSkipMediaDetection
 import one.only.player.core.model.StoragePath
 
 class LocalSmartSkipRepository @Inject constructor(
@@ -59,56 +57,6 @@ class LocalSmartSkipRepository @Inject constructor(
             Logger.error(TAG, "Failed to delete folder rule for ${folderPath.value}", error)
         }
     }
-
-    override fun observeDetection(mediaUri: String): Flow<SmartSkipMediaDetection?> = dao
-        .observeDetection(mediaUri)
-        .map { entity -> entity?.toModel() }
-        .catch { error ->
-            if (error is CancellationException) throw error
-            Logger.error(TAG, "Failed to observe smart skip detection for $mediaUri", error)
-            emit(null)
-        }
-
-    override suspend fun getDetection(mediaUri: String): SmartSkipMediaDetection? = try {
-        dao.getDetection(mediaUri)?.toModel()
-    } catch (error: CancellationException) {
-        throw error
-    } catch (error: Exception) {
-        Logger.error(TAG, "Failed to read smart skip detection for $mediaUri", error)
-        null
-    }
-
-    override suspend fun saveDetection(detection: SmartSkipMediaDetection) {
-        try {
-            dao.upsertDetection(detection.toEntity())
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            Logger.error(TAG, "Failed to save smart skip detection for ${detection.mediaUri}", error)
-        }
-    }
-
-    override suspend fun saveDetections(detections: List<SmartSkipMediaDetection>) {
-        if (detections.isEmpty()) return
-        try {
-            dao.upsertDetections(detections.map(SmartSkipMediaDetection::toEntity))
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            Logger.error(TAG, "Failed to batch save ${detections.size} smart skip detections", error)
-        }
-    }
-
-    override suspend fun deleteDetections(mediaUris: List<String>) {
-        if (mediaUris.isEmpty()) return
-        try {
-            dao.deleteDetectionsByUris(mediaUris)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            Logger.error(TAG, "Failed to delete smart skip detections for ${mediaUris.size} items", error)
-        }
-    }
 }
 
 private fun SmartSkipFolderRuleEntity.toModel(): SmartSkipFolderRule = SmartSkipFolderRule(
@@ -122,27 +70,5 @@ private fun SmartSkipFolderRule.toEntity(): SmartSkipFolderRuleEntity = SmartSki
     folderPath = folderPath.value.canonicalPathOrSelf(),
     introDurationMs = introDurationMs.coerceAtLeast(0L),
     outroDurationMs = outroDurationMs.coerceAtLeast(0L),
-    updatedAt = updatedAt,
-)
-
-private fun SmartSkipDetectionEntity.toModel(): SmartSkipMediaDetection = SmartSkipMediaDetection(
-    mediaUri = mediaUri,
-    fileLastModified = fileLastModified,
-    fileSize = fileSize,
-    introStartMs = introStartMs,
-    introEndMs = introEndMs,
-    outroStartMs = outroStartMs,
-    outroEndMs = outroEndMs,
-    updatedAt = updatedAt,
-)
-
-private fun SmartSkipMediaDetection.toEntity(): SmartSkipDetectionEntity = SmartSkipDetectionEntity(
-    mediaUri = mediaUri,
-    fileLastModified = fileLastModified,
-    fileSize = fileSize,
-    introStartMs = introStartMs,
-    introEndMs = introEndMs,
-    outroStartMs = outroStartMs,
-    outroEndMs = outroEndMs,
     updatedAt = updatedAt,
 )

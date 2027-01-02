@@ -859,7 +859,7 @@ fun <T> BoxScope.FloatingPlayerPanel(
                     shape = CircleShape
                     clip = false
                 }
-                .playerFrostedPanelSurface(
+                .playerSolidPanelSurface(
                     tokens = tokens,
                     shape = CircleShape,
                 )
@@ -911,7 +911,7 @@ fun <T> BoxScope.FloatingPlayerPanel(
                     shape = panelShape
                     clip = false
                 }
-                .playerFrostedPanelSurface(
+                .playerSolidPanelSurface(
                     tokens = tokens,
                     shape = panelShape,
                 )

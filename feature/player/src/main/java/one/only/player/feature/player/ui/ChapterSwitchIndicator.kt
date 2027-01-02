@@ -22,7 +22,7 @@ import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.feature.player.extensions.formatted
 import one.only.player.feature.player.model.VideoChapter
-import one.only.player.feature.player.ui.panel.playerFrostedPanelSurface
+import one.only.player.feature.player.ui.panel.playerTranslucentIndicatorSurface
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
 
 // 章节提示跟随面板主题，并限制宽度以减少画面遮挡。
@@ -37,7 +37,7 @@ fun ChapterSwitchIndicator(
     Row(
         modifier = modifier
             .widthIn(max = maxWidth)
-            .playerFrostedPanelSurface(tokens = tokens, shape = CircleShape)
+            .playerTranslucentIndicatorSurface(tokens = tokens, shape = CircleShape)
             .padding(GestureIndicatorMetrics.TextPillPadding)
             .testTag("chapter_switch_feedback"),
         verticalAlignment = Alignment.CenterVertically,

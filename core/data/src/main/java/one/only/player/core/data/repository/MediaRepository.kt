@@ -21,7 +21,6 @@ data class FolderSummary(
 interface MediaRepository {
     fun getVideosFlow(): Flow<List<Video>>
     fun getVideosFlowFromFolderPath(folderPath: String): Flow<List<Video>>
-    suspend fun getVideosFromFolderOnce(folderPath: String): List<Video> = emptyList()
     fun getRecycleBinVideosFlow(): Flow<List<Video>>
     fun getWatchHistoryVideosFlow(): Flow<List<Video>>
     fun getRemoteWatchHistoryVideosFlow(): Flow<List<Video>>

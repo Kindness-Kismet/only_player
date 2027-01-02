@@ -44,7 +44,8 @@ import one.only.player.feature.player.state.AbLoopFeedback
 import one.only.player.feature.player.state.AbLoopState
 import one.only.player.feature.player.ui.GestureIndicatorMetrics
 import one.only.player.feature.player.ui.panel.PlayerPanelTokens
-import one.only.player.feature.player.ui.panel.playerFrostedPanelSurface
+import one.only.player.feature.player.ui.panel.playerSolidPanelSurface
+import one.only.player.feature.player.ui.panel.playerTranslucentIndicatorSurface
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
@@ -141,7 +142,7 @@ private fun AbLoopLandscapePill(
 ) {
     Row(
         modifier = Modifier
-            .playerFrostedPanelSurface(tokens = tokens, shape = CircleShape)
+            .playerTranslucentIndicatorSurface(tokens = tokens, shape = CircleShape)
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 7.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -243,7 +244,7 @@ private fun AbLoopPortraitExpandedCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp)
-            .playerFrostedPanelSurface(tokens = tokens, shape = cardShape)
+            .playerSolidPanelSurface(tokens = tokens, shape = cardShape)
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -395,7 +396,7 @@ private fun AbLoopCollapsedBar(
     }
     Row(
         modifier = barModifier
-            .playerFrostedPanelSurface(tokens = tokens, shape = CircleShape)
+            .playerTranslucentIndicatorSurface(tokens = tokens, shape = CircleShape)
             .padding(start = 12.dp, end = 6.dp, top = 5.dp, bottom = 5.dp)
             .testTag("ab_loop_collapsed_bar"),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -690,7 +691,7 @@ internal fun AbLoopFeedbackIndicator(
     Row(
         modifier = modifier
             .testTag("ab_loop_feedback")
-            .playerFrostedPanelSurface(tokens = tokens, shape = CircleShape)
+            .playerTranslucentIndicatorSurface(tokens = tokens, shape = CircleShape)
             .padding(GestureIndicatorMetrics.TextPillPadding),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
