@@ -31,6 +31,7 @@ fun PlayerControl.labelRes(): Int = when (this) {
     PlayerControl.MUTE -> R.string.mute_switch
     PlayerControl.MARK -> R.string.playback_marks
     PlayerControl.CHAPTERS -> R.string.chapters
+    PlayerControl.SMART_SKIP -> R.string.smart_skip
     PlayerControl.SCALE -> R.string.video_zoom
     PlayerControl.DECODER -> R.string.decoder_priority
     PlayerControl.AMBIENCE_MODE -> R.string.ambience_mode
@@ -67,6 +68,7 @@ fun PlayerControl.icon(): ImageVector = when (this) {
     PlayerControl.MUTE -> AppIcons.VolumeUp
     PlayerControl.MARK -> AppIcons.History
     PlayerControl.CHAPTERS -> AppIcons.PlaylistPlay
+    PlayerControl.SMART_SKIP -> AppIcons.Magic
     PlayerControl.SCALE -> AppIcons.Frame
     PlayerControl.DECODER -> AppIcons.Decoder
     PlayerControl.AMBIENCE_MODE -> AppIcons.Ambience

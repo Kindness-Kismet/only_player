@@ -17,6 +17,7 @@ import one.only.player.core.data.repository.LocalPlaylistRepository
 import one.only.player.core.data.repository.LocalPreferencesRepository
 import one.only.player.core.data.repository.LocalRemoteServerRepository
 import one.only.player.core.data.repository.LocalSearchHistoryRepository
+import one.only.player.core.data.repository.LocalSmartSkipRepository
 import one.only.player.core.data.repository.LocalSubtitleDirectoryRepository
 import one.only.player.core.data.repository.LocalSubtitleFontRepository
 import one.only.player.core.data.repository.MediaRepository
@@ -26,6 +27,7 @@ import one.only.player.core.data.repository.PreferencesRepository
 import one.only.player.core.data.repository.RemoteServerRepository
 import one.only.player.core.data.repository.RemoteSubtitleSearchRepository
 import one.only.player.core.data.repository.SearchHistoryRepository
+import one.only.player.core.data.repository.SmartSkipRepository
 import one.only.player.core.data.repository.SubtitleDirectoryRepository
 import one.only.player.core.data.repository.SubtitleFontFileValidator
 import one.only.player.core.data.repository.SubtitleFontRepository
@@ -76,6 +78,12 @@ interface DataModule {
     fun bindsPlaybackMarkRepository(
         playbackMarkRepository: LocalPlaybackMarkRepository,
     ): PlaybackMarkRepository
+
+    @Binds
+    @Singleton
+    fun bindsSmartSkipRepository(
+        smartSkipRepository: LocalSmartSkipRepository,
+    ): SmartSkipRepository
 
     @Binds
     @Singleton

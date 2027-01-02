@@ -76,6 +76,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import one.only.player.core.model.CenteredBottomTimeStyle
 import one.only.player.core.model.PlayerControl
 import one.only.player.core.model.PlayerControlsLayout
+import one.only.player.core.model.SmartSkipSegment
 import one.only.player.core.model.isCentered
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
@@ -116,6 +117,8 @@ internal fun ControlsBottomModernView(
     centeredBottomTimeStyle: CenteredBottomTimeStyle = CenteredBottomTimeStyle.STACKED,
     isPortrait: Boolean = false,
     abLoopState: AbLoopState? = null,
+    smartSkipIntro: SmartSkipSegment? = null,
+    smartSkipOutro: SmartSkipSegment? = null,
     positionOverrideMs: Long? = null,
     durationOverrideMs: Long? = null,
     seekStepMs: Long = 10_000L,
@@ -194,6 +197,8 @@ internal fun ControlsBottomModernView(
                 positionText = positionText,
                 durationText = durationText,
                 abLoopState = activeAbLoopState,
+                smartSkipIntro = smartSkipIntro,
+                smartSkipOutro = smartSkipOutro,
                 onKeepControlsVisible = keepControlsVisible,
                 onToggleRemainingTime = toggleRemainingTime,
                 onSeek = handleSeek,
@@ -238,6 +243,8 @@ internal fun ControlsBottomModernView(
             duration = effectiveDuration.toFloat(),
             seekStepMs = seekStepMs,
             abLoopState = activeAbLoopState,
+            smartSkipIntro = smartSkipIntro,
+            smartSkipOutro = smartSkipOutro,
             onKeepControlsVisible = keepControlsVisible,
             onSeek = handleSeek,
             onSeekFinished = onSeekEnd,
@@ -528,6 +535,8 @@ private fun SeekbarWithSideTimes(
     positionText: String,
     durationText: String,
     abLoopState: AbLoopState?,
+    smartSkipIntro: SmartSkipSegment? = null,
+    smartSkipOutro: SmartSkipSegment? = null,
     onKeepControlsVisible: () -> Unit,
     onToggleRemainingTime: () -> Unit,
     onSeek: (Float) -> Unit,
@@ -558,6 +567,8 @@ private fun SeekbarWithSideTimes(
             duration = duration,
             seekStepMs = seekStepMs,
             abLoopState = abLoopState,
+            smartSkipIntro = smartSkipIntro,
+            smartSkipOutro = smartSkipOutro,
             onKeepControlsVisible = onKeepControlsVisible,
             onSeek = onSeek,
             onSeekFinished = onSeekFinished,
@@ -594,6 +605,8 @@ private fun ModernSeekbar(
     duration: Float,
     seekStepMs: Long,
     abLoopState: AbLoopState?,
+    smartSkipIntro: SmartSkipSegment? = null,
+    smartSkipOutro: SmartSkipSegment? = null,
     onKeepControlsVisible: () -> Unit,
     onSeek: (Float) -> Unit,
     onSeekFinished: () -> Unit,
@@ -717,6 +730,46 @@ private fun ModernSeekbar(
                                         size = size.copy(width = segWidth, height = barHeight),
                                         cornerRadius = CornerRadius(barHeight / 2f),
                                     )
+                                } else if (duration > 0f) {
+                                    // 方案 C 流体浮岛：极淡渐变光影区段 + 两枚柔和发光锚点。
+                                    smartSkipIntro?.let { seg ->
+                                        val startFrac = (seg.startMs / duration).coerceIn(0f, 1f)
+                                        val endFrac = (seg.endMs / duration).coerceIn(startFrac, 1f)
+                                        val startX = size.width * startFrac
+                                        val segWidth = (size.width * (endFrac - startFrac)).coerceAtLeast(size.height)
+                                        drawRoundRect(
+                                            brush = Brush.horizontalGradient(
+                                                colors = listOf(Color(0x3860A5FA), Color(0xB360A5FA)),
+                                                startX = startX,
+                                                endX = startX + segWidth,
+                                            ),
+                                            topLeft = Offset(startX, 0f),
+                                            size = size.copy(width = segWidth),
+                                            cornerRadius = CornerRadius(size.height / 2f),
+                                        )
+                                        val nodeCenter = Offset(x = size.width * endFrac, y = size.height / 2f)
+                                        drawCircle(color = Color(0x4D93C5FD), radius = size.height * 1.45f, center = nodeCenter)
+                                        drawCircle(color = Color(0xFF93C5FD), radius = size.height * 0.85f, center = nodeCenter)
+                                    }
+                                    smartSkipOutro?.let { seg ->
+                                        val startFrac = (seg.startMs / duration).coerceIn(0f, 1f)
+                                        val endFrac = (seg.endMs / duration).coerceIn(startFrac, 1f)
+                                        val startX = size.width * startFrac
+                                        val segWidth = (size.width * (endFrac - startFrac)).coerceAtLeast(size.height)
+                                        drawRoundRect(
+                                            brush = Brush.horizontalGradient(
+                                                colors = listOf(Color(0xB3A78BFA), Color(0x38A78BFA)),
+                                                startX = startX,
+                                                endX = startX + segWidth,
+                                            ),
+                                            topLeft = Offset(startX, 0f),
+                                            size = size.copy(width = segWidth),
+                                            cornerRadius = CornerRadius(size.height / 2f),
+                                        )
+                                        val nodeCenter = Offset(x = size.width * startFrac, y = size.height / 2f)
+                                        drawCircle(color = Color(0x4DC4B5FD), radius = size.height * 1.45f, center = nodeCenter)
+                                        drawCircle(color = Color(0xFFC4B5FD), radius = size.height * 0.85f, center = nodeCenter)
+                                    }
                                 }
                             },
                         colors = SliderDefaults.colors(

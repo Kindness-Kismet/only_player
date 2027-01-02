@@ -45,6 +45,7 @@
 | `settings.set` | `player.resume` | 设置恢复播放：`YES`/`NO` |
 | `settings.set` | `player.default_speed` | 设置默认播放速度：`0.2..4.0` |
 | `settings.set` | `player.autoplay` | 设置自动播放 |
+| `settings.set` | `player.smart_skip` | 设置智能跳过片头片尾总开关 |
 | `settings.set` | `player.pause_at_end_of_queue` | 设置播完最后一个视频时是否暂停 |
 | `settings.set` | `player.auto_pip` | 设置自动进入画中画 |
 | `settings.set` | `player.pip_mode` | 设置画中画样式：`NATIVE`/`CUSTOM` |

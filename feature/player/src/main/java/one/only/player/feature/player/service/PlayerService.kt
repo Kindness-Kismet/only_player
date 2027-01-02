@@ -156,6 +156,7 @@ import one.only.player.feature.player.service.subtitle.ExternalSubtitleLoader
 import one.only.player.feature.player.service.subtitle.SubtitleCalibrationCoordinator
 import one.only.player.feature.player.service.subtitle.SubtitleTrackSelector
 import one.only.player.feature.player.state.AbLoopState
+import one.only.player.feature.player.state.SmartSkipState
 import one.only.player.feature.player.subtitle.NormalizingSubtitleExtractorsFactory
 import one.only.player.feature.player.subtitle.OnlineSubtitleRepository
 
@@ -187,6 +188,9 @@ class PlayerService : MediaSessionService() {
 
     @Inject
     lateinit var abLoopState: AbLoopState
+
+    @Inject
+    lateinit var smartSkipState: SmartSkipState
 
     @Inject
     lateinit var mediaRepository: MediaRepository
@@ -1720,6 +1724,7 @@ class PlayerService : MediaSessionService() {
             .also {
                 applySeekParameters(it)
                 abLoopState.bindPlayer(it, serviceScope) { it.updatePauseAtEndOfMediaItems() }
+                smartSkipState.bindPlayer(it, serviceScope)
                 it.addListener(playbackStateListener)
                 it.addAnalyticsListener(startupAnalyticsListener)
                 it.repeatMode = when (preferences.loopMode) {
@@ -1908,6 +1913,7 @@ class PlayerService : MediaSessionService() {
         audioEffectsCoordinator.releaseLoudnessEnhancer()
         preciseSeekCoordinator.release()
         abLoopState.release()
+        smartSkipState.release()
         mediaSession?.run {
             player.clearMediaItems()
             player.stop()

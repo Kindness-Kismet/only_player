@@ -27,6 +27,7 @@ private val DefaultMenuControls = listOf(
     PlayerControl.AUDIO,
     PlayerControl.AUDIO_EQUALIZER,
     PlayerControl.CHAPTERS,
+    PlayerControl.SMART_SKIP,
     PlayerControl.SCALE,
     PlayerControl.DECODER,
     PlayerControl.VIDEO_INFO,

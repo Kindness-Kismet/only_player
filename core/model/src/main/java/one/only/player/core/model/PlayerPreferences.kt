@@ -31,6 +31,7 @@ data class PlayerPreferences(
     val customPictureInPictureStyle: CustomPictureInPictureStyle = CustomPictureInPictureStyle.DOCK_MORPH,
     val shouldAutoPlayInBackground: Boolean = false,
     val loopMode: LoopMode = LoopMode.OFF,
+    val isSmartSkipEnabled: Boolean = false,
 
     // 手势控制
     @Deprecated(message = "Use individual isVolumeSwipeGestureEnabled and isBrightnessSwipeGestureEnabled instead")
@@ -284,6 +285,7 @@ enum class PlayerControl {
     MUTE,
     MARK,
     CHAPTERS,
+    SMART_SKIP,
     SCALE,
     DECODER,
     AMBIENCE_MODE,

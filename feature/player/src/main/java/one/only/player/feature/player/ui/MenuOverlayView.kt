@@ -88,6 +88,7 @@ internal fun MenuRoute?.panelSizeTier(
     MenuRoute.VideoFilters,
     MenuRoute.Playlist,
     MenuRoute.Chapters,
+    MenuRoute.SmartSkip,
     -> PanelSizeTier.EXPANDED
 
     MenuRoute.SubtitleSearch -> if (hasOnlineSubtitleResults) {
@@ -126,6 +127,7 @@ internal fun MenuRoute?.panelTitle(playlistItemCount: Int = 0): String = when (t
     MenuRoute.Decoder -> stringResource(R.string.decoder_priority)
     MenuRoute.PlaybackMarks -> stringResource(R.string.playback_marks)
     MenuRoute.Chapters -> stringResource(R.string.chapters)
+    MenuRoute.SmartSkip -> stringResource(R.string.smart_skip)
     MenuRoute.LoopMode -> stringResource(R.string.loop_mode)
     MenuRoute.ShuffleMode -> stringResource(R.string.shuffle)
     MenuRoute.Cast -> stringResource(R.string.cast_to_device)
@@ -231,6 +233,7 @@ sealed interface MenuRoute {
     data object AudioEqualizerPresets : MenuRoute
     data object PlaybackMarks : MenuRoute
     data object Chapters : MenuRoute
+    data object SmartSkip : MenuRoute
     data object Cast : MenuRoute
 }
 

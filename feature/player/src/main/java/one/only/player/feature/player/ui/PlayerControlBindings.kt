@@ -38,6 +38,7 @@ internal fun playerControlBindings(
     isCastingActive: Boolean = false,
     isCastConnecting: Boolean = false,
     isAbLoopActive: Boolean = false,
+    isSmartSkipEnabled: Boolean = false,
     onRotate: () -> Unit,
     onPictureInPicture: () -> Unit,
     onScreenshot: () -> Unit,
@@ -84,6 +85,12 @@ internal fun playerControlBindings(
             control = PlayerControl.CHAPTERS,
             action = PlayerControlAction.OpenPanel(MenuRoute.Chapters),
             isAvailable = hasChapters,
+        ),
+        binding(
+            control = PlayerControl.SMART_SKIP,
+            action = PlayerControlAction.OpenPanel(MenuRoute.SmartSkip),
+            isHighlighted = isSmartSkipEnabled,
+            hasStatusDot = isSmartSkipEnabled,
         ),
         binding(
             control = PlayerControl.SCALE,

@@ -166,6 +166,8 @@ import one.only.player.feature.player.ui.PlaylistContent
 import one.only.player.feature.player.ui.SeekGestureIndicator
 import one.only.player.feature.player.ui.ShuffleModeSelectorContent
 import one.only.player.feature.player.ui.SleepTimerSelectorContent
+import one.only.player.feature.player.ui.SmartSkipPanelContent
+import one.only.player.feature.player.ui.SmartSkipUndoOverlayHost
 import one.only.player.feature.player.ui.SubtitleConfiguration
 import one.only.player.feature.player.ui.SubtitleDetailsContent
 import one.only.player.feature.player.ui.SubtitlePreferencesPanel
@@ -183,6 +185,7 @@ import one.only.player.feature.player.ui.controls.KeyboardShortcutsOverlay
 import one.only.player.feature.player.ui.controls.LocalPlayerInputHintsState
 import one.only.player.feature.player.ui.controls.PlayerInputHintsState
 import one.only.player.feature.player.ui.controls.UnlockControlsButton
+import one.only.player.feature.player.ui.handleLoopAndSmartSkipDebugAction
 import one.only.player.feature.player.ui.isStylePage
 import one.only.player.feature.player.ui.panel.LocalPlayerBackdrop
 import one.only.player.feature.player.ui.panel.canUseFrostedBackdrop
@@ -324,11 +327,14 @@ internal fun MediaPlayerScreen(
         isSeekPreviewFrameEnabled = playerPreferences.isSeekPreviewFrameEnabled,
     )
     val abLoopState = viewModel.abLoopState
-    DisposableEffect(abLoopState, seekGestureState) {
+    val smartSkipState = viewModel.smartSkipState
+    DisposableEffect(abLoopState, smartSkipState, seekGestureState) {
         abLoopState.updateSeekingProvider { seekGestureState.isSeeking }
+        smartSkipState.updateSeekingProvider { seekGestureState.isSeeking }
         onDispose {
             abLoopState.updateSeekingProvider { false }
             abLoopState.updateDraggingHandle(false)
+            smartSkipState.updateSeekingProvider { false }
         }
     }
     LaunchedEffect(abLoopState.feedbackSequence) {
@@ -647,12 +653,14 @@ internal fun MediaPlayerScreen(
         menuRouteStack = emptyList()
     }
     fun seekToPlaybackMark(mark: PlaybackMark) {
+        smartSkipState.onManualSeekCommitted(mark.positionMs)
         player.seekToRequestedPosition(mark.positionMs)
         dismissOverlay()
         controlsVisibilityState.showControls()
     }
 
     fun seekToChapter(chapter: VideoChapter) {
+        smartSkipState.onManualSeekCommitted(chapter.startTimeMs)
         chaptersState.seekTo(chapter.index)
         dismissOverlay()
         controlsVisibilityState.showControls()
@@ -752,6 +760,7 @@ internal fun MediaPlayerScreen(
         isPipSupported = pictureInPictureState.isPipSupported,
         isTakingScreenshot = isTakingScreenshot,
         hasChapters = chaptersState.chapters.isNotEmpty(),
+        isSmartSkipEnabled = smartSkipState.isEnabled,
         isCastingActive = castState.isCastingActive,
         isCastConnecting = castState.isConnecting,
         isAbLoopActive = abLoopState.isActive,
@@ -1306,66 +1315,28 @@ internal fun MediaPlayerScreen(
                 extras?.putString("value", viewModel.castSessionManager.debugSnapshot())
             }
 
-            PlayerDebugCommandBridge.ACTION_AB_LOOP_ENABLE -> {
-                if (castState.isCastingActive) return false
-                val didEnable = abLoopState.activate(
-                    durationMs = mediaPresentationState.duration,
-                    currentPositionMs = mediaPresentationState.position,
-                )
-                if (!didEnable) return false
-                dismissOverlay()
-                controlsVisibilityState.showControls()
-                extras?.putString("value", abLoopState.debugSnapshot())
-            }
-
-            PlayerDebugCommandBridge.ACTION_AB_LOOP_DISABLE -> {
-                abLoopState.deactivate()
-                extras?.putString("value", abLoopState.debugSnapshot())
-            }
-
-            PlayerDebugCommandBridge.ACTION_AB_LOOP_SET -> {
-                if (castState.isCastingActive) return false
-                val raw = extras?.getString("value") ?: return false
-                val params = mutableMapOf<String, String>()
-                for (entry in raw.split(",")) {
-                    val parts = entry.split("=", limit = 2)
-                    if (parts.size != 2) return false
-                    val key = parts[0].trim().lowercase()
-                    if (key !in setOf("start", "end", "collapsed") || key in params) return false
-                    params[key] = parts[1].trim()
-                }
-                val targetStart = params["start"]?.let { it.toLongOrNull() ?: return false } ?: abLoopState.startMs
-                val targetEnd = params["end"]?.let { it.toLongOrNull() ?: return false } ?: abLoopState.endMs
-                val isTargetCollapsed = params["collapsed"]?.let { it.toBooleanStrictOrNull() ?: return false }
-                if (targetStart < 0L || targetEnd <= targetStart) return false
-                val didSet = abLoopState.setRange(
-                    newStartMs = targetStart,
-                    newEndMs = targetEnd,
-                    durationMs = mediaPresentationState.duration,
-                    isCollapsed = isTargetCollapsed,
-                )
-                if (!didSet) return false
-                dismissOverlay()
-                controlsVisibilityState.showControls()
-                extras?.putString("value", abLoopState.debugSnapshot())
-            }
-
-            PlayerDebugCommandBridge.ACTION_AB_LOOP_STATE -> {
-                extras?.putString("value", abLoopState.debugSnapshot())
-            }
-
-            PlayerDebugCommandBridge.ACTION_AB_LOOP_COLLAPSE -> {
-                if (!abLoopState.isActive) return false
-                val isTargetCollapsed = extras?.getString("value")?.let { it.trim().toBooleanStrictOrNull() ?: return false }
-                    ?: !abLoopState.isCollapsed
-                if (isTargetCollapsed) {
-                    abLoopState.confirm()
-                } else {
-                    abLoopState.updateCollapsed(false)
-                }
-                controlsVisibilityState.showControls()
-                extras?.putString("value", abLoopState.debugSnapshot())
-            }
+            PlayerDebugCommandBridge.ACTION_AB_LOOP_ENABLE,
+            PlayerDebugCommandBridge.ACTION_AB_LOOP_DISABLE,
+            PlayerDebugCommandBridge.ACTION_AB_LOOP_SET,
+            PlayerDebugCommandBridge.ACTION_AB_LOOP_STATE,
+            PlayerDebugCommandBridge.ACTION_AB_LOOP_COLLAPSE,
+            PlayerDebugCommandBridge.ACTION_SHOW_SMART_SKIP,
+            PlayerDebugCommandBridge.ACTION_SMART_SKIP_STATE,
+            PlayerDebugCommandBridge.ACTION_SMART_SKIP_SET_FOLDER,
+            PlayerDebugCommandBridge.ACTION_SMART_SKIP_UNDO,
+            PlayerDebugCommandBridge.ACTION_SMART_SKIP_REDETECT,
+            -> return handleLoopAndSmartSkipDebugAction(
+                action = action,
+                extras = extras,
+                isCastingActive = castState.isCastingActive,
+                durationMs = mediaPresentationState.duration,
+                positionMs = mediaPresentationState.position,
+                abLoopState = abLoopState,
+                smartSkipState = smartSkipState,
+                onOpenSmartSkipPanel = { openOverlayPanel(MenuRoute.SmartSkip) },
+                onDismissOverlay = ::dismissOverlay,
+                onShowControls = { controlsVisibilityState.showControls() },
+            ) ?: false
 
             else -> return false
         }
@@ -1788,6 +1759,7 @@ internal fun MediaPlayerScreen(
                                             }
                                             pendingCastSeekPosition = null
                                         } else {
+                                            seekGestureState.pendingSeekPosition?.let(smartSkipState::onManualSeekCommitted)
                                             seekGestureState.onSeekEnd()
                                         }
                                     },
@@ -1795,6 +1767,8 @@ internal fun MediaPlayerScreen(
                                     centeredBottomTimeStyle = playerPreferences.centeredBottomTimeStyle,
                                     isPortrait = isPortrait,
                                     abLoopState = abLoopState,
+                                    smartSkipIntro = if (smartSkipState.isEnabled && !isCasting) smartSkipState.resolvedIntro else null,
+                                    smartSkipOutro = if (smartSkipState.isEnabled && !isCasting) smartSkipState.resolvedOutro else null,
                                     positionOverrideMs = castState.positionMs.takeIf { isCasting },
                                     durationOverrideMs = castState.durationMs.takeIf { isCasting && it > 0L },
                                     seekStepMs = playerPreferences.seekIncrement.seconds.inWholeMilliseconds,
@@ -1816,6 +1790,14 @@ internal fun MediaPlayerScreen(
                     onDirectDragStart = volumeAndBrightnessGestureState::onDirectDragStart,
                     onDirectValueChange = volumeAndBrightnessGestureState::onDirectValueChange,
                     onDirectDragEnd = volumeAndBrightnessGestureState::onDirectDragEnd,
+                )
+
+                SmartSkipUndoOverlayHost(
+                    smartSkipState = smartSkipState,
+                    isControlsVisible = controlsVisibilityState.isControlsVisible,
+                    isControlsLocked = controlsVisibilityState.isControlsLocked,
+                    isMenuVisible = isMenuPanelVisible,
+                    isPortrait = isPortrait,
                 )
             }
 
@@ -2158,6 +2140,12 @@ internal fun MediaPlayerScreen(
                             positionMs = mediaPresentationState.position,
                             mediaUri = chaptersState.mediaUri,
                             onChapterClick = ::seekToChapter,
+                        )
+
+                        MenuRoute.SmartSkip -> SmartSkipPanelContent(
+                            state = smartSkipState,
+                            currentPositionMs = mediaPresentationState.position,
+                            durationMs = mediaPresentationState.duration,
                         )
 
                         MenuRoute.LoopMode -> LoopModeSelectorContent(

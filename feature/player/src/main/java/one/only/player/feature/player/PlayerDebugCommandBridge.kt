@@ -58,6 +58,11 @@ object PlayerDebugCommandBridge {
     const val ACTION_AB_LOOP_SET = "ab_loop.set"
     const val ACTION_AB_LOOP_STATE = "ab_loop.state"
     const val ACTION_AB_LOOP_COLLAPSE = "ab_loop.collapse"
+    const val ACTION_SHOW_SMART_SKIP = "show_smart_skip"
+    const val ACTION_SMART_SKIP_STATE = "smart_skip.state"
+    const val ACTION_SMART_SKIP_SET_FOLDER = "smart_skip.set_folder"
+    const val ACTION_SMART_SKIP_UNDO = "smart_skip.undo"
+    const val ACTION_SMART_SKIP_REDETECT = "smart_skip.redetect"
 
     private val mainHandler = Handler(Looper.getMainLooper())
 

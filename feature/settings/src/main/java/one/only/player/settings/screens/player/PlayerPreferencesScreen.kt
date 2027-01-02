@@ -315,6 +315,14 @@ private fun PlayerPreferencesContent(
                         onClick = { onEvent(PlayerPreferencesUiEvent.ToggleAutoplay) },
                     )
                     PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_player_smart_skip"),
+                        title = stringResource(id = R.string.smart_skip),
+                        description = stringResource(id = R.string.smart_skip_enable_description),
+                        icon = AppIcons.Magic,
+                        isChecked = uiState.preferences.isSmartSkipEnabled,
+                        onClick = { onEvent(PlayerPreferencesUiEvent.ToggleSmartSkip) },
+                    )
+                    PreferenceSwitch(
                         modifier = Modifier.testTag("switch_settings_player_pause_at_end_of_queue"),
                         title = stringResource(id = R.string.pause_at_end_of_queue),
                         description = stringResource(id = R.string.pause_at_end_of_queue_description),

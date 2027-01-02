@@ -11,6 +11,7 @@ import one.only.player.core.database.dao.MediumStateDao
 import one.only.player.core.database.dao.PlaybackMarkDao
 import one.only.player.core.database.dao.PlaylistDao
 import one.only.player.core.database.dao.RemoteServerDao
+import one.only.player.core.database.dao.SmartSkipDao
 import one.only.player.core.database.dao.SubtitleCalibrationDao
 import one.only.player.core.database.entities.AudioStreamInfoEntity
 import one.only.player.core.database.entities.DirectoryEntity
@@ -21,6 +22,8 @@ import one.only.player.core.database.entities.PlaybackMarkEntity
 import one.only.player.core.database.entities.PlaylistEntity
 import one.only.player.core.database.entities.PlaylistItemEntity
 import one.only.player.core.database.entities.RemoteServerEntity
+import one.only.player.core.database.entities.SmartSkipDetectionEntity
+import one.only.player.core.database.entities.SmartSkipFolderRuleEntity
 import one.only.player.core.database.entities.SubtitleCalibrationEntity
 import one.only.player.core.database.entities.SubtitleStreamInfoEntity
 import one.only.player.core.database.entities.VideoStreamInfoEntity
@@ -39,8 +42,10 @@ import one.only.player.core.database.entities.VideoStreamInfoEntity
         PlaylistEntity::class,
         PlaylistItemEntity::class,
         SubtitleCalibrationEntity::class,
+        SmartSkipFolderRuleEntity::class,
+        SmartSkipDetectionEntity::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = true,
 )
 abstract class MediaDatabase : RoomDatabase() {
@@ -60,6 +65,8 @@ abstract class MediaDatabase : RoomDatabase() {
     abstract fun playlistDao(): PlaylistDao
 
     abstract fun subtitleCalibrationDao(): SubtitleCalibrationDao
+
+    abstract fun smartSkipDao(): SmartSkipDao
 
     companion object {
         const val DATABASE_NAME = "media_db"
@@ -499,6 +506,38 @@ abstract class MediaDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_media_state_is_in_recycle_bin` ON `media_state` (`is_in_recycle_bin`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_favorite_item_target_type_local_uri` ON `favorite_item` (`target_type`, `local_uri`)")
                 db.execSQL("DROP INDEX IF EXISTS `index_playlist_item_playlist_id`")
+            }
+        }
+
+        // 新增智能跳过文件夹默认规则与单集检测结果缓存表。
+        val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `smart_skip_folder_rule` (
+                        `folder_path` TEXT NOT NULL COLLATE NOCASE,
+                        `intro_duration_ms` INTEGER NOT NULL,
+                        `outro_duration_ms` INTEGER NOT NULL,
+                        `updated_at` INTEGER NOT NULL,
+                        PRIMARY KEY(`folder_path`)
+                    )
+                    """,
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `smart_skip_detection` (
+                        `media_uri` TEXT NOT NULL,
+                        `file_last_modified` INTEGER NOT NULL,
+                        `file_size` INTEGER NOT NULL,
+                        `intro_start_ms` INTEGER,
+                        `intro_end_ms` INTEGER,
+                        `outro_start_ms` INTEGER,
+                        `outro_end_ms` INTEGER,
+                        `updated_at` INTEGER NOT NULL,
+                        PRIMARY KEY(`media_uri`)
+                    )
+                    """,
+                )
             }
         }
     }
