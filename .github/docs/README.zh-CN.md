@@ -342,7 +342,7 @@ python scripts/build.py build-apk --abi arm64-v8a --build-type debug --jobs 12
 ```mermaid
 flowchart LR
     PR["功能 / 修复 PR"] --> BETA["beta 分支"]
-    BETA --> TEST["test.yaml<br/>ktlint 与技能镜像检查"]
+    BETA --> TEST["test.yaml<br/>ktlint 与 Windows Media 依赖检查"]
     TEST -->|检测到产品代码变更| PUB_BETA["publish-beta.yaml<br/>签名构建 Beta 预发布包"]
     BETA -->|更新版本号与 CHANGELOG| MAIN["晋升合并 beta → main"]
     MAIN -->|检测到 versionName 变更| PUB_MAIN["publish.yaml<br/>签名发布正式版并打 beta-base 标签"]
@@ -350,7 +350,7 @@ flowchart LR
 
 | 通道 | 分支 | 工作流与触发机制 |
 |---|---|---|
-| **Beta** | `beta` | [test.yaml](../workflows/test.yaml) 完成格式与镜像校验后，若检测到相对上一基线标签存在产品变更则自动触发 [publish-beta.yaml](../workflows/publish-beta.yaml)（亦支持手动运行） |
+| **Beta** | `beta` | [test.yaml](../workflows/test.yaml) 检查推送到 `beta` 的提交和目标分支不是 `main` 的 PR。只有符合发布条件的 `beta` 推送才会自动触发 [publish-beta.yaml](../workflows/publish-beta.yaml) |
 | **正式版** | `main` | 当 `app/build.gradle.kts` 中的 `versionName` 变更（或在 `main` 上手动触发）时，[publish.yaml](../workflows/publish.yaml) 构建已签名的双架构正式版 APK 并发布至 GitHub Releases |
 
 发布正式版时，先在 `beta` 分支更新版本号与 [更新日志](../CHANGELOG.md)，再通过合并请求将 `beta` 晋升合并至 `main`。

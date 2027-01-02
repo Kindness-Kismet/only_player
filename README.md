@@ -342,7 +342,7 @@ Inspect module test reports under `**/build/reports/tests/` (note that `NO-SOURC
 ```mermaid
 flowchart LR
     PR["Feature / Fix PR"] --> BETA["beta branch"]
-    BETA --> TEST["test.yaml<br/>ktlint + skill mirror check"]
+    BETA --> TEST["test.yaml<br/>ktlint + Windows Media dependency checks"]
     TEST -->|Product changes detected| PUB_BETA["publish-beta.yaml<br/>Signed Pre-Release APK"]
     BETA -->|Bump version & CHANGELOG| MAIN["Promote beta → main"]
     MAIN -->|versionName changed| PUB_MAIN["publish.yaml<br/>Signed Latest Release + beta-base tag"]
@@ -350,7 +350,7 @@ flowchart LR
 
 | Channel | Branch | Workflow & Trigger |
 |---|---|---|
-| **Beta** | `beta` | [test.yaml](.github/workflows/test.yaml) validates formatting and skill mirrors, then triggers [publish-beta.yaml](.github/workflows/publish-beta.yaml) when product changes exist since the last baseline tag (also supports manual dispatch) |
+| **Beta** | `beta` | [test.yaml](.github/workflows/test.yaml) checks pushes to `beta` and PRs targeting branches other than `main`. Only eligible pushes to `beta` trigger [publish-beta.yaml](.github/workflows/publish-beta.yaml) automatically |
 | **Stable** | `main` | [publish.yaml](.github/workflows/publish.yaml) builds signed `arm64-v8a` and `x86_64` APKs when `versionName` changes in `app/build.gradle.kts` (or via manual dispatch on `main`) |
 
 To cut a stable release, bump `versionName` / `versionCode` and update [.github/CHANGELOG.md](.github/CHANGELOG.md) on `beta`, then merge `beta` into `main`.

@@ -2,8 +2,9 @@ name: 测试检查
 
 on:
   push:
-    branches: [main, beta]
+    branches: [beta]
   pull_request:
+    branches-ignore: [main]
     types: [opened, synchronize, reopened]
   workflow_dispatch:
 

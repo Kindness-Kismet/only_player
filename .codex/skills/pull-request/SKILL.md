@@ -17,7 +17,7 @@ PR 标题和正文使用英文，与用户沟通使用简体中文。按实际 `
 | `main` | 正式通道；`.github/workflows/publish.yaml` 在 `versionName` 变化或手动触发时发布正式版 |
 
 - 功能、修复及维护 PR 默认以 `beta` 为 base；晋升正式通道使用同一仓库的 `beta → main`。用户指定其他方向时先核对目的和实际差异。
-- 当前 PR 检查执行技能镜像一致性和 ktlint；涉及应用行为时仍按 AGENTS 完成必要验证。未执行的用例或没有可执行用例的 test 任务，按实际状态说明。
+- `test.yaml` 在推送到 `beta` 以及目标分支非 `main` 的 PR 上执行 ktlint 与 Windows Media 依赖检查；晋升到 `main` 时不重复触发。涉及应用行为时仍按 AGENTS 完成必要验证。未执行的用例或没有可执行用例的 test 任务，按实际状态说明。
 - 版本与 `versionCode` 的唯一来源是 `app/build.gradle.kts`，更新日志位于 `.github/CHANGELOG.md`。换版先阅读 version-bump 技能，版本更新和晋升合并分别按用户授权执行。
 - 修改版本或更新日志的 push 会跳过自动 Beta。正式版是否发布取决于 `main` 上的实际版本变化及工作流条件，版本提交可在 `beta` 等待晋升。
 - 测试版基线采用 `beta-base/v<正式版本>`，由正式版发布流程记录已合入的 `beta` 来源 SHA；Beta 序号及基线选择以实际工作流为准。
