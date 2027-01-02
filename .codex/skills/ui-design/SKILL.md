@@ -24,4 +24,4 @@ description: 设计、新增、调整或审查 Only Player 界面布局、弹窗
 
 新增界面设计约定按专题拆入 `guides/*.md` 并在上表登记索引；`AGENTS.md` 仅保留技能触发条件，具体视觉细则留在本技能。
 
-`.codex/skills` 为主源；修改前核对镜像与同步基线，修改后执行 `python scripts/build_support/sync_skills.py --sync`，再执行 `--check` 确认主源与 `.claude/skills` 镜像一致。纯技能文档变更只做内容、链接与镜像核对。
+纯技能文档变更只做内容与链接核对。

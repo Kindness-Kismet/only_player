@@ -31,6 +31,9 @@ data class PlayerPreferences(
     val customPictureInPictureStyle: CustomPictureInPictureStyle = CustomPictureInPictureStyle.DOCK_MORPH,
     val shouldAutoPlayInBackground: Boolean = false,
     val loopMode: LoopMode = LoopMode.OFF,
+    val isSmartSkipEnabled: Boolean = false,
+    val defaultSmartSkipIntroMs: Long = 0L,
+    val defaultSmartSkipOutroMs: Long = 0L,
 
     // 手势控制
     @Deprecated(message = "Use individual isVolumeSwipeGestureEnabled and isBrightnessSwipeGestureEnabled instead")
@@ -156,6 +159,7 @@ data class PlayerPreferences(
         const val MIN_INITIAL_PLAYER_VOLUME_PERCENTAGE = 10
         const val MAX_INITIAL_PLAYER_VOLUME_PERCENTAGE = MAX_PLAYER_VOLUME_PERCENTAGE
         const val MAX_SEEK_INCREMENT = 120
+        const val MAX_DEFAULT_SMART_SKIP_MS = 300_000L
     }
 }
 
@@ -284,6 +288,7 @@ enum class PlayerControl {
     MUTE,
     MARK,
     CHAPTERS,
+    SMART_SKIP,
     SCALE,
     DECODER,
     AMBIENCE_MODE,

@@ -10,8 +10,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -271,16 +274,36 @@ private fun MiniIslandCapsuleButton(
     onClick: () -> Unit,
 ) {
     val tokens = rememberPlayerPanelTokens()
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.95f else 1f,
+        animationSpec = tween(durationMillis = 110),
+        label = "mini_island_press_scale",
+    )
     val contentAlpha = if (binding.isEnabled) 1f else 0.4f
     Row(
         modifier = Modifier
             .testTag(binding.menuTestTag)
             .semantics { contentDescription = binding.menuTestTag }
             .height(42.dp)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .clip(CircleShape)
             .background(tokens.itemColor)
+            .then(
+                if (tokens.itemBorderColor != Color.Transparent) {
+                    Modifier.border(0.8.dp, tokens.itemBorderColor, CircleShape)
+                } else {
+                    Modifier
+                },
+            )
             .clickable(
                 enabled = binding.isEnabled,
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
                 onClick = onClick,
             )
             .padding(horizontal = 12.dp),
@@ -313,12 +336,17 @@ private fun ReorderableCollectionItemScope.MenuTileButton(
     onDragStopped: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
     val tokens = rememberPlayerPanelTokens()
     val shape = RoundedCornerShape(tokens.tileCornerRadius)
     val contentAlpha = if (binding.isEnabled) 1f else 0.4f
     val tileScale by animateFloatAsState(
-        targetValue = if (isDragging) DRAGGING_TILE_SCALE else 1f,
-        animationSpec = tween(durationMillis = TILE_DRAG_ANIMATION_MS),
+        targetValue = when {
+            isDragging -> DRAGGING_TILE_SCALE
+            isPressed && !isReorderModeEnabled -> 0.95f
+            else -> 1f
+        },
+        animationSpec = tween(durationMillis = if (isDragging) TILE_DRAG_ANIMATION_MS else 110),
         label = "menu_tile_drag_scale",
     )
     val backgroundColor by animateColorAsState(
@@ -353,6 +381,13 @@ private fun ReorderableCollectionItemScope.MenuTileButton(
             }
             .clip(shape)
             .background(backgroundColor)
+            .then(
+                when {
+                    isDragging -> Modifier.border(0.8.dp, tokens.itemSelectedColor, shape)
+                    tokens.itemBorderColor != Color.Transparent -> Modifier.border(0.8.dp, tokens.itemBorderColor, shape)
+                    else -> Modifier
+                },
+            )
             .then(
                 if (!isReorderModeEnabled) {
                     Modifier.clickable(

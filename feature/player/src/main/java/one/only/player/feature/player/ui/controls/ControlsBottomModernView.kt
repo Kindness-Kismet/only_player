@@ -48,11 +48,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -76,6 +81,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import one.only.player.core.model.CenteredBottomTimeStyle
 import one.only.player.core.model.PlayerControl
 import one.only.player.core.model.PlayerControlsLayout
+import one.only.player.core.model.SmartSkipSegment
 import one.only.player.core.model.isCentered
 import one.only.player.core.ui.R
 import one.only.player.core.ui.designsystem.AppIcons
@@ -116,6 +122,8 @@ internal fun ControlsBottomModernView(
     centeredBottomTimeStyle: CenteredBottomTimeStyle = CenteredBottomTimeStyle.STACKED,
     isPortrait: Boolean = false,
     abLoopState: AbLoopState? = null,
+    smartSkipIntro: SmartSkipSegment? = null,
+    smartSkipOutro: SmartSkipSegment? = null,
     positionOverrideMs: Long? = null,
     durationOverrideMs: Long? = null,
     seekStepMs: Long = 10_000L,
@@ -194,6 +202,8 @@ internal fun ControlsBottomModernView(
                 positionText = positionText,
                 durationText = durationText,
                 abLoopState = activeAbLoopState,
+                smartSkipIntro = smartSkipIntro,
+                smartSkipOutro = smartSkipOutro,
                 onKeepControlsVisible = keepControlsVisible,
                 onToggleRemainingTime = toggleRemainingTime,
                 onSeek = handleSeek,
@@ -238,6 +248,8 @@ internal fun ControlsBottomModernView(
             duration = effectiveDuration.toFloat(),
             seekStepMs = seekStepMs,
             abLoopState = activeAbLoopState,
+            smartSkipIntro = smartSkipIntro,
+            smartSkipOutro = smartSkipOutro,
             onKeepControlsVisible = keepControlsVisible,
             onSeek = handleSeek,
             onSeekFinished = onSeekEnd,
@@ -528,6 +540,8 @@ private fun SeekbarWithSideTimes(
     positionText: String,
     durationText: String,
     abLoopState: AbLoopState?,
+    smartSkipIntro: SmartSkipSegment? = null,
+    smartSkipOutro: SmartSkipSegment? = null,
     onKeepControlsVisible: () -> Unit,
     onToggleRemainingTime: () -> Unit,
     onSeek: (Float) -> Unit,
@@ -558,6 +572,8 @@ private fun SeekbarWithSideTimes(
             duration = duration,
             seekStepMs = seekStepMs,
             abLoopState = abLoopState,
+            smartSkipIntro = smartSkipIntro,
+            smartSkipOutro = smartSkipOutro,
             onKeepControlsVisible = onKeepControlsVisible,
             onSeek = onSeek,
             onSeekFinished = onSeekFinished,
@@ -594,6 +610,8 @@ private fun ModernSeekbar(
     duration: Float,
     seekStepMs: Long,
     abLoopState: AbLoopState?,
+    smartSkipIntro: SmartSkipSegment? = null,
+    smartSkipOutro: SmartSkipSegment? = null,
     onKeepControlsVisible: () -> Unit,
     onSeek: (Float) -> Unit,
     onSeekFinished: () -> Unit,
@@ -693,7 +711,7 @@ private fun ModernSeekbar(
                         modifier = Modifier
                             .height(4.dp)
                             .background(Color.White.copy(alpha = 0.3f), CircleShape)
-                            .drawBehind {
+                            .drawWithContent {
                                 if (bufferedPosition != null && duration > 0f) {
                                     val bufferedEnd = bufferedPosition.coerceIn(valueRange)
                                     if (bufferedEnd > state.value) {
@@ -717,6 +735,11 @@ private fun ModernSeekbar(
                                         size = size.copy(width = segWidth, height = barHeight),
                                         cornerRadius = CornerRadius(barHeight / 2f),
                                     )
+                                }
+                                drawContent()
+                                if (!showAbLoop && duration > 0f) {
+                                    smartSkipIntro?.let { drawSmartSkipMarker(it, duration, isIntro = true) }
+                                    smartSkipOutro?.let { drawSmartSkipMarker(it, duration, isIntro = false) }
                                 }
                             },
                         colors = SliderDefaults.colors(
@@ -785,6 +808,38 @@ private fun ModernSeekbar(
                 )
             }
         }
+    }
+}
+
+private fun DrawScope.drawSmartSkipMarker(
+    segment: SmartSkipSegment,
+    durationMs: Float,
+    isIntro: Boolean,
+) {
+    // 点阵高于滑块顶缘，坐标沿用实际轨长，避免两侧时间挤压时偏移。
+    val y = center.y - 14.2.dp.toPx()
+    val start = Offset(size.width * (segment.startMs / durationMs).coerceIn(0f, 1f), y)
+    val end = Offset(size.width * (segment.endMs / durationMs).coerceIn(0f, 1f), y)
+    if (end.x <= start.x) return
+
+    val color = if (isIntro) Color(0xFF89CAFF) else Color(0xFFC9AEFF)
+    val anchor = if (isIntro) end else start
+    val outer = if (isIntro) start else end
+    val dotRadius = 1.55.dp.toPx()
+    val dotCount = ((end.x - start.x) / 7.dp.toPx()).toInt()
+    // 菱形占据靠近正片的端点，短于一个点距的区间只绘制菱形。
+    for (index in 1..dotCount) {
+        drawCircle(color = color, radius = dotRadius, center = lerp(anchor, outer, index.toFloat() / dotCount))
+    }
+
+    val side = 7.2.dp.toPx()
+    rotate(degrees = 45f, pivot = anchor) {
+        drawRoundRect(
+            color = color,
+            topLeft = anchor - Offset(side / 2f, side / 2f),
+            size = Size(side, side),
+            cornerRadius = CornerRadius(1.5.dp.toPx()),
+        )
     }
 }
 

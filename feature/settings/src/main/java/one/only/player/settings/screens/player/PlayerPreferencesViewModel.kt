@@ -53,6 +53,9 @@ class PlayerPreferencesViewModel @Inject constructor(
             is PlayerPreferencesUiEvent.ShowDialog -> showDialog(event.value)
             PlayerPreferencesUiEvent.TogglePlaybackResume -> togglePlaybackResume()
             PlayerPreferencesUiEvent.ToggleAutoplay -> toggleAutoplay()
+            PlayerPreferencesUiEvent.ToggleSmartSkip -> toggleSmartSkip()
+            is PlayerPreferencesUiEvent.UpdateDefaultSmartSkipIntroMs -> updateDefaultSmartSkipIntroMs(event.value)
+            is PlayerPreferencesUiEvent.UpdateDefaultSmartSkipOutroMs -> updateDefaultSmartSkipOutroMs(event.value)
             PlayerPreferencesUiEvent.TogglePauseAtEndOfQueue -> togglePauseAtEndOfQueue()
             PlayerPreferencesUiEvent.ToggleAutoPip -> toggleAutoPip()
             is PlayerPreferencesUiEvent.UpdatePictureInPictureMode -> updatePictureInPictureMode(event.value)
@@ -99,6 +102,14 @@ class PlayerPreferencesViewModel @Inject constructor(
         viewModelScope.launch {
             preferencesRepository.updatePlayerPreferences {
                 it.copy(shouldAutoPlay = !it.shouldAutoPlay)
+            }
+        }
+    }
+
+    private fun toggleSmartSkip() {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(isSmartSkipEnabled = !it.isSmartSkipEnabled)
             }
         }
     }
@@ -276,6 +287,24 @@ class PlayerPreferencesViewModel @Inject constructor(
             }
         }
     }
+
+    private fun updateDefaultSmartSkipIntroMs(value: Long) {
+        val clamped = value.coerceIn(0L, PlayerPreferences.MAX_DEFAULT_SMART_SKIP_MS)
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(defaultSmartSkipIntroMs = clamped)
+            }
+        }
+    }
+
+    private fun updateDefaultSmartSkipOutroMs(value: Long) {
+        val clamped = value.coerceIn(0L, PlayerPreferences.MAX_DEFAULT_SMART_SKIP_MS)
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(defaultSmartSkipOutroMs = clamped)
+            }
+        }
+    }
 }
 
 @Stable
@@ -286,12 +315,17 @@ data class PlayerPreferencesUiState(
 
 sealed interface PlayerPreferenceDialog {
     data object ControllerAutoHideDialog : PlayerPreferenceDialog
+    data object DefaultSmartSkipIntroDialog : PlayerPreferenceDialog
+    data object DefaultSmartSkipOutroDialog : PlayerPreferenceDialog
 }
 
 sealed interface PlayerPreferencesUiEvent {
     data class ShowDialog(val value: PlayerPreferenceDialog?) : PlayerPreferencesUiEvent
     data object TogglePlaybackResume : PlayerPreferencesUiEvent
     data object ToggleAutoplay : PlayerPreferencesUiEvent
+    data object ToggleSmartSkip : PlayerPreferencesUiEvent
+    data class UpdateDefaultSmartSkipIntroMs(val value: Long) : PlayerPreferencesUiEvent
+    data class UpdateDefaultSmartSkipOutroMs(val value: Long) : PlayerPreferencesUiEvent
     data object TogglePauseAtEndOfQueue : PlayerPreferencesUiEvent
     data object ToggleAutoPip : PlayerPreferencesUiEvent
     data class UpdatePictureInPictureMode(val value: PictureInPictureMode) : PlayerPreferencesUiEvent

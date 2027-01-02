@@ -242,6 +242,17 @@ internal suspend fun DebugCommandEntryPoint.setSetting(
         "player.autoplay" -> updatePlayerBoolean(value) { preferences, isEnabled ->
             preferences.copy(shouldAutoPlay = isEnabled)
         }
+        "player.smart_skip" -> updatePlayerBoolean(value) { preferences, isEnabled ->
+            preferences.copy(isSmartSkipEnabled = isEnabled)
+        }
+        "player.smart_skip_intro_ms" -> {
+            val ms = parseSmartSkipSettingMs(value.requiredString(EXTRA_VALUE)).coerceIn(0L, PlayerPreferences.MAX_DEFAULT_SMART_SKIP_MS)
+            preferencesRepository().updatePlayerPreferences { it.copy(defaultSmartSkipIntroMs = ms) }
+        }
+        "player.smart_skip_outro_ms" -> {
+            val ms = parseSmartSkipSettingMs(value.requiredString(EXTRA_VALUE)).coerceIn(0L, PlayerPreferences.MAX_DEFAULT_SMART_SKIP_MS)
+            preferencesRepository().updatePlayerPreferences { it.copy(defaultSmartSkipOutroMs = ms) }
+        }
         "player.pause_at_end_of_queue" -> updatePlayerBoolean(value) { preferences, isEnabled ->
             preferences.copy(shouldPauseAtEndOfQueue = isEnabled)
         }
@@ -441,6 +452,7 @@ internal suspend fun DebugCommandEntryPoint.toggleSetting(target: String?) {
         "player.remember_orientation" -> togglePlayer { it.copy(shouldRememberPlayerScreenOrientation = !it.shouldRememberPlayerScreenOrientation, lastPlayerScreenOrientation = null) }
         "player.resume" -> togglePlayer { it.copy(resume = if (it.resume == Resume.YES) Resume.NO else Resume.YES) }
         "player.autoplay" -> togglePlayer { it.copy(shouldAutoPlay = !it.shouldAutoPlay) }
+        "player.smart_skip" -> togglePlayer { it.copy(isSmartSkipEnabled = !it.isSmartSkipEnabled) }
         "player.pause_at_end_of_queue" -> togglePlayer { it.copy(shouldPauseAtEndOfQueue = !it.shouldPauseAtEndOfQueue) }
         "player.auto_pip" -> togglePlayer { it.copy(shouldAutoEnterPip = !it.shouldAutoEnterPip) }
         "player.background_play" -> togglePlayer { it.copy(shouldAutoPlayInBackground = !it.shouldAutoPlayInBackground) }
@@ -651,3 +663,12 @@ private fun DebugCommandEntryPoint.findAudioEqualizerPreset(name: String): Audio
 private fun equalizerBandValue(value: String): AudioEqualizerBand = value.toIntOrNull()
     ?.let { index -> AudioEqualizerBand.entries.getOrNull(index) }
     ?: enumValue<AudioEqualizerBand>(value)
+
+private fun parseSmartSkipSettingMs(raw: String): Long {
+    val trimmed = raw.trim().lowercase()
+    return when {
+        trimmed.endsWith("ms") -> trimmed.removeSuffix("ms").toLongOrNull()
+        trimmed.endsWith("s") -> trimmed.removeSuffix("s").toDoubleOrNull()?.let { (it * 1_000.0).toLong() }
+        else -> trimmed.toLongOrNull()
+    } ?: error("Invalid duration value: $raw")
+}

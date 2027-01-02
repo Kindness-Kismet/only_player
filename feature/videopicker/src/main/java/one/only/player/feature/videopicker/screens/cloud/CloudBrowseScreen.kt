@@ -34,7 +34,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -48,10 +47,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -63,16 +60,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.crossfade
-import java.security.MessageDigest
 import one.only.player.core.common.needsLocalNetworkPermission
 import one.only.player.core.data.models.RemotePlaybackInfo
 import one.only.player.core.model.CloudQuickSettings
 import one.only.player.core.model.MediaLayoutMode
 import one.only.player.core.model.RemoteFile
-import one.only.player.core.model.RemoteServer
 import one.only.player.core.model.ServerProtocol
 import one.only.player.core.model.resolveMediaLayouts
 import one.only.player.core.model.resolveQuickSettings
@@ -113,6 +105,7 @@ import one.only.player.feature.videopicker.composables.MenuActionsPopup
 import one.only.player.feature.videopicker.composables.PreserveMediaLayoutScroll
 import one.only.player.feature.videopicker.composables.QuickSettingsDialog
 import one.only.player.feature.videopicker.composables.QuickSettingsTarget
+import one.only.player.feature.videopicker.composables.RemoteThumbnailView
 import one.only.player.feature.videopicker.composables.RequestLocalNetworkPermissionIfNeeded
 import one.only.player.feature.videopicker.composables.SINGLE_COLUMN_THUMBNAIL_ASPECT_RATIO
 import one.only.player.feature.videopicker.composables.SelectionCheckIndicator
@@ -128,6 +121,8 @@ import one.only.player.feature.videopicker.composables.rememberIdleVisibleItemKe
 import one.only.player.feature.videopicker.composables.rememberLocalNetworkPermissionState
 import one.only.player.feature.videopicker.composables.rememberPathPanelBackdrop
 import one.only.player.feature.videopicker.composables.rememberPullToRefreshTexts
+import one.only.player.feature.videopicker.extensions.remoteThumbnailCacheIdentity
+import one.only.player.feature.videopicker.extensions.withRemoteThumbnailCacheIdentity
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -1093,89 +1088,6 @@ private fun RemoteFileName(
     } else {
         VideoName(text = name, color = color, textAlign = textAlign)
     }
-}
-
-@Composable
-private fun RemoteThumbnailView(
-    file: RemoteFile,
-    thumbnailUri: Uri?,
-    shouldShowThumbnail: Boolean,
-    canLoadThumbnail: Boolean,
-    modifier: Modifier,
-    shape: Shape = RoundedCornerShape(8.dp),
-    aspectRatio: Float = 16f / 10f,
-) {
-    val context = LocalContext.current
-    val cacheKey = thumbnailUri?.let(file::remoteThumbnailCacheKey)
-    var hasLoadedThumbnail by remember(cacheKey) { mutableStateOf(false) }
-    val request = remember(context, thumbnailUri, cacheKey) {
-        ImageRequest.Builder(context)
-            .data(thumbnailUri)
-            .memoryCacheKey(cacheKey)
-            .diskCacheKey(cacheKey)
-            .crossfade(true)
-            .build()
-    }
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(MiuixTheme.colorScheme.surfaceContainerHigh)
-            .testTag("remote_thumbnail_${thumbnailUri?.scheme ?: "none"}")
-            .aspectRatio(aspectRatio),
-    ) {
-        if (!shouldShowThumbnail) {
-            MiuixIcon(
-                imageVector = AppIcons.Video,
-                contentDescription = null,
-                tint = MiuixTheme.colorScheme.onSurfaceContainerVariant,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .fillMaxSize(0.5f),
-            )
-        }
-        // 滚动时保留已加载的图片，未完成的请求只在条目可见且停止滚动时执行。
-        if (shouldShowThumbnail && thumbnailUri != null && (canLoadThumbnail || hasLoadedThumbnail)) {
-            AsyncImage(
-                model = request,
-                contentDescription = null,
-                onSuccess = { hasLoadedThumbnail = true },
-                alignment = Alignment.Center,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .testTag(if (hasLoadedThumbnail) "remote_thumbnail_loaded" else "remote_thumbnail_loading"),
-            )
-        }
-    }
-}
-
-private fun RemoteFile.remoteThumbnailCacheKey(thumbnailUri: Uri): String = "$thumbnailUri#remoteSize=$size#remoteType=$contentType"
-
-private fun Uri.withRemoteThumbnailCacheIdentity(cacheIdentity: String): Uri = buildUpon()
-    .appendQueryParameter("remoteKey", cacheIdentity)
-    .build()
-
-private val HEX_CHARS = "0123456789abcdef".toCharArray()
-
-private fun RemoteServer.remoteThumbnailCacheIdentity(): String {
-    val value = listOf(
-        protocol.name,
-        host,
-        port?.toString().orEmpty(),
-        path,
-        username,
-        isProxyEnabled.toString(),
-        proxyHost,
-        proxyPort?.toString().orEmpty(),
-    ).joinToString(separator = "\u0000")
-    val bytes = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
-    val chars = CharArray(bytes.size * 2)
-    for (index in bytes.indices) {
-        val valueByte = bytes[index].toInt() and 0xFF
-        chars[index * 2] = HEX_CHARS[valueByte ushr 4]
-        chars[index * 2 + 1] = HEX_CHARS[valueByte and 0x0F]
-    }
-    return String(chars)
 }
 
 @Composable

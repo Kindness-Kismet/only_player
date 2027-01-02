@@ -82,6 +82,7 @@ import one.only.player.feature.player.extensions.toSearchQuery
 import one.only.player.feature.player.state.AbLoopState
 import one.only.player.feature.player.state.OnlineSubtitleEvent
 import one.only.player.feature.player.state.OnlineSubtitleSearchUiState
+import one.only.player.feature.player.state.SmartSkipState
 import one.only.player.feature.player.state.VideoZoomEvent
 import one.only.player.feature.player.subtitle.OnlineSubtitleRepository
 import one.only.player.feature.player.subtitle.SubtitleExportRepository
@@ -115,6 +116,7 @@ class PlayerViewModel @Inject constructor(
     private val subtitleExportRepository: SubtitleExportRepository,
     val castSessionManager: CastSessionManager,
     val abLoopState: AbLoopState,
+    val smartSkipState: SmartSkipState,
     @ApplicationScope private val applicationScope: CoroutineScope,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {

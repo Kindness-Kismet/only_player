@@ -54,8 +54,8 @@ Android 本地视频播放器，使用 Kotlin、Jetpack Compose、Hilt、Media3�
 | 构建与并发 | [build.py](scripts/build.py) 管理实际 Gradle 调用与 APK 收纳；[concurrency.py](scripts/build_support/concurrency.py) 管理额度与校验；[gradle.properties](gradle.properties) 管理 Gradle 执行配置 |
 | 格式 | [.editorconfig](.editorconfig) 与根 Gradle 的 ktlint 配置 |
 | 发布渠道与日志 | 日常通道 `beta`，正式通道 `main`；实际条件见 [test.yaml](.github/workflows/test.yaml)、[publish-beta.yaml](.github/workflows/publish-beta.yaml)、[publish.yaml](.github/workflows/publish.yaml)，当期日志位于 [.github/CHANGELOG.md](.github/CHANGELOG.md) |
-| 助手规范与技能 | [CLAUDE.md](CLAUDE.md) 仅含 `@AGENTS.md`；[.codex/skills](.codex/skills/) 为主源，[.claude/skills](.claude/skills/) 为单向镜像，[.pi/settings.json](.pi/settings.json) 引用主源 |
-| 技能同步与本地证据 | [sync_skills.py](scripts/build_support/sync_skills.py) 独立于 SDK 和构建，同步基线及备份位于 `build/skills-sync/`；方案、记录与附件位于 `build/docs/`、`build/record/`，记录规程见本文 [方案与记录](#方案与记录) |
+| 助手规范与技能 | [CLAUDE.md](CLAUDE.md) 仅含 `@AGENTS.md`；[.codex/skills](.codex/skills/) 为技能目录，[.pi/settings.json](.pi/settings.json) 引用该目录 |
+| 本地证据 | 方案、记录与附件位于 `build/docs/`、`build/record/`，记录规程见本文 [方案与记录](#方案与记录) |
 
 ## 持续代码约束
 

@@ -10,6 +10,7 @@ import one.only.player.core.database.dao.MediumDao
 import one.only.player.core.database.dao.PlaybackMarkDao
 import one.only.player.core.database.dao.PlaylistDao
 import one.only.player.core.database.dao.RemoteServerDao
+import one.only.player.core.database.dao.SmartSkipDao
 import one.only.player.core.database.dao.SubtitleCalibrationDao
 
 @Module
@@ -39,4 +40,7 @@ object DaoModule {
 
     @Provides
     fun provideSubtitleCalibrationDao(db: MediaDatabase): SubtitleCalibrationDao = db.subtitleCalibrationDao()
+
+    @Provides
+    fun provideSmartSkipDao(db: MediaDatabase): SmartSkipDao = db.smartSkipDao()
 }

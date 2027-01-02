@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.theme.Colors as MiuixColors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-// 播放器面板复用底栏同款 surfaceBlur 模糊与 surface 80% 混色算法，配四边等宽 1dp 边框。
+// 播放器菜单面板采用质感 1 原生层级：100% 不透明 Miuix 色阶 + 0.8 dp 柔和细描边，区分面板与卡片边界。
 @Stable
 data class PlayerPanelTokens(
     val isDarkTheme: Boolean,
@@ -45,61 +45,69 @@ val PlayerPanelTokens.optionShape: RoundedCornerShape
 fun rememberPlayerPanelTokens(): PlayerPanelTokens {
     val colorScheme = MiuixTheme.colorScheme
     val isDarkTheme = colorScheme.background.luminance() < 0.5f
-    val hasFrostedBackdrop = LocalPlayerBackdrop.current != null
+    val background = colorScheme.background
     val surface = colorScheme.surface
+    val surfaceContainer = colorScheme.surfaceContainer
+    val onSurface = colorScheme.onSurface
+    val onSurfaceSecondary = colorScheme.onSurfaceSecondary
+    val outline = colorScheme.outline
     val primary = colorScheme.primary
     val onPrimary = colorScheme.onPrimary
-    return remember(isDarkTheme, hasFrostedBackdrop, surface, primary, onPrimary) {
+    return remember(
+        isDarkTheme,
+        background,
+        surface,
+        surfaceContainer,
+        onSurface,
+        onSurfaceSecondary,
+        outline,
+        primary,
+        onPrimary,
+    ) {
         if (isDarkTheme) {
-            // HDR 与杜比视界走 SurfaceView 无法实时模糊，退回不透明高对比底面以阻隔高亮视频透光。
-            val opaqueFallbackSurface = lerp(surface, Color.White, 0.04f).copy(alpha = 1f)
+            val panelSurface = lerp(background, surfaceContainer, 0.20f).copy(alpha = 1f)
+            val cardSurface = lerp(panelSurface, Color.White, 0.13f).copy(alpha = 1f)
             PlayerPanelTokens(
                 isDarkTheme = true,
-                containerColor = if (hasFrostedBackdrop) surface.copy(alpha = 0.8f) else opaqueFallbackSurface,
-                containerFallbackColor = opaqueFallbackSurface,
-                containerCornerRadius = 28.dp,
-                containerBorderColor = Color.White.copy(alpha = if (hasFrostedBackdrop) 0.16f else 0.24f),
-                contentColor = if (hasFrostedBackdrop) Color(0xFFF4F6FF) else Color.White,
-                secondaryContentColor = if (hasFrostedBackdrop) Color(0xA6F4F6FF) else Color.White.copy(alpha = 0.78f),
+                containerColor = panelSurface,
+                containerFallbackColor = panelSurface,
+                containerCornerRadius = 26.dp,
+                containerBorderColor = Color.White.copy(alpha = 0.13f),
+                contentColor = onSurface,
+                secondaryContentColor = onSurfaceSecondary,
                 accentColor = primary,
                 onAccentColor = onPrimary,
-                itemCornerRadius = 20.dp,
+                itemCornerRadius = 18.dp,
                 itemSpacing = 8.dp,
                 itemVerticalPadding = 14.dp,
-                itemColor = Color.White.copy(alpha = if (hasFrostedBackdrop) 0.10f else 0.14f),
-                itemBorderColor = Color.White.copy(alpha = if (hasFrostedBackdrop) 0.08f else 0.12f),
+                itemColor = cardSurface,
+                itemBorderColor = Color.White.copy(alpha = 0.09f),
                 itemSelectedColor = primary,
-                itemContentColor = if (hasFrostedBackdrop) Color(0xFFF4F6FF) else Color.White,
+                itemContentColor = onSurface,
                 itemSelectedContentColor = onPrimary,
                 tileCornerRadius = 18.dp,
             )
         } else {
-            val opaqueFallbackSurface = surface.copy(alpha = 1f)
+            // 浅色 Monet 下 surface 与 background 接近，显式压深面板底色并保留纯白瓷片以拉开色差。
+            val panelSurface = lerp(background, onSurface, 0.08f).copy(alpha = 1f)
+            val cardSurface = Color.White
             PlayerPanelTokens(
                 isDarkTheme = false,
-                containerColor = if (hasFrostedBackdrop) surface.copy(alpha = 0.8f) else opaqueFallbackSurface,
-                containerFallbackColor = opaqueFallbackSurface,
-                containerCornerRadius = 28.dp,
-                containerBorderColor = if (hasFrostedBackdrop) {
-                    Color.White.copy(alpha = 0.72f)
-                } else {
-                    Color(0xFF14171F).copy(alpha = 0.14f)
-                },
-                contentColor = if (hasFrostedBackdrop) Color(0xFF14171F) else Color(0xFF111318),
-                secondaryContentColor = if (hasFrostedBackdrop) Color(0x9E14171F) else Color(0xC214171F),
+                containerColor = panelSurface,
+                containerFallbackColor = panelSurface,
+                containerCornerRadius = 26.dp,
+                containerBorderColor = onSurface.copy(alpha = 0.12f),
+                contentColor = onSurface,
+                secondaryContentColor = onSurfaceSecondary,
                 accentColor = primary,
                 onAccentColor = onPrimary,
-                itemCornerRadius = 20.dp,
+                itemCornerRadius = 18.dp,
                 itemSpacing = 8.dp,
                 itemVerticalPadding = 14.dp,
-                itemColor = if (hasFrostedBackdrop) Color.White.copy(alpha = 0.62f) else Color.White,
-                itemBorderColor = if (hasFrostedBackdrop) {
-                    Color.White.copy(alpha = 0.65f)
-                } else {
-                    Color(0xFF14171F).copy(alpha = 0.08f)
-                },
+                itemColor = cardSurface,
+                itemBorderColor = onSurface.copy(alpha = 0.08f),
                 itemSelectedColor = primary,
-                itemContentColor = if (hasFrostedBackdrop) Color(0xFF14171F) else Color(0xFF111318),
+                itemContentColor = onSurface,
                 itemSelectedContentColor = onPrimary,
                 tileCornerRadius = 18.dp,
             )

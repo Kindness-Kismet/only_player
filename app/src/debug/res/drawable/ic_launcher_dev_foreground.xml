@@ -1,12 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <inset
-            android:drawable="@drawable/ic_launcher_foreground"
-            android:insetBottom="8%"
-            android:insetLeft="4%"
-            android:insetRight="4%" />
-    </item>
+    <!-- 复用正式版前景，不加内边距以保持圆形与播放三角绝对居中。 -->
+    <item android:drawable="@drawable/ic_launcher_foreground" />
     <item>
         <vector
             android:width="108dp"
@@ -14,9 +9,14 @@
             android:viewportWidth="108"
             android:viewportHeight="108">
             <path
-                android:fillColor="#1F2526"
+                android:fillColor="#241B47"
+                android:pathData="M44,71H64A5.5,5.5 0,0 1,69.5 76.5A5.5,5.5 0,0 1,64 82H44A5.5,5.5 0,0 1,38.5 76.5A5.5,5.5 0,0 1,44 71Z"
+                android:strokeColor="#4DFFFFFF"
+                android:strokeWidth="0.6" />
+            <path
+                android:fillColor="#FFFFFF"
                 android:fillType="evenOdd"
-                android:pathData="M40,68H68A4,4 0,0 1,72 72V77A4,4 0,0 1,68 81H40A4,4 0,0 1,36 77V72A4,4 0,0 1,40 68Z M41,71H44C46.5,71 48,72.4 48,74.5C48,76.6 46.5,78 44,78H41Z M43,72.7V76.3H44C45.3,76.3 46,75.6 46,74.5C46,73.4 45.3,72.7 44,72.7Z M50,71H56V72.6H51.8V73.7H55.5V75.3H51.8V76.4H56V78H50Z M58,71H60L62,75.9L64,71H66L63.1,78H60.9Z" />
+                android:pathData="M44.2,73.5H46.5C48.35,73.5 49.4,74.7 49.4,76.5C49.4,78.3 48.35,79.5 46.5,79.5H44.2Z M45.55,74.75V78.25H46.45C47.45,78.25 48.0,77.6 48.0,76.5C48.0,75.4 47.45,74.75 46.45,74.75Z M51.2,73.5H56.0V74.75H52.55V75.9H55.55V77.1H52.55V78.25H56.0V79.5H51.2Z M57.8,73.5H59.25L60.8,77.75L62.35,73.5H63.8L61.5,79.5H60.1Z" />
         </vector>
     </item>
 </layer-list>

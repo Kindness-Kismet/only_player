@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 import one.only.player.feature.player.extensions.formatted
-import one.only.player.feature.player.ui.panel.playerFrostedPanelSurface
+import one.only.player.feature.player.ui.panel.playerTranslucentIndicatorSurface
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
 
 private const val ONE_HOUR_MS = 3_600_000L
@@ -74,7 +74,7 @@ internal fun SeekGestureIndicator(
     val tokens = rememberPlayerPanelTokens()
     Row(
         modifier = modifier
-            .playerFrostedPanelSurface(tokens = tokens, shape = CircleShape)
+            .playerTranslucentIndicatorSurface(tokens = tokens, shape = CircleShape)
             .padding(GestureIndicatorMetrics.IconPillPadding)
             .testTag("seek_gesture_indicator"),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

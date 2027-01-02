@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/ic_launcher_foreground" />
+    <item>
+        <vector
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+            <path
+                android:fillColor="#FFFFFF"
+                android:fillType="evenOdd"
+                android:pathData="M44,71H64A5.5,5.5 0,0 1,69.5 76.5A5.5,5.5 0,0 1,64 82H44A5.5,5.5 0,0 1,38.5 76.5A5.5,5.5 0,0 1,44 71Z M44.2,73.5H46.5C48.35,73.5 49.4,74.7 49.4,76.5C49.4,78.3 48.35,79.5 46.5,79.5H44.2Z M45.55,74.75V78.25H46.45C47.45,78.25 48.0,77.6 48.0,76.5C48.0,75.4 47.45,74.75 46.45,74.75Z M51.2,73.5H56.0V74.75H52.55V75.9H55.55V77.1H52.55V78.25H56.0V79.5H51.2Z M57.8,73.5H59.25L60.8,77.75L62.35,73.5H63.8L61.5,79.5H60.1Z" />
+        </vector>
+    </item>
+</layer-list>

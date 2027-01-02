@@ -69,6 +69,8 @@ import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+const val PLAYER_INDICATOR_ALPHA = 0.70f
+
 private const val NORMAL_MAX_PERCENTAGE = 100
 private const val DEFAULT_BAR_WIDTH_DP = 228
 private const val DEFAULT_BAR_HEIGHT_DP = 44
@@ -138,12 +140,12 @@ private fun resolveIndicatorPalette(
             isLight = true,
             isBoost = isBoost,
             isMute = isMute,
-            pillBg = Color(0xF0FFFFFF),
-            pillBorder = Color(0x1A0F172A),
-            dialBg = Color(0xF5FAFCFF),
-            dialBorder = Color(0x210F172A),
-            dialPillBg = Color(0xF5FFFFFF),
-            dialPillBorder = Color(0x1C0F172A),
+            pillBg = Color.White.copy(alpha = PLAYER_INDICATOR_ALPHA),
+            pillBorder = Color(0xFF0F172A).copy(alpha = 0.14f * PLAYER_INDICATOR_ALPHA),
+            dialBg = Color(0xFFFAFCFF).copy(alpha = PLAYER_INDICATOR_ALPHA),
+            dialBorder = Color(0xFF0F172A).copy(alpha = 0.16f * PLAYER_INDICATOR_ALPHA),
+            dialPillBg = Color.White.copy(alpha = PLAYER_INDICATOR_ALPHA),
+            dialPillBorder = Color(0xFF0F172A).copy(alpha = 0.14f * PLAYER_INDICATOR_ALPHA),
             text = Color(0xFF16181F),
             muted = muted,
             numColor = if (isBoost) Color(0xFFD93025) else Color(0xFF16181F),
@@ -154,8 +156,8 @@ private fun resolveIndicatorPalette(
             boostColor = boostColor,
             dialTrack = Color(0x1C0F172A),
             dialTick = Color(0x3D0F172A),
-            md3Surface = Color(0xFFF2F5FC),
-            md3Border = Color(0x2E2C5CE6),
+            md3Surface = Color(0xFFF2F5FC).copy(alpha = PLAYER_INDICATOR_ALPHA),
+            md3Border = Color(0xFF2C5CE6).copy(alpha = 0.22f * PLAYER_INDICATOR_ALPHA),
             md3Primary = when {
                 isBoost -> Color(0xFFC5221F)
                 kind == VolumeBrightnessIndicatorKind.BRIGHTNESS -> Color(0xFFB86E00)
@@ -189,12 +191,12 @@ private fun resolveIndicatorPalette(
         isLight = false,
         isBoost = isBoost,
         isMute = isMute,
-        pillBg = Color(0xEB1B1C20),
-        pillBorder = Color(0x21FFFFFF),
-        dialBg = Color(0xF017191F),
-        dialBorder = Color(0x26FFFFFF),
-        dialPillBg = Color(0xEB181A20),
-        dialPillBorder = Color(0x26FFFFFF),
+        pillBg = Color(0xFF1B1C20).copy(alpha = PLAYER_INDICATOR_ALPHA),
+        pillBorder = Color.White.copy(alpha = 0.16f * PLAYER_INDICATOR_ALPHA),
+        dialBg = Color(0xFF17191F).copy(alpha = PLAYER_INDICATOR_ALPHA),
+        dialBorder = Color.White.copy(alpha = 0.18f * PLAYER_INDICATOR_ALPHA),
+        dialPillBg = Color(0xFF181A20).copy(alpha = PLAYER_INDICATOR_ALPHA),
+        dialPillBorder = Color.White.copy(alpha = 0.18f * PLAYER_INDICATOR_ALPHA),
         text = Color(0xFFEEF1F7),
         muted = muted,
         numColor = if (isBoost) Color(0xFFFCA5A5) else Color(0xFFEEF1F7),
@@ -205,8 +207,8 @@ private fun resolveIndicatorPalette(
         boostColor = boostColor,
         dialTrack = Color(0x21FFFFFF),
         dialTick = Color(0x38FFFFFF),
-        md3Surface = Color(0xFF1F232E),
-        md3Border = Color(0x38B7C8FF),
+        md3Surface = Color(0xFF1F232E).copy(alpha = PLAYER_INDICATOR_ALPHA),
+        md3Border = Color(0xFFB7C8FF).copy(alpha = 0.24f * PLAYER_INDICATOR_ALPHA),
         md3Primary = when {
             isBoost -> Color(0xFFFF8A7A)
             kind == VolumeBrightnessIndicatorKind.BRIGHTNESS -> Color(0xFFF5CF87)

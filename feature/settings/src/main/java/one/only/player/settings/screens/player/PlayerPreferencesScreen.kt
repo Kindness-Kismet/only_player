@@ -3,6 +3,7 @@ package one.only.player.settings.screens.player
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -16,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -24,11 +26,13 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlin.math.roundToInt
 import one.only.player.core.common.extensions.isPipFeatureSupported
 import one.only.player.core.common.extensions.round
 import one.only.player.core.model.CenteredBottomTimeStyle
@@ -74,6 +78,8 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Slider as MiuixSlider
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -315,6 +321,30 @@ private fun PlayerPreferencesContent(
                         onClick = { onEvent(PlayerPreferencesUiEvent.ToggleAutoplay) },
                     )
                     PreferenceSwitch(
+                        modifier = Modifier.testTag("switch_settings_player_smart_skip"),
+                        title = stringResource(id = R.string.smart_skip),
+                        description = stringResource(id = R.string.smart_skip_enable_description),
+                        icon = AppIcons.Magic,
+                        isChecked = uiState.preferences.isSmartSkipEnabled,
+                        onClick = { onEvent(PlayerPreferencesUiEvent.ToggleSmartSkip) },
+                    )
+                    ClickablePreferenceItem(
+                        modifier = Modifier.testTag("item_settings_player_smart_skip_intro"),
+                        title = stringResource(id = R.string.smart_skip_default_intro),
+                        value = uiState.preferences.defaultSmartSkipIntroMs.formatSmartSkipSettingValue(),
+                        icon = AppIcons.SkipNext,
+                        isEnabled = uiState.preferences.isSmartSkipEnabled,
+                        onClick = { onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.DefaultSmartSkipIntroDialog)) },
+                    )
+                    ClickablePreferenceItem(
+                        modifier = Modifier.testTag("item_settings_player_smart_skip_outro"),
+                        title = stringResource(id = R.string.smart_skip_default_outro),
+                        value = uiState.preferences.defaultSmartSkipOutroMs.formatSmartSkipSettingValue(),
+                        icon = AppIcons.SkipPrevious,
+                        isEnabled = uiState.preferences.isSmartSkipEnabled,
+                        onClick = { onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.DefaultSmartSkipOutroDialog)) },
+                    )
+                    PreferenceSwitch(
                         modifier = Modifier.testTag("switch_settings_player_pause_at_end_of_queue"),
                         title = stringResource(id = R.string.pause_at_end_of_queue),
                         description = stringResource(id = R.string.pause_at_end_of_queue_description),
@@ -398,6 +428,30 @@ private fun PlayerPreferencesContent(
                         },
                         onCustomConfirm = {
                             onEvent(PlayerPreferencesUiEvent.UpdateControlAutoHideTimeout(it))
+                            onEvent(PlayerPreferencesUiEvent.ShowDialog(null))
+                        },
+                    )
+                }
+
+                PlayerPreferenceDialog.DefaultSmartSkipIntroDialog -> {
+                    SmartSkipDefaultDurationDialog(
+                        title = stringResource(id = R.string.smart_skip_default_intro),
+                        initialDurationMs = uiState.preferences.defaultSmartSkipIntroMs,
+                        onDismiss = { onEvent(PlayerPreferencesUiEvent.ShowDialog(null)) },
+                        onConfirm = { durationMs ->
+                            onEvent(PlayerPreferencesUiEvent.UpdateDefaultSmartSkipIntroMs(durationMs))
+                            onEvent(PlayerPreferencesUiEvent.ShowDialog(null))
+                        },
+                    )
+                }
+
+                PlayerPreferenceDialog.DefaultSmartSkipOutroDialog -> {
+                    SmartSkipDefaultDurationDialog(
+                        title = stringResource(id = R.string.smart_skip_default_outro),
+                        initialDurationMs = uiState.preferences.defaultSmartSkipOutroMs,
+                        onDismiss = { onEvent(PlayerPreferencesUiEvent.ShowDialog(null)) },
+                        onConfirm = { durationMs ->
+                            onEvent(PlayerPreferencesUiEvent.UpdateDefaultSmartSkipOutroMs(durationMs))
                             onEvent(PlayerPreferencesUiEvent.ShowDialog(null))
                         },
                     )
@@ -537,6 +591,85 @@ private fun ControllerAutoHidePreset.description(preferences: PlayerPreferences)
     ControllerAutoHidePreset.FIFTEEN_SECONDS -> stringResource(R.string.controller_timeout_15_seconds)
     ControllerAutoHidePreset.ONE_MINUTE -> stringResource(R.string.controller_timeout_1_minute)
     ControllerAutoHidePreset.CUSTOM -> stringResource(R.string.controller_timeout_custom_value, preferences.controllerAutoHideTimeout)
+}
+
+@Composable
+private fun Long.formatSmartSkipSettingValue(): String {
+    if (this <= 0L) return stringResource(R.string.smart_skip_default_disabled)
+    val totalSec = (this / 1_000L).coerceAtLeast(0L)
+    return "%02d:%02d".format(totalSec / 60L, totalSec % 60L)
+}
+
+@Composable
+private fun SmartSkipDefaultDurationDialog(
+    title: String,
+    initialDurationMs: Long,
+    onDismiss: () -> Unit,
+    onConfirm: (Long) -> Unit,
+) {
+    var draftMs by rememberSaveable {
+        mutableLongStateOf(initialDurationMs.coerceIn(0L, PlayerPreferences.MAX_DEFAULT_SMART_SKIP_MS))
+    }
+    val maxSec = (PlayerPreferences.MAX_DEFAULT_SMART_SKIP_MS / 1_000L).toFloat()
+
+    AppDialog(
+        onDismissRequest = onDismiss,
+        title = title,
+        titleAction = {
+            ResetIconButton(
+                modifier = Modifier.testTag("btn_smart_skip_default_reset"),
+                onClick = { draftMs = 0L },
+                contentDescription = stringResource(id = R.string.smart_skip_reset_default),
+            )
+        },
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                MiuixText(
+                    text = draftMs.formatSmartSkipSettingValue(),
+                    style = MiuixTheme.textStyles.title2.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.SemiBold,
+                    color = MiuixTheme.colorScheme.primary,
+                    modifier = Modifier.testTag("text_smart_skip_default_value"),
+                )
+                MiuixSlider(
+                    value = (draftMs / 1_000L).toFloat(),
+                    onValueChange = { rawSec ->
+                        val snappedSec = ((rawSec / 5f).roundToInt() * 5).coerceIn(0, maxSec.toInt())
+                        draftMs = snappedSec * 1_000L
+                    },
+                    valueRange = 0f..maxSec,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("slider_smart_skip_default"),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    listOf(-15_000L to "-15s", -5_000L to "-5s", 5_000L to "+5s", 15_000L to "+15s").forEach { (delta, label) ->
+                        TextButton(
+                            text = label,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("btn_smart_skip_default_step_${delta / 1_000L}"),
+                            onClick = {
+                                draftMs = (draftMs + delta).coerceIn(0L, PlayerPreferences.MAX_DEFAULT_SMART_SKIP_MS)
+                            },
+                        )
+                    }
+                }
+            }
+        },
+        dismissButton = { CancelButton(onClick = onDismiss) },
+        confirmButton = {
+            TextButton(
+                text = stringResource(R.string.done),
+                modifier = Modifier.testTag("btn_smart_skip_default_confirm"),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+                onClick = { onConfirm(draftMs) },
+            )
+        },
+    )
 }
 
 @DayNightPreview

@@ -4,7 +4,7 @@
 
 ## 入口与帮助
 
-以下命令从仓库根目录执行，`<skill_dir>` 使用 `.codex/skills/app-debug` 或 `.claude/skills/app-debug`。其他工作目录使用 `run.py` 的绝对路径。
+以下命令从仓库根目录执行，`<skill_dir>` 使用 `.codex/skills/app-debug`。其他工作目录使用 `run.py` 的绝对路径。
 
 ```bash
 python <skill_dir>/scripts/run.py

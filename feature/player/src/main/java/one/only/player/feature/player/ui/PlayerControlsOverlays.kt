@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.sin
 import one.only.player.feature.player.ui.panel.PlayerPanelTokens
-import one.only.player.feature.player.ui.panel.playerFrostedPanelSurface
+import one.only.player.feature.player.ui.panel.playerTranslucentIndicatorSurface
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
 
 // 顶部指示条共用文字与图标尺寸，保持切换时的视觉高度一致。
@@ -115,7 +115,7 @@ internal fun LongPressSpeedOverlay(
     val tokens = rememberPlayerPanelTokens()
     Row(
         modifier = modifier
-            .playerFrostedPanelSurface(tokens = tokens, shape = CircleShape)
+            .playerTranslucentIndicatorSurface(tokens = tokens, shape = CircleShape)
             .padding(GestureIndicatorMetrics.IconPillPadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
