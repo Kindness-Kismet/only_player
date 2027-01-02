@@ -48,11 +48,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -706,7 +711,7 @@ private fun ModernSeekbar(
                         modifier = Modifier
                             .height(4.dp)
                             .background(Color.White.copy(alpha = 0.3f), CircleShape)
-                            .drawBehind {
+                            .drawWithContent {
                                 if (bufferedPosition != null && duration > 0f) {
                                     val bufferedEnd = bufferedPosition.coerceIn(valueRange)
                                     if (bufferedEnd > state.value) {
@@ -730,46 +735,11 @@ private fun ModernSeekbar(
                                         size = size.copy(width = segWidth, height = barHeight),
                                         cornerRadius = CornerRadius(barHeight / 2f),
                                     )
-                                } else if (duration > 0f) {
-                                    // 方案 C 流体浮岛：极淡渐变光影区段 + 两枚柔和发光锚点。
-                                    smartSkipIntro?.let { seg ->
-                                        val startFrac = (seg.startMs / duration).coerceIn(0f, 1f)
-                                        val endFrac = (seg.endMs / duration).coerceIn(startFrac, 1f)
-                                        val startX = size.width * startFrac
-                                        val segWidth = (size.width * (endFrac - startFrac)).coerceAtLeast(size.height)
-                                        drawRoundRect(
-                                            brush = Brush.horizontalGradient(
-                                                colors = listOf(Color(0x3860A5FA), Color(0xB360A5FA)),
-                                                startX = startX,
-                                                endX = startX + segWidth,
-                                            ),
-                                            topLeft = Offset(startX, 0f),
-                                            size = size.copy(width = segWidth),
-                                            cornerRadius = CornerRadius(size.height / 2f),
-                                        )
-                                        val nodeCenter = Offset(x = size.width * endFrac, y = size.height / 2f)
-                                        drawCircle(color = Color(0x4D93C5FD), radius = size.height * 1.45f, center = nodeCenter)
-                                        drawCircle(color = Color(0xFF93C5FD), radius = size.height * 0.85f, center = nodeCenter)
-                                    }
-                                    smartSkipOutro?.let { seg ->
-                                        val startFrac = (seg.startMs / duration).coerceIn(0f, 1f)
-                                        val endFrac = (seg.endMs / duration).coerceIn(startFrac, 1f)
-                                        val startX = size.width * startFrac
-                                        val segWidth = (size.width * (endFrac - startFrac)).coerceAtLeast(size.height)
-                                        drawRoundRect(
-                                            brush = Brush.horizontalGradient(
-                                                colors = listOf(Color(0xB3A78BFA), Color(0x38A78BFA)),
-                                                startX = startX,
-                                                endX = startX + segWidth,
-                                            ),
-                                            topLeft = Offset(startX, 0f),
-                                            size = size.copy(width = segWidth),
-                                            cornerRadius = CornerRadius(size.height / 2f),
-                                        )
-                                        val nodeCenter = Offset(x = size.width * startFrac, y = size.height / 2f)
-                                        drawCircle(color = Color(0x4DC4B5FD), radius = size.height * 1.45f, center = nodeCenter)
-                                        drawCircle(color = Color(0xFFC4B5FD), radius = size.height * 0.85f, center = nodeCenter)
-                                    }
+                                }
+                                drawContent()
+                                if (!showAbLoop && duration > 0f) {
+                                    smartSkipIntro?.let { drawSmartSkipMarker(it, duration, isIntro = true) }
+                                    smartSkipOutro?.let { drawSmartSkipMarker(it, duration, isIntro = false) }
                                 }
                             },
                         colors = SliderDefaults.colors(
@@ -838,6 +808,38 @@ private fun ModernSeekbar(
                 )
             }
         }
+    }
+}
+
+private fun DrawScope.drawSmartSkipMarker(
+    segment: SmartSkipSegment,
+    durationMs: Float,
+    isIntro: Boolean,
+) {
+    // 点阵高于滑块顶缘，坐标沿用实际轨长，避免两侧时间挤压时偏移。
+    val y = center.y - 14.2.dp.toPx()
+    val start = Offset(size.width * (segment.startMs / durationMs).coerceIn(0f, 1f), y)
+    val end = Offset(size.width * (segment.endMs / durationMs).coerceIn(0f, 1f), y)
+    if (end.x <= start.x) return
+
+    val color = if (isIntro) Color(0xFF89CAFF) else Color(0xFFC9AEFF)
+    val anchor = if (isIntro) end else start
+    val outer = if (isIntro) start else end
+    val dotRadius = 1.55.dp.toPx()
+    val dotCount = ((end.x - start.x) / 7.dp.toPx()).toInt()
+    // 菱形占据靠近正片的端点，短于一个点距的区间只绘制菱形。
+    for (index in 1..dotCount) {
+        drawCircle(color = color, radius = dotRadius, center = lerp(anchor, outer, index.toFloat() / dotCount))
+    }
+
+    val side = 7.2.dp.toPx()
+    rotate(degrees = 45f, pivot = anchor) {
+        drawRoundRect(
+            color = color,
+            topLeft = anchor - Offset(side / 2f, side / 2f),
+            size = Size(side, side),
+            cornerRadius = CornerRadius(1.5.dp.toPx()),
+        )
     }
 }
 
