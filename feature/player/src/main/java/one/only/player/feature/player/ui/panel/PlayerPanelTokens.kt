@@ -65,14 +65,14 @@ fun rememberPlayerPanelTokens(): PlayerPanelTokens {
         onPrimary,
     ) {
         if (isDarkTheme) {
-            val panelSurface = lerp(background, surfaceContainer, 0.35f).copy(alpha = 1f)
-            val cardSurface = lerp(panelSurface, Color.White, 0.11f).copy(alpha = 1f)
+            val panelSurface = lerp(background, surfaceContainer, 0.20f).copy(alpha = 1f)
+            val cardSurface = lerp(panelSurface, Color.White, 0.13f).copy(alpha = 1f)
             PlayerPanelTokens(
                 isDarkTheme = true,
                 containerColor = panelSurface,
                 containerFallbackColor = panelSurface,
                 containerCornerRadius = 26.dp,
-                containerBorderColor = Color.White.copy(alpha = 0.12f),
+                containerBorderColor = Color.White.copy(alpha = 0.13f),
                 contentColor = onSurface,
                 secondaryContentColor = onSurfaceSecondary,
                 accentColor = primary,
@@ -81,25 +81,22 @@ fun rememberPlayerPanelTokens(): PlayerPanelTokens {
                 itemSpacing = 8.dp,
                 itemVerticalPadding = 14.dp,
                 itemColor = cardSurface,
-                itemBorderColor = Color.White.copy(alpha = 0.08f),
+                itemBorderColor = Color.White.copy(alpha = 0.09f),
                 itemSelectedColor = primary,
                 itemContentColor = onSurface,
                 itemSelectedContentColor = onPrimary,
                 tileCornerRadius = 18.dp,
             )
         } else {
-            val panelSurface = lerp(background, onSurface, 0.055f).copy(alpha = 1f)
-            val cardSurface = if (surface.luminance() > panelSurface.luminance() + 0.02f) {
-                surface.copy(alpha = 1f)
-            } else {
-                Color.White
-            }
+            // 浅色 Monet 下 surface 与 background 接近，显式压深面板底色并保留纯白瓷片以拉开色差。
+            val panelSurface = lerp(background, onSurface, 0.08f).copy(alpha = 1f)
+            val cardSurface = Color.White
             PlayerPanelTokens(
                 isDarkTheme = false,
                 containerColor = panelSurface,
                 containerFallbackColor = panelSurface,
                 containerCornerRadius = 26.dp,
-                containerBorderColor = onSurface.copy(alpha = 0.11f),
+                containerBorderColor = onSurface.copy(alpha = 0.12f),
                 contentColor = onSurface,
                 secondaryContentColor = onSurfaceSecondary,
                 accentColor = primary,
