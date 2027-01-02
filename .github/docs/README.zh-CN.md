@@ -363,7 +363,6 @@ flowchart LR
 
 - **目标分支** —— 所有功能开发与问题修复 PR 均以 **`beta`** 为目标分支；仅在晋升正式版时将 **`beta` 合并到 `main`**。
 - **提交与 PR 规范** —— 提交标题采用英文 `type(scope): summary` 格式，提交说明及 PR 标题、正文均使用英文，按来源与目标分支的最终差异如实描述背景问题、最终行为与实际验证结果。详见 [commit](../../.codex/skills/commit/SKILL.md) 与 [pull-request](../../.codex/skills/pull-request/SKILL.md) 技能说明。
-- **技能镜像同步** —— 修改助手技能时以 `.codex/skills` 为唯一主源，修改后执行 `python scripts/build_support/sync_skills.py --sync`，再运行 `--check` 校验 `.claude/skills` 镜像一致性。
 
 | 检查项 | 规范要求 |
 |---|---|

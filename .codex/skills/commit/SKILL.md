@@ -41,5 +41,3 @@ description: 按 Only Player 项目规范创建、修改和整理 Git 提交。�
 ## 完成与维护
 
 检查最新提交与工作区，报告实际纳入的文件、验证结果和待提交事项。
-
-`.codex/skills` 为主源，修改前先检查镜像及同步基线；修改后立即运行 `python scripts/build_support/sync_skills.py --sync`，再运行同一入口的 `--check`。镜像存在独立修改时先核对归属并合并到主源。主源与镜像的相关变更一起提交。

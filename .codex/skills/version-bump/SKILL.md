@@ -62,7 +62,3 @@ description: 更新 Only Player 版本号、整理更新日志并创建版本提
 - issue 关联以功能主题匹配为准，commit 是否写了编号仅作线索
 - 版本号更新默认处理本地改动与本地提交；用户请求推送时阅读同级 `../git-push/SKILL.md`，按该技能核对范围、明确确认与会话授权次数。
 - 发布准备通常在 `beta` 更新版本及日志，晋升采用 `beta → main` 并按 pull-request 技能另行处理；合并需要单独授权。
-
-## 两端同步
-
-`.codex/skills` 为主源。修改前核对镜像与同步基线，修改后运行 `python scripts/build_support/sync_skills.py --sync`，再运行 `--check` 核对文件集合与字节一致。

@@ -363,7 +363,6 @@ To cut a stable release, bump `versionName` / `versionCode` and update [.github/
 
 - **Branching** — Open all feature and bug-fix pull requests against **`beta`**. Reserve **`beta` → `main`** exclusively for stable release promotions.
 - **Commits & PRs** — Follow `type(scope): summary` in English for commit titles and write PR titles/descriptions in English covering the problem, final behavior, and actual validation performed. See the [commit](.codex/skills/commit/SKILL.md) and [pull-request](.codex/skills/pull-request/SKILL.md) skills.
-- **Skill Mirror Sync** — Edit assistant skills in `.codex/skills` (source of truth), run `python scripts/build_support/sync_skills.py --sync`, and verify with `python scripts/build_support/sync_skills.py --check`.
 
 | Area | Requirement |
 |---|---|

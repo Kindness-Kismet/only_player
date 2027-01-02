@@ -27,4 +27,4 @@ description: 新增、翻译或审查 Only Player 界面文案、翻译键和多
 
 跨页面复用的产品术语更新到项目词典，同步核对本次受影响的资源和调用处。`AGENTS.md` 保留技能触发条件与资源目录来源，译法和操作步骤维护在本技能。
 
-`.codex/skills` 为主源；修改前核对镜像与同步基线，修改后执行 `python scripts/build_support/sync_skills.py --sync`，再执行 `--check`。纯技能文档变更只做内容、链接和镜像核对。
+纯技能文档变更只做内容与链接核对。
