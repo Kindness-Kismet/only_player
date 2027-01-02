@@ -14,7 +14,7 @@ import one.only.player.feature.player.PlayerDebugCommandBridge
 import one.only.player.feature.player.state.AbLoopState
 import one.only.player.feature.player.state.SmartSkipState
 
-// 方案 C 右下角智能跳过撤销胶囊宿主，随控制栏显隐自适应避让底部高度。
+// 撤销提示在画面底部居中，控制栏展开时向上避让。
 @Composable
 internal fun BoxScope.SmartSkipUndoOverlayHost(
     smartSkipState: SmartSkipState,
@@ -34,8 +34,8 @@ internal fun BoxScope.SmartSkipUndoOverlayHost(
         enter = fadeIn(),
         exit = fadeOut(),
         modifier = Modifier
-            .align(Alignment.BottomEnd)
-            .padding(end = 16.dp, bottom = bottomPadding),
+            .align(Alignment.BottomCenter)
+            .padding(bottom = bottomPadding),
     ) {
         if (prompt != null) {
             SmartSkipUndoPill(

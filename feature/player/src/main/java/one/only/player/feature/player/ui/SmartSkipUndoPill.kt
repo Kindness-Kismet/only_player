@@ -19,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -41,7 +40,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 private val IntroCountdownFillColor = Color(0x4238BDF8)
 private val OutroCountdownFillColor = Color(0x47A78BFA)
 
-// 方案 C 右下角极简双态撤销胶囊，背景自带随 5 秒倒计时平滑消退的进度填充。
+// 填充宽度表示剩余的撤销时间。
 @Composable
 internal fun SmartSkipUndoPill(
     prompt: SmartSkipUndoPrompt,
@@ -77,7 +76,6 @@ internal fun SmartSkipUndoPill(
         modifier = modifier
             .height(38.dp)
             .playerTranslucentIndicatorSurface(tokens = tokens, shape = CircleShape)
-            .clip(CircleShape)
             .drawBehind {
                 if (remainingFraction > 0f) {
                     drawRect(
