@@ -290,6 +290,13 @@ fun PanelChip(
             )
             .clip(CircleShape)
             .background(containerColor)
+            .then(
+                if (!isSelected && tokens.itemBorderColor != Color.Transparent) {
+                    Modifier.border(0.8.dp, tokens.itemBorderColor, CircleShape)
+                } else {
+                    Modifier
+                },
+            )
             .selectable(
                 selected = isSelected,
                 onClick = onClick,

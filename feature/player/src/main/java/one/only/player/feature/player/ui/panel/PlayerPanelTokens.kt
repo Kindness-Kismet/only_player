@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.theme.Colors as MiuixColors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-// 播放器菜单面板采用 100% 不透明 Miuix 原生色阶，保证高对比与清晰控件质感。
+// 播放器菜单面板采用质感 1 原生层级：100% 不透明 Miuix 色阶 + 0.8 dp 柔和细描边，区分面板与卡片边界。
 @Stable
 data class PlayerPanelTokens(
     val isDarkTheme: Boolean,
@@ -65,14 +65,14 @@ fun rememberPlayerPanelTokens(): PlayerPanelTokens {
         onPrimary,
     ) {
         if (isDarkTheme) {
-            val panelSurface = lerp(background, surfaceContainer, 0.40f).copy(alpha = 1f)
-            val cardSurface = lerp(panelSurface, Color.White, 0.08f).copy(alpha = 1f)
+            val panelSurface = lerp(background, surfaceContainer, 0.35f).copy(alpha = 1f)
+            val cardSurface = lerp(panelSurface, Color.White, 0.11f).copy(alpha = 1f)
             PlayerPanelTokens(
                 isDarkTheme = true,
                 containerColor = panelSurface,
                 containerFallbackColor = panelSurface,
                 containerCornerRadius = 26.dp,
-                containerBorderColor = Color.Transparent,
+                containerBorderColor = Color.White.copy(alpha = 0.12f),
                 contentColor = onSurface,
                 secondaryContentColor = onSurfaceSecondary,
                 accentColor = primary,
@@ -81,21 +81,25 @@ fun rememberPlayerPanelTokens(): PlayerPanelTokens {
                 itemSpacing = 8.dp,
                 itemVerticalPadding = 14.dp,
                 itemColor = cardSurface,
-                itemBorderColor = Color.Transparent,
+                itemBorderColor = Color.White.copy(alpha = 0.08f),
                 itemSelectedColor = primary,
                 itemContentColor = onSurface,
                 itemSelectedContentColor = onPrimary,
                 tileCornerRadius = 18.dp,
             )
         } else {
-            val panelSurface = background.copy(alpha = 1f)
-            val cardSurface = if (surface == background) Color.White else surface.copy(alpha = 1f)
+            val panelSurface = lerp(background, onSurface, 0.055f).copy(alpha = 1f)
+            val cardSurface = if (surface.luminance() > panelSurface.luminance() + 0.02f) {
+                surface.copy(alpha = 1f)
+            } else {
+                Color.White
+            }
             PlayerPanelTokens(
                 isDarkTheme = false,
                 containerColor = panelSurface,
                 containerFallbackColor = panelSurface,
                 containerCornerRadius = 26.dp,
-                containerBorderColor = Color.Transparent,
+                containerBorderColor = onSurface.copy(alpha = 0.11f),
                 contentColor = onSurface,
                 secondaryContentColor = onSurfaceSecondary,
                 accentColor = primary,
@@ -104,7 +108,7 @@ fun rememberPlayerPanelTokens(): PlayerPanelTokens {
                 itemSpacing = 8.dp,
                 itemVerticalPadding = 14.dp,
                 itemColor = cardSurface,
-                itemBorderColor = Color.Transparent,
+                itemBorderColor = onSurface.copy(alpha = 0.08f),
                 itemSelectedColor = primary,
                 itemContentColor = onSurface,
                 itemSelectedContentColor = onPrimary,

@@ -72,7 +72,7 @@ internal fun Format.isHdrOrDolbyVisionFormat(): Boolean {
         info.colorSpace == C.COLOR_SPACE_BT2020
 }
 
-// 菜单面板采用 100% 不透明纯色背景（无界风格），无实时模糊以阻隔高亮视频透光。
+// 菜单面板采用 100% 不透明纯色背景（质感 1 原生层级，含 0.8 dp 柔和描边），无实时模糊以阻隔高亮视频透光。
 internal fun Modifier.playerSolidPanelSurface(
     tokens: PlayerPanelTokens,
     shape: Shape,

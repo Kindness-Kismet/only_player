@@ -1,53 +1,44 @@
 package one.only.player.feature.player.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 import one.only.player.core.model.SmartSkipSegment
 import one.only.player.core.model.SmartSkipSegmentSource
 import one.only.player.core.ui.R
+import one.only.player.core.ui.components.AppVerticalScrollbar
+import one.only.player.core.ui.components.PreferenceGroup
+import one.only.player.core.ui.components.PreferenceItem
+import one.only.player.core.ui.components.PreferenceSlider
+import one.only.player.core.ui.components.PreferenceSwitch
+import one.only.player.core.ui.components.ResetIconButton
+import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.feature.player.extensions.formatted
-import one.only.player.feature.player.state.SmartSkipKind
 import one.only.player.feature.player.state.SmartSkipState
-import one.only.player.feature.player.ui.panel.PanelActionButton
-import one.only.player.feature.player.ui.panel.PanelSwitchRow
+import one.only.player.feature.player.ui.panel.PanelChip
 import one.only.player.feature.player.ui.panel.PlayerPanelTokens
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private const val STEP_COARSE_MS = 15_000L
-private const val STEP_FINE_MS = 5_000L
-
-// 质感 3 无界纯色面板：仅保留内嵌章节与自定义值，默认仅作用于本片会话并支持一键应用到本目录。
+// 与滤镜、均衡器和字幕详情子面板对齐：统一使用 PreferenceGroup / Switch / Slider / Item 原生组件。
 @Composable
 internal fun SmartSkipPanelContent(
     state: SmartSkipState,
@@ -56,213 +47,223 @@ internal fun SmartSkipPanelContent(
     modifier: Modifier = Modifier,
 ) {
     val tokens = rememberPlayerPanelTokens()
-    var selectedTarget by remember { mutableStateOf(SmartSkipKind.INTRO) }
+    val scrollState = rememberScrollState()
     val introDurationMs = state.currentIntroDurationForEdit()
     val outroDurationMs = state.currentOutroDurationForEdit()
     val maxManualMs = state.maxManualRuleDurationMs(durationMs)
+    val maxManualSeconds = (maxManualMs / 1000L).toInt().coerceAtLeast(0)
+    val sliderEnabled = state.isEnabled && maxManualSeconds > 0
+    val sliderMax = maxManualSeconds.coerceAtLeast(1).toFloat()
     val folderName = state.currentFolderPath?.name?.takeIf(String::isNotBlank)
         ?: stringResource(R.string.smart_skip_folder_unknown)
     val introSourceText = sourceLabel(state.resolvedIntro)
     val outroSourceText = sourceLabel(state.resolvedOutro)
     val hasFolderRule = state.hasFolderRule
     val hasSessionOverride = state.hasSessionOverride
-    val controlsAlpha = if (state.isEnabled) 1f else 0.55f
+    val folderScopeText = stringResource(R.string.smart_skip_folder_scope, folderName)
+    val statusSummaryText = stringResource(R.string.smart_skip_status_summary, introSourceText, outroSourceText)
+    val cardBorderModifier = Modifier.panelCardBorder(tokens)
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-            .padding(bottom = 14.dp)
-            .testTag("panel_smart_skip"),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        PanelSwitchRow(
-            text = stringResource(R.string.smart_skip_session_enable),
-            isChecked = state.isEnabled,
-            onCheckedChange = state::setSessionEnabled,
-            testTag = "switch_smart_skip",
-        )
-
-        if (state.hasEmbeddedChapter) {
-            SmartSkipModeSwitchRow(
-                isPreferChapter = state.sessionPreferChapter,
-                tokens = tokens,
-                onSelectChapter = { state.selectSessionPreferChapter(true) },
-                onSelectCustom = { state.selectSessionPreferChapter(false) },
-            )
-        }
-
+    Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(tokens.itemColor)
-                .padding(horizontal = 14.dp, vertical = 7.dp),
-            verticalArrangement = Arrangement.spacedBy(1.dp),
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 20.dp)
+                .testTag("panel_smart_skip"),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            MiuixText(
-                text = stringResource(R.string.smart_skip_folder_scope, folderName),
-                style = MiuixTheme.textStyles.footnote1,
-                fontWeight = FontWeight.SemiBold,
-                color = tokens.contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            MiuixText(
-                text = stringResource(R.string.smart_skip_status_summary, introSourceText, outroSourceText),
-                style = MiuixTheme.textStyles.footnote2,
-                color = tokens.secondaryContentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.testTag("text_smart_skip_sources"),
-            )
-        }
+            PreferenceGroup(modifier = cardBorderModifier) {
+                PreferenceSwitch(
+                    modifier = Modifier.testTag("switch_smart_skip"),
+                    title = stringResource(R.string.smart_skip_session_enable),
+                    description = "$folderScopeText · $statusSummaryText",
+                    icon = AppIcons.SkipNext,
+                    isChecked = state.isEnabled,
+                    onClick = { state.setSessionEnabled(!state.isEnabled) },
+                )
+            }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .alpha(controlsAlpha),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            SmartSkipDurationCard(
-                modifier = Modifier.weight(1f),
-                badge = "OP",
-                label = stringResource(R.string.smart_skip_intro_label),
-                durationText = introDurationMs.milliseconds.formatted(),
-                isSelected = selectedTarget == SmartSkipKind.INTRO,
-                tokens = tokens,
-                testTag = "card_smart_skip_intro",
-                onClick = { selectedTarget = SmartSkipKind.INTRO },
-            )
-            SmartSkipDurationCard(
-                modifier = Modifier.weight(1f),
-                badge = "ED",
-                label = stringResource(R.string.smart_skip_outro_label),
-                durationText = outroDurationMs.milliseconds.formatted(),
-                isSelected = selectedTarget == SmartSkipKind.OUTRO,
-                tokens = tokens,
-                testTag = "card_smart_skip_outro",
-                onClick = { selectedTarget = SmartSkipKind.OUTRO },
-            )
-        }
+            if (state.hasEmbeddedChapter) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PanelChip(
+                        modifier = Modifier.weight(1f),
+                        text = stringResource(R.string.smart_skip_mode_chapter),
+                        isSelected = state.sessionPreferChapter,
+                        testTag = "btn_smart_skip_mode_chapter",
+                        onClick = { state.selectSessionPreferChapter(true) },
+                    )
+                    PanelChip(
+                        modifier = Modifier.weight(1f),
+                        text = stringResource(R.string.smart_skip_mode_custom),
+                        isSelected = !state.sessionPreferChapter,
+                        testTag = "btn_smart_skip_mode_custom",
+                        onClick = { state.selectSessionPreferChapter(false) },
+                    )
+                }
+            }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .alpha(controlsAlpha),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            StepPillButton(
-                modifier = Modifier.weight(1f),
-                text = "-15s",
-                tokens = tokens,
-                isFine = false,
-                testTag = "btn_smart_skip_minus_15",
-                onClick = { applyDelta(state, selectedTarget, -STEP_COARSE_MS, maxManualMs) },
-            )
-            StepPillButton(
-                modifier = Modifier.weight(1f),
-                text = "-5s",
-                tokens = tokens,
-                isFine = true,
-                testTag = "btn_smart_skip_minus_5",
-                onClick = { applyDelta(state, selectedTarget, -STEP_FINE_MS, maxManualMs) },
-            )
-            StepPillButton(
-                modifier = Modifier.weight(1f),
-                text = "+5s",
-                tokens = tokens,
-                isFine = true,
-                testTag = "btn_smart_skip_plus_5",
-                onClick = { applyDelta(state, selectedTarget, STEP_FINE_MS, maxManualMs) },
-            )
-            StepPillButton(
-                modifier = Modifier.weight(1f),
-                text = "+15s",
-                tokens = tokens,
-                isFine = false,
-                testTag = "btn_smart_skip_plus_15",
-                onClick = { applyDelta(state, selectedTarget, STEP_COARSE_MS, maxManualMs) },
-            )
-            StepPillButton(
-                modifier = Modifier.weight(1.25f),
-                text = stringResource(R.string.smart_skip_set_current),
-                tokens = tokens,
-                isPrimary = true,
-                testTag = "btn_smart_skip_set_current",
-                onClick = {
-                    val safePos = currentPositionMs.coerceAtLeast(0L)
-                    if (selectedTarget == SmartSkipKind.INTRO) {
+            PreferenceGroup(modifier = cardBorderModifier) {
+                SmartSkipDurationSliderRow(
+                    title = stringResource(R.string.smart_skip_intro_label),
+                    description = "${introDurationMs.milliseconds.formatted()} · $introSourceText",
+                    icon = AppIcons.SkipNext,
+                    durationMs = introDurationMs,
+                    sliderMax = sliderMax,
+                    isEnabled = sliderEnabled,
+                    isSetCurrentEnabled = state.isEnabled,
+                    sliderTestTag = "slider_smart_skip_intro",
+                    setCurrentTestTag = "btn_smart_skip_intro_set_current",
+                    resetTestTag = "btn_smart_skip_intro_reset",
+                    onDurationChange = { newMs ->
+                        state.updateSessionCustomDurations(
+                            introDurationMs = newMs,
+                            outroDurationMs = state.currentOutroDurationForEdit(),
+                        )
+                    },
+                    onSetCurrent = {
+                        val safePos = currentPositionMs.coerceAtLeast(0L)
                         state.updateSessionCustomDurations(
                             introDurationMs = safePos.coerceIn(0L, maxManualMs),
                             outroDurationMs = state.currentOutroDurationForEdit(),
                         )
-                    } else {
+                    },
+                    onReset = {
+                        state.updateSessionCustomDurations(
+                            introDurationMs = 0L,
+                            outroDurationMs = state.currentOutroDurationForEdit(),
+                        )
+                    },
+                )
+                SmartSkipDurationSliderRow(
+                    title = stringResource(R.string.smart_skip_outro_label),
+                    description = "${outroDurationMs.milliseconds.formatted()} · $outroSourceText",
+                    icon = AppIcons.SkipPrevious,
+                    durationMs = outroDurationMs,
+                    sliderMax = sliderMax,
+                    isEnabled = sliderEnabled,
+                    isSetCurrentEnabled = state.isEnabled,
+                    sliderTestTag = "slider_smart_skip_outro",
+                    setCurrentTestTag = "btn_smart_skip_outro_set_current",
+                    resetTestTag = "btn_smart_skip_outro_reset",
+                    onDurationChange = { newMs ->
+                        state.updateSessionCustomDurations(
+                            introDurationMs = state.currentIntroDurationForEdit(),
+                            outroDurationMs = newMs,
+                        )
+                    },
+                    onSetCurrent = {
+                        val safePos = currentPositionMs.coerceAtLeast(0L)
                         val safeDuration = durationMs.coerceAtLeast(safePos)
                         val outroMs = (safeDuration - safePos).coerceIn(0L, maxManualMs)
                         state.updateSessionCustomDurations(
                             introDurationMs = state.currentIntroDurationForEdit(),
                             outroDurationMs = outroMs,
                         )
-                    }
-                },
-            )
-        }
+                    },
+                    onReset = {
+                        state.updateSessionCustomDurations(
+                            introDurationMs = state.currentIntroDurationForEdit(),
+                            outroDurationMs = 0L,
+                        )
+                    },
+                )
+            }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            PanelActionButton(
-                modifier = Modifier
-                    .weight(1.25f)
-                    .testTag("btn_smart_skip_apply_folder"),
-                text = stringResource(R.string.smart_skip_apply_folder),
-                isProminent = true,
-                isEnabled = state.currentFolderPath != null,
-                onClick = state::applyCurrentToFolder,
-            )
-            PanelActionButton(
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag(if (hasFolderRule) "btn_smart_skip_clear_folder" else "btn_smart_skip_reset_default"),
-                text = stringResource(
-                    if (hasFolderRule) R.string.smart_skip_clear_folder else R.string.smart_skip_reset_default,
-                ),
-                isEnabled = hasFolderRule || hasSessionOverride,
-                onClick = {
-                    if (hasFolderRule) {
-                        state.clearFolderRule()
-                    } else {
-                        state.resetSessionOverride()
-                    }
-                },
-            )
+            PreferenceGroup(modifier = cardBorderModifier) {
+                PreferenceItem(
+                    modifier = Modifier.testTag("btn_smart_skip_apply_folder"),
+                    title = stringResource(R.string.smart_skip_apply_folder),
+                    description = folderScopeText,
+                    icon = AppIcons.Folder,
+                    isEnabled = state.currentFolderPath != null,
+                    onClick = state::applyCurrentToFolder,
+                )
+                PreferenceItem(
+                    modifier = Modifier.testTag(
+                        if (hasFolderRule) "btn_smart_skip_clear_folder" else "btn_smart_skip_reset_default",
+                    ),
+                    title = stringResource(
+                        if (hasFolderRule) R.string.smart_skip_clear_folder else R.string.smart_skip_reset_default,
+                    ),
+                    icon = if (hasFolderRule) AppIcons.Delete else AppIcons.History,
+                    isEnabled = hasFolderRule || hasSessionOverride,
+                    onClick = {
+                        if (hasFolderRule) {
+                            state.clearFolderRule()
+                        } else {
+                            state.resetSessionOverride()
+                        }
+                    },
+                )
+            }
         }
+        AppVerticalScrollbar(
+            state = scrollState,
+            contentPadding = PaddingValues(bottom = 20.dp),
+        )
     }
 }
 
-private fun applyDelta(
-    state: SmartSkipState,
-    target: SmartSkipKind,
-    deltaMs: Long,
-    maxManualMs: Long,
+@Composable
+private fun SmartSkipDurationSliderRow(
+    title: String,
+    description: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    durationMs: Long,
+    sliderMax: Float,
+    isEnabled: Boolean,
+    isSetCurrentEnabled: Boolean,
+    sliderTestTag: String,
+    setCurrentTestTag: String,
+    resetTestTag: String,
+    onDurationChange: (Long) -> Unit,
+    onSetCurrent: () -> Unit,
+    onReset: () -> Unit,
 ) {
-    val currentIntro = state.currentIntroDurationForEdit()
-    val currentOutro = state.currentOutroDurationForEdit()
-    if (target == SmartSkipKind.INTRO) {
-        state.updateSessionCustomDurations(
-            introDurationMs = (currentIntro + deltaMs).coerceIn(0L, maxManualMs),
-            outroDurationMs = currentOutro,
-        )
-    } else {
-        state.updateSessionCustomDurations(
-            introDurationMs = currentIntro,
-            outroDurationMs = (currentOutro + deltaMs).coerceIn(0L, maxManualMs),
-        )
-    }
+    val currentSeconds = (durationMs / 1000L).toInt()
+    PreferenceSlider(
+        modifier = Modifier.testTag(sliderTestTag),
+        title = title,
+        description = description,
+        icon = icon,
+        isEnabled = isEnabled,
+        value = currentSeconds.toFloat().coerceIn(0f, sliderMax),
+        valueRange = 0f..sliderMax,
+        onValueChange = { raw ->
+            val newSeconds = raw.roundToInt()
+            if (newSeconds != currentSeconds) {
+                onDurationChange(newSeconds * 1000L)
+            }
+        },
+        trailingContent = {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PanelChip(
+                    modifier = Modifier.alpha(if (isSetCurrentEnabled) 1f else 0.4f),
+                    text = stringResource(R.string.smart_skip_set_current),
+                    isSelected = false,
+                    testTag = setCurrentTestTag,
+                    onClick = {
+                        if (isSetCurrentEnabled) onSetCurrent()
+                    },
+                )
+                ResetIconButton(
+                    modifier = Modifier.testTag(resetTestTag),
+                    enabled = isSetCurrentEnabled && durationMs > 0L,
+                    onClick = onReset,
+                    contentDescription = stringResource(R.string.smart_skip_reset_default),
+                )
+            }
+        },
+    )
 }
 
 @Composable
@@ -274,171 +275,8 @@ private fun sourceLabel(segment: SmartSkipSegment?): String = when (segment?.sou
     null -> stringResource(R.string.smart_skip_source_none)
 }
 
-@Composable
-private fun SmartSkipModeSwitchRow(
-    isPreferChapter: Boolean,
-    tokens: PlayerPanelTokens,
-    onSelectChapter: () -> Unit,
-    onSelectCustom: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(CircleShape)
-            .background(tokens.itemColor)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        ModeSegmentButton(
-            modifier = Modifier.weight(1f),
-            text = stringResource(R.string.smart_skip_mode_chapter),
-            isSelected = isPreferChapter,
-            tokens = tokens,
-            testTag = "btn_smart_skip_mode_chapter",
-            onClick = onSelectChapter,
-        )
-        ModeSegmentButton(
-            modifier = Modifier.weight(1f),
-            text = stringResource(R.string.smart_skip_mode_custom),
-            isSelected = !isPreferChapter,
-            tokens = tokens,
-            testTag = "btn_smart_skip_mode_custom",
-            onClick = onSelectCustom,
-        )
-    }
-}
-
-@Composable
-private fun ModeSegmentButton(
-    text: String,
-    isSelected: Boolean,
-    tokens: PlayerPanelTokens,
-    testTag: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .testTag(testTag)
-            .semantics { contentDescription = text }
-            .height(32.dp)
-            .clip(CircleShape)
-            .background(if (isSelected) tokens.accentColor else Color.Transparent)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        MiuixText(
-            text = text,
-            style = MiuixTheme.textStyles.footnote1,
-            fontWeight = FontWeight.SemiBold,
-            color = if (isSelected) tokens.onAccentColor else tokens.secondaryContentColor,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun SmartSkipDurationCard(
-    badge: String,
-    label: String,
-    durationText: String,
-    isSelected: Boolean,
-    tokens: PlayerPanelTokens,
-    testTag: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(16.dp)
-    val bgColor = if (isSelected) tokens.accentColor.copy(alpha = 0.16f) else tokens.itemColor
-    val badgeBg = if (isSelected) tokens.accentColor else tokens.containerColor
-    val badgeText = if (isSelected) tokens.onAccentColor else tokens.contentColor
-
-    Column(
-        modifier = modifier
-            .testTag(testTag)
-            .semantics { contentDescription = "$label $durationText" }
-            .clip(shape)
-            .background(bgColor)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(badgeBg)
-                    .padding(horizontal = 7.dp, vertical = 2.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                MiuixText(
-                    text = badge,
-                    style = MiuixTheme.textStyles.footnote2,
-                    fontWeight = FontWeight.Bold,
-                    color = badgeText,
-                    maxLines = 1,
-                )
-            }
-            MiuixText(
-                text = label,
-                style = MiuixTheme.textStyles.footnote2,
-                color = tokens.secondaryContentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        MiuixText(
-            text = durationText,
-            style = MiuixTheme.textStyles.title3.copy(fontFeatureSettings = "tnum"),
-            fontWeight = FontWeight.Bold,
-            color = tokens.contentColor,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun StepPillButton(
-    text: String,
-    tokens: PlayerPanelTokens,
-    testTag: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    isFine: Boolean = false,
-    isPrimary: Boolean = false,
-) {
-    val bgColor = when {
-        isPrimary -> tokens.accentColor
-        isFine -> tokens.accentColor.copy(alpha = 0.14f)
-        else -> tokens.itemColor
-    }
-    val textColor = when {
-        isPrimary -> tokens.onAccentColor
-        isFine -> tokens.accentColor
-        else -> tokens.contentColor
-    }
-
-    Box(
-        modifier = modifier
-            .testTag(testTag)
-            .semantics { contentDescription = testTag }
-            .height(32.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(bgColor)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        MiuixText(
-            text = text,
-            style = MiuixTheme.textStyles.footnote1.copy(fontFeatureSettings = "tnum"),
-            fontWeight = FontWeight.SemiBold,
-            color = textColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+private fun Modifier.panelCardBorder(tokens: PlayerPanelTokens): Modifier = if (tokens.itemBorderColor != Color.Transparent) {
+    border(0.8.dp, tokens.itemBorderColor, RoundedCornerShape(16.dp))
+} else {
+    this
 }

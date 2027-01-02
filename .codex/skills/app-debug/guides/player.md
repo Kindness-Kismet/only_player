@@ -73,7 +73,7 @@
 | `player.ab_loop.state` | 空 | 读取区间循环状态快照，`value` 形如 `active=true,startMs=...,endMs=...,activeEnd=...,iteration=...,collapsed=...,positionMs=...,isPlaying=...,dragging=...` |
 | `player.ab_loop.collapse` | 布尔值 | 切换或指定区间循环折叠态（`true`/`false`，省略则翻转；`true` 同步确认并收起） |
 | `player.show_smart_skip` | 空 | 打开智能跳过面板并返回状态快照 |
-| `player.smart_skip.state` | 空 | 读取跳过片头片尾状态快照，`value` 含 `enabled`/`globalEnabled`/`folder`/`ruleIntroMs`/`ruleOutroMs`/`globalIntroMs`/`globalOutroMs`/`sessionOverride`/`intro`/`introSource`/`outro`/`outroSource`/`introSuppressed`/`outroSuppressed`/`undoKind` 等字段 |
+| `player.smart_skip.state` | 空 | 读取智能跳过状态快照，`value` 含 `enabled`/`globalEnabled`/`folder`/`ruleIntroMs`/`ruleOutroMs`/`globalIntroMs`/`globalOutroMs`/`sessionOverride`/`intro`/`introSource`/`outro`/`outroSource`/`introSuppressed`/`outroSuppressed`/`undoKind` 等字段 |
 | `player.smart_skip.set_folder` | 参数串 | 设置或清除当前文件夹默认片头片尾时长，`value` 形如 `intro=20000,outro=20000` 或 `clear` |
 | `player.smart_skip.undo` | 空 | 撤销最近一次自动跳过并抑制本集该段再次触发 |
 | `player.smart_skip.set_session` | 参数串 | 设置或清除仅当前播放会话生效的片头片尾时长，`value` 形如 `intro=20000,outro=20000` 或 `clear` |

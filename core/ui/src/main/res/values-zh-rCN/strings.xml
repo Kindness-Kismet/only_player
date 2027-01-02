@@ -544,9 +544,9 @@
     <string name="ab_loop_bounced">已回到起点 A（%1$s）</string>
     <string name="ab_loop_updated_start">起点 A 已更新至 %1$s</string>
     <string name="ab_loop_updated_end">终点 B 已更新至 %1$s</string>
-    <string name="smart_skip">跳过片头片尾</string>
-    <string name="smart_skip_enable">自动跳过片头片尾</string>
-    <string name="smart_skip_session_enable">本次播放跳过</string>
+    <string name="smart_skip">智能跳过</string>
+    <string name="smart_skip_enable">智能跳过</string>
+    <string name="smart_skip_session_enable">本次播放启用</string>
     <string name="smart_skip_enable_description">使用内嵌章节、目录规则或全局默认时长自动跳过片头与片尾</string>
     <string name="smart_skip_default_intro">默认跳过片头</string>
     <string name="smart_skip_default_outro">默认跳过片尾</string>

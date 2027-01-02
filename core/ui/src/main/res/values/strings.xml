@@ -553,9 +553,9 @@
     <string name="ab_loop_bounced">Looped to A (%1$s)</string>
     <string name="ab_loop_updated_start">Start A set to %1$s</string>
     <string name="ab_loop_updated_end">End B set to %1$s</string>
-    <string name="smart_skip">Skip intro &amp; outro</string>
-    <string name="smart_skip_enable">Auto-skip intro &amp; outro</string>
-    <string name="smart_skip_session_enable">Skip in this playback</string>
+    <string name="smart_skip">Smart skip</string>
+    <string name="smart_skip_enable">Smart skip</string>
+    <string name="smart_skip_session_enable">Enable for this playback</string>
     <string name="smart_skip_enable_description">Automatically skip embedded chapters, folder rules, or global default intro and outro durations</string>
     <string name="smart_skip_default_intro">Default intro duration</string>
     <string name="smart_skip_default_outro">Default outro duration</string>
