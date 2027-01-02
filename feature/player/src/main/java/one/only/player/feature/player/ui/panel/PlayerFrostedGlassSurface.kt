@@ -16,7 +16,7 @@ import androidx.media3.common.Format
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
-import one.only.player.core.model.PlayerPreferences
+import one.only.player.core.ui.components.PLAYER_INDICATOR_ALPHA
 import one.only.player.feature.player.service.effects.isDolbyVisionVideoFormat
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
@@ -25,11 +25,6 @@ import top.yukonga.miuix.kmp.blur.textureBlur
 
 // 播放器视频层的共享 Backdrop，供居中播控按钮等实时模糊采样。
 internal val LocalPlayerBackdrop = compositionLocalOf<Backdrop?> { null }
-
-// 顶部与左右侧指示器背景不透明度（0f..1f），由播放器设置实时下发。
-internal val LocalPlayerIndicatorAlpha = compositionLocalOf {
-    PlayerPreferences.DEFAULT_INDICATOR_BACKGROUND_ALPHA
-}
 
 private const val CONTROL_PRIMARY_BLUR_RADIUS = 20f
 private const val CONTROL_SECONDARY_BLUR_RADIUS = 16f
@@ -87,24 +82,20 @@ internal fun Modifier.playerSolidPanelSurface(
         },
     )
 
-// 顶部与左右侧指示器采用纯半透明底色（无模糊），透明度跟随用户设置实时变化。
-@Composable
+// 指示器统一使用半透明底色，不采样视频背景。
 internal fun Modifier.playerTranslucentIndicatorSurface(
     tokens: PlayerPanelTokens,
     shape: Shape,
 ): Modifier {
-    val alpha = LocalPlayerIndicatorAlpha.current.coerceIn(0f, 1f)
-    val fillColor = tokens.containerColor.copy(alpha = alpha)
-    val baseBorder = if (tokens.isDarkTheme) {
-        Color.White.copy(alpha = 0.16f)
+    val borderColor = if (tokens.isDarkTheme) {
+        Color.White.copy(alpha = 0.16f * PLAYER_INDICATOR_ALPHA)
     } else {
-        Color(0xFF0F172A).copy(alpha = 0.14f)
+        Color(0xFF0F172A).copy(alpha = 0.14f * PLAYER_INDICATOR_ALPHA)
     }
-    val borderColor = if (alpha > 0.02f) baseBorder.copy(alpha = baseBorder.alpha * alpha) else Color.Transparent
     return this
         .clip(shape)
-        .then(if (alpha > 0f) Modifier.background(fillColor) else Modifier)
-        .then(if (borderColor != Color.Transparent) Modifier.border(0.8.dp, borderColor, shape) else Modifier)
+        .background(tokens.containerColor.copy(alpha = PLAYER_INDICATOR_ALPHA))
+        .border(0.8.dp, borderColor, shape)
 }
 
 // 居中播控按钮与胶囊复用同套 textureBlur 着色器内混色算法与四边等宽边框。

@@ -66,7 +66,6 @@ data class PlayerPreferences(
     val controlsArrangement: PlayerControlsArrangement = PlayerControlsArrangement(),
     val shouldHidePlayerButtonsBackground: Boolean = false,
     val shouldHidePlayerControlLabels: Boolean = false,
-    val indicatorBackgroundAlpha: Float = DEFAULT_INDICATOR_BACKGROUND_ALPHA,
 
     // 音频偏好
     val preferredAudioLanguage: String = "",
@@ -160,9 +159,6 @@ data class PlayerPreferences(
         const val MIN_INITIAL_PLAYER_VOLUME_PERCENTAGE = 10
         const val MAX_INITIAL_PLAYER_VOLUME_PERCENTAGE = MAX_PLAYER_VOLUME_PERCENTAGE
         const val MAX_SEEK_INCREMENT = 120
-        const val DEFAULT_INDICATOR_BACKGROUND_ALPHA = 0.70f
-        const val MIN_INDICATOR_BACKGROUND_ALPHA = 0.0f
-        const val MAX_INDICATOR_BACKGROUND_ALPHA = 1.0f
         const val MAX_DEFAULT_SMART_SKIP_MS = 300_000L
     }
 }

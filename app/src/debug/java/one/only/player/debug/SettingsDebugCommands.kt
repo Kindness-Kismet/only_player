@@ -297,14 +297,6 @@ internal suspend fun DebugCommandEntryPoint.setSetting(
             val style = enumValue<VolumeBrightnessBarStyle>(value.requiredString(EXTRA_VALUE))
             preferencesRepository().updatePlayerPreferences { it.copy(volumeBrightnessBarStyle = style) }
         }
-        "player.indicator_alpha" -> {
-            val raw = value.requiredFloat(EXTRA_VALUE)
-            val normalized = if (raw > 1f) raw / 100f else raw
-            require(normalized.isFinite() && normalized in PlayerPreferences.MIN_INDICATOR_BACKGROUND_ALPHA..PlayerPreferences.MAX_INDICATOR_BACKGROUND_ALPHA) {
-                "Indicator alpha must be between 0.0 and 1.0 (or 0..100)"
-            }
-            preferencesRepository().updatePlayerPreferences { it.copy(indicatorBackgroundAlpha = normalized) }
-        }
         "gesture.double_tap" -> {
             val gesture = enumValue<DoubleTapGesture>(value.requiredString(EXTRA_VALUE))
             preferencesRepository().updatePlayerPreferences { it.copy(doubleTapGesture = gesture) }

@@ -188,7 +188,6 @@ import one.only.player.feature.player.ui.controls.UnlockControlsButton
 import one.only.player.feature.player.ui.handleLoopAndSmartSkipDebugAction
 import one.only.player.feature.player.ui.isStylePage
 import one.only.player.feature.player.ui.panel.LocalPlayerBackdrop
-import one.only.player.feature.player.ui.panel.LocalPlayerIndicatorAlpha
 import one.only.player.feature.player.ui.panel.canUseFrostedBackdrop
 import one.only.player.feature.player.ui.panel.playerTranslucentIndicatorSurface
 import one.only.player.feature.player.ui.panel.rememberPlayerPanelTokens
@@ -1424,7 +1423,6 @@ internal fun MediaPlayerScreen(
     CompositionLocalProvider(
         LocalControlsVisibilityState provides controlsVisibilityState,
         LocalPlayerBackdrop provides playerBackdrop,
-        LocalPlayerIndicatorAlpha provides playerPreferences.indicatorBackgroundAlpha,
         LocalPlayerInputHintsState provides inputHintsState,
     ) {
         Box(

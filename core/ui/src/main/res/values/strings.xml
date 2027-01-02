@@ -1079,6 +1079,4 @@
     <string name="player_muted_indicator">Muted</string>
     <string name="player_unmuted_indicator">Unmuted</string>
     <string name="search_options">Search options</string>
-    <string name="indicator_background_opacity">Indicator background opacity</string>
-    <string name="indicator_background_opacity_description">Adjust transparency of top and side player indicators</string>
 </resources>

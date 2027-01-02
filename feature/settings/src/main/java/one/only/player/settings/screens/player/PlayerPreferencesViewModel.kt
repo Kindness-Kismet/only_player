@@ -73,7 +73,6 @@ class PlayerPreferencesViewModel @Inject constructor(
             is PlayerPreferencesUiEvent.UpdateCenteredBufferingStyle -> updateCenteredBufferingStyle(event.value)
             PlayerPreferencesUiEvent.ToggleHideSingleVideoSkipControls -> toggleHideSingleVideoSkipControls()
             is PlayerPreferencesUiEvent.UpdateVolumeBrightnessBarStyle -> updateVolumeBrightnessBarStyle(event.value)
-            is PlayerPreferencesUiEvent.UpdateIndicatorBackgroundAlpha -> updateIndicatorBackgroundAlpha(event.value)
             is PlayerPreferencesUiEvent.MoveControl -> moveControl(event.control, event.slot)
             is PlayerPreferencesUiEvent.ShiftControl -> shiftControl(event.control, event.offset)
             PlayerPreferencesUiEvent.ResetControlsArrangement -> resetControlsArrangement()
@@ -289,18 +288,6 @@ class PlayerPreferencesViewModel @Inject constructor(
         }
     }
 
-    private fun updateIndicatorBackgroundAlpha(value: Float) {
-        val clamped = value.coerceIn(
-            PlayerPreferences.MIN_INDICATOR_BACKGROUND_ALPHA,
-            PlayerPreferences.MAX_INDICATOR_BACKGROUND_ALPHA,
-        )
-        viewModelScope.launch {
-            preferencesRepository.updatePlayerPreferences {
-                it.copy(indicatorBackgroundAlpha = clamped)
-            }
-        }
-    }
-
     private fun updateDefaultSmartSkipIntroMs(value: Long) {
         val clamped = value.coerceIn(0L, PlayerPreferences.MAX_DEFAULT_SMART_SKIP_MS)
         viewModelScope.launch {
@@ -328,7 +315,6 @@ data class PlayerPreferencesUiState(
 
 sealed interface PlayerPreferenceDialog {
     data object ControllerAutoHideDialog : PlayerPreferenceDialog
-    data object IndicatorBackgroundOpacityDialog : PlayerPreferenceDialog
     data object DefaultSmartSkipIntroDialog : PlayerPreferenceDialog
     data object DefaultSmartSkipOutroDialog : PlayerPreferenceDialog
 }
@@ -357,7 +343,6 @@ sealed interface PlayerPreferencesUiEvent {
     data class UpdateCenteredBufferingStyle(val value: CenteredBufferingStyle) : PlayerPreferencesUiEvent
     data object ToggleHideSingleVideoSkipControls : PlayerPreferencesUiEvent
     data class UpdateVolumeBrightnessBarStyle(val value: VolumeBrightnessBarStyle) : PlayerPreferencesUiEvent
-    data class UpdateIndicatorBackgroundAlpha(val value: Float) : PlayerPreferencesUiEvent
     data class MoveControl(val control: PlayerControl, val slot: PlayerControlSlot) : PlayerPreferencesUiEvent
 
     // offset 为 -1 上移、1 下移

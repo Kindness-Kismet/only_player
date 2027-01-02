@@ -1062,6 +1062,4 @@
     <string name="player_muted_indicator">已靜音</string>
     <string name="player_unmuted_indicator">已取消靜音</string>
     <string name="search_options">搜尋選項</string>
-    <string name="indicator_background_opacity">指示器背景不透明度</string>
-    <string name="indicator_background_opacity_description">調整頂部與左右側指示器背景透明度</string>
 </resources>

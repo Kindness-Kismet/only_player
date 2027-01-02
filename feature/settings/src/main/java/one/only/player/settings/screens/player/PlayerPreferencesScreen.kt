@@ -1,35 +1,27 @@
 package one.only.player.settings.screens.player
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -75,8 +67,6 @@ import one.only.player.core.ui.components.RadioTextButton
 import one.only.player.core.ui.components.ResetIconButton
 import one.only.player.core.ui.components.SettingsGroupGap
 import one.only.player.core.ui.components.TvInitialFocusColumn
-import one.only.player.core.ui.components.VolumeBrightnessIndicator
-import one.only.player.core.ui.components.VolumeBrightnessIndicatorKind
 import one.only.player.core.ui.designsystem.AppIcons
 import one.only.player.core.ui.extensions.withBottomFallback
 import one.only.player.core.ui.preview.DayNightPreview
@@ -239,15 +229,6 @@ private fun PlayerPreferencesContent(
                                 onClick = { onEvent(PlayerPreferencesUiEvent.UpdateVolumeBrightnessBarStyle(style)) },
                             )
                         },
-                    )
-                    ClickablePreferenceItem(
-                        modifier = Modifier.testTag("item_settings_player_indicator_opacity"),
-                        title = stringResource(id = R.string.indicator_background_opacity),
-                        description = stringResource(
-                            id = R.string.indicator_background_opacity_description,
-                        ) + " (${(uiState.preferences.indicatorBackgroundAlpha * 100f).roundToInt()}%)",
-                        icon = AppIcons.Drop,
-                        onClick = { onEvent(PlayerPreferencesUiEvent.ShowDialog(PlayerPreferenceDialog.IndicatorBackgroundOpacityDialog)) },
                     )
                 }
 
@@ -452,18 +433,6 @@ private fun PlayerPreferencesContent(
                     )
                 }
 
-                PlayerPreferenceDialog.IndicatorBackgroundOpacityDialog -> {
-                    IndicatorBackgroundOpacityDialog(
-                        style = uiState.preferences.volumeBrightnessBarStyle,
-                        initialAlpha = uiState.preferences.indicatorBackgroundAlpha,
-                        onDismiss = { onEvent(PlayerPreferencesUiEvent.ShowDialog(null)) },
-                        onConfirm = { alpha ->
-                            onEvent(PlayerPreferencesUiEvent.UpdateIndicatorBackgroundAlpha(alpha))
-                            onEvent(PlayerPreferencesUiEvent.ShowDialog(null))
-                        },
-                    )
-                }
-
                 PlayerPreferenceDialog.DefaultSmartSkipIntroDialog -> {
                     SmartSkipDefaultDurationDialog(
                         title = stringResource(id = R.string.smart_skip_default_intro),
@@ -622,103 +591,6 @@ private fun ControllerAutoHidePreset.description(preferences: PlayerPreferences)
     ControllerAutoHidePreset.FIFTEEN_SECONDS -> stringResource(R.string.controller_timeout_15_seconds)
     ControllerAutoHidePreset.ONE_MINUTE -> stringResource(R.string.controller_timeout_1_minute)
     ControllerAutoHidePreset.CUSTOM -> stringResource(R.string.controller_timeout_custom_value, preferences.controllerAutoHideTimeout)
-}
-
-@Composable
-private fun IndicatorBackgroundOpacityDialog(
-    style: VolumeBrightnessBarStyle,
-    initialAlpha: Float,
-    onDismiss: () -> Unit,
-    onConfirm: (Float) -> Unit,
-) {
-    var draftAlpha by rememberSaveable {
-        mutableFloatStateOf(
-            initialAlpha.coerceIn(
-                PlayerPreferences.MIN_INDICATOR_BACKGROUND_ALPHA,
-                PlayerPreferences.MAX_INDICATOR_BACKGROUND_ALPHA,
-            ),
-        )
-    }
-    val percent = (draftAlpha * 100f).roundToInt()
-
-    AppDialog(
-        onDismissRequest = onDismiss,
-        title = stringResource(id = R.string.indicator_background_opacity),
-        titleAction = {
-            ResetIconButton(
-                modifier = Modifier.testTag("btn_indicator_opacity_reset"),
-                onClick = { draftAlpha = PlayerPreferences.DEFAULT_INDICATOR_BACKGROUND_ALPHA },
-                contentDescription = stringResource(id = R.string.smart_skip_reset_default),
-            )
-        },
-        content = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                // 使用明亮渐变模拟高亮画面，便于直观判断不同透明度下的可读性。
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(104.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(Color(0xFF1E293B), Color(0xFF6366F1), Color(0xFFF59E0B)),
-                            ),
-                        )
-                        .testTag("preview_indicator_opacity"),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    VolumeBrightnessIndicator(
-                        style = style,
-                        kind = VolumeBrightnessIndicatorKind.VOLUME,
-                        value = 70,
-                        maxValue = 100,
-                        backgroundAlpha = draftAlpha,
-                        isLightTheme = false,
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    MiuixText(
-                        text = stringResource(id = R.string.indicator_background_opacity_description),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceSecondary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    MiuixText(
-                        text = "$percent%",
-                        style = MiuixTheme.textStyles.body1.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = FontWeight.SemiBold,
-                        color = MiuixTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .padding(start = 12.dp)
-                            .testTag("text_indicator_opacity_value"),
-                    )
-                }
-                MiuixSlider(
-                    value = draftAlpha,
-                    onValueChange = { raw ->
-                        draftAlpha = (raw * 100f).roundToInt() / 100f
-                    },
-                    valueRange = PlayerPreferences.MIN_INDICATOR_BACKGROUND_ALPHA..PlayerPreferences.MAX_INDICATOR_BACKGROUND_ALPHA,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("slider_indicator_opacity"),
-                )
-            }
-        },
-        dismissButton = { CancelButton(onClick = onDismiss) },
-        confirmButton = {
-            TextButton(
-                text = stringResource(R.string.done),
-                modifier = Modifier.testTag("btn_indicator_opacity_confirm"),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-                onClick = { onConfirm(draftAlpha) },
-            )
-        },
-    )
 }
 
 @Composable

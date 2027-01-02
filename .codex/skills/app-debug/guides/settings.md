@@ -55,7 +55,6 @@
 | `settings.set` | `player.background_play` | 设置后台播放 |
 | `settings.set` | `player.remember_brightness` | 设置记住亮度 |
 | `settings.set` | `player.volume_brightness_bar_style` | 设置音量与亮度调节条样式：`DEFAULT`（默认）/`MD3_EXPRESSIVE`（MD3 Expressive 波浪）/`MECHANICAL_DIAL`（边缘机械拨轮） |
-| `settings.set` | `player.indicator_alpha` | 设置顶部与左右侧指示器背景不透明度：`0.0..1.0`（或 `0..100` 百分比），默认 `0.70` |
 | `settings.set` | `player.control_slot` | 把播放器控件移到指定位置，`name` 为 `PlayerControl` 枚举名，`value` 为 `TOP_RIGHT`/`BOTTOM_RIGHT`/`MENU`/`HIDDEN`；角落控件超出当前方向的可见容量后可以横向滚动 |
 | `settings.set` | `gesture.seek` | 设置滑动快进快退手势 |
 | `settings.set` | `gesture.seek_preview_frame` | 设置拖动时预览目标帧 |
